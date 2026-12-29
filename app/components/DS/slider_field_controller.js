@@ -53,9 +53,10 @@ export default class extends Controller {
   }
 
   // The field or its estimate was given a number from outside, which sends a
-  // `change` event to the field to say so.
+  // `change` event to the field to say so. A number being typed is left alone.
   restore() {
-    this.#showBox();
+    if (document.activeElement === this.boxTarget) this.#showPlaceholder();
+    else this.#showBox();
     this.#showRange();
   }
 
@@ -70,6 +71,10 @@ export default class extends Controller {
   #showBox() {
     const { value } = this.fieldTarget;
     this.boxTarget.value = value === "" ? "" : this.#format(Number(value));
+    this.#showPlaceholder();
+  }
+
+  #showPlaceholder() {
     this.boxTarget.placeholder =
       this.estimateValue === "" ? "" : this.#format(Number(this.estimateValue));
   }

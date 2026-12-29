@@ -5,7 +5,8 @@
       <% benefit = person.benefit_from_pay %>
       <% [ :"#{person.earner}_social_security", (t("planning.setups.steps.income.a_month", amount: Money.new(benefit, Current.family.currency).format(precision: 0)) if benefit) ] %>
     <% end %>
-    <%= tag.div hidden: true, data: { plan_setup_target: "estimates", fields: setup_estimates(@setup), **benefits } %>
+    <%= tag.div hidden: true, data: { plan_setup_target: "estimates", fields: setup_estimates(@setup),
+                                      spending_total: t("planning.setups.steps.income.a_month", amount: Money.new(@setup.spending_total, Current.family.currency).format(precision: 0)), **benefits } %>
   <% else %>
     <%= render DS::Alert.new(variant: :warning, message: @setup.errors.full_messages.to_sentence) %>
   <% end %>

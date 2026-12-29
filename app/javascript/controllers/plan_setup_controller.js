@@ -33,6 +33,8 @@ export default class extends Controller {
     "question",
     "extra",
     "addExtra",
+    "splitSpending",
+    "spending",
     "account",
     "lastAccount",
     "year",
@@ -182,6 +184,17 @@ export default class extends Controller {
     extra.querySelector("input[type=text]").focus();
   }
 
+  // Between one number for spending and one for each category.
+  splitSpending() {
+    const field = this.splitSpendingTarget;
+    field.value = field.value === "1" ? "" : "1";
+    this.changed();
+    this.spendingTargets
+      .find((one) => !one.hidden)
+      .querySelector("input[type=text]")
+      .focus();
+  }
+
   // A plan has to draw on something, so the last switch stays on.
   keepOneAccount(event) {
     const none = this.accountTargets.every((account) => !account.checked);
@@ -323,6 +336,11 @@ export default class extends Controller {
         (one) => one.dataset.extra === extra.dataset.extra,
       );
       button.hidden = !applies(extra) || added;
+    }
+
+    for (const spending of this.spendingTargets) {
+      spending.hidden =
+        spending.dataset.split !== this.splitSpendingTarget.value;
     }
 
     for (const name of this.element.querySelectorAll(

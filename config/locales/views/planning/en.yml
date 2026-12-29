@@ -296,6 +296,9 @@ en:
         spending:
           title: What goes out?
           body: Leave out loan repayments, money you invest and tax.
+          split: Split it by category
+          one_number: Use one number
+          total: Total
           loans: Already in your plan
           loan: "%{amount} a month, until %{year}"
         retirement:
@@ -331,6 +334,27 @@ en:
         monthly_spending:
           label: Spending
           hint: Everything else, a month
+        rent:
+          label: Rent
+          hint: What you pay for your home, a month
+        category_food:
+          label: Food
+          hint: Groceries and eating out
+        category_home:
+          label: Home and personal
+          hint: Utilities, phone and clothes
+        category_transport:
+          label: Getting around
+          hint: Fuel, insurance, repairs and transit
+        category_health:
+          label: Health
+          hint: Care and prescriptions
+        category_fun:
+          label: Travel and fun
+          hint: Trips, hobbies and going out
+        category_other:
+          label: Everything else
+          hint: Gifts, pets and education
         back_to_work_age:
           label: Back to work at
           hint: In %{year}

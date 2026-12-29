@@ -320,6 +320,11 @@ class RetirementPlan < ApplicationRecord
     @streams_as_of = nil
   end
 
+  # The property among the user's accounts.
+  def homes
+    finance_accounts.where(accountable_type: "Property").includes(:accountable)
+  end
+
   # A year of living costs as the user's transactions show them.
   def living_costs_to_start_from(as_of:)
     annual_living_costs(as_of)

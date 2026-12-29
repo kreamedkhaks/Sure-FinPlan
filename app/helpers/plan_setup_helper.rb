@@ -3,7 +3,8 @@ module PlanSetupHelper
   SCALES = {
     tax_rate_percent: { max: 50, step: 0.5 }, salary: { max: 250_000, step: 1_000 }, contribution_percent: { max: 25, step: 1 },
     match_percent: { max: 25, step: 0.5 }, bonus: { max: 50_000, step: 500 }, pension: { max: 5_000, step: 50 },
-    other_income: { max: 5_000, step: 50 }, social_security: { max: 5_000, step: 50 }, monthly_spending: { max: 15_000, step: 50 }
+    other_income: { max: 5_000, step: 50 }, social_security: { max: 5_000, step: 50 }, monthly_spending: { max: 15_000, step: 50 },
+    rent: { max: 5_000, step: 50 }, **RetirementPlan::Setup::CATEGORIES.transform_values { { max: 3_000, step: 10 } }
   }.freeze
   AGE_SCALES = {
     back_to_work_age: [ 30, 70 ], retirement_age: [ 40, 75 ], end_age: [ 75, 105 ], social_security_age: [ 62, 70 ]
@@ -49,7 +50,7 @@ module PlanSetupHelper
   # depends on other answers.
   def setup_estimates(setup)
     ages = setup.people.flat_map { |person| ESTIMATED_AGES.map { |name| [ setup_field_name(person, name), person.usual_age(name) ] } }
-    figures = %i[tax_rate_percent monthly_spending].map { |name| [ setup_field_name(setup, name), setup.estimate(name)&.to_f ] }
+    figures = [ :tax_rate_percent, :monthly_spending, *RetirementPlan::Setup::CATEGORIES.keys ].map { |name| [ setup_field_name(setup, name), setup.estimate(name)&.to_f ] }
     (ages + figures).to_h
   end
 

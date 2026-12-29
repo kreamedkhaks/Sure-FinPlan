@@ -1,9 +1,31 @@
 <%# locals: (f:, setup:) %>
 <%= render "planning/setups/heading", title: t("planning.setups.steps.spending.title"), body: t("planning.setups.steps.spending.body") %>
 <div class="mt-5 space-y-4">
-  <%= render layout: "planning/setups/box" do %>
-    <%= setup_slider(setup, :monthly_spending, suffix: t("planning.setups.month_suffix")) %>
+  <% month = t("planning.setups.month_suffix") %>
+  <% unless setup.owns_home? %>
+    <%= render layout: "planning/setups/box" do %>
+      <%= setup_slider(setup, :rent, suffix: month) %>
+    <% end %>
   <% end %>
+  <%= f.hidden_field :split_spending, value: ("1" if setup.split_spending), id: nil, data: { plan_setup_target: "splitSpending" } %>
+  <div class="space-y-2" data-plan-setup-target="spending" data-split="">
+    <%= render layout: "planning/setups/box" do %>
+      <%= setup_slider(setup, :monthly_spending, suffix: month) %>
+    <% end %>
+    <%= render DS::Button.new(text: t("planning.setups.steps.spending.split"), variant: "ghost", type: "button", data: { action: "plan-setup#splitSpending" }) %>
+  </div>
+  <div class="space-y-2" data-plan-setup-target="spending" data-split="1" hidden>
+    <%= render layout: "planning/setups/box" do %>
+      <% RetirementPlan::Setup::CATEGORIES.each_key do |name| %>
+        <%= setup_slider(setup, name, suffix: month) %>
+      <% end %>
+      <div class="flex items-center justify-between gap-3 text-sm font-medium text-primary">
+        <p><%= t("planning.setups.steps.spending.total") %></p>
+        <p class="tabular-nums whitespace-nowrap privacy-sensitive" data-estimate-of="spending_total"></p>
+      </div>
+    <% end %>
+    <%= render DS::Button.new(text: t("planning.setups.steps.spending.one_number"), variant: "ghost", type: "button", data: { action: "plan-setup#splitSpending" }) %>
+  </div>
   <% if setup.loans.any? %>
     <h2 class="text-sm font-medium text-secondary"><%= t("planning.setups.steps.spending.loans") %></h2>
     <%= render layout: "planning/setups/box" do %>

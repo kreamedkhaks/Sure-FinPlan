@@ -135,6 +135,41 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert plan.reload.own_income?
   end
 
+  test "spending can be split by category, with rent for someone without a home" do
+    accounts(:property).update!(subtype: "investment_property")
+    visit planning_setup_path
+    select "1985", from: "setup[you][birth_year]"
+    click_button I18n.t("planning.setups.show.continue")
+    click_button I18n.t("planning.setups.steps.work.working_html")
+    3.times { click_button I18n.t("planning.setups.show.continue") }
+
+    fill_in_slider :rent, "1200"
+    fill_in_slider :monthly_spending, "3000"
+    click_button I18n.t("planning.setups.steps.spending.split")
+    assert_no_selector "#setup_monthly_spending"
+    assert_selector "[data-estimate-of='spending_total']", text: "$3,000/mo"
+    fill_in_slider :category_food, "1000"
+    assert_selector "[data-estimate-of='spending_total']", text: "$3,340/mo"
+
+    # Figures that come back while someone types leave their box alone.
+    box = find("#setup_category_home")
+    box.click
+    box.send_keys [ (RUBY_PLATFORM.include?("darwin") ? :command : :control), "a" ], "5"
+    assert_selector "[data-estimate-of='spending_total']", text: "$2,565/mo"
+    assert_equal "5", box.value
+    fill_in_slider :category_home, "780"
+
+    # The split outlasts a reload too.
+    visit planning_setup_path
+    assert_selector "[data-estimate-of='spending_total']", text: "$3,340/mo"
+    click_button I18n.t("planning.setups.show.continue")
+    click_button I18n.t("planning.setups.show.create")
+    assert_text I18n.t("planning.setups.ready.title")
+
+    names = @user.retirement_plans.reload.sole.streams.where(kind: "expense", source: "manual").pluck(:name)
+    assert_equal %i[rent category_food category_home category_transport category_health category_fun category_other].map { |name| RetirementPlan::Setup.line_name(name) }.sort, names.sort
+  end
+
   test "a new plan is set up a screen at a time" do
     visit planning_setup_path
 

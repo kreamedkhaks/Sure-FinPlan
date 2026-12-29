@@ -51,6 +51,47 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     assert_empty setup.plan.streams.select { |line| line.kind == "expense" && line.source == "manual" }
   end
 
+  test "spending split by category is a line for each, with blanks a share of the total" do
+    setup = build(split_spending: "1", monthly_spending: "3000", category_food: "900", category_fun: "0")
+
+    assert_equal [ 900, 780, 0 ], %i[category_food category_home category_fun].map { |name| setup.figure(name) }
+    assert_equal 900 + 780 + 660 + 180 + 360, setup.spending_total
+
+    assert_equal 4_055, build(split_spending: "1", monthly_spending: "4055").spending_total
+
+    lines = spending_of(setup)
+    assert_equal 5, lines.size
+    assert_equal 900 * 12, lines.find { |line| line.name == RetirementPlan::Setup.line_name(:category_food) }.annual_amount
+    assert_equal 100, RetirementPlan::Setup::CATEGORIES.values.sum
+  end
+
+  test "rent is its own line, and comes out of estimated spending" do
+    owned = build(monthly_spending: nil, rent: "1000")
+    assert owned.owns_home?
+    assert_equal 1, spending_of(owned).size
+
+    accounts(:property).update!(subtype: "investment_property")
+    without = build(monthly_spending: nil).figure(:monthly_spending)
+    setup = build(monthly_spending: nil, rent: "1000")
+
+    assert_not setup.owns_home?
+    assert_equal [ without - 1000, 0 ].max, setup.figure(:monthly_spending)
+    assert_equal 12_000, spending_of(setup).find { |line| line.name == RetirementPlan::Setup.line_name(:rent) }.annual_amount
+    assert_equal 3000, build(rent: "1000").figure(:monthly_spending)
+  end
+
+  test "a later plan starts from the spending of the main one" do
+    accounts(:property).update!(subtype: "investment_property")
+    assert build(rent: "1200").save
+    later = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
+    assert_equal [ 1200, 3000, false ], [ later.rent, later.monthly_spending, later.split_spending ]
+
+    RetirementPlan.where(user: @user).delete_all
+    assert build(split_spending: "1", category_food: "900", category_fun: "0").save
+    later = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
+    assert_equal [ 900, 0, true ], [ later.category_food, later.category_fun, later.split_spending ]
+  end
+
   test "brings answers out of range into it" do
     setup = build(tax_rate_percent: "80", contribution_percent: "140", retirement_age: 20, end_age: 200, social_security_age: 50)
 
@@ -241,7 +282,11 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
   end
 
   private
-    HOUSEHOLD = %i[tax_rate_percent monthly_spending state accounts children].freeze
+    def spending_of(setup)
+      setup.plan.streams.select { |line| line.kind == "expense" && line.source == "manual" }
+    end
+
+    HOUSEHOLD = [ :tax_rate_percent, :monthly_spending, :state, :accounts, :children, :rent, :split_spending, *RetirementPlan::Setup::CATEGORIES.keys ].freeze
 
     # Answers of the user's own, and of the household.
     def build(**answers)

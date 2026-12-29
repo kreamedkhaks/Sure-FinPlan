@@ -13,7 +13,12 @@ class RetirementPlan::Setup
   # The rates and assumptions a new plan takes from the user's current one, so
   # that comparing the two compares their choices.
   ASSUMPTIONS = %w[expected_annual_return inflation_rate safe_withdrawal_rate return_volatility success_target].freeze
-  LIMITS = { tax_rate_percent: 0..50, monthly_spending: 0..10_000_000 }.freeze
+  # What spending can be split into, each with its usual percentage of it
+  # (Consumer Expenditure Survey, 2024, without housing payments), rounded.
+  CATEGORIES = { category_food: 22, category_home: 26, category_transport: 22, category_health: 6, category_fun: 12, category_other: 12 }.freeze
+  # Property someone can own and still pay rent for their home.
+  NOT_A_HOME = %w[investment_property second_home plot commercial agri_land].freeze
+  LIMITS = { tax_rate_percent: 0..50, monthly_spending: 0..10_000_000, rent: 0..10_000_000, **CATEGORIES.transform_values { 0..10_000_000 } }.freeze
 
   # Average U.S. spending a month for one person and for two (Bureau of Labor
   # Statistics, Consumer Expenditure Survey, 2024), rounded.
@@ -39,6 +44,8 @@ class RetirementPlan::Setup
   attribute :state, :string
   attribute :with_partner, :boolean, default: false
   attribute :married, :boolean, default: true
+  # Spending given by category rather than as one number.
+  attribute :split_spending, :boolean, default: false
 
   # Which accounts fund the plan, as switches send them: "0" or "1" by id.
   attr_accessor :accounts
@@ -54,6 +61,11 @@ class RetirementPlan::Setup
     @partner = Person.new("partner", setup: self, **partner)
     @children = clean_children(children)
     super(**attributes)
+  end
+
+  # What the plan calls the line one of the spending answers makes.
+  def self.line_name(answer)
+    answer == :monthly_spending ? I18n.t("retirement_plans.streams.seeded.living_costs") : I18n.t("planning.setups.fields.#{answer}.label")
   end
 
   # What a new setup starts from: for a later plan, what the user's main one
@@ -99,8 +111,22 @@ class RetirementPlan::Setup
   def estimate(name)
     case name
     when :tax_rate_percent then anyone_works? ? tax_on_pay : TYPICAL_TAX_IN_RETIREMENT
-    when :monthly_spending then usual_spending || typical_spending
+    when :monthly_spending then spending_besides_rent
+    when :rent then 0
+    when *CATEGORIES.keys then share_of_spending(name)
     end
+  end
+
+  # What the spending screen adds up to a month, before rent.
+  def spending_total
+    split_spending ? CATEGORIES.keys.sum { |name| figure(name) } : figure(:monthly_spending)
+  end
+
+  # Rent is only asked of someone whose home is not among their accounts.
+  def owns_home?
+    return @owns_home if defined?(@owns_home)
+
+    @owns_home = base.homes.any? { |account| NOT_A_HOME.exclude?(account.subtype) }
   end
 
   # The tax rate asked for is on pay. Other income owes no payroll tax.
@@ -155,6 +181,27 @@ class RetirementPlan::Setup
       (with_partner ? TYPICAL_SPENDING_OF_TWO : TYPICAL_SPENDING) if in_dollars?
     end
 
+    # Rounded to tens, with the last taking what is left, so that splitting a
+    # number does not change it.
+    def share_of_spending(name)
+      total = figure(:monthly_spending)
+      *others, last = CATEGORIES.keys
+      return total - others.sum { |other| share_of_spending(other) } if name == last
+
+      (total * CATEGORIES.fetch(name) / 100).round(-1)
+    end
+
+    # What people usually spend has their rent in it, so rent given on its own
+    # comes out of an estimate.
+    def spending_besides_rent
+      usual = usual_spending || typical_spending
+      usual && [ usual - rent_to_pay, 0 ].max
+    end
+
+    def rent_to_pay
+      owns_home? ? 0 : figure(:rent)
+    end
+
     def usual_spending
       return @usual_spending if defined?(@usual_spending)
 
@@ -179,7 +226,7 @@ class RetirementPlan::Setup
         **base.attributes.slice(*ASSUMPTIONS), birth_year: you.birth_year, **household, **span
       )
       funding_ids.each { |id| plan.funding_links.build(account_id: id) }
-      [ *people.flat_map(&:income_lines), spending_line, *loans ].compact.each { |line| plan.streams.build(**line, valued_on: as_of) }
+      [ *people.flat_map(&:income_lines), *spending_lines, *loans ].each { |line| plan.streams.build(**line, valued_on: as_of) }
       plan.streams.each(&:valid?)
       plan
     end
@@ -207,11 +254,12 @@ class RetirementPlan::Setup
       (eligible - chosen).empty? ? [] : chosen
     end
 
-    def spending_line
-      amount = figure(:monthly_spending)
-      return unless amount.positive?
+    def spending_lines
+      amounts = split_spending ? CATEGORIES.keys.index_with { |name| figure(name) } : { monthly_spending: figure(:monthly_spending) }
 
-      { kind: "expense", name: I18n.t("retirement_plans.streams.seeded.living_costs"), amount: amount.to_s, amount_period: "month" }
+      { rent: rent_to_pay, **amounts }.select { |_, amount| amount.positive? }.map do |name, amount|
+        { kind: "expense", name: self.class.line_name(name), amount: amount.to_s, amount_period: "month" }
+      end
     end
 
     # A slot of the form nobody filled in has no year of birth.
