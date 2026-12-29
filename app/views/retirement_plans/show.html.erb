@@ -9,8 +9,10 @@
       <p class="text-secondary mt-2"><%= t(".subtitle") %></p>
     </div>
     <%= render DS::Link.new(text: t(".settings"), variant: "secondary", size: "sm",
-                            icon: "settings-2", href: edit_retirement_plan_path, frame: :modal) %>
+                            icon: "settings-2", href: edit_retirement_plan_path(plan_id: @retirement_plan.id), frame: :modal) %>
   </header>
+
+  <%= render "planning/plans/bar", plan: @retirement_plan %>
 
   <% @unconverted.each do |kind, count| %>
     <%= tag.div data: { unconverted: kind } do %>
@@ -28,7 +30,7 @@
       <% if @monte_carlo_available %>
         <section class="mt-10">
           <h2 class="text-sm font-medium text-secondary mb-3"><%= t(".monte_carlo") %></h2>
-          <%= turbo_frame_tag "retirement-plan-monte-carlo-frame", src: monte_carlo_retirement_plan_path(as_of: @as_of.iso8601), loading: :lazy do %>
+          <%= turbo_frame_tag "retirement-plan-monte-carlo-frame", src: monte_carlo_retirement_plan_path(as_of: @as_of.iso8601, plan_id: @retirement_plan.id), loading: :lazy do %>
             <p class="text-sm text-secondary"><%= t(".monte_carlo_loading", paths: number_with_delimiter(RetirementPlan::MONTE_CARLO_PATHS)) %></p>
           <% end %>
         </section>
@@ -39,7 +41,7 @@
       <div class="flex items-center justify-between gap-2 mb-3">
         <h2 class="text-sm font-medium text-secondary"><%= t(".streams") %></h2>
         <%= render DS::Link.new(text: t(".add_stream"), variant: "secondary", size: "sm", icon: "plus",
-                                href: new_retirement_plan_stream_path, frame: :modal) %>
+                                href: new_retirement_plan_stream_path(plan_id: @retirement_plan.id), frame: :modal) %>
       </div>
 
       <% if @streams.any? %>
@@ -62,9 +64,9 @@
           <% table.with_column("", align: :right) do |stream| %>
             <%= render DS::Menu.new do |menu| %>
               <% menu.with_item(variant: "link", text: t(".edit"), icon: "pencil-line",
-                                href: edit_retirement_plan_stream_path(stream), data: { turbo_frame: :modal }) %>
+                                href: edit_retirement_plan_stream_path(stream, plan_id: @retirement_plan.id), data: { turbo_frame: :modal }) %>
               <% menu.with_item(variant: "button", text: t(".delete"), icon: "trash-2",
-                                href: retirement_plan_stream_path(stream), method: :delete, destructive: true,
+                                href: retirement_plan_stream_path(stream, plan_id: @retirement_plan.id), method: :delete, destructive: true,
                                 confirm: t(".confirm_delete", name: stream.name)) %>
             <% end %>
           <% end %>

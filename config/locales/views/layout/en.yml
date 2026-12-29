@@ -23,6 +23,7 @@ en:
         planning_overview: Overview
         planning_accounts: Accounts
         planning_retirement: Retirement
+        planning_plans: Plans
       mode_switch:
         label: App mode
         everyday: Everyday

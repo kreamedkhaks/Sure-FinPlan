@@ -1,0 +1,25 @@
+<div class="@container space-y-6 pb-6 lg:pb-12">
+  <header>
+    <div class="flex items-center gap-2">
+      <h1 class="text-2xl @xl:text-3xl font-bold text-primary"><%= t(".title") %></h1>
+      <span class="lg:hidden"><%= render DS::Pill.new(label: t("shared.preview"), size: :md) %></span>
+    </div>
+    <p class="text-secondary mt-2"><%= t(".subtitle") %></p>
+  </header>
+
+  <% if @comparison.nil? %>
+    <%= render DS::EmptyState.new(icon: "scale", title: t(".empty_title"), description: t(".empty_body")) do |empty| %>
+      <% empty.with_action do %>
+        <%= render DS::Link.new(text: t(".see_plans"), variant: "primary", icon: "copy", href: planning_plans_path) %>
+      <% end %>
+    <% end %>
+  <% else %>
+    <%= styled_form_with url: planning_comparison_path, method: :get, class: "grid grid-cols-1 @xl:grid-cols-2 gap-4", data: { controller: "auto-submit-form" } do |f| %>
+      <% options = @plans.map { |plan| [ plan_name(plan), plan.id ] } %>
+      <%= f.select :first, options_for_select(options, @first.id), { label: t(".first") }, data: { auto_submit_form_target: "auto" } %>
+      <%= f.select :second, options_for_select(options, @second.id), { label: t(".second") }, data: { auto_submit_form_target: "auto" } %>
+    <% end %>
+
+    <%= render RetirementPlans::ComparisonComponent.new(comparison: @comparison, currency: Current.family.currency) %>
+  <% end %>
+</div>

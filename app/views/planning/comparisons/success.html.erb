@@ -1,0 +1,13 @@
+<%= turbo_frame_tag "comparison-success" do %>
+  <div class="grid grid-cols-1 @xl:grid-cols-3 gap-4">
+    <% [ @first, @second ].zip(@rates).each do |plan, rate| %>
+      <%= render DS::Stat.new(label: plan_name(plan), value: rate ? number_to_percentage(rate.to_f * 100, precision: 0) : t(".unavailable"),
+                              value_opts: { data: { success_rate: plan.id } }) %>
+    <% end %>
+    <% if @rates.all? %>
+      <% points = (@rates.second.to_f * 100).round - (@rates.first.to_f * 100).round %>
+      <%= render DS::Stat.new(label: t("retirement_plans.comparison.difference"), value: t(".points", count: points, points: number_with_delimiter(points)),
+                              value_opts: { data: { success_difference: points } }) %>
+    <% end %>
+  </div>
+<% end %>

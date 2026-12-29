@@ -11,6 +11,7 @@
   <% if projection %>
     <%= render RetirementPlans::SummaryComponent.new(
       projection: projection,
+      plan_id: plan.id,
       currency: plan.user.family.currency,
       unconverted_count: plan.unconverted_account_count(as_of: as_of)
     ) %>

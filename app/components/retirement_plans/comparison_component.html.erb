@@ -1,0 +1,38 @@
+<div id="plan-comparison" class="space-y-6">
+  <% if unprojected.any? %>
+    <%= render DS::Alert.new(variant: :warning, message: t("retirement_plans.comparison.unprojected", plans: unprojected.to_sentence)) %>
+  <% end %>
+
+  <%= render DS::Card.new do %>
+    <%= render DS::Table.new(rows: lines, id: "plan-comparison-answers", label: t("retirement_plans.comparison.answers"),
+                             row_opts: ->(line) { { data: { comparison: line.key } } }) do |table| %>
+      <% table.with_column("", row_header: true) { |line| t("retirement_plans.comparison.lines.#{line.key}") } %>
+      <% table.with_column(plan_names.first, numeric: true, class: "privacy-sensitive") { |line| line.first } %>
+      <% table.with_column(plan_names.second, numeric: true, class: "privacy-sensitive") { |line| line.second } %>
+      <% table.with_column(t("retirement_plans.comparison.difference"), numeric: true, class: "privacy-sensitive text-secondary") { |line| line.difference } %>
+    <% end %>
+    <p class="text-xs text-subdued mt-3"><%= t("retirement_plans.comparison.note") %></p>
+  <% end %>
+
+  <%= render DS::Card.new do %>
+    <h2 class="text-sm font-medium text-primary mb-3"><%= t("retirement_plans.comparison.success") %></h2>
+    <%= helpers.turbo_frame_tag "comparison-success", loading: :lazy,
+          src: helpers.success_planning_comparison_path(first: comparison.first.plan.id, second: comparison.second.plan.id) do %>
+      <p class="text-sm text-secondary"><%= t("retirement_plans.comparison.success_loading") %></p>
+    <% end %>
+  <% end %>
+
+  <% if comparison.rows.any? %>
+    <%= render DS::Card.new do %>
+      <h2 class="text-sm font-medium text-primary mb-3"><%= t("retirement_plans.comparison.by_year") %></h2>
+      <%= render DS::Table.new(rows: comparison.rows, id: "plan-comparison-years", sticky_header: true, label: t("retirement_plans.comparison.by_year"),
+                               row_opts: ->(row) { { data: { year: row.year } } }) do |table| %>
+        <% table.with_column(t("retirement_plans.net_worth.columns.year"), row_header: true) { |row| row.year.to_s } %>
+        <% table.with_column(t("retirement_plans.net_worth.columns.age")) { |row| row.age.to_s } %>
+        <% table.with_column(plan_names.first, numeric: true, class: "privacy-sensitive") { |row| money(row.first) } %>
+        <% table.with_column(plan_names.second, numeric: true, class: "privacy-sensitive") { |row| money(row.second) } %>
+        <% table.with_column(t("retirement_plans.comparison.difference"), numeric: true, class: "privacy-sensitive text-secondary") { |row| change(row.difference) } %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

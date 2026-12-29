@@ -1,4 +1,6 @@
 class RetirementPlansController < ApplicationController
+  include RetirementPlanScoped
+
   before_action :require_preview_features!
   before_action :enter_planning_mode, only: :show
   before_action :set_retirement_plan
@@ -19,7 +21,7 @@ class RetirementPlansController < ApplicationController
 
     @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.retirement_plan"), nil ] ]
     # The run is its own lazy frame (#monte_carlo), so only whether there is
-    # one to show is decided here: a saved plan (the seed is its id) with a
+    # one to show is decided here: a saved plan with a
     # retirement year to run to.
     @monte_carlo_available = @retirement_plan.persisted? && (@simulation.present? || @solution.present?)
   end
@@ -54,12 +56,6 @@ class RetirementPlansController < ApplicationController
   end
 
   private
-    # Always the signed-in user's own plan: there is no id to tamper with, and
-    # `user_id` is not a permitted parameter.
-    def set_retirement_plan
-      @retirement_plan = RetirementPlan.for(Current.user)
-    end
-
     # Seeded after a save, never on a page view, and only the first time. The
     # settings, the funding accounts and the seeding commit together, so a
     # failure part-way leaves none of them behind. Two saves of a saved plan
@@ -67,7 +63,7 @@ class RetirementPlansController < ApplicationController
     # funding links rather than adding to them; the lock reloads, so it is
     # taken before the settings are assigned, and the assets are converted
     # before it, so a provider call for a missing rate is not made under it.
-    # Two first saves at once race on the one-plan-per-user index; the one
+    # Two first saves at once race on the one-main-plan-per-user index; the one
     # that loses saves onto the plan the other created.
     def save_settings
       as_of = Date.current
@@ -83,7 +79,7 @@ class RetirementPlansController < ApplicationController
     rescue ActiveRecord::RecordNotUnique
       raise unless @retirement_plan.new_record?
 
-      @retirement_plan = RetirementPlan.find_by!(user: Current.user)
+      @retirement_plan = RetirementPlan.find_by!(user: Current.user, main: true)
       retry
     end
 

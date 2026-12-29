@@ -2,6 +2,8 @@
 # the signed-in user's own plan: a stream id from anyone else's plan is not
 # found.
 class RetirementPlans::StreamsController < ApplicationController
+  include RetirementPlanScoped
+
   before_action :require_preview_features!
   before_action :set_retirement_plan
   before_action :set_stream, only: %i[edit update destroy]
@@ -49,7 +51,7 @@ class RetirementPlans::StreamsController < ApplicationController
 
     # A user's first stream also saves their plan. One transaction, so an
     # invalid stream leaves no empty plan behind. Two first saves at once
-    # race on the one-plan-per-user index; the one that loses adds its
+    # race on the one-main-plan-per-user index; the one that loses adds its
     # stream to the plan the other created.
     def save_new_stream
       RetirementPlan.transaction do
@@ -60,12 +62,8 @@ class RetirementPlans::StreamsController < ApplicationController
     rescue ActiveRecord::RecordNotUnique
       raise unless @retirement_plan.new_record?
 
-      @retirement_plan = RetirementPlan.find_by!(user: Current.user)
+      @retirement_plan = RetirementPlan.find_by!(user: Current.user, main: true)
       retry
-    end
-
-    def set_retirement_plan
-      @retirement_plan = RetirementPlan.for(Current.user)
     end
 
     def set_stream

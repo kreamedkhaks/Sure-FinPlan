@@ -8,6 +8,8 @@
     <p class="text-secondary mt-2"><%= t(".subtitle") %></p>
   </header>
 
+  <%= render "planning/plans/bar", plan: @retirement_plan %>
+
   <% if @account_roles.groups.empty? %>
     <%= render DS::EmptyState.new(icon: "landmark", title: t(".empty_title"), description: t(".empty_body")) %>
   <% else %>
@@ -45,7 +47,7 @@
               <p class="text-sm font-semibold text-primary tabular-nums privacy-sensitive"><%= format_money(group.total_money) %></p>
             </div>
             <% group.rows.each do |row| %>
-              <%= render "planning/accounts/account", row: row %>
+              <%= render "planning/accounts/account", row: row, plan: @retirement_plan %>
             <% end %>
           </section>
         <% end %>

@@ -1,0 +1,10 @@
+<%# locals: (plan:, url:, method:) %>
+<%= styled_form_with model: plan, scope: :retirement_plan, url: url, method: method, class: "space-y-4" do |f| %>
+  <% if plan.errors.any? %>
+    <%= render "shared/form_errors", model: plan %>
+  <% end %>
+
+  <%= f.text_field :name, label: t(".name"), placeholder: t(".name_placeholder"), maxlength: RetirementPlan::Variants::NAME_LIMIT,
+                   required: !plan.main?, autofocus: true %>
+  <%= f.submit t(".save") %>
+<% end %>

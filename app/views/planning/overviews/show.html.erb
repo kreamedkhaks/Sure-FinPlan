@@ -1,4 +1,8 @@
 <div class="@container pb-6 lg:pb-12">
+  <% if @retirement_plan.persisted? %>
+    <div class="mb-8"><%= render "planning/plans/bar", plan: @retirement_plan %></div>
+  <% end %>
+
   <% figures = capture do %>
     <%= render "planning/overviews/figures", balance_sheet: @balance_sheet, account_roles: @account_roles,
                retirement_plan: @retirement_plan, outlook: @outlook, as_of: @as_of %>

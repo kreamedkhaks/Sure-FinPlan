@@ -1,6 +1,6 @@
 class User < ApplicationRecord
   has_many :financekit_items, dependent: :destroy
-  has_one :retirement_plan, dependent: :destroy
+  has_many :retirement_plans, dependent: :destroy
 
   include Encryptable
 
@@ -948,6 +948,17 @@ class User < ApplicationRecord
 
     with_locked_preferences do |prefs|
       prefs["manual_account_order"] = manual_account_order.merge(group_key => ordered_ids)
+    end
+  end
+
+  # The plan the planning pages show; nil means the main one.
+  def selected_retirement_plan_id
+    preferences&.dig("retirement_plan_id")
+  end
+
+  def select_retirement_plan(plan)
+    with_locked_preferences do |prefs|
+      plan.main? ? prefs.delete("retirement_plan_id") : prefs["retirement_plan_id"] = plan.id
     end
   end
 
