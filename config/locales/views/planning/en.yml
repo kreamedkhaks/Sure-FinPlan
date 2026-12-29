@@ -171,6 +171,7 @@ en:
         subtitle: Each plan has its own dates, rates, income and spending. All of them use your live balances and year of birth.
         compare: Compare plans
         kept: Plans
+        new_plan: New plan
         main_hint: Shown on the Plan page
         shown: Open now
         has_what_if: Has a What If
@@ -201,6 +202,59 @@ en:
       destroy:
         success: Plan deleted
         main_plan: Your main plan can't be deleted.
+    setups:
+      show:
+        title: New plan
+        subtitle: Five short steps. Nothing is saved until you create the plan, and you can change all of it later.
+        steps: Steps
+        step_names:
+          name: Name
+          income: Income
+          spending: Spending
+          retirement: Retirement
+          review: Review
+        name_heading: What should this plan be called?
+        name: Name
+        name_placeholder: Retire at 55
+        main_plan_name: Main plan
+        birth_year: Year of birth
+        copy_hint: To start from a plan you have, with its income and spending, copy it instead.
+        copy: Copy a plan
+        income_heading: What will you earn?
+        income_hint: Enter what this plan should count on, in today's money. Nothing is taken from your transactions.
+        add_income: Add another income
+        remove: Remove
+        no_income: This plan has no income
+        income_missing: Add an income, or tick that this plan has none.
+        amount: Amount before tax
+        raise: Yearly raise on top of inflation (%)
+        raise_hint: Leave blank for pay that keeps up with inflation.
+        until_age: Until age
+        from_age: From age
+        at_age: At age
+        at_retirement: When you retire
+        this_year: This year
+        spending_heading: What do you spend in a month?
+        spending_hint: Leave out loan repayments, money you invest and tax. If Sure knows what you usually spend, it has filled that in for you to change.
+        monthly_spending: Monthly spending
+        loans: "These loan repayments are added for you, until each loan is paid off:"
+        loan_monthly: "%{amount} a month, until %{year}"
+        retirement_heading: When do you want to retire?
+        retirement_hint: Pay stops and savings start being spent on 1 January of the year you reach this age.
+        retirement_age: Retire at age
+        end_age: Plan to age
+        review_heading: Your plan
+        review_hint: Go back to change anything, or create the plan.
+        preview_loading: Working out your plan…
+        back: Back
+        next: Next
+        create: Create plan
+      create:
+        success: Plan created
+      preview:
+        income: Income a year, after tax
+        spending: Spending a year
+        left: Left to save a year
     what_ifs:
       update:
         success: Changes kept

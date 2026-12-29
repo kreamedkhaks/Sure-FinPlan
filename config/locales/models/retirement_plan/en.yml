@@ -1,5 +1,20 @@
 ---
 en:
+  activemodel:
+    attributes:
+      retirement_plan/setup:
+        name: Name
+        birth_year: Year of birth
+        retirement_age: Retirement age
+        end_age: Plan to age
+        monthly_spending: Monthly spending
+    errors:
+      models:
+        retirement_plan/setup:
+          attributes:
+            base:
+              no_income: Add an income, or say that this plan has none
+              income: "%{name}: %{problems}"
   activerecord:
     attributes:
       retirement_plan/milestone:

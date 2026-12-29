@@ -25,6 +25,7 @@ en:
       pension: Pension
       social_security: Social Security
       other: Other income
+      one_time: One-time money
     edit:
       heading: Financial independence settings
     form:

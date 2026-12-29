@@ -520,6 +520,9 @@ Rails.application.routes.draw do
       resource :selection, only: :update, controller: "plan_selections"
       resource :what_if, only: %i[create update destroy]
     end
+    resource :setup, only: %i[show create] do
+      post :preview
+    end
     resources :milestones, except: :show do
       get :delete, on: :member
       post :duplicate, on: :member

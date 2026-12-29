@@ -1,5 +1,5 @@
 # The user's retirement plans: naming, copying and deleting them. A new plan
-# is always a copy of one they have.
+# here is a copy of one they have; Planning::SetupsController sets up others.
 class Planning::PlansController < ApplicationController
   before_action :require_preview_features!
   before_action :enter_planning_mode, only: :index

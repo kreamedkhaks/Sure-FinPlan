@@ -28,7 +28,7 @@ class Planning::PlansControllerTest < ActionDispatch::IntegrationTest
 
     get planning_plans_url
 
-    assert_select "a[href='#{edit_retirement_plan_path}']"
+    assert_select "a[href='#{planning_setup_path}']"
   end
 
   test "copies a plan under a name and opens it" do

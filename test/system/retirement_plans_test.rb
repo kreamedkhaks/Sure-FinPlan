@@ -134,4 +134,56 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_equal BigDecimal("0.03"), salary.employer_rate
     assert plan.reload.own_income?
   end
+
+  test "a new plan is set up a step at a time" do
+    visit planning_setup_path
+
+    assert_no_text I18n.t("planning.setups.show.back")
+    click_button I18n.t("planning.setups.show.next")
+    assert_text I18n.t("planning.setups.show.name_heading")
+    fill_in "setup[birth_year]", with: "1985"
+    click_button I18n.t("planning.setups.show.next")
+
+    assert_text I18n.t("planning.setups.show.income_heading")
+    fill_in "setup[incomes_attributes][0][amount]", with: "80000"
+    fill_in "setup[incomes_attributes][0][tax_rate_percent]", with: "25"
+    click_button I18n.t("planning.setups.show.add_income")
+    within all("[data-plan-setup-target='income']").last do
+      select I18n.t("retirement_plans.income_types.one_time"), from: I18n.t("retirement_plans.streams.form.income_type")
+      assert_no_field I18n.t("retirement_plans.streams.form.earner")
+      fill_in I18n.t("planning.setups.show.amount"), with: "5000"
+      fill_in I18n.t("retirement_plans.streams.form.tax_rate"), with: "0"
+      fill_in I18n.t("planning.setups.show.at_age"), with: "50"
+    end
+    click_button I18n.t("planning.setups.show.next")
+
+    fill_in "setup[monthly_spending]", with: "3000"
+    click_button I18n.t("planning.setups.show.next")
+
+    fill_in "setup[retirement_age]", with: "60"
+    assert_selector "#plan-setup-figures"
+    click_button I18n.t("planning.setups.show.next")
+    assert_selector "#plan-setup-preview [data-planner-outcome]"
+    assert_empty @user.retirement_plans.reload
+
+    click_button I18n.t("planning.setups.show.create")
+    assert_selector "#planning-retirement [data-planner-outcome]"
+
+    plan = @user.retirement_plans.reload.sole
+    assert_equal [ 1985, Date.new(2045, 1, 1), true ], [ plan.birth_year, plan.retirement_date, plan.own_income? ]
+    assert_equal [ 80_000, 2035 ], [ plan.streams.find_by!(income_type: "salary").annual_amount, plan.streams.find_by!(kind: "one_off_income").start_year ]
+  end
+
+  test "a plan set up without income says so rather than being asked again" do
+    visit planning_setup_path
+    fill_in "setup[birth_year]", with: "1960"
+    click_button I18n.t("planning.setups.show.next")
+    click_button I18n.t("planning.setups.show.remove")
+    click_button I18n.t("planning.setups.show.next")
+    assert_text I18n.t("planning.setups.show.income_missing")
+
+    check I18n.t("planning.setups.show.no_income")
+    click_button I18n.t("planning.setups.show.next")
+    assert_text I18n.t("planning.setups.show.spending_heading")
+  end
 end

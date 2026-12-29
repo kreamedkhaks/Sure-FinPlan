@@ -38,7 +38,7 @@ class Planning::MilestonesControllerTest < ActionDispatch::IntegrationTest
 
     get planning_milestones_url
     assert_response :success
-    assert_select "a[href='#{edit_retirement_plan_path}']"
+    assert_select "a[href='#{planning_setup_path}']"
 
     get new_planning_milestone_url
     assert_response :not_found
