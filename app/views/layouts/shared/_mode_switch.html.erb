@@ -1,25 +1,36 @@
 <%# locals: (compact: false) %>
-<%# Everyday | Planning. Compact is one icon button to the other mode, for the
-    phone's top bar. Preview-gated. %>
+<%# Everyday | Planning. Compact is for the phone's top bar: an icon button into
+    planning and, once there, a pill that names the mode and leads back out.
+    Preview-gated. %>
 <% if Current.family && preview_features_enabled? %>
-  <% if compact %>
-    <% other_mode = planning_mode? ? "everyday" : "planning" %>
+  <% if compact && planning_mode? %>
+    <%= link_to planning_mode_path(mode: "everyday"),
+          class: "inline-flex items-center gap-1.5 min-h-9 pointer-coarse:min-h-11 px-3 rounded-full bg-planning text-inverse text-sm font-semibold whitespace-nowrap focus-ring",
+          data: { turbo_method: :patch, turbo_prefetch: false } do %>
+      <%= icon("telescope", size: "sm", color: "current") %>
+      <%= t("layouts.application.mode_switch.planning") %>
+      <span class="sr-only"><%= t("layouts.application.mode_switch.to_everyday") %></span>
+    <% end %>
+  <% elsif compact %>
     <%= render DS::Link.new(
           variant: "icon",
-          icon: planning_mode? ? "wallet" : "telescope",
-          href: planning_mode_path(mode: other_mode),
-          title: t("layouts.application.mode_switch.to_#{other_mode}"),
-          "aria-label": t("layouts.application.mode_switch.to_#{other_mode}"),
+          icon: "telescope",
+          href: planning_mode_path(mode: "planning"),
+          title: t("layouts.application.mode_switch.to_planning"),
+          "aria-label": t("layouts.application.mode_switch.to_planning"),
           data: { turbo_method: :patch, turbo_prefetch: false }
         ) %>
   <% else %>
     <%= render DS::SegmentedControl.new(aria_label: t("layouts.application.mode_switch.label")) do |control| %>
-      <% %w[everyday planning].each do |mode| %>
-        <% control.with_segment(t("layouts.application.mode_switch.#{mode}"),
-                                active: planning_mode? == (mode == "planning"),
-                                href: planning_mode_path(mode: mode),
-                                data: { turbo_method: :patch, turbo_prefetch: false }) %>
-      <% end %>
+      <% control.with_segment(t("layouts.application.mode_switch.everyday"),
+                              active: !planning_mode?,
+                              href: planning_mode_path(mode: "everyday"),
+                              data: { turbo_method: :patch, turbo_prefetch: false }) %>
+      <% control.with_segment(safe_join([ icon("telescope", size: "sm", color: "current"), t("layouts.application.mode_switch.planning") ]),
+                              active: planning_mode?,
+                              class: class_names("gap-1.5", "bg-planning text-inverse hover:bg-planning": planning_mode?),
+                              href: planning_mode_path(mode: "planning"),
+                              data: { turbo_method: :patch, turbo_prefetch: false }) %>
     <% end %>
   <% end %>
 <% end %>

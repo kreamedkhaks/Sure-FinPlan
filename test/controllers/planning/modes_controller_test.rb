@@ -19,6 +19,17 @@ class Planning::ModesControllerTest < ActionDispatch::IntegrationTest
     assert_select "[role=group] a[aria-current=true][href='#{planning_mode_path(mode: "planning")}']"
   end
 
+  test "planning has its own menu in place of the account list" do
+    get planning_root_url
+    assert_select "nav.w-60 a[aria-current=page][href='#{planning_root_path}']"
+    assert_select "[data-app-layout-target=leftSidebar]", count: 0
+
+    patch planning_mode_url(mode: "everyday")
+    follow_redirect!
+    assert_select "nav.w-60", count: 0
+    assert_select "[data-app-layout-target=leftSidebar]"
+  end
+
   test "the mode stays on when an account is opened" do
     @user.update_planning_mode(true)
 
@@ -38,6 +49,19 @@ class Planning::ModesControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select "nav a[href='#{transactions_path}']"
     assert_select "nav a[href='#{planning_accounts_path}']", count: 0
+  end
+
+  test "the switch works as a plain link, before the page's scripts have loaded" do
+    get planning_mode_url(mode: "planning")
+    assert_redirected_to planning_root_path
+    assert @user.reload.planning_mode?
+
+    get planning_mode_url(mode: "everyday"), headers: { "X-Sec-Purpose" => "prefetch" }
+    assert @user.reload.planning_mode?
+
+    get planning_mode_url(mode: "everyday")
+    assert_redirected_to root_path
+    assert_not @user.reload.planning_mode?
   end
 
   test "opening a planning page remembers the mode, hovering its link does not" do

@@ -1,6 +1,9 @@
-<div id="retirement-planner" class="space-y-4">
+<div id="retirement-planner" class="space-y-10">
   <% if missing_input %>
     <div data-planner-needs="<%= missing_input %>">
+      <% if heading == :h1 %>
+        <h1 class="text-2xl @xl:text-3xl font-bold text-primary mb-2"><%= t("planning.overviews.show.title") %></h1>
+      <% end %>
       <p class="text-sm text-secondary"><%= t("retirement_plans.planner.needs.#{missing_input}") %></p>
       <% if missing_input == :retirement_spending %>
         <div class="mt-3">
@@ -15,53 +18,34 @@
       <% end %>
     </div>
   <% else %>
-    <% if fire? && solution.retirement_year %>
-      <p class="text-sm text-primary" data-planner-outcome="fire" data-retirement-year="<%= solution.retirement_year %>">
-        <%= t("retirement_plans.planner.outcome.fire", year: solution.retirement_year, age: solution.retirement_age) %>
-      </p>
-    <% elsif fire? %>
-      <p class="text-sm text-warning" data-planner-outcome="fire-unreachable">
-        <%= t("retirement_plans.planner.outcome.fire_unreachable", end_age: plan.end_age, age: solution.depletion_age) %>
-      </p>
-    <% elsif simulation.survives? %>
-      <p class="text-sm text-primary" data-planner-outcome="lasts">
-        <%= t("retirement_plans.planner.outcome.lasts", end_age: plan.end_age) %>
-      </p>
-    <% else %>
-      <p class="text-sm text-warning" data-planner-outcome="runs-out">
-        <%= t("retirement_plans.planner.outcome.runs_out", age: simulation.depletion_age) %>
-      </p>
+    <%= tag.div data: { planner_outcome: outcome.to_s.dasherize, retirement_year: (solution.retirement_year if fire?) }.compact do %>
+      <%= content_tag heading, headline, class: "text-2xl @xl:text-3xl font-bold text-primary text-balance" %>
+      <p class="text-secondary mt-2"><%= outcome_detail %></p>
+      <p class="text-xs text-subdued mt-2"><%= t("retirement_plans.planner.assumptions") %></p>
     <% end %>
-    <p class="text-xs text-subdued"><%= t("retirement_plans.planner.assumptions") %></p>
+  <% end %>
 
-    <% if milestones.any? %>
-      <div id="retirement-planner-milestones">
-        <p class="text-xs text-secondary mb-2"><%= t("retirement_plans.planner.milestones.title") %></p>
-        <ul class="text-sm space-y-1">
-          <% milestones.each do |milestone| %>
-            <%= tag.li class: "flex justify-between gap-4",
-                       data: { milestone: milestone.key, milestone_reached: (true if milestone.reached_already), milestone_year: milestone.year }.compact do %>
-              <span class="text-primary"><%= milestone_name(milestone) %></span>
-              <span class="text-secondary tabular-nums"><%= milestone_when(milestone) %></span>
-            <% end %>
-          <% end %>
-        </ul>
-        <% if coast? %>
-          <p class="text-xs text-subdued mt-2"><%= coast_hint %></p>
-        <% end %>
-        <% if fi_before_fi_number? %>
-          <p class="text-xs text-subdued mt-2" data-fire-before-fi-number><%= fi_before_fi_number_note %></p>
-        <% end %>
-      </div>
-    <% end %>
+  <%= content %>
 
+  <% unless missing_input %>
     <% if rows.size >= 2 %>
       <div>
-        <p class="text-xs text-secondary mb-2"><%= t("retirement_plans.planner.chart") %></p>
-        <div id="retirement-planner-chart" class="w-full h-64 privacy-sensitive" data-planner-chart
-             data-controller="time-series-chart"
-             data-time-series-chart-data-value="<%= chart_series.to_json %>"></div>
+        <h2 class="text-sm font-medium text-secondary mb-2"><%= t("retirement_plans.planner.chart") %></h2>
+        <%= render RetirementPlans::ProjectionChartComponent.new(id: "retirement-planner-chart", simulation: simulation, markers: markers, currency: currency) %>
       </div>
+    <% end %>
+
+    <% if milestones.any? %>
+      <%= render RetirementPlans::MilestonesComponent.new(markers: markers, as_of: as_of, retirement_on: retirement_on) do |list| %>
+        <% list.with_notes do %>
+          <% if coast? %>
+            <p class="text-xs text-subdued mt-2"><%= coast_hint %></p>
+          <% end %>
+          <% if fi_before_fi_number? %>
+            <p class="text-xs text-subdued mt-2" data-fire-before-fi-number><%= fi_before_fi_number_note %></p>
+          <% end %>
+        <% end %>
+      <% end %>
     <% end %>
 
     <% if table? %>

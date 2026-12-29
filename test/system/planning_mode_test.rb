@@ -38,4 +38,16 @@ class PlanningModeTest < ApplicationSystemTestCase
     click_link I18n.t("layouts.application.mode_switch.to_everyday")
     assert_current_path root_path
   end
+
+  test "pointing at a year on the projection shows its figures" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, end_age: 90, retirement_date: Date.new(Date.current.year + 15, 1, 1), streams_seeded_on: Date.current)
+    plan.streams.create!(kind: "expense", name: "Living", annual_amount: 10_000, source: "manual")
+    visit planning_root_path
+
+    find("[data-projection-chart-target='column'][data-year='#{Date.current.year + 20}']").hover
+    assert_selector ".chart-tooltip", text: (Date.current.year + 20).to_s
+
+    find("h1").hover
+    assert_no_selector ".chart-tooltip"
+  end
 end

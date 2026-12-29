@@ -91,13 +91,18 @@ en:
         retirement_spending: Add the spending your retirement has to fund to see when the money lasts. With nothing to spend, any year would.
         spending_unconverted: Your retirement spending is waiting for an exchange rate into your currency, so there is nothing to plan yet.
         years: Your settings leave no years to plan. Check your year of birth, the age you plan to and your retirement date.
+      headline:
+        fire_html: "You could retire at %{age}."
+        fire_unreachable_html: "No retirement year lasts to %{age}."
+        lasts_html: "Your money lasts to %{age}."
+        runs_out_html: "Your money runs out at %{age}."
+      retiring: "Retiring in %{date} at %{age}, with a plan that runs to %{end_age}."
       outcome:
-        fire: "On expected returns, you could retire in %{year}, at %{age}, and the money lasts to the end of the plan."
         fire_unreachable: "On expected returns, no retirement year lasts to %{end_age}. Retiring in the last year with spending to fund, the money runs out at %{age}."
-        lasts: "On expected returns, the money lasts to %{end_age}."
-        runs_out: "On expected returns, the money runs out at %{age}."
       assumptions: Expected returns, not a forecast. Before tax. Growth is a single yearly rate across all your funding accounts.
       chart: Portfolio at each year end, in today's money
+      chart_summary: "Portfolio by age: %{from} at %{from_age}, %{peak} at its highest at %{peak_age}, and %{to} at %{to_age}."
+      runs_out_at: "Runs out at %{age}"
       table_label: Your plan year by year
       columns:
         year: Year
@@ -115,9 +120,17 @@ en:
           fi_75: 75% of your FI number
           fi_100: Financial independence
           coast: Coast FI
+          retirement: Retirement
+          depletion: Money runs out
         reached: Reached
         in_year: "%{year}, at %{age}"
         not_reached: Not within the plan
+        already_there: You have this much already
+        this_year: This year
+        in_years:
+          one: In 1 year
+          other: "In %{count} years"
+        out_of_reach: Not reached
         coast_hint: "Coast FI is when your savings alone, with nothing more added, would grow to your FI number by %{date}."
         fire_before_fi_number: "Your FI number is %{multiple} times a year of spending, the %{rate} rule. Retiring in %{year} only needs the money to last to %{end_age}, counting income such as a pension, so it can come before you reach that number."
     net_worth:

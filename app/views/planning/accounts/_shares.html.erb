@@ -1,0 +1,13 @@
+<%# locals: (shares:, weights: false) %>
+<dl class="space-y-3 text-sm">
+  <% shares.each do |share| %>
+    <div class="flex items-center gap-3">
+      <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background-color: <%= share.color %>;" aria-hidden="true"></span>
+      <dt class="grow min-w-0 truncate text-primary"><%= share.name %></dt>
+      <dd class="flex items-center gap-4 tabular-nums privacy-sensitive">
+        <% if weights %><span class="text-secondary"><%= number_to_percentage(share.weight, precision: 0) %></span><% end %>
+        <span class="min-w-24 text-right font-medium text-primary"><%= share.money.format(precision: 0) %></span>
+      </dd>
+    </div>
+  <% end %>
+</dl>

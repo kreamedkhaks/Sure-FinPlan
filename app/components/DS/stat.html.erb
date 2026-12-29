@@ -1,5 +1,5 @@
 <%= tag.div **opts do %>
-  <p class="text-xs text-secondary"><%= label %></p>
+  <p class="<%= label_classes %>"><%= label %></p>
   <% if value? %>
     <%= value %>
   <% else %>

@@ -13,6 +13,7 @@ class RetirementPlansController < ApplicationController
     @solution = outlook.solution
     @simulation = outlook.simulation
     @milestones = outlook.milestones
+    @fi_number = outlook.fi_number if @milestones.any?
     @unconverted = outlook.unconverted
     @spending = outlook.spending
 

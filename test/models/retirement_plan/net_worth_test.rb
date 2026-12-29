@@ -79,7 +79,7 @@ class RetirementPlan::NetWorthTest < ActiveSupport::TestCase
     end
 
     def build(*rows, simulation: simulation_with)
-      group = RetirementPlan::AccountRoles::Group.new(key: "all", name: "All", total_money: nil, rows: rows)
+      group = RetirementPlan::AccountRoles::Group.new(key: "all", name: "All", color: nil, total_money: nil, rows: rows)
       RetirementPlan::NetWorth.new(simulation: simulation, groups: [ group ])
     end
 
