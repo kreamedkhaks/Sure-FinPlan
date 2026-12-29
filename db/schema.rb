@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2475,17 +2475,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_230000) do
     t.boolean "end_at_retirement", default: false, null: false
     t.string "end_edge", default: "until", null: false
     t.integer "end_offset_years", default: 0, null: false
+    t.string "income_type"
+    t.string "earner"
+    t.decimal "tax_rate", precision: 5, scale: 4, default: "0.0", null: false
+    t.decimal "part_time_share", precision: 5, scale: 4
+    t.integer "part_time_from"
+    t.integer "part_time_to"
     t.index ["account_id"], name: "index_retirement_plan_streams_on_account_id"
     t.index ["end_milestone_id"], name: "index_retirement_plan_streams_on_end_milestone_id"
     t.index ["retirement_plan_id"], name: "index_retirement_plan_streams_on_retirement_plan_id"
     t.index ["start_milestone_id"], name: "index_retirement_plan_streams_on_start_milestone_id"
-    t.check_constraint "amount_period::text = ANY (ARRAY['year'::character varying, 'month'::character varying]::text[])", name: "chk_retirement_plan_streams_amount_period"
+    t.check_constraint "amount_period::text = ANY (ARRAY['year'::character varying, 'quarter'::character varying, 'month'::character varying, 'twice_month'::character varying, 'two_weeks'::character varying, 'week'::character varying]::text[])", name: "chk_retirement_plan_streams_amount_period"
     t.check_constraint "annual_amount > 0::numeric", name: "chk_retirement_plan_streams_amount"
     t.check_constraint "end_year IS NULL OR start_year IS NULL OR end_year >= start_year", name: "chk_retirement_plan_streams_years"
     t.check_constraint "every_years IS NULL OR every_years > 0", name: "chk_retirement_plan_streams_every_years"
     t.check_constraint "growth_rate >= '-0.2'::numeric AND growth_rate <= 0.2", name: "chk_retirement_plan_streams_growth_rate"
     t.check_constraint "kind::text = ANY (ARRAY['expense'::character varying, 'income'::character varying, 'one_off'::character varying, 'one_off_income'::character varying]::text[])", name: "chk_retirement_plan_streams_kind"
     t.check_constraint "source::text = ANY (ARRAY['seeded_living_costs'::character varying::text, 'seeded_loan'::character varying::text, 'manual'::character varying::text])", name: "chk_retirement_plan_streams_source"
+    t.check_constraint "part_time_share IS NULL OR part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plan_streams_part_time_share"
+    t.check_constraint "tax_rate >= 0::numeric AND tax_rate < 1::numeric", name: "chk_retirement_plan_streams_tax_rate"
   end
 
   create_table "retirement_plans", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2510,6 +2518,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_230000) do
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
     t.uuid "what_if_of_id"
+    t.boolean "own_income", default: false, null: false
     t.index ["user_id", "name"], name: "index_retirement_plans_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_retirement_plans_on_user_id", unique: true, where: "main"
     t.index ["what_if_of_id"], name: "index_retirement_plans_on_what_if_of_id", unique: true

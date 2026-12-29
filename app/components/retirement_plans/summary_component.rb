@@ -42,6 +42,11 @@ class RetirementPlans::SummaryComponent < ViewComponent::Base
     helpers.number_to_percentage(projection.effective_savings_rate.to_d * 100, precision: 1, strip_insignificant_zeros: true)
   end
 
+  # A plan with its own income is told about its own lines, not transactions.
+  def own_text(key)
+    t(projection.own_income? ? "retirement_plans.summary.own.#{key}" : "retirement_plans.summary.#{key}")
+  end
+
   def savings_rate_derived?
     projection.savings_rate.nil?
   end

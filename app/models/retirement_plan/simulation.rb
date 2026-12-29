@@ -47,11 +47,15 @@ class RetirementPlan::Simulation
   # `start_link` and `end_link` tie an end to a milestone, as [ id, edge,
   # offset in years ]. RetirementPlan::Timeline puts years in their place
   # before a simulation reads the stream.
-  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link) do
+  #
+  # `part_time` is a stretch of years on a share of the amount, and `working`
+  # marks income that stops the day its owner retires: of a retirement year
+  # split at a date, it is paid for the days before it.
+  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working) do
     def initialize(kind:, annual_amount:, start_year: nil, end_year: nil, indexed: true, valued_on: nil, seeded: false, growth_rate: 0, every_years: nil,
-                   repayment: false, start_link: nil, end_link: nil)
+                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false)
       super(kind: kind.to_s, annual_amount: annual_amount.to_d, start_year:, end_year:, indexed:, valued_on:, seeded:, growth_rate: growth_rate.to_d, every_years:,
-            repayment:, start_link:, end_link:)
+            repayment:, start_link:, end_link:, part_time:, working:)
     end
 
     def linked?
@@ -334,14 +338,20 @@ class RetirementPlan::Simulation
     def total(year, kind, share, seeded: nil)
       @streams
         .select { |stream| stream.kind == kind && stream.active_in?(year, first_year) && (seeded.nil? || stream.seeded == seeded) }
-        .sum(BigDecimal("0")) { |stream| amount_in(stream, year) * share }
+        .sum(BigDecimal("0")) { |stream| amount_in(stream, year) * (stream.working ? working_share(year, share) : share) }
+    end
+
+    def working_share(year, share)
+      year == retirement_year && @retirement_on ? retirement_shares.first : share
     end
 
     def amount_in(stream, year)
-      return stream.annual_amount unless stream.indexed
+      amount = stream.annual_amount
+      amount *= stream.part_time.share_in(year) if stream.part_time
+      return amount unless stream.indexed
 
       rate = stream.yearly_growth(@inflation_rate)
-      stream.annual_amount * growth_to_reference_date(stream.valued_on, rate) * growth_to_year(year - first_year, rate)
+      amount * growth_to_reference_date(stream.valued_on, rate) * growth_to_year(year - first_year, rate)
     end
 
     # From the date a stream's amount is valued on to the reference date;

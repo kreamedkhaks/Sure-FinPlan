@@ -22,7 +22,7 @@
       </div>
     </div>
   <% else %>
-    <p class="text-sm text-secondary"><%= t("retirement_plans.summary.no_expenses") %></p>
+    <p class="text-sm text-secondary"><%= own_text("no_expenses") %></p>
   <% end %>
 
   <dl class="text-sm">
@@ -30,7 +30,7 @@
       <dt class="text-xs text-secondary"><%= t("retirement_plans.summary.savings_rate") %></dt>
       <dd class="text-primary tabular-nums">
         <%= savings_rate %>
-        <span class="text-xs text-subdued privacy-sensitive" data-savings-income><%= t("retirement_plans.summary.of_income", income: money(projection.annual_income)) %></span>
+        <span class="text-xs text-subdued privacy-sensitive" data-savings-income><%= t("retirement_plans.summary.#{projection.own_income? ? "of_own_income" : "of_income"}", income: money(projection.annual_income)) %></span>
         <% if savings_rate_derived? %>
           <span class="text-xs text-subdued"><%= t("retirement_plans.summary.derived") %></span>
         <% end %>
@@ -39,9 +39,9 @@
   </dl>
 
   <% if projection.no_tracked_income? %>
-    <%= render DS::Alert.new(variant: :warning, message: t("retirement_plans.summary.no_tracked_income")) %>
+    <%= render DS::Alert.new(variant: :warning, message: own_text("no_tracked_income")) %>
   <% elsif projection.spending_uses_all_income? %>
-    <%= render DS::Alert.new(variant: :warning, message: t("retirement_plans.summary.savings_rate_zero")) %>
+    <%= render DS::Alert.new(variant: :warning, message: own_text("savings_rate_zero")) %>
   <% end %>
 
   <% if unconverted_count.positive? %>

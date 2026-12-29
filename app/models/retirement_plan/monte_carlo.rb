@@ -55,11 +55,16 @@ class RetirementPlan::MonteCarlo
   # `retirement_on` splits the run's own retirement year at that date, as in
   # the Simulation. A run asked about another year, as the confident-year
   # search is, retires on 1 January of it.
-  def initialize(simulation_inputs:, retirement_year:, annual_income:, savings_rate:, volatility:, seed:, paths:, retirement_on: nil)
+  #
+  # With `own_income` the plan's lines hold its income and spending, so there
+  # is no contribution: `annual_income` and `savings_rate` are this year's, and
+  # another savings rate puts that much more, or less, away each year.
+  def initialize(simulation_inputs:, retirement_year:, annual_income:, savings_rate:, volatility:, seed:, paths:, retirement_on: nil, own_income: false)
     @inputs = simulation_inputs
     @retirement_year = retirement_year
     @retirement_on = retirement_on
     @annual_income = annual_income.to_d
+    @own_income = own_income
     @savings_rate = savings_rate.to_d
     @volatility = volatility
     @sigma = volatility.to_f
@@ -119,7 +124,7 @@ class RetirementPlan::MonteCarlo
         rate = (@savings_rate + savings_step.to_d).clamp(0, 1)
         sim = simulation(
           expected_annual_return: @inputs.fetch(:expected_annual_return).to_d + return_step.to_d,
-          annual_contribution: @annual_income * rate, savings: savings_at(rate)
+          annual_contribution: @annual_income * (@own_income ? rate - @savings_rate : rate), savings: savings_at(rate)
         )
         { return_step: return_step, savings_step: savings_step, success_rate: run(sim)[:success_rate] }
       end

@@ -18,6 +18,13 @@ en:
         fire: Financial independence
         chubby_fire: Chubby FIRE
         fat_fire: Fat FIRE
+    income_types:
+      salary: Salary
+      bonus: Bonus
+      side_work: Side work
+      pension: Pension
+      social_security: Social Security
+      other: Other income
     edit:
       heading: Financial independence settings
     form:
@@ -27,6 +34,7 @@ en:
       savings_rate: Savings rate (%)
       savings_rate_placeholder: Worked out from your income and spending
       savings_rate_hint: "Leave blank to use what you actually save, from your median monthly income and spending over the last 12 whole months. The rate applies to your tracked income of %{income} a year."
+      own_income: This plan has its own income and spending, so it saves what is left between them. Raises and part-time years are on each income.
       savings_rate_zero: Your tracked spending is at or above your tracked income, so the derived savings rate is 0% and the plan adds nothing from your income. Set a savings rate to plan with one.
       no_tracked_income: No income is tracked in the last 12 whole months, so the plan adds nothing from your income, whatever the savings rate. It counts income that lands in your accounts.
       pay_heading: Your pay until you retire
@@ -67,7 +75,12 @@ en:
       progress_aria: Progress towards your financial independence number
       savings_rate: Savings rate
       of_income: "of %{income} a year"
+      of_own_income: "of %{income} a year after tax"
       derived: from your income and spending
+      own:
+        savings_rate_zero: This plan's spending is at or above its income after tax, so nothing is saved this year. Any shortfall comes out of your savings.
+        no_tracked_income: This plan has no income this year, so its spending comes out of your savings.
+        no_expenses: Add this plan's living costs to see your financial independence number.
       savings_rate_zero: Your tracked spending is at or above your tracked income, so the plan adds nothing from your income. Set a savings rate in settings to plan with one.
       no_tracked_income: No income is tracked in the last 12 whole months, so the plan adds nothing from your income, whatever the savings rate. It counts income that lands in your accounts.
       no_expenses: Add some spending to see your financial independence number. It is worked out from your median monthly spending over the last 12 whole months, leaving out loan payments and money you invest.
@@ -88,10 +101,21 @@ en:
         other: "%{count} accounts are left out of the plan because they have no exchange rate for today."
       monte_carlo: Chance of success
       monte_carlo_loading: Running %{paths} simulations of your plan.
-      streams: Spending and income
-      add_stream: Add
-      streams_explainer: These lines drive your plan year by year. Your financial independence number is worked out from your spending over the last 12 months, so changing a line here moves the plan but not that number.
-      no_streams: Nothing added yet. Your living costs and loan repayments are added the first time you save your settings.
+      income: Income
+      add_income: Add income
+      income_explainer:
+        own: Until you retire, this plan saves what your income leaves after tax and the spending below.
+        tracked: This plan works out your savings from the income and spending in your transactions. Add your salary to have it use its own.
+      no_income: No income added yet.
+      spending: Spending
+      add_spending: Add spending
+      spending_explainer:
+        own: These lines count from today, before you retire and after. Your financial independence number is worked out from them, without loan repayments.
+        tracked: These lines drive your plan year by year. Your financial independence number is worked out from your spending over the last 12 months, so changing a line here moves the plan but not that number.
+      no_spending: Nothing added yet. Your living costs and loan repayments are added the first time you save your settings or add your salary.
+      partners: "%{type}, your partner's"
+      taxed: "before %{rate} tax"
+      part_time: "%{share} pay %{from} to %{to}"
       columns:
         name: Name
         kind: Type
@@ -102,14 +126,19 @@ en:
         income: Income
         one_off: One-off cost
         one_off_income: One-off income
-      stream_months: "each month, %{from} to %{to}"
+      stream_spans:
+        year: "each year, %{from} to %{to}"
+        quarter: "each quarter, %{from} to %{to}"
+        month: "each month, %{from} to %{to}"
+        twice_month: "twice a month, %{from} to %{to}"
+        two_weeks: "every two weeks, %{from} to %{to}"
+        week: "each week, %{from} to %{to}"
       stream_repeats:
         one: "every year, %{from} to %{to}"
         other: "every %{count} years, %{from} to %{to}"
       growth:
         faster: "inflation + %{rate}"
         slower: "inflation − %{rate}"
-      stream_years: "each year, %{from} to %{to}"
       stream_once: "once, %{year}"
       through: "%{moment}, that year included"
       never_starts: Never starts, as its milestone isn't reached
@@ -136,7 +165,7 @@ en:
       retiring: "Retiring in %{date} at %{age}, with a plan that runs to %{end_age}."
       outcome:
         fire_unreachable: "On expected returns, no retirement year lasts to %{end_age}. Retiring in the last year with spending to fund, the money runs out at %{age}."
-      assumptions: Expected returns, not a forecast. Before tax. Growth is a single yearly rate across all your funding accounts.
+      assumptions: Expected returns, not a forecast. No tax is taken off growth or withdrawals. Growth is a single yearly rate across all your funding accounts.
       chart: Portfolio at each year end, in today's money
       chart_summary: "Portfolio by age: %{from} at %{from_age}, %{peak} at its highest at %{peak_age}, and %{to} at %{to_age}."
       runs_out_at: "Runs out at %{age}"
@@ -222,7 +251,7 @@ en:
         kind: Type
         kinds:
           expense: Spending
-          income: Income, such as a pension
+          income: Regular income
           one_off: One-off cost, such as a car
           one_off_income: One-off income, such as an inheritance
         name: Name
@@ -231,7 +260,24 @@ en:
         amount_period: Paid
         amount_periods:
           year: Each year
+          quarter: Each quarter
           month: Each month
+          twice_month: Twice a month
+          two_weeks: Every two weeks
+          week: Each week
+        income_type: Type of income
+        earner: Whose income
+        earners:
+          you: Yours
+          partner: Your partner's
+        salary_switches_plan: Once you add a salary, this plan uses its own income and spending instead of your transactions, so its results will change.
+        tax_rate: Estimated tax (%)
+        tax_rate_hint: The amount above is before tax. Enter 0 if it is take-home pay.
+        part_time: Part-time years
+        part_time_share: Part-time pay (% of full pay)
+        part_time_share_hint: 50 for half pay. Any spending your pay no longer covers comes out of your savings.
+        part_time_from: From year
+        part_time_to: To year
         starts: Starts
         ends: Ends
         in_a_year: In a year you choose
@@ -256,7 +302,8 @@ en:
         growth_rate_hint: 2 rises 2% a year faster than inflation, and -1 rises 1% slower. It starts from today, not from the From year.
         save: Save
       new:
-        heading: Add spending or income
+        heading_income: Add income
+        heading_spending: Add spending
       edit:
         heading: Edit spending or income
       create:

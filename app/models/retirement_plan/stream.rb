@@ -14,7 +14,15 @@ class RetirementPlan::Stream < ApplicationRecord
 
   KINDS = %w[expense income one_off one_off_income].freeze
   ONE_OFF_KINDS = %w[one_off one_off_income].freeze
-  AMOUNT_PERIODS = %w[year month].freeze
+  # How often an amount comes round, and how many times that is a year.
+  PERIODS_PER_YEAR = { "year" => 1, "quarter" => 4, "month" => 12, "twice_month" => 24, "two_weeks" => 26, "week" => 52 }.freeze
+  AMOUNT_PERIODS = PERIODS_PER_YEAR.keys.freeze
+  # What recurring income is, and whose. Work stops at retirement and benefits
+  # start there unless the user says otherwise.
+  WORK_TYPES = %w[salary bonus side_work].freeze
+  BENEFIT_TYPES = %w[pension social_security].freeze
+  INCOME_TYPES = [ *WORK_TYPES, *BENEFIT_TYPES, "other" ].freeze
+  EARNERS = %w[you partner].freeze
   # Either side of inflation. Mirrors the database check.
   GROWTH_LIMIT = BigDecimal("0.2")
   START_EDGES = %w[from after].freeze
@@ -48,6 +56,15 @@ class RetirementPlan::Stream < ApplicationRecord
   validates :growth_rate, numericality: { greater_than_or_equal_to: -GROWTH_LIMIT, less_than_or_equal_to: GROWTH_LIMIT }
   validates :every_years, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 100 }, allow_nil: true
   validate :growth_input_is_a_number
+  validates :income_type, inclusion: { in: INCOME_TYPES }, if: :income?
+  validates :earner, inclusion: { in: EARNERS }, if: :income?
+  validates :tax_rate, numericality: { greater_than_or_equal_to: 0, less_than: 1 }
+  with_options if: :part_time? do
+    validates :part_time_share, numericality: { greater_than_or_equal_to: 0, less_than: 1 }
+    validates :part_time_from, numericality: { only_integer: true }
+    validates :part_time_to, numericality: { only_integer: true, greater_than_or_equal_to: ->(stream) { stream.part_time_from || 0 } }
+  end
+  validate :percent_inputs_are_numbers
   validates :start_edge, inclusion: { in: START_EDGES }
   validates :end_edge, inclusion: { in: END_EDGES }
   validates :start_offset_years, :end_offset_years, numericality: { only_integer: true, in: -OFFSET_LIMIT..OFFSET_LIMIT }
@@ -60,6 +77,29 @@ class RetirementPlan::Stream < ApplicationRecord
 
   def one_off?
     kind.in?(ONE_OFF_KINDS)
+  end
+
+  def income?
+    kind == "income"
+  end
+
+  def salary?
+    income? && income_type == "salary"
+  end
+
+  def taxed?
+    kind.in?(%w[income one_off_income])
+  end
+
+  # Whether any part of a part-time stretch is filled in.
+  def part_time?
+    [ part_time_share, part_time_from, part_time_to ].any?
+  end
+
+  # The span its type usually has: work until retirement, a benefit from it.
+  def default_span
+    self.end_anchor = RetirementPlan::Timeline::RETIREMENT if income_type.in?(WORK_TYPES)
+    self.start_anchor = RetirementPlan::Timeline::RETIREMENT if income_type.in?(BENEFIT_TYPES)
   end
 
   # As RetirementPlan::Simulation::Stream reads them; nil for a plain year.
@@ -76,13 +116,13 @@ class RetirementPlan::Stream < ApplicationRecord
     source == "seeded_loan" && kind == "expense"
   end
 
-  # The amount as entered: a month's for a monthly line, otherwise
-  # #annual_amount. Written with its period, in either order; the yearly
+  # The amount as entered: one payment of a line paid several times a year,
+  # otherwise #annual_amount. Written with its period, in either order; the yearly
   # figure is worked out on validation.
   def amount
     return @entered_amount if @entered_amount
 
-    amount_period == "month" && annual_amount ? annual_amount / 12 : annual_amount
+    annual_amount && annual_amount / PERIODS_PER_YEAR.fetch(amount_period, 1)
   end
 
   def amount=(amount)
@@ -100,16 +140,31 @@ class RetirementPlan::Stream < ApplicationRecord
     self.growth_rate = parsed / 100 if parsed
   end
 
-  # The amount in `currency` at the rate on `date`. Raises
+  # Shares entered in percent. A blank tax rate is refused for pay from work:
+  # it is entered before tax, so leaving the tax out has to be a choice.
+  %i[tax_rate part_time_share].each do |attribute|
+    define_method(:"#{attribute}_percent") do
+      percent_inputs.fetch(attribute) { public_send(attribute)&.*(100) }
+    end
+
+    define_method(:"#{attribute}_percent=") do |percent|
+      parsed = BigDecimal(percent.to_s.strip, exception: false)
+      parsed ? percent_inputs.delete(attribute) : percent_inputs[attribute] = percent.presence
+      public_send(:"#{attribute}=", parsed ? parsed / 100 : (0 if attribute == :tax_rate))
+    end
+  end
+
+  # The amount in `currency` at the rate on `date`, after tax. Raises
   # Money::ConversionError when there is no rate. A seeded stream is today's
   # spending, which the contribution already nets before retirement; one the
   # user has given another type counts as their own line until it is an
   # expense again.
   def to_simulation_stream(currency:, date:)
     amount = Money.new(annual_amount, self.currency).exchange_to(currency, date: date).amount
-    RetirementPlan::Simulation::Stream.new(kind:, annual_amount: amount, start_year:, end_year:, indexed:,
+    RetirementPlan::Simulation::Stream.new(kind:, annual_amount: amount * (1 - tax_rate), start_year:, end_year:, indexed:,
                                            valued_on:, seeded: source != "manual" && kind == "expense", growth_rate:, every_years:,
-                                           repayment: repayment?, start_link:, end_link:)
+                                           repayment: repayment?, start_link:, end_link:,
+                                           part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to) if part_time?))
   end
 
   private
@@ -144,6 +199,20 @@ class RetirementPlan::Stream < ApplicationRecord
     # it repeats. A yearly line has no gap between years, and a fixed amount
     # does not grow.
     def drop_settings_of_other_kinds
+      if income?
+        self.income_type ||= "other"
+        self.earner ||= "you"
+      else
+        self.income_type = self.earner = nil
+        self.part_time_share = self.part_time_from = self.part_time_to = nil
+        percent_inputs.delete(:part_time_share)
+      end
+      unless taxed?
+        self.tax_rate = 0
+        percent_inputs.delete(:tax_rate)
+      end
+      self.tax_rate ||= 0
+
       if one_off?
         self.amount_period = "year"
         self.end_year = self.end_anchor = nil if every_years.nil?
@@ -175,7 +244,22 @@ class RetirementPlan::Stream < ApplicationRecord
     # Text that is no number goes on as it is, for the validation to refuse.
     def annualize_amount
       entered = BigDecimal(@entered_amount.strip, exception: false)
-      self.annual_amount = entered && amount_period == "month" ? entered * 12 : @entered_amount
+      self.annual_amount = entered ? entered * PERIODS_PER_YEAR.fetch(amount_period, 1) : @entered_amount
+    end
+
+    # What was typed for a share, when it is no number: nil for a blank.
+    def percent_inputs
+      @percent_inputs ||= {}
+    end
+
+    def percent_inputs_are_numbers
+      percent_inputs.each do |attribute, entered|
+        if entered
+          errors.add(:"#{attribute}_percent", :not_a_number)
+        elsif attribute == :tax_rate && income_type.in?(WORK_TYPES)
+          errors.add(:tax_rate_percent, :blank)
+        end
+      end
     end
 
     def growth_input_is_a_number

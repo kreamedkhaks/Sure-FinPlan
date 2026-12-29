@@ -14,13 +14,20 @@ class RetirementPlan::Projection
   # derived savings rate.
   attr_reader :annual_living_costs, :annual_expenses, :annual_income, :current_assets, :safe_withdrawal_rate, :savings_rate
 
-  def initialize(annual_living_costs:, annual_expenses:, annual_income:, current_assets:, safe_withdrawal_rate:, savings_rate: nil)
+  # `own_income` says the income and spending are the plan's own lines, not
+  # what the user's transactions show.
+  def initialize(annual_living_costs:, annual_expenses:, annual_income:, current_assets:, safe_withdrawal_rate:, savings_rate: nil, own_income: false)
     @annual_living_costs = annual_living_costs.to_d
     @annual_expenses = annual_expenses.to_d
     @annual_income = annual_income.to_d
     @current_assets = current_assets.to_d
     @safe_withdrawal_rate = safe_withdrawal_rate.to_d
     @savings_rate = savings_rate&.to_d
+    @own_income = own_income
+  end
+
+  def own_income?
+    @own_income
   end
 
   # The portfolio that would fund a year's spending at the withdrawal rate.

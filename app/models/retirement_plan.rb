@@ -106,6 +106,7 @@ class RetirementPlan < ApplicationRecord
   def projection(as_of:)
     assets_as_of(as_of)
     current_assets = funding_total(as_of)
+    return RetirementPlan::Projection.new(current_assets:, safe_withdrawal_rate:, own_income: true, **own_figures(as_of)) if own_income?
 
     RetirementPlan::Projection.new(
       annual_living_costs: annual_living_costs(as_of),
@@ -121,6 +122,8 @@ class RetirementPlan < ApplicationRecord
   # saved rate, without the balances and living costs #projection converts
   # and queries. Its FI number and progress are left empty.
   def savings_projection(as_of:)
+    return RetirementPlan::Projection.new(current_assets: 0, safe_withdrawal_rate:, own_income: true, **own_figures(as_of)) if own_income?
+
     RetirementPlan::Projection.new(annual_living_costs: 0, annual_expenses: annual_expenses(as_of), annual_income: annual_income(as_of),
                                    current_assets: 0, safe_withdrawal_rate: safe_withdrawal_rate, savings_rate: savings_rate)
   end
@@ -214,7 +217,7 @@ class RetirementPlan < ApplicationRecord
       simulation_inputs: simulation_inputs(as_of:), retirement_year: year,
       annual_income: projection.annual_income, savings_rate: projection.effective_savings_rate,
       volatility: return_volatility, seed: monte_carlo_seed, paths: MONTE_CARLO_PATHS,
-      retirement_on: retirement_day_in(year)
+      retirement_on: retirement_day_in(year), own_income: own_income?
     )
   end
 
@@ -303,6 +306,15 @@ class RetirementPlan < ApplicationRecord
       seed_loans(as_of)
       update!(streams_seeded_on: as_of)
     end
+  end
+
+  # Has the plan save what its own income leaves after its own spending, not
+  # what the user's transactions show. The spending is seeded from them if it
+  # never was, for the user to edit; the income never is.
+  def start_own_income!(as_of:)
+    seed_streams!(as_of: as_of)
+    update!(own_income: true)
+    @streams_as_of = nil
   end
 
   # Accounts left out of the asset total for want of an exchange rate on the
@@ -438,11 +450,14 @@ class RetirementPlan < ApplicationRecord
     # #annual_living_costs, the figure the FI number is built from, but the
     # user can change or delete it and the FI number keeps following the last
     # 12 months' spending. The planner says so beside the streams.
+    #
+    # A plan with its own income has one spending figure, the streams', before
+    # retirement and after it, and no contribution beside them.
     def simulation_inputs(as_of:)
       {
         as_of: as_of,
         current_assets: funding_total(as_of),
-        annual_contribution: projection(as_of: as_of).annual_contribution,
+        annual_contribution: own_income? ? 0 : projection(as_of: as_of).annual_contribution,
         savings: changing_savings(as_of),
         expected_annual_return: expected_annual_return,
         inflation_rate: inflation_rate,
@@ -485,6 +500,7 @@ class RetirementPlan < ApplicationRecord
     # Nil for a plan that saves the same every year, inflation aside, which
     # `annual_contribution` says on its own.
     def changing_savings(as_of)
+      return if own_income?
       return if pay_growth_rate.zero? && !part_time? && loan_repayments(as_of: as_of).empty?
 
       expenses = annual_expenses(as_of)
@@ -504,7 +520,9 @@ class RetirementPlan < ApplicationRecord
         left_out = []
         repayments = []
         converted = streams.filter_map do |stream|
-          stream.to_simulation_stream(currency: user.family.currency, date: as_of).tap do |line|
+          line = stream.to_simulation_stream(currency: user.family.currency, date: as_of)
+          line = line.with(seeded: false) if own_income?
+          line.tap do
             next unless line.repayment && line.end_year && line.end_year >= as_of.year
 
             repayments << RetirementPlan::Savings::Repayment.new(annual_amount: line.annual_amount, end_year: line.end_year)
@@ -517,6 +535,23 @@ class RetirementPlan < ApplicationRecord
         end
         SimulationStreams.new(streams: converted, left_out: left_out, repayments: repayments)
       end
+    end
+
+    # What the plan's own lines come to over a year at this year's rate, after
+    # tax. Work counts until the retirement the plan is set to: a FIRE plan's
+    # is still to be found.
+    def own_figures(as_of)
+      year = as_of.year
+      retirement_year = planned_retirement_year(as_of: as_of) unless mode == "fire"
+      moments = RetirementPlan::Timeline::Calendar.new(milestones: timeline_milestones, retirement_year: retirement_year, first_year: year,
+                                                       last_year: [ year, *(birth_year + end_age if birth_year) ].max).moments
+      lines = RetirementPlan::Timeline.settle(streams_as_of(as_of).streams, moments, splits_retirement: retirement_day_in(year).present?)
+      lines = RetirementPlan::Simulation.value_streams_on(lines, as_of: as_of, inflation_rate: inflation_rate).select { |line| line.active_in?(year, year) }
+      total = ->(kept) { kept.sum(BigDecimal("0")) { |line| line.annual_amount * (line.part_time ? line.part_time.share_in(year) : 1) } }
+
+      expenses = lines.select { |line| line.kind == "expense" }
+      { annual_income: total.(lines.select { |line| line.kind == "income" }), annual_expenses: total.(expenses),
+        annual_living_costs: total.(expenses.reject(&:repayment)) }
     end
 
     # Linked accounts when any the user picked can still fund the plan,

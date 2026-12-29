@@ -6,6 +6,9 @@ import { Controller } from "@hotwired/stimulus";
 export default class extends Controller {
   static targets = [
     "kind",
+    "income",
+    "incomeType",
+    "taxed",
     "recurring",
     "oneOff",
     "everyYears",
@@ -20,12 +23,31 @@ export default class extends Controller {
     "growth",
   ];
 
+  // Where each type of income usually starts and ends. Only a new line has
+  // them: changing the type of a saved one leaves its years alone.
+  static values = { spans: Object };
+
   connect() {
     this.update();
   }
 
+  place() {
+    const span = this.spansValue[this.incomeTypeTarget.value];
+    if (span) {
+      this.startAnchorTarget.value = span.start;
+      this.endAnchorTarget.value = span.end;
+    }
+    this.update();
+  }
+
   update() {
-    const oneOff = this.kindTarget.value.startsWith("one_off");
+    const kind = this.kindTarget.value;
+    for (const section of this.incomeTargets) {
+      this.#show(section, kind === "income");
+    }
+    this.#show(this.taxedTarget, kind === "income" || kind === "one_off_income");
+
+    const oneOff = kind.startsWith("one_off");
 
     this.#show(this.recurringTarget, !oneOff);
     this.#show(this.oneOffTarget, oneOff);
