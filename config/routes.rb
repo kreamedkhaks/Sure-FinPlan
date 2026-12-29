@@ -513,7 +513,7 @@ Rails.application.routes.draw do
   # Planning mode's own pages, and the switch between it and everyday mode.
   namespace :planning do
     root to: "overviews#show"
-    resource :mode, only: :update
+    resource :mode, only: %i[show update]
     resources :accounts, only: %i[index update]
     resources :plans, only: %i[index new create edit update destroy] do
       resource :selection, only: :update, controller: "plan_selections"
