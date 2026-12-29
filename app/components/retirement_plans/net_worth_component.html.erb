@@ -1,0 +1,29 @@
+<div id="projected-net-worth" class="space-y-4">
+  <div class="grid grid-cols-1 @xl:grid-cols-3 gap-4">
+    <%= render DS::Stat.new(label: t("retirement_plans.net_worth.today"), value: money(net_worth.today.total),
+                            value_class: "privacy-sensitive", value_opts: { data: { net_worth: "today" } }) %>
+    <% if (retirement = net_worth.at_retirement) %>
+      <%= render DS::Stat.new(label: t("retirement_plans.net_worth.at_retirement"), value: money(retirement.total), hint: year_hint(retirement),
+                              value_class: "privacy-sensitive", value_opts: { data: { net_worth: "retirement" } }) %>
+    <% end %>
+    <%= render DS::Stat.new(label: t("retirement_plans.net_worth.at_end"), value: money(net_worth.at_end.total), hint: year_hint(net_worth.at_end),
+                            value_class: "privacy-sensitive", value_opts: { data: { net_worth: "end" } }) %>
+  </div>
+
+  <p class="text-xs text-subdued"><%= assumptions %></p>
+  <% if loans_left_owing.present? %>
+    <p class="text-xs text-warning" data-loans-left-owing><%= t("retirement_plans.net_worth.loans_left_owing", loans: loans_left_owing) %></p>
+  <% end %>
+
+  <%= render DS::Disclosure.new(title: t("retirement_plans.net_worth.by_year")) do %>
+    <%= render DS::Table.new(rows: rows, id: "projected-net-worth-table", sticky_header: true, label: t("retirement_plans.net_worth.by_year"),
+                             row_opts: ->(row) { { data: { net_worth_year: row_label(row) } } }) do |table| %>
+      <% table.with_column(t("retirement_plans.net_worth.columns.year"), row_header: true) { |row| row_label(row) } %>
+      <% table.with_column(t("retirement_plans.net_worth.columns.age")) { |row| row.age.to_s } %>
+      <% RetirementPlans::NetWorthComponent::COLUMNS.each do |column| %>
+        <% table.with_column(t("retirement_plans.net_worth.columns.#{column}"), numeric: true, class: "privacy-sensitive text-secondary") { |row| amount(row, column) } %>
+      <% end %>
+      <% table.with_column(t("retirement_plans.net_worth.columns.total"), numeric: true, class: "privacy-sensitive") { |row| money(row.total) } %>
+    <% end %>
+  <% end %>
+</div>

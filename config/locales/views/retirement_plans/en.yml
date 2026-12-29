@@ -120,6 +120,23 @@ en:
         not_reached: Not within the plan
         coast_hint: "Coast FI is when your savings alone, with nothing more added, would grow to your FI number by %{date}."
         fire_before_fi_number: "Your FI number is %{multiple} times a year of spending, the %{rate} rule. Retiring in %{year} only needs the money to last to %{end_age}, counting income such as a pension, so it can come before you reach that number."
+    net_worth:
+      today: Today
+      at_retirement: When you retire
+      at_end: At the end of your plan
+      year_end: "End of %{year}, age %{age}"
+      by_year: Year by year
+      loans_left_owing: "Scheduled repayments don't clear these loans within your plan, so what is left counts as debt: %{loans}."
+      assumptions: "In today's money. Savings follow your plan. Property keeps its value after inflation, vehicles lose %{rate} a year, and loans your plan repays are paid off on schedule. Everything else stays at today's amount."
+      columns:
+        year: Year end
+        age: Age
+        savings: Savings
+        property: Property
+        vehicles: Vehicles
+        other: Other
+        debts: Debts
+        total: Net worth
     streams:
       seeded:
         living_costs: Living costs

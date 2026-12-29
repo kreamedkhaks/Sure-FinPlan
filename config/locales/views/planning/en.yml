@@ -11,6 +11,7 @@ en:
         see_accounts: Accounts in your plan
         retirement: Retirement
         open_planner: Open the planner
+        projected_net_worth: Projected net worth
         empty_title: Set up your plan
         empty_body: Add your year of birth and when you want to retire. Your balances, income and spending come from your accounts.
         set_up: Set up
@@ -29,4 +30,7 @@ en:
         switched_off: Not used by your plan
         repayments: Repayments count to the end of your plan
         repayments_until: Repayments count until %{year}
-        net_worth: In your net worth, not projected yet
+        property: In your net worth, keeping its value after inflation
+        vehicle: In your net worth, losing %{rate} of its value a year
+        unpaid_loan: In your net worth, staying owed because your plan has no repayments for it
+        steady: In your net worth, staying at today's amount
