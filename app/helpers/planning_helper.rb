@@ -1,4 +1,14 @@
 module PlanningHelper
+  # What a plan is called: its own name, "Main plan" for a main one without
+  # one, and a What If by the plan it is of.
+  def plan_name(plan)
+    if plan.what_if?
+      t("planning.plans.what_if_of", name: plan_name(plan.baseline))
+    else
+      plan.name || t("planning.plans.main")
+    end
+  end
+
   # What an account does in the plan, in words.
   def planning_role_text(row)
     if row.role == :repayments && row.until_year

@@ -43,7 +43,7 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
 
     get retirement_plan_url
 
-    assert_select "turbo-frame#retirement-plan-monte-carlo-frame[loading='lazy'][src='#{monte_carlo_retirement_plan_path(as_of: Date.current.iso8601)}']"
+    assert_select "turbo-frame#retirement-plan-monte-carlo-frame[loading='lazy'][src='#{monte_carlo_retirement_plan_path(as_of: Date.current.iso8601, plan_id: @plan.id)}']"
     assert_select "[data-success-rate]", count: 0
   end
 

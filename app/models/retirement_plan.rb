@@ -4,6 +4,8 @@
 # accounts its user can see (see #projection), so a family-level plan would
 # project a different set of accounts for each member who opened it.
 class RetirementPlan < ApplicationRecord
+  include Variants
+
   belongs_to :user
   has_many :streams, class_name: "RetirementPlan::Stream", dependent: :destroy
   has_many :funding_links, class_name: "RetirementPlan::FundingAccount", dependent: :destroy
@@ -29,12 +31,6 @@ class RetirementPlan < ApplicationRecord
   # Monte Carlo. Mirrors the database checks.
   validates :return_volatility, presence: true, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 1 }
   validates :success_target, presence: true, numericality: { greater_than: 0, less_than_or_equal_to: 1 }
-
-  # The user's saved plan, or an unsaved one carrying the column defaults.
-  # Never writes: opening a page must not create a row.
-  def self.for(user)
-    find_by(user: user) || new(user: user)
-  end
 
   PERCENT_ATTRIBUTES = %i[safe_withdrawal_rate expected_annual_return savings_rate inflation_rate return_volatility success_target].freeze
 
@@ -177,15 +173,16 @@ class RetirementPlan < ApplicationRecord
 
   MONTE_CARLO_PATHS = 5_000
 
-  # Fixed by the plan, so a plan always draws the same paths: the same inputs
-  # give the same answer on every visit.
+  # Fixed by the user, so the same inputs give the same answer on every visit
+  # and two plans being compared meet the same markets: a difference between
+  # them comes from the plans, not from the draw.
   def monte_carlo_seed
-    Zlib.crc32(id.to_s)
+    Zlib.crc32(user_id.to_s)
   end
 
   # The run for this plan: retiring as #simulation does, or in
   # FIRE mode in the expected-returns year. Nil while the plan cannot be simulated, on the
-  # same terms as #simulation: unsaved (the seed is the plan's id), no years
+  # same terms as #simulation: unsaved, no years
   # to plan, no retirement date, retirement after the end age, or no
   # spending from the retirement year on.
   def monte_carlo(as_of:)

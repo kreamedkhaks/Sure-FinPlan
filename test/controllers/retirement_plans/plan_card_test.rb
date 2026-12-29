@@ -13,12 +13,12 @@ class RetirementPlans::PlanCardTest < ActionDispatch::IntegrationTest
   test "the Plan page shows the FI card, worked out from the viewer's spending, and links to the planner" do
     IncomeStatement.any_instance.stubs(:median_expense).returns(BigDecimal("1000"))
     IncomeStatement.any_instance.stubs(:median_income).returns(BigDecimal("3000"))
-    RetirementPlan.create!(user: @user, safe_withdrawal_rate: BigDecimal("0.04"))
+    plan = RetirementPlan.create!(user: @user, safe_withdrawal_rate: BigDecimal("0.04"))
 
     get plan_url
 
     assert_select "#retirement-plan-summary [data-fi-number]", text: /\$300,000/
-    assert_select "#retirement-plan-summary a[href='#{retirement_plan_path}']"
+    assert_select "#retirement-plan-summary a[href='#{retirement_plan_path(plan_id: plan.id)}']"
   end
 
   test "opening the Plan page writes no plan" do

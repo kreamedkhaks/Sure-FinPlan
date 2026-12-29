@@ -195,7 +195,8 @@ module ApplicationHelper
     [
       { name: t("layouts.application.nav.planning_overview"), path: planning_root_path, icon: "telescope", icon_custom: false, active: current_page?(planning_root_path) },
       { name: t("layouts.application.nav.planning_accounts"), path: planning_accounts_path, icon: "landmark", icon_custom: false, active: page_active?(planning_accounts_path) },
-      { name: t("layouts.application.nav.planning_retirement"), path: retirement_plan_path, icon: "sunrise", icon_custom: false, active: page_active?(retirement_plan_path) }
+      { name: t("layouts.application.nav.planning_retirement"), path: retirement_plan_path, icon: "sunrise", icon_custom: false, active: page_active?(retirement_plan_path) },
+      { name: t("layouts.application.nav.planning_plans"), path: planning_plans_path, icon: "copy", icon_custom: false, active: page_active?(planning_plans_path) || page_active?(planning_comparison_path) }
     ]
   end
 

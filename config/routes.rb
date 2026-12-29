@@ -515,6 +515,13 @@ Rails.application.routes.draw do
     root to: "overviews#show"
     resource :mode, only: :update
     resources :accounts, only: %i[index update]
+    resources :plans, only: %i[index new create edit update destroy] do
+      resource :selection, only: :update, controller: "plan_selections"
+      resource :what_if, only: %i[create update destroy]
+    end
+    resource :comparison, only: :show do
+      get :success
+    end
   end
 
   # Family-wide investment hub, built on the Reports section framework.

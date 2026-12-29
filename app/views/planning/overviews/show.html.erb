@@ -7,6 +7,8 @@
     <p class="text-sm text-secondary mt-1"><%= t(".subtitle") %></p>
   </header>
 
+  <%= render "planning/plans/bar", plan: @retirement_plan %>
+
   <%= render DS::Card.new(id: "planning-net-worth") do %>
     <div class="grid grid-cols-1 @xl:grid-cols-3 gap-4">
       <%= render DS::Stat.new(label: t(".net_worth"), value: format_money(@balance_sheet.net_worth_money), value_class: "privacy-sensitive") %>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_26_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2442,7 +2442,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_130000) do
     t.integer "end_age", default: 90, null: false
     t.decimal "expected_annual_return", precision: 6, scale: 4, default: "0.05", null: false
     t.decimal "inflation_rate", precision: 6, scale: 4, default: "0.03", null: false
+    t.boolean "main", default: true, null: false
     t.string "mode", default: "traditional", null: false
+    t.string "name"
     t.date "retirement_date"
     t.decimal "return_volatility", precision: 5, scale: 4, default: "0.12", null: false
     t.decimal "safe_withdrawal_rate", precision: 5, scale: 4, default: "0.04", null: false
@@ -2451,7 +2453,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_130000) do
     t.decimal "success_target", precision: 5, scale: 4, default: "0.9", null: false
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
-    t.index ["user_id"], name: "index_retirement_plans_on_user_id", unique: true
+    t.uuid "what_if_of_id"
+    t.index ["user_id", "name"], name: "index_retirement_plans_on_user_id_and_name", unique: true
+    t.index ["user_id"], name: "index_retirement_plans_on_user_id", unique: true, where: "main"
+    t.index ["what_if_of_id"], name: "index_retirement_plans_on_what_if_of_id", unique: true
+    t.check_constraint "NOT (main AND what_if_of_id IS NOT NULL)", name: "chk_retirement_plans_what_if"
     t.check_constraint "birth_year IS NULL OR birth_year >= 1900 AND birth_year <= 2100", name: "chk_retirement_plans_birth_year"
     t.check_constraint "end_age >= 50 AND end_age <= 120", name: "chk_retirement_plans_end_age"
     t.check_constraint "expected_annual_return > '-1'::integer::numeric AND expected_annual_return <= 1::numeric", name: "chk_retirement_plans_expected_annual_return"
@@ -3560,6 +3566,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_130000) do
   add_foreign_key "retirement_plan_accounts", "retirement_plans", on_delete: :cascade
   add_foreign_key "retirement_plan_streams", "accounts", on_delete: :nullify
   add_foreign_key "retirement_plan_streams", "retirement_plans", on_delete: :cascade
+  add_foreign_key "retirement_plans", "retirement_plans", column: "what_if_of_id", on_delete: :cascade
   add_foreign_key "retirement_plans", "users", on_delete: :cascade
   add_foreign_key "rule_actions", "rules"
   add_foreign_key "rule_conditions", "rule_conditions", column: "parent_id"

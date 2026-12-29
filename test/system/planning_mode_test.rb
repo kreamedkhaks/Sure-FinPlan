@@ -28,6 +28,29 @@ class PlanningModeTest < ApplicationSystemTestCase
     assert_selector "nav a[href='#{transactions_path}']"
   end
 
+  test "a user tries a What If, compares it and saves it as a new plan" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(Date.current.year + 15, 1, 1), streams_seeded_on: Date.current)
+    plan.streams.create!(kind: "expense", name: "Living", annual_amount: 10_000)
+    visit planning_root_path
+
+    within("#plan-bar") { click_button I18n.t("planning.plans.main") }
+    click_button I18n.t("planning.plans.bar.try_what_if")
+    assert_selector "#what-if"
+
+    click_link I18n.t("planning.plans.bar.compare")
+    assert_selector "#plan-comparison"
+    assert_selector "[data-success-difference='0']"
+
+    visit planning_root_path
+    click_link I18n.t("planning.plans.bar.save_as")
+    fill_in I18n.t("planning.plans.form.name"), with: "Earlier"
+    click_button I18n.t("planning.plans.form.save")
+
+    assert_no_selector "#what-if"
+    assert_selector "#plan-bar", text: "Earlier"
+    assert_equal "Earlier", RetirementPlan.selected_for(@user.reload).name
+  end
+
   test "on a phone one button switches modes" do
     page.current_window.resize_to(390, 844)
     visit root_path

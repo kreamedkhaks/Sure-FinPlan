@@ -120,6 +120,30 @@ en:
         not_reached: Not within the plan
         coast_hint: "Coast FI is when your savings alone, with nothing more added, would grow to your FI number by %{date}."
         fire_before_fi_number: "Your FI number is %{multiple} times a year of spending, the %{rate} rule. Retiring in %{year} only needs the money to last to %{end_age}, counting income such as a pension, so it can come before you reach that number."
+    comparison:
+      answers: Answers
+      difference: Difference
+      success: Chance the money lasts
+      success_loading: Running the simulations for both plans…
+      by_year: Net worth at each year end
+      note: Net worth is in today's money, before tax. The difference is the second plan less the first.
+      unprojected: "Nothing to project yet, so no figures: %{plans}. Check its year of birth, retirement date and spending."
+      year_at_age: "%{year}, at %{age}"
+      to_end: "Lasts to %{age}"
+      runs_out: "Runs out at %{age}"
+      same: Same
+      earlier:
+        one: "%{count} year earlier"
+        other: "%{count} years earlier"
+      later:
+        one: "%{count} year later"
+        other: "%{count} years later"
+      none: "–"
+      lines:
+        retirement: Retires
+        lasts: Money
+        at_retirement: Net worth when you retire
+        at_end: Net worth at the end
     net_worth:
       today: Today
       at_retirement: When you retire

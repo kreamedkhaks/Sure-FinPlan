@@ -1,4 +1,4 @@
-<%# locals: (row:) %>
+<%# locals: (row:, plan:) %>
 <% account = row.account %>
 <%= tag.div class: "flex items-center gap-3 px-4 py-3", data: { planning_account: account.id, role: row.role } do %>
   <%= render "accounts/logo", account: account, size: "md" %>
@@ -19,7 +19,7 @@
   <%# The empty slot keeps the balances in one line across the groups. %>
   <div class="w-9 shrink-0">
     <% if row.switchable? %>
-      <%= form_with url: planning_account_path(account), method: :patch, data: { controller: "auto-submit-form" } do %>
+      <%= form_with url: planning_account_path(account, plan_id: plan.id), method: :patch, data: { controller: "auto-submit-form" } do %>
         <%= render DS::Toggle.new(
               id: "planning-account-#{account.id}-funds",
               name: "funds",

@@ -32,7 +32,7 @@ class RetirementPlan::Outlook
 
   # The whole net worth along the simulation's path; nil without one.
   def net_worth(balance_sheet:)
-    return if simulation.nil?
+    return if simulation.blank?
 
     RetirementPlan::NetWorth.new(
       simulation: simulation,

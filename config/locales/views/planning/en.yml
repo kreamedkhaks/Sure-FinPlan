@@ -15,6 +15,73 @@ en:
         empty_title: Set up your plan
         empty_body: Add your year of birth and when you want to retire. Your balances, income and spending come from your accounts.
         set_up: Set up
+    plans:
+      main: Main plan
+      what_if_of: "What If: %{name}"
+      bar:
+        try_what_if: Try a What If
+        manage: Your plans
+        what_if_note: "You're trying changes on a copy of %{name}. The plan itself stays as it is until you keep them."
+        compare: Compare
+        keep: Keep changes
+        save_as: Save as new plan
+        discard: Discard
+        confirm_keep: "Replace %{name} with this What If?"
+        confirm_discard: Discard this What If and its changes?
+      index:
+        title: Your plans
+        subtitle: Each plan has its own dates, rates, income and spending. All of them use your live balances and year of birth.
+        compare: Compare plans
+        kept: Plans
+        main_hint: Shown on the Plan page
+        shown: Open now
+        has_what_if: Has a What If
+        use: Open
+        copy: Copy
+        rename: Rename
+        delete: Delete
+        try_what_if: Try a What If
+        open_what_if: Open its What If
+        confirm_delete: "Delete %{name}? This can't be undone."
+        empty_title: Set up your first plan
+        empty_body: Once you have a plan you can copy it and try different choices.
+        set_up: Set up
+      new:
+        heading: New plan
+        from_plan: "Starts as a copy of %{name}."
+        from_what_if: "Keeps your changes as a plan of their own."
+      edit:
+        heading: Rename plan
+      form:
+        name: Name
+        name_placeholder: Retire at 55
+        save: Save
+      create:
+        success: "%{name} saved"
+      update:
+        success: Plan renamed
+      destroy:
+        success: Plan deleted
+        main_plan: Your main plan can't be deleted.
+    what_ifs:
+      update:
+        success: Changes kept
+      destroy:
+        success: What If discarded
+    comparisons:
+      show:
+        title: Compare plans
+        subtitle: Two plans from the same balances, in today's money.
+        first: Plan
+        second: Compared with
+        empty_title: Nothing to compare yet
+        empty_body: Copy your plan or try a What If first.
+        see_plans: Your plans
+      success:
+        unavailable: Not available
+        points:
+          one: "%{points} point"
+          other: "%{points} points"
     accounts:
       index:
         title: Accounts in your plan
