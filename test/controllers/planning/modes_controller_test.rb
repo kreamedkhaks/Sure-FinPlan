@@ -51,6 +51,19 @@ class Planning::ModesControllerTest < ActionDispatch::IntegrationTest
     assert_select "nav a[href='#{planning_accounts_path}']", count: 0
   end
 
+  test "the switch works as a plain link, before the page's scripts have loaded" do
+    get planning_mode_url(mode: "planning")
+    assert_redirected_to planning_root_path
+    assert @user.reload.planning_mode?
+
+    get planning_mode_url(mode: "everyday"), headers: { "X-Sec-Purpose" => "prefetch" }
+    assert @user.reload.planning_mode?
+
+    get planning_mode_url(mode: "everyday")
+    assert_redirected_to root_path
+    assert_not @user.reload.planning_mode?
+  end
+
   test "opening a planning page remembers the mode, hovering its link does not" do
     get planning_root_url, headers: { "X-Sec-Purpose" => "prefetch" }
     assert_not @user.reload.planning_mode?
