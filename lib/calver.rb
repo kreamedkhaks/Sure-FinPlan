@@ -20,6 +20,11 @@ class Calver
     @version == other.version
   end
 
+  # A build made outside a release (see Sure.version), which has no release tag.
+  def development?
+    @version_string.start_with?("0.0.0-dev")
+  end
+
   def prerelease?
     @version.prerelease?
   end

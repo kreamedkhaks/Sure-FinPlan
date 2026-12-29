@@ -42,6 +42,7 @@ class PagesController < ApplicationController
 
   skip_authentication only: %i[redis_configuration_error privacy terms]
   before_action :ensure_intro_guest!, only: :intro
+  before_action :enter_everyday_mode, only: :dashboard
 
   def dashboard
     if Current.user&.ui_layout_intro?

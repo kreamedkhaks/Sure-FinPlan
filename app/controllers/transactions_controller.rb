@@ -5,6 +5,7 @@ class TransactionsController < ApplicationController
   before_action :set_entry_for_unlock, only: :unlock
   before_action :set_entry_for_tags, only: :update_tags
   before_action :store_params!, only: :index
+  before_action :enter_everyday_mode, only: :index
 
   helper_method :new_transaction_idempotency_key, :offer_create_rule?
 

@@ -39,6 +39,53 @@ class Planning::ModesControllerTest < ActionDispatch::IntegrationTest
     assert_select "nav a[href='#{planning_accounts_path}']"
   end
 
+  test "signing in lands on an everyday home even when planning was used last" do
+    @user.update_planning_mode(true)
+    delete session_url(@user.sessions.last)
+    sign_in @user
+    follow_redirect!
+
+    assert_equal root_path, path
+    assert_select "[role=group] a[aria-current=true][href='#{planning_mode_path(mode: "everyday")}']"
+    assert_select "nav a[href='#{transactions_path}']"
+    assert_not @user.reload.planning_mode?
+  end
+
+  test "every page in the everyday navigation leaves planning" do
+    budget = Budget.find_or_bootstrap(@user.family, start_date: Date.current, user: @user)
+
+    [ root_url, transactions_url, bills_url, reports_url, plan_url, goals_url, portfolio_url, budget_url(budget) ].each do |url|
+      @user.reload.update_planning_mode(true)
+      get url
+
+      assert_response :success, url
+      assert_select "[role=group] a[aria-current=true][href='#{planning_mode_path(mode: "everyday")}']", { count: 1 }, url
+      assert_not @user.reload.planning_mode?, url
+    end
+  end
+
+  test "an everyday page loaded into a frame, or ahead of a click, does not leave planning" do
+    @user.update_planning_mode(true)
+
+    get transactions_url, headers: { "Turbo-Frame" => "drawer" }
+    assert @user.reload.planning_mode?
+
+    get root_url, headers: { "X-Sec-Purpose" => "prefetch" }
+    assert_select "[role=group] a[aria-current=true][href='#{planning_mode_path(mode: "everyday")}']"
+    assert @user.reload.planning_mode?
+  end
+
+  test "links are not prefetched from a shared page opened in planning" do
+    get account_url(accounts(:depository))
+    assert_select "meta[name=turbo-prefetch]", count: 0
+
+    get planning_root_url
+    assert_select "meta[name=turbo-prefetch]", count: 0
+
+    get account_url(accounts(:depository))
+    assert_select "meta[name=turbo-prefetch][content=false]"
+  end
+
   test "switching to everyday goes home with the everyday navigation" do
     @user.update_planning_mode(true)
 

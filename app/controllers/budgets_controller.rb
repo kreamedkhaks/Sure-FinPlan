@@ -5,6 +5,7 @@ class BudgetsController < ApplicationController
 
   before_action :set_budget, only: %i[show edit update copy_previous]
   before_action :ensure_budget_editable!, only: %i[edit update copy_previous]
+  before_action :enter_everyday_mode, only: :show
 
   def index
     redirect_to_current_month_budget
