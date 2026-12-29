@@ -3,21 +3,30 @@ import { createChartTooltip } from "utils/chart_tooltip";
 
 const POINTER_GAP_PX = 14;
 
+// Where the pointer was on each chart that left the page with a year showing,
+// by the chart's id.
+const pointers = new Map();
+
 // Shows the figures of the year under the pointer. The chart itself, and each
-// year's figures in a <template>, are drawn by the server.
+// year's figures in a <template>, are drawn by the server. The server can also
+// draw a chart again in place of itself, and the pointer keeps its year then.
 export default class extends Controller {
   static targets = ["plot", "column"];
 
   connect() {
     this.tooltip = createChartTooltip(this.element);
+    this.#resume();
   }
 
   disconnect() {
+    if (this.activeColumn) pointers.set(this.element.id, this.pointer);
     this.hide();
+    document.removeEventListener("pointermove", this.#hideIfOutside);
     this.tooltip.remove();
   }
 
   show(event) {
+    this.pointer = { clientX: event.clientX, clientY: event.clientY };
     const plot = this.plotTarget.getBoundingClientRect();
     const position = (event.clientX - plot.left) / plot.width;
     const index = Math.floor(position * this.columnTargets.length);
@@ -37,6 +46,26 @@ export default class extends Controller {
     this.#activate(null);
     this.tooltip.style.display = "none";
   }
+
+  #resume() {
+    const pointer = pointers.get(this.element.id);
+    pointers.delete(this.element.id);
+    if (!pointer) return;
+
+    const under = document.elementFromPoint(pointer.clientX, pointer.clientY);
+    if (!this.plotTarget.contains(under)) return;
+
+    this.show(pointer);
+    document.addEventListener("pointermove", this.#hideIfOutside, {
+      once: true,
+    });
+  }
+
+  // A plot drawn under a still pointer was never entered, so if the next move
+  // is already off it, it hears of no leave.
+  #hideIfOutside = (event) => {
+    if (!this.plotTarget.contains(event.target)) this.hide();
+  };
 
   #activate(column) {
     this.activeColumn?.removeAttribute("data-active");

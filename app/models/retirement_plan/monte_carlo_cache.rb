@@ -19,8 +19,18 @@ class RetirementPlan::MonteCarloCache
       end
     end
 
+    # The middle half of the simulated markets: each year end's 25th and 75th
+    # percentile, in today's money. Cached apart from #fetch, as the chart
+    # asks for it and the chance of success does not.
+    def range(plan, as_of:)
+      Rails.cache.fetch("#{key(plan, as_of: as_of)}/range", expires_in: EXPIRES_IN, skip_nil: true) do
+        percentiles = plan.monte_carlo(as_of: as_of)&.percentiles
+        percentiles && { low: percentiles[25], high: percentiles[75] }
+      end
+    end
+
     # RetirementPlan#monte_carlo_result without the percentile paths, which
-    # the page does not draw and which cost a further full run.
+    # cost a further full run: see #range.
     def result(plan, as_of:)
       run = plan.monte_carlo(as_of: as_of)
       return nil if run.nil?

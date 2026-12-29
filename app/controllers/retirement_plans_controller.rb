@@ -34,6 +34,16 @@ class RetirementPlansController < ApplicationController
     @monte_carlo = RetirementPlan::MonteCarloCache.fetch(@retirement_plan, as_of: frame_as_of)
   end
 
+  # The chart's frame: the chart again, with the range its simulated markets
+  # fall in.
+  def chart
+    raise ActiveRecord::RecordNotFound unless @retirement_plan.persisted?
+
+    as_of = frame_as_of
+    @outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: as_of)
+    @range = RetirementPlan::MonteCarloCache.range(@retirement_plan, as_of: as_of) if @outlook.simulation
+  end
+
   def edit
     set_projection
   end

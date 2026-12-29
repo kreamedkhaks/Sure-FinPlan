@@ -10,6 +10,14 @@ RetirementPlans::Marker = Data.define(:key, :kind, :year, :age, :reached_already
     super
   end
 
+  # A plan's milestones, with retirement and the year the money runs out.
+  def self.all(simulation:, milestones:, fi_number:)
+    dated = { retirement: simulation.retirement_year, depletion: simulation.depletion_year }.compact
+
+    milestones.map { |milestone| self.for(milestone, current_assets: simulation.current_assets, fi_number: fi_number) } +
+      dated.map { |kind, year| new(key: kind.to_s, kind: kind, year: year, age: year - simulation.birth_year) }
+  end
+
   def self.for(milestone, current_assets:, fi_number:)
     fraction = RetirementPlan::Milestones::FRACTIONS[milestone.key]
     progress = (current_assets / (fi_number * fraction) * 100).floor.clamp(0, 100) if fraction && fi_number&.positive?

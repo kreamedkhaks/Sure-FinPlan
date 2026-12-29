@@ -14,6 +14,13 @@
     <p class="text-xs text-subdued mt-3"><%= t("retirement_plans.comparison.note") %></p>
   <% end %>
 
+  <% if chart %>
+    <%= render DS::Card.new do %>
+      <h2 class="text-sm font-medium text-primary mb-3"><%= t("retirement_plans.planner.chart") %></h2>
+      <%= render chart %>
+    <% end %>
+  <% end %>
+
   <%= render DS::Card.new do %>
     <h2 class="text-sm font-medium text-primary mb-3"><%= t("retirement_plans.comparison.success") %></h2>
     <%= helpers.turbo_frame_tag "comparison-success", loading: :lazy,

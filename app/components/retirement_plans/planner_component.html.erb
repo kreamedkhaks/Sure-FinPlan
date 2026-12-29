@@ -31,7 +31,11 @@
     <% if rows.size >= 2 %>
       <div>
         <h2 class="text-sm font-medium text-secondary mb-2"><%= t("retirement_plans.planner.chart") %></h2>
-        <%= render RetirementPlans::ProjectionChartComponent.new(id: "retirement-planner-chart", simulation: simulation, markers: markers, currency: currency) %>
+        <%# The frame brings the same chart with its range, which takes a run of every simulated market. %>
+        <%= helpers.turbo_frame_tag "retirement-planner-chart-frame", loading: :lazy,
+              src: (helpers.chart_retirement_plan_path(as_of: as_of.iso8601, plan_id: plan.id) if plan.persisted?) do %>
+          <%= render RetirementPlans::ProjectionChartComponent.new(id: "retirement-planner-chart", simulation: simulation, markers: markers, currency: currency) %>
+        <% end %>
       </div>
     <% end %>
 

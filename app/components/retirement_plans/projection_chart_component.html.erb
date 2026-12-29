@@ -3,7 +3,7 @@
   <div class="flex gap-3" style="padding-top: <%= headroom %>px">
     <div class="hidden @xl:block relative w-12 shrink-0" style="height: <%= RetirementPlans::ProjectionChartComponent::PLOT_HEIGHT %>px">
       <% ticks.each do |tick| %>
-        <span class="absolute right-0 translate-y-1/2 text-xs text-subdued tabular-nums whitespace-nowrap" style="bottom: <%= tick_bottom(tick) %>px"><%= helpers.short_money(money(tick)) %></span>
+        <span class="absolute right-0 translate-y-1/2 text-xs text-subdued tabular-nums whitespace-nowrap" style="bottom: <%= bottom_of(tick) %>px"><%= helpers.short_money(money(tick)) %></span>
       <% end %>
     </div>
 
@@ -11,7 +11,7 @@
       <div class="relative touch-pan-y" style="height: <%= RetirementPlans::ProjectionChartComponent::PLOT_HEIGHT %>px" data-projection-chart-target="plot"
            data-action="pointermove->projection-chart#show pointerdown->projection-chart#show pointerleave->projection-chart#hide">
         <% ticks.each do |tick| %>
-          <div class="absolute inset-x-0 border-t border-dashed border-tertiary" style="bottom: <%= tick_bottom(tick) %>px"></div>
+          <div class="absolute inset-x-0 border-t border-dashed border-tertiary" style="bottom: <%= bottom_of(tick) %>px"></div>
         <% end %>
 
         <% if depletion_left %>
@@ -24,13 +24,31 @@
 
         <div class="absolute inset-0 flex items-end">
           <% rows.each do |row| %>
-            <div class="grow basis-0 h-full flex items-end px-px data-active:bg-container-inset-hover" data-projection-chart-target="column" data-year="<%= row.year %>">
+            <div class="grow basis-0 h-full relative flex items-end px-px data-active:bg-container-inset-hover" data-projection-chart-target="column" data-year="<%= row.year %>">
               <div class="w-full rounded-t-xs <%= simulation.retired_in?(row.year) ? "bg-planning/55" : "bg-planning" %>" style="height: <%= height(row) %>px"></div>
+              <% if (range = range_in(row)) %>
+                <span class="absolute inset-x-px rounded-xs bg-inverse opacity-20" data-chart-range style="bottom: <%= bottom_of(range.first) %>px; height: <%= bottom_of(range.last - range.first) %>px"></span>
+              <% end %>
+              <% if (other = compared_in(row)) %>
+                <span class="absolute inset-x-px h-0.5 rounded-full bg-inverse" data-chart-compared style="bottom: <%= bottom_of(other) %>px"></span>
+              <% end %>
               <template>
                 <p class="text-xs text-secondary mb-1"><%= t("retirement_plans.planner.milestones.in_year", year: row.year, age: row.age) %></p>
                 <p class="font-medium tabular-nums"><%= money(row.end_value_real).format(precision: 0) %></p>
                 <p class="text-xs text-secondary mb-2"><%= t("retirement_plans.planner.columns.end_value_real") %></p>
                 <dl class="text-xs space-y-1">
+                  <% if (range = range_in(row)) %>
+                    <div class="flex justify-between gap-6">
+                      <dt class="text-secondary"><%= t("retirement_plans.planner.legend.range") %></dt>
+                      <dd class="tabular-nums"><%= helpers.short_money(money(range.first)) %> – <%= helpers.short_money(money(range.last)) %></dd>
+                    </div>
+                  <% end %>
+                  <% if (other = compared_in(row)) %>
+                    <div class="flex justify-between gap-6">
+                      <dt class="text-secondary"><%= compared_name %></dt>
+                      <dd class="tabular-nums"><%= money(other).format(precision: 0) %></dd>
+                    </div>
+                  <% end %>
                   <% tooltip_figures(row).each do |column, amount| %>
                     <div class="flex justify-between gap-6">
                       <dt class="text-secondary"><%= t("retirement_plans.planner.columns.#{column}") %></dt>
@@ -56,6 +74,18 @@
           <span class="absolute bottom-0 -translate-x-1/2 text-xs text-subdued tabular-nums <%= "hidden @xl:inline" unless label[:narrow] %>" style="left: <%= label[:left] %>%"><%= label[:age] %></span>
         <% end %>
       </div>
+
+      <% if range? || compared? %>
+        <ul class="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-xs text-secondary" data-chart-legend>
+          <li class="flex items-center gap-2"><span class="w-3 h-3 rounded-xs bg-planning"></span><%= name %></li>
+          <% if range? %>
+            <li class="flex items-center gap-2"><span class="w-3 h-3 rounded-xs bg-inverse opacity-20"></span><%= t("retirement_plans.planner.legend.range_hint") %></li>
+          <% end %>
+          <% if compared? %>
+            <li class="flex items-center gap-2"><span class="w-4 h-0.5 rounded-full bg-inverse"></span><%= compared_name %></li>
+          <% end %>
+        </ul>
+      <% end %>
     </div>
   </div>
 </div>

@@ -103,6 +103,10 @@ en:
       chart: Portfolio at each year end, in today's money
       chart_summary: "Portfolio by age: %{from} at %{from_age}, %{peak} at its highest at %{peak_age}, and %{to} at %{to_age}."
       runs_out_at: "Runs out at %{age}"
+      legend:
+        expected: Expected returns
+        range: Likely range
+        range_hint: "Likely range: half of the simulated markets end each year in it"
       table_label: Your plan year by year
       columns:
         year: Year
