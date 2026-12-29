@@ -27,6 +27,13 @@
         <%= render DS::Link.new(text: t(".open_planner"), variant: "secondary", size: "sm", icon: "table-2", href: retirement_plan_path) %>
       </div>
     </div>
+
+    <% if @projected_net_worth %>
+      <section id="planning-projected-net-worth" class="mt-12">
+        <h2 class="text-sm font-medium text-secondary mb-4"><%= t(".projected_net_worth") %></h2>
+        <%= render RetirementPlans::NetWorthComponent.new(net_worth: @projected_net_worth, currency: Current.family.currency) %>
+      </section>
+    <% end %>
   <% else %>
     <div class="space-y-10">
       <header>

@@ -40,6 +40,16 @@ class RetirementPlan::Outlook
     projection.progress
   end
 
+  # The whole net worth along the simulation's path; nil without one.
+  def net_worth(balance_sheet:)
+    return if simulation.nil?
+
+    RetirementPlan::NetWorth.new(
+      simulation: simulation,
+      groups: RetirementPlan::AccountRoles.new(plan, balance_sheet: balance_sheet, as_of: as_of).groups
+    )
+  end
+
   # Whether the retirement the page shows has spending to fund. Spending
   # left out for want of a rate that would count from the retirement year
   # on is not missing: the page says it waits on the rate instead of asking
