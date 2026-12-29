@@ -77,6 +77,60 @@ class RetirementPlan::SimulationTest < ActiveSupport::TestCase
     assert_equal BigDecimal("75000"), sim.rows.second.end_value
   end
 
+  test "a repeating one-off comes round every so many years, up to its end year" do
+    car = Stream.new(kind: "one_off", annual_amount: 30_000, start_year: AS_OF.year + 1, every_years: 3, end_year: AS_OF.year + 8)
+    sim = simulation(current_assets: 1_000_000, streams: [ car ])
+
+    assert_equal [ 1, 4, 7 ], sim.rows.select { |row| row.withdrawal.positive? }.map { |row| row.year - AS_OF.year }
+  end
+
+  test "a repeating one-off that began before the plan keeps its rhythm" do
+    sim = simulation(current_assets: 1_000_000, streams: [ Stream.new(kind: "one_off", annual_amount: 1, start_year: AS_OF.year - 5, every_years: 8) ])
+
+    assert_equal [ 3, 11 ], sim.rows.select { |row| row.withdrawal.positive? }.first(2).map { |row| row.year - AS_OF.year }
+  end
+
+  test "the last year with spending counts a one-off's last time round" do
+    last = ->(**car) { RetirementPlan::Simulation.last_spending_year([ Stream.new(kind: "one_off", annual_amount: 1, start_year: 2030, **car) ], 2050, first_year: 2026) }
+
+    assert_equal 2030, last.call
+    assert_equal 2046, last.call(every_years: 8)
+    assert_equal 2038, last.call(every_years: 8, end_year: 2045)
+  end
+
+  test "one-off income goes in whole in its year, on top of what is saved" do
+    sim = simulation(streams: [ Stream.new(kind: "one_off_income", annual_amount: 50_000, start_year: AS_OF.year + 1) ])
+
+    assert_equal [ 10_000, 60_000, 10_000 ], sim.rows.first(3).map(&:contribution)
+    assert_equal [ 0, 0, 0 ], sim.rows.first(3).map(&:withdrawal)
+  end
+
+  test "one-off income pays for the year's one-offs and spending before anything is drawn" do
+    streams = [ Stream.new(kind: "expense", annual_amount: 40_000), Stream.new(kind: "one_off", annual_amount: 25_000),
+                Stream.new(kind: "one_off_income", annual_amount: 100_000) ]
+    row = simulation(current_assets: 0, retirement_year: AS_OF.year, streams: streams).rows.first
+
+    assert_equal [ 35_000, 0 ], [ row.contribution, row.withdrawal ]
+  end
+
+  # 1,000 at 3% inflation plus 2%: 1,000 × 1.05² = 1,102.50; minus 1%: 1,000 × 1.02² = 1,040.40.
+  test "a stream grows faster or slower than inflation by its own rate" do
+    { "0.02" => "1102.5", "-0.01" => "1040.4" }.each do |growth, expected|
+      sim = simulation(inflation_rate: BigDecimal("0.03"), retirement_year: AS_OF.year,
+                       streams: [ Stream.new(kind: "expense", annual_amount: 1_000, growth_rate: BigDecimal(growth)) ])
+
+      assert_equal expected, sim.rows.third.withdrawal.round(2).to_s("F")
+    end
+  end
+
+  test "a growing stream valued before the plan's date catches up at its own rate" do
+    stream = Stream.new(kind: "expense", annual_amount: 1_000, growth_rate: BigDecimal("0.02"), valued_on: Date.new(2025, 1, 1))
+    options = { inflation_rate: BigDecimal("0.03"), retirement_year: AS_OF.year }
+    carried = RetirementPlan::Simulation.value_streams_on([ stream ], as_of: AS_OF, inflation_rate: BigDecimal("0.03"))
+
+    [ [ stream ], carried ].each { |streams| assert_equal 1_050, simulation(streams: streams, **options).rows.first.withdrawal }
+  end
+
   test "a stream with an end year stops after that year" do
     sim = simulation(retirement_year: AS_OF.year,
                      streams: [ Stream.new(kind: "expense", annual_amount: 12_000, end_year: AS_OF.year + 1) ])

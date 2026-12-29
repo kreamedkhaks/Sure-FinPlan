@@ -410,7 +410,8 @@ class RetirementPlan < ApplicationRecord
           stream.to_simulation_stream(currency: user.family.currency, date: as_of)
         rescue Money::ConversionError
           left_out << RetirementPlan::Simulation::Stream.new(kind: stream.kind, annual_amount: stream.annual_amount,
-                                                             start_year: stream.start_year, end_year: stream.end_year)
+                                                             start_year: stream.start_year, end_year: stream.end_year,
+                                                             every_years: stream.every_years)
           nil
         end
         SimulationStreams.new(streams: converted, left_out: left_out)

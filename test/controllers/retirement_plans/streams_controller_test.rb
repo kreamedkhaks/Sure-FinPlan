@@ -67,7 +67,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
   test "an amount is not called yearly for a one-off" do
     get new_retirement_plan_stream_url
     assert_select "label", text: /a year/i, count: 0
-    assert_select "p", text: I18n.t("retirement_plans.streams.form.annual_amount_hint")
+    assert_select "p", text: I18n.t("retirement_plans.streams.form.amount_hint")
 
     plan = RetirementPlan.create!(user: @user)
     one_off = plan.streams.create!(kind: "one_off", name: "New roof", annual_amount: 20_000, start_year: 2030, source: "manual")
@@ -99,10 +99,35 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     [ rent, abroad ].each { |stream| assert_select "tr[data-stream-id='#{stream.id}'] span", text: fixed, count: 0 }
   end
 
-  test "the To year says to leave it blank for a one-off" do
+  test "the form starts with the fields its line uses" do
     get new_retirement_plan_stream_url
+    assert_select "[data-retirement-stream-form-target='recurring']:not([hidden]) select[name='retirement_plan_stream[amount_period]']"
+    assert_select "[data-retirement-stream-form-target='oneOff'][hidden]"
 
-    assert_select "#retirement_plan_stream_end_year_help_text", text: "Leave blank for a one-off."
+    car = RetirementPlan.create!(user: @user).streams.create!(kind: "one_off", name: "Car", amount: "30000", start_year: 2030, every_years: 8)
+    get edit_retirement_plan_stream_url(car)
+    assert_select "[data-retirement-stream-form-target='recurring'][hidden]"
+    assert_select "[data-retirement-stream-form-target='endYear']:not([hidden])"
+    assert_select "input[name='retirement_plan_stream[every_years]'][value='8']"
+  end
+
+  test "each way to enter an amount is saved and listed" do
+    {
+      { kind: "expense", amount: "2000", amount_period: "month", growth_rate_percent: "2" } => [ 24_000, "$2,000", "each month, now to end of plan", "inflation + 2%" ],
+      { kind: "one_off", amount: "30000", start_year: "2030", every_years: "8" } => [ 30_000, "$30,000", "every 8 years, 2030 to end of plan", nil ],
+      { kind: "one_off_income", amount: "150000", start_year: "2040" } => [ 150_000, "$150,000", "once, 2040", nil ],
+      { kind: "income", amount: "9000", growth_rate_percent: "-1.5" } => [ 9_000, "$9,000", "each year, now to end of plan", "inflation − 1.5%" ]
+    }.each_with_index do |(entry, (yearly, shown, timing, growth)), index|
+      post retirement_plan_streams_url, params: { retirement_plan_stream: entry.merge(name: "Line #{index}", indexed: "1") }
+      assert_redirected_to retirement_plan_path
+      stream = RetirementPlan.find_by!(user: @user).streams.find_by!(name: "Line #{index}")
+      assert_equal yearly, stream.annual_amount
+
+      get retirement_plan_url
+      assert_select "tr[data-stream-id='#{stream.id}'] td.privacy-sensitive", text: shown
+      assert_select "tr[data-stream-id='#{stream.id}']", text: /#{Regexp.escape(timing)}/
+      assert_select "tr[data-stream-id='#{stream.id}']", text: /#{Regexp.escape(growth)}/ if growth
+    end
   end
 
   # A one-off is paid once, so a To year typed in for one is not kept, and
