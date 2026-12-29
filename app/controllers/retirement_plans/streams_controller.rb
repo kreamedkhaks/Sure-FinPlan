@@ -99,6 +99,7 @@ class RetirementPlans::StreamsController < ApplicationController
     def stream_params
       params.require(:retirement_plan_stream).permit(:kind, :name, :amount, :amount_period, :annual_amount, :start_year, :end_year,
                                                       :start_anchor, :start_edge, :start_offset_years, :end_anchor, :end_edge, :end_offset_years, :every_years, :indexed, :growth_rate_percent,
-                                                      :income_type, :earner, :tax_rate_percent, :part_time_share_percent, :part_time_from, :part_time_to)
+                                                      :income_type, :earner, :tax_rate_percent,
+                                                      :contribution_rate_percent, :match_rate_percent, :match_up_to_percent, :part_time_share_percent, :part_time_from, :part_time_to)
     end
 end

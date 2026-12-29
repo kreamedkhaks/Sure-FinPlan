@@ -22,6 +22,12 @@ en:
       retirement_plan/stream:
         tax_rate: Estimated tax
         tax_rate_percent: Estimated tax
+        contribution_rate: Your contribution
+        contribution_rate_percent: Your contribution
+        match_rate: Employer match
+        match_rate_percent: Employer match
+        match_up_to: Share of pay matched
+        match_up_to_percent: Share of pay matched
         part_time_share: Part-time pay
         part_time_share_percent: Part-time pay
         part_time_from: Part-time from year

@@ -75,7 +75,7 @@ en:
       progress_aria: Progress towards your financial independence number
       savings_rate: Savings rate
       of_income: "of %{income} a year"
-      of_own_income: "of %{income} a year after tax"
+      of_own_income: "of %{income} a year after tax, retirement contributions included"
       derived: from your income and spending
       own:
         savings_rate_zero: This plan's spending is at or above its income after tax, so nothing is saved this year. Any shortfall comes out of your savings.
@@ -115,6 +115,8 @@ en:
       no_spending: Nothing added yet. Your living costs and loan repayments are added the first time you save your settings or add your salary.
       partners: "%{type}, your partner's"
       taxed: "before %{rate} tax"
+      contributes: "%{rate} into a workplace plan"
+      contributes_matched: "%{rate} into a workplace plan, plus %{match} from the employer"
       part_time: "%{share} pay %{from} to %{to}"
       columns:
         name: Name
@@ -273,6 +275,12 @@ en:
         salary_switches_plan: Once you add a salary, this plan uses its own income and spending instead of your transactions, so its results will change.
         tax_rate: Estimated tax (%)
         tax_rate_hint: The amount above is before tax. Enter 0 if it is take-home pay.
+        contributions: 401(k) and employer match
+        contribution_rate: You put in (% of pay)
+        contribution_rate_hint: Taken before tax. The plan doesn't check it against the yearly limit.
+        match_rate: Employer matches (%)
+        match_up_to: On the first (% of pay)
+        match_hint: "For \"50% of the first 6%\", enter 50 and 6."
         part_time: Part-time years
         part_time_share: Part-time pay (% of full pay)
         part_time_share_hint: 50 for half pay. Any spending your pay no longer covers comes out of your savings.

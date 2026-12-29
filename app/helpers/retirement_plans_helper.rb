@@ -22,6 +22,13 @@ module RetirementPlansHelper
     stream.earner == "partner" ? t("retirement_plans.show.partners", type: type) : type
   end
 
+  # What goes from pay into a workplace plan, and what the employer adds.
+  def retirement_stream_contributions(stream)
+    percent = ->(rate) { number_to_percentage(rate * 100, precision: 2, strip_insignificant_zeros: true) }
+    key = stream.employer_rate.positive? ? "contributes_matched" : "contributes"
+    t("retirement_plans.show.#{key}", rate: percent.(stream.contribution_rate), match: percent.(stream.employer_rate))
+  end
+
   # The kinds a line can be given: a new one keeps to the side it was added on.
   def retirement_stream_kinds(stream)
     kinds = RetirementPlan::Stream::KINDS

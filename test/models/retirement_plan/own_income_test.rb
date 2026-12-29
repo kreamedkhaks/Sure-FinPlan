@@ -164,6 +164,35 @@ class RetirementPlan::OwnIncomeTest < ActiveSupport::TestCase
     assert @plan.streams.new(kind: "income", income_type: "pension", name: "Pension", amount: "1000", tax_rate_percent: "").valid?
   end
 
+  # 100,000 less 6,000 before tax leaves 94,000, taxed at 30%: 65,800. With the
+  # 6,000 and the employer's 3,000 that is 74,800, less 40,000 spent.
+  test "a workplace plan takes its part before tax, and the employer adds to it" do
+    salary(100_000, tax_rate: "0.3", contribution_rate: "0.06", match_rate: "0.5", match_up_to: "0.06")
+
+    assert_equal 34_800, row(2026).contribution
+    assert_equal 74_800, fresh.projection(as_of: AS_OF).annual_income
+  end
+
+  test "the match stops at its share of pay, and follows a smaller contribution" do
+    pay = salary(100_000, match_rate: "0.5", match_up_to: "0.06")
+    { "0.1" => "0.03", "0.04" => "0.02", "0" => "0" }.each do |own, employer|
+      pay.contribution_rate = own
+      assert_equal BigDecimal(employer), pay.employer_rate
+    end
+  end
+
+  test "a match needs the share of pay it is on" do
+    pay = @plan.streams.new(kind: "income", income_type: "salary", name: "Pay", amount: "1000", contribution_rate_percent: "6", match_rate_percent: "50", match_up_to_percent: "")
+    assert_not pay.valid?
+    assert pay.errors.of_kind?(:match_up_to_percent, :blank)
+
+    pay.match_up_to_percent = "6"
+    assert pay.valid?, pay.errors.full_messages.to_s
+    pay.income_type = "pension"
+    pay.valid?
+    assert_equal [ 0, 0, 0 ], [ pay.contribution_rate, pay.match_rate, pay.match_up_to ]
+  end
+
   test "a part-time stretch needs its share and its years" do
     pay = @plan.streams.new(kind: "income", name: "Pay", amount: "1000", part_time_share_percent: "50")
     assert_not pay.valid?

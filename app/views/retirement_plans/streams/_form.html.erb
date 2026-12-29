@@ -3,7 +3,8 @@
 <%= styled_form_with model: stream, scope: :retirement_plan_stream,
                      url: stream.persisted? ? retirement_plan_stream_path(stream, plan_id: stream.retirement_plan_id) : retirement_plan_streams_path(plan_id: stream.retirement_plan_id),
                      method: stream.persisted? ? :patch : :post, class: "space-y-4",
-                     data: { controller: "retirement-stream-form", retirement_stream_form_spans_value: (retirement_stream_spans.to_json if stream.new_record?) } do |f| %>
+                     data: { controller: "retirement-stream-form", retirement_stream_form_spans_value: (retirement_stream_spans.to_json if stream.new_record?),
+                             retirement_stream_form_work_value: RetirementPlan::Stream::WORK_TYPES.to_json } do |f| %>
   <% if stream.errors.any? %>
     <%= render "shared/form_errors", model: stream %>
   <% end %>
@@ -61,6 +62,18 @@
   <p class="text-xs text-secondary -mt-2"><%= t(".indexed_hint") %></p>
   <%= tag.div hidden: !stream.indexed, data: { retirement_stream_form_target: "growth" } do %>
     <%= f.number_field :growth_rate_percent, label: t(".growth_rate"), help_text: t(".growth_rate_hint"), step: "0.01", min: "-20", max: "20" %>
+  <% end %>
+  <%= tag.div hidden: !stream.work?, data: { retirement_stream_form_target: "work" } do %>
+    <%= render DS::Disclosure.new(title: t(".contributions"), open: stream.contribution_rate.to_d.positive? || stream.errors.include?(:match_up_to_percent)) do %>
+      <div class="space-y-4">
+        <%= f.number_field :contribution_rate_percent, label: t(".contribution_rate"), help_text: t(".contribution_rate_hint"), step: "0.01", min: "0", max: "100" %>
+        <div class="grid grid-cols-2 gap-3">
+          <%= f.number_field :match_rate_percent, label: t(".match_rate"), step: "0.01", min: "0" %>
+          <%= f.number_field :match_up_to_percent, label: t(".match_up_to"), step: "0.01", min: "0", max: "100" %>
+        </div>
+        <p class="text-xs text-secondary"><%= t(".match_hint") %></p>
+      </div>
+    <% end %>
   <% end %>
   <%= tag.div hidden: !stream.income?, data: { retirement_stream_form_target: "income" } do %>
     <%= render DS::Disclosure.new(title: t(".part_time"), open: stream.part_time?) do %>

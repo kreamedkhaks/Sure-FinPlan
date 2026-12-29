@@ -23,6 +23,7 @@ class RetirementPlan::Stream < ApplicationRecord
   BENEFIT_TYPES = %w[pension social_security].freeze
   INCOME_TYPES = [ *WORK_TYPES, *BENEFIT_TYPES, "other" ].freeze
   EARNERS = %w[you partner].freeze
+  CONTRIBUTION_RATES = %i[contribution_rate match_rate match_up_to].freeze
   # Either side of inflation. Mirrors the database check.
   GROWTH_LIMIT = BigDecimal("0.2")
   START_EDGES = %w[from after].freeze
@@ -58,6 +59,9 @@ class RetirementPlan::Stream < ApplicationRecord
   validate :growth_input_is_a_number
   validates :income_type, inclusion: { in: INCOME_TYPES }, if: :income?
   validates :earner, inclusion: { in: EARNERS }, if: :income?
+  validates :contribution_rate, :match_up_to, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 1 }
+  validates :match_rate, numericality: { greater_than_or_equal_to: 0, less_than: 10 }
+  validate :match_has_a_limit
   validates :tax_rate, numericality: { greater_than_or_equal_to: 0, less_than: 1 }
   with_options if: :part_time? do
     validates :part_time_share, numericality: { greater_than_or_equal_to: 0, less_than: 1 }
@@ -89,6 +93,24 @@ class RetirementPlan::Stream < ApplicationRecord
 
   def taxed?
     kind.in?(%w[income one_off_income])
+  end
+
+  # Pay from work, which can go into a workplace retirement plan.
+  def work?
+    income? && income_type.in?(WORK_TYPES)
+  end
+
+  # What the employer adds, as a share of pay: "50% of the first 6%" is at most
+  # 3% of it, and less for someone who puts in under 6%.
+  def employer_rate
+    match_rate * [ contribution_rate, match_up_to ].min
+  end
+
+  # What each unit of the amount comes to in a year: what is left of it after
+  # tax, what was put into a workplace plan before tax, and the employer's
+  # part, which comes on top.
+  def kept_share
+    (1 - contribution_rate) * (1 - tax_rate) + contribution_rate + employer_rate
   end
 
   # Whether any part of a part-time stretch is filled in.
@@ -142,7 +164,7 @@ class RetirementPlan::Stream < ApplicationRecord
 
   # Shares entered in percent. A blank tax rate is refused for pay from work:
   # it is entered before tax, so leaving the tax out has to be a choice.
-  %i[tax_rate part_time_share].each do |attribute|
+  %i[tax_rate part_time_share contribution_rate match_rate match_up_to].each do |attribute|
     define_method(:"#{attribute}_percent") do
       percent_inputs.fetch(attribute) { public_send(attribute)&.*(100) }
     end
@@ -150,18 +172,19 @@ class RetirementPlan::Stream < ApplicationRecord
     define_method(:"#{attribute}_percent=") do |percent|
       parsed = BigDecimal(percent.to_s.strip, exception: false)
       parsed ? percent_inputs.delete(attribute) : percent_inputs[attribute] = percent.presence
-      public_send(:"#{attribute}=", parsed ? parsed / 100 : (0 if attribute == :tax_rate))
+      public_send(:"#{attribute}=", parsed ? parsed / 100 : (0 unless attribute == :part_time_share))
     end
   end
 
-  # The amount in `currency` at the rate on `date`, after tax. Raises
+  # The amount in `currency` at the rate on `date`, after tax and with
+  # what goes into a workplace plan. Raises
   # Money::ConversionError when there is no rate. A seeded stream is today's
   # spending, which the contribution already nets before retirement; one the
   # user has given another type counts as their own line until it is an
   # expense again.
   def to_simulation_stream(currency:, date:)
     amount = Money.new(annual_amount, self.currency).exchange_to(currency, date: date).amount
-    RetirementPlan::Simulation::Stream.new(kind:, annual_amount: amount * (1 - tax_rate), start_year:, end_year:, indexed:,
+    RetirementPlan::Simulation::Stream.new(kind:, annual_amount: amount * kept_share, start_year:, end_year:, indexed:,
                                            valued_on:, seeded: source != "manual" && kind == "expense", growth_rate:, every_years:,
                                            repayment: repayment?, start_link:, end_link:,
                                            part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to) if part_time?))
@@ -212,6 +235,10 @@ class RetirementPlan::Stream < ApplicationRecord
         percent_inputs.delete(:tax_rate)
       end
       self.tax_rate ||= 0
+      CONTRIBUTION_RATES.each do |rate|
+        self[rate] = 0 if self[rate].nil? || !work?
+        percent_inputs.delete(rate) unless work?
+      end
 
       if one_off?
         self.amount_period = "year"
@@ -260,6 +287,12 @@ class RetirementPlan::Stream < ApplicationRecord
           errors.add(:tax_rate_percent, :blank)
         end
       end
+    end
+
+    # A match is on the first so much of pay: without that it adds nothing,
+    # which would look like one that was counted.
+    def match_has_a_limit
+      errors.add(:match_up_to_percent, :blank) if match_rate.to_d.positive? && match_up_to.to_d.zero?
     end
 
     def growth_input_is_a_number
