@@ -10,7 +10,7 @@
 class RetirementPlans::PlannerComponent < ViewComponent::Base
   attr_reader :plan, :simulation, :solution, :currency, :milestones, :spending, :as_of
 
-  def initialize(plan:, simulation:, solution:, currency:, as_of:, spending: :present, milestones: [])
+  def initialize(plan:, simulation:, solution:, currency:, as_of:, spending: :present, milestones: [], table: true)
     @plan = plan
     @as_of = as_of
     @simulation = simulation
@@ -18,6 +18,12 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
     @currency = currency
     @spending = spending
     @milestones = milestones
+    @table = table
+  end
+
+  # The year-by-year table; a summary page leaves it to the planner.
+  def table?
+    @table && rows.any?
   end
 
   def fire?

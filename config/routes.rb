@@ -510,6 +510,13 @@ Rails.application.routes.draw do
     resources :streams, only: %i[new create edit update destroy], controller: "retirement_plans/streams"
   end
 
+  # Planning mode's own pages, and the switch between it and everyday mode.
+  namespace :planning do
+    root to: "overviews#show"
+    resource :mode, only: :update
+    resources :accounts, only: %i[index update]
+  end
+
   # Family-wide investment hub, built on the Reports section framework.
   resource :portfolio, only: :show do
     patch :update_preferences

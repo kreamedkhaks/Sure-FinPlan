@@ -1,0 +1,60 @@
+# What a plan's pages show of its year-by-year projection, worked out once
+# for one reference date: the simulation, the FIRE answer behind it and the
+# milestones on its path.
+class RetirementPlan::Outlook
+  attr_reader :plan, :as_of
+
+  def initialize(plan, as_of:)
+    @plan = plan
+    @as_of = as_of
+  end
+
+  # FIRE mode's answer; nil for a traditional plan.
+  def solution
+    return @solution if defined?(@solution)
+
+    @solution = (plan.solve(as_of: as_of) if fire?)
+  end
+
+  def simulation
+    return @simulation if defined?(@simulation)
+
+    @simulation = if fire?
+      solution&.retirement_year && plan.simulation(as_of: as_of, retirement_year: solution.retirement_year)
+    else
+      plan.simulation(as_of: as_of)
+    end
+  end
+
+  def milestones
+    @milestones ||= simulation ? plan.milestones(as_of: as_of, simulation: simulation) : []
+  end
+
+  # Whether the retirement the page shows has spending to fund. Spending
+  # left out for want of a rate that would count from the retirement year
+  # on is not missing: the page says it waits on the rate instead of asking
+  # for spending the user already has.
+  def spending
+    return :present if plan.birth_year.nil?
+    return :present if !fire? && plan.retirement_date.nil?
+
+    retirement_year = fire? ? as_of.year : plan.planned_retirement_year(as_of: as_of)
+    return :present if plan.retirement_spending?(as_of: as_of, retirement_year: retirement_year)
+
+    plan.unconverted_retirement_spending?(as_of: as_of, retirement_year: retirement_year) ? :unconverted : :missing
+  end
+
+  # What is left out of the figures for want of an exchange rate, by kind: an
+  # expense left out makes the plan look better than it is, so pages say so.
+  def unconverted
+    @unconverted ||= {
+      streams: plan.unconverted_stream_count(as_of: as_of),
+      accounts: plan.unconverted_account_count(as_of: as_of)
+    }.select { |_, count| count.positive? }
+  end
+
+  private
+    def fire?
+      plan.mode == "fire"
+    end
+end

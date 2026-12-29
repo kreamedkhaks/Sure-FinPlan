@@ -1,0 +1,25 @@
+<%# locals: (compact: false) %>
+<%# Everyday | Planning. Compact is one icon button to the other mode, for the
+    phone's top bar. Preview-gated. %>
+<% if Current.family && preview_features_enabled? %>
+  <% if compact %>
+    <% other_mode = planning_mode? ? "everyday" : "planning" %>
+    <%= render DS::Link.new(
+          variant: "icon",
+          icon: planning_mode? ? "wallet" : "telescope",
+          href: planning_mode_path(mode: other_mode),
+          title: t("layouts.application.mode_switch.to_#{other_mode}"),
+          "aria-label": t("layouts.application.mode_switch.to_#{other_mode}"),
+          data: { turbo_method: :patch, turbo_prefetch: false }
+        ) %>
+  <% else %>
+    <%= render DS::SegmentedControl.new(aria_label: t("layouts.application.mode_switch.label")) do |control| %>
+      <% %w[everyday planning].each do |mode| %>
+        <% control.with_segment(t("layouts.application.mode_switch.#{mode}"),
+                                active: planning_mode? == (mode == "planning"),
+                                href: planning_mode_path(mode: mode),
+                                data: { turbo_method: :patch, turbo_prefetch: false }) %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>

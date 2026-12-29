@@ -1,0 +1,32 @@
+<div class="@container space-y-6 pb-6 lg:pb-12">
+  <header>
+    <div class="flex items-center gap-2">
+      <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
+      <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
+    </div>
+    <p class="text-sm text-secondary mt-1"><%= t(".subtitle") %></p>
+  </header>
+
+  <% if @account_roles.groups.empty? %>
+    <%= render DS::EmptyState.new(icon: "landmark", title: t(".empty_title"), description: t(".empty_body")) %>
+  <% else %>
+    <%= render DS::Card.new do %>
+      <%= render DS::Stat.new(label: t(".funding_total"), value: format_money(@retirement_plan.funding_money(as_of: @as_of)),
+                              hint: t(".funding_total_hint"), value_class: "privacy-sensitive", value_opts: { data: { funding_total: true } }) %>
+    <% end %>
+
+    <% unconverted = @retirement_plan.unconverted_account_count(as_of: @as_of) %>
+    <% if unconverted.positive? %>
+      <%= render DS::Alert.new(variant: :warning, message: t("retirement_plans.show.unconverted_accounts", count: unconverted)) %>
+    <% end %>
+
+    <% @account_roles.groups.each do |group| %>
+      <%= render DS::Section.new(title: group.name, count: group.rows.size) do |section| %>
+        <% section.with_aside { tag.p(format_money(group.total_money), class: "text-xs text-secondary privacy-sensitive") } %>
+        <% group.rows.each do |row| %>
+          <%= render "planning/accounts/account", row: row %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

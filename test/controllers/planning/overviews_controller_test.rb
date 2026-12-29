@@ -1,0 +1,41 @@
+require "test_helper"
+
+class Planning::OverviewsControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    @user = users(:family_admin)
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+    RetirementPlan.where(user: @user).delete_all
+    sign_in @user
+    ensure_tailwind_build
+  end
+
+  test "shows net worth, and invites a plan without creating one" do
+    assert_no_difference "RetirementPlan.count" do
+      get planning_root_url
+    end
+
+    assert_response :success
+    assert_select "#planning-net-worth", text: /#{Regexp.escape(@user.family.balance_sheet(user: @user).net_worth_money.format)}/
+    assert_select "#planning-retirement a[href='#{edit_retirement_plan_path}']"
+  end
+
+  test "shows a saved plan's answer and chart, and leaves the table to the planner" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(Date.current.year + 15, 1, 1), streams_seeded_on: Date.current)
+    plan.streams.create!(kind: "expense", name: "Living", annual_amount: 10_000, source: "manual")
+
+    get planning_root_url
+
+    assert_select "#planning-retirement [data-planner-outcome]"
+    assert_select "#planning-retirement [data-planner-chart]"
+    assert_select "#retirement-planner-table", count: 0
+  end
+
+  test "a plan that retires as early as possible shows the year found" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, mode: "fire", streams_seeded_on: Date.current)
+    plan.streams.create!(kind: "expense", name: "Living", annual_amount: 1, source: "manual")
+
+    get planning_root_url
+
+    assert_select "#planning-retirement [data-planner-outcome='fire']"
+  end
+end

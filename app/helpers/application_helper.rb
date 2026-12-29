@@ -190,6 +190,15 @@ module ApplicationHelper
     )
   end
 
+  # Planning mode's own entries, in place of the everyday ones.
+  def planning_nav_items
+    [
+      { name: t("layouts.application.nav.planning_overview"), path: planning_root_path, icon: "telescope", icon_custom: false, active: current_page?(planning_root_path) },
+      { name: t("layouts.application.nav.planning_accounts"), path: planning_accounts_path, icon: "landmark", icon_custom: false, active: page_active?(planning_accounts_path) },
+      { name: t("layouts.application.nav.planning_retirement"), path: retirement_plan_path, icon: "sunrise", icon_custom: false, active: page_active?(retirement_plan_path) }
+    ]
+  end
+
   # Wrapper around I18n.l to support custom date formats
   def format_date(object, format = :default, options = {})
     date = object.to_date
