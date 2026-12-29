@@ -1,55 +1,59 @@
-<div class="@container space-y-6 pb-6 lg:pb-12">
-  <header>
-    <div class="flex items-center gap-2">
-      <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
-      <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
-    </div>
-    <p class="text-sm text-secondary mt-1"><%= t(".subtitle") %></p>
-  </header>
+<div class="@container pb-6 lg:pb-12">
+  <% if @retirement_plan.persisted? %>
+    <div class="mb-8"><%= render "planning/plans/bar", plan: @retirement_plan %></div>
+  <% end %>
 
-  <%= render "planning/plans/bar", plan: @retirement_plan %>
-
-  <%= render DS::Card.new(id: "planning-net-worth") do %>
-    <div class="grid grid-cols-1 @xl:grid-cols-3 gap-4">
-      <%= render DS::Stat.new(label: t(".net_worth"), value: format_money(@balance_sheet.net_worth_money), value_class: "privacy-sensitive") %>
-      <%= render DS::Stat.new(label: t(".assets"), value: format_money(@balance_sheet.assets.total_money), value_class: "privacy-sensitive") %>
-      <%= render DS::Stat.new(label: t(".debts"), value: format_money(@balance_sheet.liabilities.total_money), value_class: "privacy-sensitive") %>
-    </div>
-    <div class="mt-4">
-      <%= render DS::Link.new(text: t(".see_accounts"), variant: "secondary", size: "sm", icon: "landmark", href: planning_accounts_path) %>
-    </div>
+  <% figures = capture do %>
+    <%= render "planning/overviews/figures", balance_sheet: @balance_sheet, account_roles: @account_roles,
+               retirement_plan: @retirement_plan, outlook: @outlook, as_of: @as_of %>
   <% end %>
 
   <% if @outlook %>
-    <% @outlook.unconverted.each do |kind, count| %>
-      <%= render DS::Alert.new(variant: :warning, message: t("retirement_plans.show.unconverted_#{kind}", count: count)) %>
+    <% if @outlook.unconverted.any? %>
+      <div class="space-y-3 mb-8">
+        <% @outlook.unconverted.each do |kind, count| %>
+          <%= render DS::Alert.new(variant: :warning, message: t("retirement_plans.show.unconverted_#{kind}", count: count)) %>
+        <% end %>
+      </div>
     <% end %>
 
-    <%= render DS::Card.new(id: "planning-retirement") do %>
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h2 class="text-sm font-medium text-primary"><%= t(".retirement") %></h2>
-        <%= render DS::Link.new(text: t(".open_planner"), variant: "secondary", size: "sm", icon: "table-2", href: retirement_plan_path) %>
-      </div>
+    <div id="planning-retirement">
       <%= render RetirementPlans::PlannerComponent.new(
         plan: @retirement_plan, simulation: @outlook.simulation, solution: @outlook.solution,
         currency: Current.family.currency, as_of: @as_of, spending: @outlook.spending,
-        milestones: @outlook.milestones, table: false
-      ) %>
-    <% end %>
+        milestones: @outlook.milestones, fi_number: (@outlook.fi_number if @outlook.milestones.any?),
+        table: false, heading: :h1
+      ) do %>
+        <%= figures %>
+      <% end %>
+
+      <div class="mt-8">
+        <%= render DS::Link.new(text: t(".open_planner"), variant: "secondary", size: "sm", icon: "table-2", href: retirement_plan_path) %>
+      </div>
+    </div>
 
     <% if @projected_net_worth %>
-      <%= render DS::Card.new(id: "planning-projected-net-worth") do %>
-        <h2 class="text-sm font-medium text-primary mb-3"><%= t(".projected_net_worth") %></h2>
+      <section id="planning-projected-net-worth" class="mt-12">
+        <h2 class="text-sm font-medium text-secondary mb-4"><%= t(".projected_net_worth") %></h2>
         <%= render RetirementPlans::NetWorthComponent.new(net_worth: @projected_net_worth, currency: Current.family.currency) %>
-      <% end %>
+      </section>
     <% end %>
   <% else %>
-    <%= render DS::Card.new(id: "planning-retirement") do %>
-      <%= render DS::EmptyState.new(icon: "sunrise", title: t(".empty_title"), description: t(".empty_body")) do |empty| %>
-        <% empty.with_action do %>
-          <%= render DS::Link.new(text: t(".set_up"), variant: "primary", icon: "settings-2", href: edit_retirement_plan_path, frame: :modal) %>
+    <div class="space-y-10">
+      <header>
+        <h1 class="text-2xl @xl:text-3xl font-bold text-primary"><%= t(".title") %></h1>
+        <p class="text-secondary mt-2"><%= t(".subtitle") %></p>
+      </header>
+
+      <%= figures %>
+
+      <div id="planning-retirement">
+        <%= render DS::EmptyState.new(icon: "sunrise", title: t(".empty_title"), description: t(".empty_body")) do |empty| %>
+          <% empty.with_action do %>
+            <%= render DS::Link.new(text: t(".set_up"), variant: "primary", icon: "settings-2", href: edit_retirement_plan_path, frame: :modal) %>
+          <% end %>
         <% end %>
-      <% end %>
-    <% end %>
+      </div>
+    </div>
   <% end %>
 </div>

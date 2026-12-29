@@ -24,18 +24,21 @@ class DS::Stat < DesignSystemComponent
   # @param hint [String, nil] a line of context beneath the figure
   # @param size [Symbol] :lg (default) or :xl, for a page's lead figure
   # @param tone [Symbol] :primary (default), :success or :warning
+  # @param prominent [Boolean] a larger label and a bold figure, for headline
+  #   figures laid straight on the page rather than in a card
   # @param value_class [String, nil] extra classes for the figure, e.g. "privacy-sensitive"
   # @param value_opts [Hash] attributes for the figure's element, e.g. data;
   #   a :class adds to the figure's classes
   # @param hint_class [String, nil] extra classes for the hint, e.g. "privacy-sensitive"
   #   when it carries an amount
   # @param opts [Hash] forwarded to the wrapping div
-  def initialize(label:, value: nil, hint: nil, size: :lg, tone: :primary, value_class: nil, value_opts: {}, hint_class: nil, **opts)
+  def initialize(label:, value: nil, hint: nil, size: :lg, tone: :primary, prominent: false, value_class: nil, value_opts: {}, hint_class: nil, **opts)
     @label = label
     @plain_value = value
     @hint = hint
     @size = SIZES.key?(size.to_s.to_sym) ? size.to_s.to_sym : :lg
     @tone = TONES.key?(tone.to_s.to_sym) ? tone.to_s.to_sym : :primary
+    @prominent = prominent
     @value_class = value_class
     @value_opts = value_opts
     @hint_class = hint_class
@@ -43,7 +46,11 @@ class DS::Stat < DesignSystemComponent
   end
 
   def value_classes
-    class_names("font-medium tabular-nums", SIZES.fetch(@size), TONES.fetch(@tone), @value_class, @value_opts[:class])
+    class_names(@prominent ? "font-bold" : "font-medium", "tabular-nums", SIZES.fetch(@size), TONES.fetch(@tone), @value_class, @value_opts[:class])
+  end
+
+  def label_classes
+    @prominent ? "text-sm font-medium text-secondary mb-1" : "text-xs text-secondary"
   end
 
   # The figure's attributes other than :class, which value_classes has merged.

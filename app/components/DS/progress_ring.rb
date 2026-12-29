@@ -9,11 +9,15 @@
 # Not a segmented donut — that's the `donut-chart` Stimulus controller's job
 # (budget/dashboard breakdowns, and the goals/show ring). This is the simple
 # "X% of one thing" ring.
+#
+# A block goes in the middle of the ring in place of the percent, such as the
+# icon of what the ring measures.
 class DS::ProgressRing < DesignSystemComponent
   TONES = {
     success: "var(--color-success)",
     warning: "var(--color-warning)",
     destructive: "var(--color-destructive)",
+    planning: "var(--color-planning)",
     neutral: "var(--color-gray-400)"
   }.freeze
 

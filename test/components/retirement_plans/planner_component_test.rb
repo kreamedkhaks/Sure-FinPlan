@@ -108,6 +108,20 @@ class RetirementPlans::PlannerComponentTest < ViewComponent::TestCase
     end
   end
 
+  test "the headline answers with the age, and the list adds retirement" do
+    render_rows(solution: solved(2036), milestones: [ Milestone.new(key: "fi_25", year: nil, age: nil, reached_already: true) ])
+
+    assert_selector "[data-planner-outcome='fire'][data-retirement-year='2036'] h2", text: "You could retire at 51."
+    assert_selector "[data-milestone='fi_25'][data-milestone-reached]", text: I18n.t("retirement_plans.planner.milestones.reached")
+    assert_selector "[data-marker='retirement']", text: I18n.t("retirement_plans.planner.milestones.in_years", count: 10)
+  end
+
+  test "milestones never reached come last" do
+    render_planner(solution: solved(2036), fi_100: Milestone.new(key: "fi_100", year: nil, age: nil, reached_already: false))
+
+    assert_selector "#retirement-planner-milestones li:last-child[data-milestone='fi_100']"
+  end
+
   private
     def render_rows(solution: nil, retirement_on: nil, retirement_year: 2036, milestones: [])
       simulation = RetirementPlan::Simulation.new(

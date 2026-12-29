@@ -30,6 +30,16 @@ class RetirementPlan::Outlook
     @milestones ||= simulation ? plan.milestones(as_of: as_of, simulation: simulation) : []
   end
 
+  # What the milestones are measured against; nil without spending to base it on.
+  def fi_number
+    projection.fi_number
+  end
+
+  # How far today's savings are towards it, as a ratio; nil without one.
+  def progress
+    projection.progress
+  end
+
   # The whole net worth along the simulation's path; nil without one.
   def net_worth(balance_sheet:)
     return if simulation.blank?
@@ -64,6 +74,10 @@ class RetirementPlan::Outlook
   end
 
   private
+    def projection
+      @projection ||= plan.projection(as_of: as_of)
+    end
+
     def fire?
       plan.mode == "fire"
     end

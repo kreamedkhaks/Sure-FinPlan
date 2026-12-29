@@ -2,10 +2,10 @@
   <header class="flex flex-wrap items-start justify-between gap-3">
     <div>
       <div class="flex items-center gap-2">
-        <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
-        <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
+        <h1 class="text-2xl @xl:text-3xl font-bold text-primary"><%= t(".title") %></h1>
+        <span class="lg:hidden"><%= render DS::Pill.new(label: t("shared.preview"), size: :md) %></span>
       </div>
-      <p class="text-sm text-secondary mt-1"><%= t(".subtitle") %></p>
+      <p class="text-secondary mt-2"><%= t(".subtitle") %></p>
     </div>
     <% if @plans.many? || @plans.any?(&:what_if) %>
       <%= render DS::Link.new(text: t(".compare"), variant: "secondary", size: "sm", icon: "scale", href: planning_comparison_path) %>

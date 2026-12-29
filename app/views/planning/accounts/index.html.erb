@@ -1,10 +1,11 @@
-<div class="@container space-y-6 pb-6 lg:pb-12">
+<div class="@container space-y-8 pb-6 lg:pb-12">
   <header>
     <div class="flex items-center gap-2">
-      <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
-      <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
+      <h1 class="text-2xl @xl:text-3xl font-bold text-primary"><%= t(".title") %></h1>
+      <%# Planning's menu carries it on a wide screen. %>
+      <span class="lg:hidden"><%= render DS::Pill.new(label: t("shared.preview"), size: :md) %></span>
     </div>
-    <p class="text-sm text-secondary mt-1"><%= t(".subtitle") %></p>
+    <p class="text-secondary mt-2"><%= t(".subtitle") %></p>
   </header>
 
   <%= render "planning/plans/bar", plan: @retirement_plan %>
@@ -12,23 +13,45 @@
   <% if @account_roles.groups.empty? %>
     <%= render DS::EmptyState.new(icon: "landmark", title: t(".empty_title"), description: t(".empty_body")) %>
   <% else %>
-    <%= render DS::Card.new do %>
-      <%= render DS::Stat.new(label: t(".funding_total"), value: format_money(@retirement_plan.funding_money(as_of: @as_of)),
-                              hint: t(".funding_total_hint"), value_class: "privacy-sensitive", value_opts: { data: { funding_total: true } }) %>
-    <% end %>
-
     <% unconverted = @retirement_plan.unconverted_account_count(as_of: @as_of) %>
     <% if unconverted.positive? %>
       <%= render DS::Alert.new(variant: :warning, message: t("retirement_plans.show.unconverted_accounts", count: unconverted)) %>
     <% end %>
 
-    <% @account_roles.groups.each do |group| %>
-      <%= render DS::Section.new(title: group.name, count: group.rows.size) do |section| %>
-        <% section.with_aside { tag.p(format_money(group.total_money), class: "text-xs text-secondary privacy-sensitive") } %>
-        <% group.rows.each do |row| %>
-          <%= render "planning/accounts/account", row: row, plan: @retirement_plan %>
+    <div class="grid grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_24rem] gap-x-14 gap-y-8 items-start">
+      <%# First on a phone: the total is what the switches below it change. %>
+      <aside class="bg-container-inset rounded-xl p-6 space-y-8 @4xl:order-last">
+        <div class="space-y-4">
+          <%= render DS::Stat.new(label: t(".funding_total"), value: @retirement_plan.funding_money(as_of: @as_of).format(precision: 0), prominent: true, size: :xl,
+                                  value_class: "privacy-sensitive", value_opts: { data: { funding_total: true } }) %>
+          <%= render DS::SegmentedBar.new(size: :md, legend: false, segments: @account_roles.funding_shares.map { |share|
+                { label: share.name, weight: share.weight, color: share.color }
+              }) %>
+          <%= render "planning/accounts/shares", shares: @account_roles.funding_shares, weights: true %>
+        </div>
+
+        <% { net_worth_only: @account_roles.net_worth_shares, repayments: @account_roles.repayment_shares }.each do |heading, shares| %>
+          <% next if shares.empty? %>
+          <div class="space-y-4">
+            <h2 class="text-sm font-medium text-secondary"><%= t(".#{heading}") %></h2>
+            <%= render "planning/accounts/shares", shares: shares %>
+          </div>
         <% end %>
-      <% end %>
-    <% end %>
+      </aside>
+
+      <div class="min-w-0 space-y-8">
+        <% @account_roles.groups.each do |group| %>
+          <section>
+            <div class="flex items-baseline justify-between gap-3 mb-1">
+              <h2 class="text-xs font-medium uppercase tracking-wide text-secondary"><%= group.name %></h2>
+              <p class="text-sm font-semibold text-primary tabular-nums privacy-sensitive"><%= format_money(group.total_money) %></p>
+            </div>
+            <% group.rows.each do |row| %>
+              <%= render "planning/accounts/account", row: row, plan: @retirement_plan %>
+            <% end %>
+          </section>
+        <% end %>
+      </div>
+    </div>
   <% end %>
 </div>

@@ -17,6 +17,12 @@ class StatComponentPreview < ViewComponent::Preview
     render DS::Stat.new(label: "If the worst years come first", value: "35%")
   end
 
+  # For a page's headline figures, outside a card.
+  # @display container_classes max-w-[400px]
+  def prominent
+    render DS::Stat.new(label: "Net worth today", value: "$1.21M", prominent: true)
+  end
+
   # A value that is not a single figure goes in the slot.
   # @display container_classes max-w-[400px]
   def with_value_slot

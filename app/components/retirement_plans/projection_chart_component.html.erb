@@ -1,0 +1,61 @@
+<div id="<%= id %>" class="@container relative privacy-sensitive" data-planner-chart
+     data-controller="projection-chart" role="img" aria-label="<%= summary %>">
+  <div class="flex gap-3" style="padding-top: <%= headroom %>px">
+    <div class="hidden @xl:block relative w-12 shrink-0" style="height: <%= RetirementPlans::ProjectionChartComponent::PLOT_HEIGHT %>px">
+      <% ticks.each do |tick| %>
+        <span class="absolute right-0 translate-y-1/2 text-xs text-subdued tabular-nums whitespace-nowrap" style="bottom: <%= tick_bottom(tick) %>px"><%= helpers.short_money(money(tick)) %></span>
+      <% end %>
+    </div>
+
+    <div class="grow min-w-0">
+      <div class="relative touch-pan-y" style="height: <%= RetirementPlans::ProjectionChartComponent::PLOT_HEIGHT %>px" data-projection-chart-target="plot"
+           data-action="pointermove->projection-chart#show pointerdown->projection-chart#show pointerleave->projection-chart#hide">
+        <% ticks.each do |tick| %>
+          <div class="absolute inset-x-0 border-t border-dashed border-tertiary" style="bottom: <%= tick_bottom(tick) %>px"></div>
+        <% end %>
+
+        <% if depletion_left %>
+          <div class="absolute inset-y-0 right-0 rounded-lg" data-chart-depleted style="left: <%= depletion_left %>%; background-image: <%= hatching %>">
+            <% if warning_label? %>
+              <p class="hidden @xl:block px-4 py-3 text-sm font-medium text-warning"><%= t("retirement_plans.planner.runs_out_at", age: simulation.depletion_age) %></p>
+            <% end %>
+          </div>
+        <% end %>
+
+        <div class="absolute inset-0 flex items-end">
+          <% rows.each do |row| %>
+            <div class="grow basis-0 h-full flex items-end px-px data-active:bg-container-inset-hover" data-projection-chart-target="column" data-year="<%= row.year %>">
+              <div class="w-full rounded-t-xs <%= simulation.retired_in?(row.year) ? "bg-planning/55" : "bg-planning" %>" style="height: <%= height(row) %>px"></div>
+              <template>
+                <p class="text-xs text-secondary mb-1"><%= t("retirement_plans.planner.milestones.in_year", year: row.year, age: row.age) %></p>
+                <p class="font-medium tabular-nums"><%= money(row.end_value_real).format(precision: 0) %></p>
+                <p class="text-xs text-secondary mb-2"><%= t("retirement_plans.planner.columns.end_value_real") %></p>
+                <dl class="text-xs space-y-1">
+                  <% tooltip_figures(row).each do |column, amount| %>
+                    <div class="flex justify-between gap-6">
+                      <dt class="text-secondary"><%= t("retirement_plans.planner.columns.#{column}") %></dt>
+                      <dd class="tabular-nums"><%= money(amount).format(precision: 0) %></dd>
+                    </div>
+                  <% end %>
+                </dl>
+              </template>
+            </div>
+          <% end %>
+        </div>
+
+        <% badges.each do |badge| %>
+          <div class="absolute -translate-x-1/2 rounded-full ring-2 ring-container pointer-events-none" data-chart-marker="<%= badge.marker.key %>"
+               style="left: <%= badge.left %>%; bottom: <%= badge.bottom %>px">
+            <%= render RetirementPlans::MarkerBadgeComponent.new(marker: badge.marker, size: :sm) %>
+          </div>
+        <% end %>
+      </div>
+
+      <div class="relative h-6 mt-1">
+        <% age_labels.each do |label| %>
+          <span class="absolute bottom-0 -translate-x-1/2 text-xs text-subdued tabular-nums <%= "hidden @xl:inline" unless label[:narrow] %>" style="left: <%= label[:left] %>%"><%= label[:age] %></span>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>

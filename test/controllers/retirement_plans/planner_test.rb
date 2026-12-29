@@ -128,7 +128,7 @@ class RetirementPlans::PlannerTest < ActionDispatch::IntegrationTest
     assert_select "#retirement-planner-table tbody tr[data-year='2044']:not([data-retired])"
     assert_select "#retirement-planner-table tbody tr[data-year='2045'][data-retired]"
     assert_select "[data-planner-outcome]"
-    assert_select "[data-planner-chart][data-controller='time-series-chart']"
+    assert_select "[data-planner-chart][data-controller='projection-chart']"
   end
 
   test "the planner chart has an id, which the chart's tooltip selects it by" do
