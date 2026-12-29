@@ -4,6 +4,7 @@ class PortfoliosController < ApplicationController
   # Registered before Periodable's set_period, so a request the gate turns
   # away never saves its `period` param as the user's default.
   before_action :require_preview_features!
+  before_action :enter_everyday_mode, only: :show
 
   include Periodable
 

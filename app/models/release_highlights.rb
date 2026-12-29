@@ -9,9 +9,10 @@ module ReleaseHighlights
     # While the feature is being tested, every release - including alpha
     # prereleases - triggers the highlight. Once testing settles, switch this
     # predicate to stable-only (`!version.prerelease?`); nothing else needs
-    # to change.
+    # to change. A development build has no release, so its notes would be
+    # looked up on GitHub, and not found, on every page.
     def eligible?(version)
-      true
+      !version.development?
     end
 
     # Tag of the deployed release the user has not seen yet, or nil when the

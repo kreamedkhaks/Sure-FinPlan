@@ -1,6 +1,7 @@
 # Sure's two modes: everyday, and planning, which swaps the navigation for the
-# planning pages. The mode is remembered per user, so opening an account from
-# a planning page stays in planning. Ships behind the preview features gate.
+# planning pages. Each mode's own pages always show in that mode. Pages the two
+# share, such as an account, keep the mode the user was last in, which is
+# remembered per user. Ships behind the preview features gate.
 module PlanningModeable
   extend ActiveSupport::Concern
 
@@ -9,6 +10,8 @@ module PlanningModeable
   end
 
   def planning_mode?
+    return false if @everyday_page
+
     preview_features_enabled? && (@planning_page || Current.user.planning_mode?)
   end
 
@@ -29,6 +32,18 @@ module PlanningModeable
       return if Current.user.planning_mode? || planning_prefetch_request?
 
       Current.user.update_planning_mode(true)
+    end
+
+    # The same for the pages in the everyday navigation: signing in, a bookmark
+    # or a "Home" link can reach them while planning is still remembered. A page
+    # loaded into a frame isn't a visit, so it leaves the mode alone.
+    def enter_everyday_mode
+      return if turbo_frame_request?
+
+      @everyday_page = true
+      return unless preview_features_enabled? && Current.user.planning_mode?
+
+      Current.user.update_planning_mode(false) unless planning_prefetch_request?
     end
 
     def planning_prefetch_request?

@@ -15,6 +15,7 @@ class BillsController < ApplicationController
   # Six covers a month of weekly paydays with room for a leading bridge.
   PAY_PERIOD_LIMIT = 6
   before_action :ensure_recurring_enabled
+  before_action :enter_everyday_mode, only: %i[index show]
 
   # The pay-run workspace, built on occurrence rows rather than series
   # projections, so every row has a real due date and payment state.
