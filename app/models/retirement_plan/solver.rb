@@ -33,7 +33,7 @@ class RetirementPlan::Solver
 
   private
     def simulation(retirement_year)
-      RetirementPlan::Simulation.new(**@inputs, retirement_year: retirement_year)
+      RetirementPlan::Timeline.simulate(**@inputs, retirement_year: retirement_year)
     end
 
     def first_year
@@ -45,6 +45,6 @@ class RetirementPlan::Solver
     end
 
     def last_year_to_try
-      RetirementPlan::Simulation.last_spending_year(@inputs.fetch(:streams), birth_year + @inputs.fetch(:end_age), first_year: first_year) || (first_year - 1)
+      RetirementPlan::Timeline.last_spending_year(@inputs.fetch(:streams), birth_year + @inputs.fetch(:end_age), first_year: first_year, milestones: @inputs.fetch(:milestones, [])) || (first_year - 1)
     end
 end

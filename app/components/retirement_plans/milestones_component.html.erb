@@ -8,7 +8,7 @@
         <% end %>
         <div class="min-w-0 grow">
           <p class="text-sm font-semibold <%= marker.reached? ? "text-primary" : "text-secondary" %>">
-            <%= t("retirement_plans.planner.milestones.names.#{marker.key}") %>
+            <%= marker.name || t("retirement_plans.planner.milestones.names.#{marker.key}") %>
           </p>
           <p class="text-sm text-secondary tabular-nums"><%= detail(marker) %></p>
         </div>

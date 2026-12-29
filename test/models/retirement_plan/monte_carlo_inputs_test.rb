@@ -36,7 +36,7 @@ class RetirementPlan::MonteCarloInputsTest < ActiveSupport::TestCase
   test "a traditional plan's run retires on its date" do
     @plan.update!(return_volatility: 0, retirement_date: Date.new(2040, 7, 1))
     plan = RetirementPlan.find(@plan.id)
-    whole_year = RetirementPlan::Simulation.new(**plan.send(:simulation_inputs, as_of: AS_OF), retirement_year: 2040)
+    whole_year = RetirementPlan::Timeline.simulate(**plan.send(:simulation_inputs, as_of: AS_OF), retirement_year: 2040)
     dated = plan.simulation(as_of: AS_OF)
     assert_not_equal whole_year.rows.map(&:end_value_real), dated.rows.map(&:end_value_real), "the date must matter"
 

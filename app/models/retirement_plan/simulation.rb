@@ -42,10 +42,20 @@ class RetirementPlan::Simulation
   # received, falls in its start year, and with `every_years` again each time
   # that many years have passed, up to its end year. `seeded` marks a stream
   # seeded from today's spending and loans, which the contribution already
-  # pays for until retirement.
-  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years) do
-    def initialize(kind:, annual_amount:, start_year: nil, end_year: nil, indexed: true, valued_on: nil, seeded: false, growth_rate: 0, every_years: nil)
-      super(kind: kind.to_s, annual_amount: annual_amount.to_d, start_year:, end_year:, indexed:, valued_on:, seeded:, growth_rate: growth_rate.to_d, every_years:)
+  # pays for until retirement, and `repayment` one that pays off a loan.
+  #
+  # `start_link` and `end_link` tie an end to a milestone, as [ id, edge,
+  # offset in years ]. RetirementPlan::Timeline puts years in their place
+  # before a simulation reads the stream.
+  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link) do
+    def initialize(kind:, annual_amount:, start_year: nil, end_year: nil, indexed: true, valued_on: nil, seeded: false, growth_rate: 0, every_years: nil,
+                   repayment: false, start_link: nil, end_link: nil)
+      super(kind: kind.to_s, annual_amount: annual_amount.to_d, start_year:, end_year:, indexed:, valued_on:, seeded:, growth_rate: growth_rate.to_d, every_years:,
+            repayment:, start_link:, end_link:)
+    end
+
+    def linked?
+      start_link.present? || end_link.present?
     end
 
     def one_off?
@@ -126,12 +136,16 @@ class RetirementPlan::Simulation
   Row = Data.define(:year, :age, :start_value, :contribution, :withdrawal, :growth, :end_value, :end_value_real)
 
   attr_reader :as_of, :retirement_year, :retirement_on, :birth_year, :end_age
+  # When each milestone happens, by id: RetirementPlan::Timeline::Moment. One
+  # that never does is not in it.
+  attr_reader :moments
 
-  def initialize(as_of:, current_assets:, annual_contribution:, expected_annual_return:, inflation_rate:, streams:, retirement_year:, birth_year:, end_age:, retirement_on: nil, savings: nil)
+  def initialize(as_of:, current_assets:, annual_contribution:, expected_annual_return:, inflation_rate:, streams:, retirement_year:, birth_year:, end_age:, retirement_on: nil, savings: nil, moments: {})
     @as_of = as_of.to_date
     @current_assets = current_assets.to_d
     @annual_contribution = annual_contribution.to_d
     @savings = savings
+    @moments = moments
     @return_rate = expected_annual_return.to_d
     @inflation_rate = inflation_rate.to_d
     @streams = streams
@@ -185,6 +199,18 @@ class RetirementPlan::Simulation
 
   def return_rate
     @return_rate
+  end
+
+  # What a whole year's spending lines come to, in today's money, without loan
+  # repayments, which end when the loan does.
+  def living_costs_in(year)
+    costs = @streams.select { |stream| stream.kind.in?(%w[expense one_off]) && !stream.repayment && stream.active_in?(year, first_year) }
+    costs.sum(BigDecimal("0")) { |stream| amount_in(stream, year) } / growth_to_year(year - first_year)
+  end
+
+  # What prices have grown by from the reference date to a year's end.
+  def inflation_to_end_of(year)
+    inflation_factor(years_elapsed(year - first_year))
   end
 
   # The part of the first year left from the reference date, that day

@@ -21,6 +21,138 @@ en:
         empty_title: Set up your plan
         empty_body: Add your year of birth and when you want to retire. Your balances, income and spending come from your accounts.
         set_up: Set up
+    milestones:
+      retirement: Retirement
+      end_of_plan: End of plan
+      metrics:
+        net_worth: net worth
+        savings: savings and investments
+        debt: total debt
+        spending: yearly spending
+      targets:
+        multiple: "%{count} times your yearly spending"
+        future: "%{amount} in the money of that year"
+      offset:
+        after:
+          one: "1 year after %{name}"
+          other: "%{count} years after %{name}"
+        before:
+          one: "1 year before %{name}"
+          other: "%{count} years before %{name}"
+      conditions:
+        year:
+          in: "from %{value}"
+          before: "before %{value}"
+        age:
+          in: "from age %{value}"
+          before: "before age %{value}"
+        milestone:
+          at: "at %{moment}"
+          before: "before %{moment}"
+        metric:
+          reaches: "when %{metric} reaches %{target}"
+          exceeds: "when %{metric} goes above %{target}"
+          falls_to: "when %{metric} falls to %{target}"
+          falls_below: "when %{metric} falls below %{target}"
+      index:
+        title: Milestones
+        subtitle: Moments in your plan. Income and spending can start or end with them.
+        add: Add milestone
+        empty_title: Set up your plan first
+        empty_body: Milestones belong to a plan.
+        set_up: Set up
+      list:
+        sections:
+          reached: Reached
+          ahead: Ahead of you
+          never: Not reached in this plan
+          "off": Switched off
+        missed:
+          one: "Your plan never reaches this milestone: %{names}."
+          other: "Your plan never reaches these milestones: %{names}."
+        built_in: Set in your plan's settings
+        "off": "Off"
+        edit: Edit
+        duplicate: Duplicate
+        switch_off: Switch off
+        switch_on: Switch on
+        delete: Delete
+        settings: Plan settings
+      new:
+        heading: Add milestone
+      edit:
+        heading: Edit milestone
+      form:
+        name: Name
+        name_placeholder: Reach $1M
+        when: When it happens
+        joiner: Together with the conditions above
+        joiners:
+          and: And
+          or: Or
+        subject: Based on
+        subjects:
+          year: A year
+          age: Your age
+          milestone: Another milestone
+          metric: An amount of money
+        operator: Condition
+        operators:
+          year:
+            in: In or after
+            before: Before
+          age:
+            in: From age
+            before: Before age
+          milestone:
+            at: When it happens
+            after: The year after
+            before: Before it
+          metric:
+            reaches: Reaches
+            exceeds: Goes above
+            falls_to: Falls to
+            falls_below: Falls below
+        year: Year
+        age: Age
+        other: Milestone
+        offset: Years later
+        offset_hint: 0 for the same time. A negative number is years before, for milestones with a known date.
+        metric: Figure
+        amount: Amount
+        target: Measured in
+        targets:
+          today: Today's money
+          future: That year's money
+          multiple: Times yearly spending
+        metric_hint: Checked at the end of each year. Yearly spending is the average of the last 3 years, without loan repayments.
+        add_condition: Add condition
+        remove_condition: Remove condition
+        order_hint: Conditions are read from top to bottom. Once reached, a milestone stays reached.
+        active: Use in this plan
+        show_on_chart: Show on the chart
+        warn_if_never: Warn me if it's never reached
+        notes: Notes
+        icon: Icon
+        save: Save
+      create:
+        success: "%{name} added"
+      update:
+        success: "%{name} saved"
+      duplicate:
+        success: "%{name} duplicated"
+      destroy:
+        success: "%{name} deleted"
+      delete:
+        heading: "Delete %{name}?"
+        tied: "These are tied to it. They'll keep the years they have now:"
+        tied_never: "These are tied to it, and your plan never reaches it:"
+        untied: Nothing is tied to this milestone.
+        sides:
+          starting: "%{name} starts with it"
+          ending: "%{name} ends with it"
+          following: "%{name} follows it"
+        confirm: Delete milestone
     plans:
       main: Main plan
       what_if_of: "What If: %{name}"

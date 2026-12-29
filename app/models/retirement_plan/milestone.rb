@@ -1,0 +1,142 @@
+# A moment in a plan its user names, such as buying a home or reaching an
+# amount. RetirementPlan::Timeline works out when its criteria are met; the
+# plan's streams can start or end with it.
+class RetirementPlan::Milestone < ApplicationRecord
+  # What each type starts with. They differ in nothing else.
+  DEBT_FREE = { subject: "metric", metric: "debt", operator: "falls_to", target: "today", amount: 0 }.freeze
+  SPENDING_MULTIPLE = { subject: "metric", metric: "savings", operator: "reaches", target: "multiple" }.freeze
+  PRESETS = {
+    "custom" => { icon: "flag" },
+    "home" => { icon: "house" },
+    "move" => { icon: "truck" },
+    "new_job" => { icon: "briefcase" },
+    "sabbatical" => { icon: "plane" },
+    "marriage" => { icon: "heart" },
+    "kid" => { icon: "baby" },
+    "school" => { icon: "book-open" },
+    "graduation" => { icon: "graduation-cap" },
+    "gap_year" => { icon: "map" },
+    "debt_free" => { icon: "circle-check", criterion: DEBT_FREE },
+    "lean_fire" => { icon: "flame", criterion: SPENDING_MULTIPLE.merge(amount: 15) },
+    "fire" => { icon: "flame", criterion: SPENDING_MULTIPLE.merge(amount: 25) },
+    "chubby_fire" => { icon: "flame", criterion: SPENDING_MULTIPLE.merge(amount: 37) },
+    "fat_fire" => { icon: "flame", criterion: SPENDING_MULTIPLE.merge(amount: 50) }
+  }.freeze
+  NAME_LIMIT = 60
+  NOTES_LIMIT = 2_000
+  ICONS = (PRESETS.values.pluck(:icon) + %w[car dog landmark gift piggy-bank star sun trees umbrella trophy stethoscope ship]).uniq.freeze
+
+  belongs_to :retirement_plan
+  has_many :criteria, -> { order(:position) }, class_name: "RetirementPlan::MilestoneCriterion", inverse_of: :milestone, dependent: :destroy
+  accepts_nested_attributes_for :criteria, allow_destroy: true
+
+  before_validation :number_criteria
+
+  normalizes :name, with: ->(name) { name.strip }
+  validates :name, presence: true, length: { maximum: NAME_LIMIT }
+  validates :preset, inclusion: { in: PRESETS.keys }
+  validates :icon, inclusion: { in: ICONS }, allow_nil: true
+  validates :notes, length: { maximum: NOTES_LIMIT }
+  validate :has_criteria
+  validate :keeps_its_date_for_years_ahead, on: :update
+
+  scope :in_order, -> { order(:created_at, :id) }
+
+  # A new milestone of a type, filled in but not saved.
+  def self.from_preset(plan, preset, year:)
+    preset = "custom" unless PRESETS.key?(preset)
+    milestone = new(retirement_plan: plan, preset: preset, name: (I18n.t("retirement_plans.milestones.presets.#{preset}") unless preset == "custom"))
+    milestone.criteria.build(PRESETS.dig(preset, :criterion) || { subject: "year", operator: "in", year: year })
+    milestone
+  end
+
+  # Its own icon, or its type's.
+  def icon
+    super.presence || PRESETS.dig(preset, :icon)
+  end
+
+  def to_timeline
+    RetirementPlan::Timeline::Milestone.new(id: id, criteria: criteria.map(&:to_timeline))
+  end
+
+  def starting_streams
+    retirement_plan.streams.where(start_milestone_id: id)
+  end
+
+  def ending_streams
+    retirement_plan.streams.where(end_milestone_id: id)
+  end
+
+  # Criteria of the plan's other milestones that follow this one.
+  def followers
+    RetirementPlan::MilestoneCriterion.where(other_milestone_id: id)
+  end
+
+  # The same criteria under the same name. What is tied to this one stays with
+  # it.
+  def duplicate!
+    copy = retirement_plan.custom_milestones.new(attributes.except("id", "retirement_plan_id", "created_at", "updated_at"))
+    criteria.each { |criterion| copy.criteria.build(criterion.attributes.except("id", "milestone_id", "created_at", "updated_at")) }
+    copy.save!
+    copy
+  end
+
+  # Deletes the milestone, giving everything tied to it the year it had, from
+  # `moments` (RetirementPlan::Simulation#moments). False, with nothing
+  # changed, when something waits for a milestone that is never reached:
+  # without the link it would start now.
+  def remove(moments)
+    moment = moments[id]
+    waiting = moment ? [] : (starting_streams.pluck(:name) + followers.includes(:milestone).map { |criterion| criterion.milestone.name }).uniq
+    if waiting.any?
+      errors.add(:base, :waited_for, names: waiting.to_sentence)
+      return false
+    end
+
+    transaction do
+      starting_streams.each { |stream| stream.update!(start_year: RetirementPlan::Timeline.start_of(stream.start_link, moments), start_anchor: nil) }
+      ending_streams.each { |stream| stream.update!(end_year: RetirementPlan::Timeline.end_of(stream.end_link, moments), end_anchor: nil) }
+      followers.each { |criterion| criterion.settle!(moment) }
+      reload.destroy!
+    end
+    true
+  rescue ActiveRecord::RecordInvalid => error
+    # Something that ends before it starts never ran, and no pair of years says so.
+    errors.add(:base, :unsettled, name: error.record.try(:name) || name)
+    false
+  end
+
+  # What starts, ends or follows with it, by name.
+  def tied_names
+    { starting: starting_streams.pluck(:name), ending: ending_streams.pluck(:name), following: followers.includes(:milestone).map { |criterion| criterion.milestone.name }.uniq }
+  end
+
+  private
+    # Something set some years ahead of this one needs its date known, so its
+    # criteria cannot come to wait on money.
+    def keeps_its_date_for_years_ahead
+      return if kept_criteria.any?(&:invalid?)
+
+      others = retirement_plan.custom_milestones.includes(:criteria).reject { |milestone| milestone.id == id }.map(&:to_timeline)
+      own = RetirementPlan::Timeline::Milestone.new(id: id, criteria: kept_criteria.map(&:to_timeline))
+      calendar = RetirementPlan::Timeline::Calendar.new(milestones: others + [ own ], retirement_year: nil, first_year: nil, last_year: nil)
+
+      ahead = retirement_plan.streams.where(start_offset_years: ...0).pluck(:name, :start_milestone_id) +
+        retirement_plan.streams.where(end_offset_years: ...0).pluck(:name, :end_milestone_id) +
+        RetirementPlan::MilestoneCriterion.where(milestone_id: others.map(&:id), offset_years: ...0).includes(:milestone).map { |criterion| [ criterion.milestone.name, criterion.other_milestone_id ] }
+      names = ahead.filter_map { |name, milestone_id| name if milestone_id && !calendar.dated?(milestone_id) }.uniq
+      errors.add(:base, :years_ahead, names: names.to_sentence) if names.any?
+    end
+
+    def kept_criteria
+      criteria.reject(&:marked_for_destruction?)
+    end
+
+    def number_criteria
+      kept_criteria.each_with_index { |criterion, index| criterion.position = index }
+    end
+
+    def has_criteria
+      errors.add(:base, :no_criteria) if kept_criteria.empty?
+    end
+end

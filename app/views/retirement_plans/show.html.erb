@@ -53,6 +53,9 @@
             <p class="text-xs font-normal text-secondary">
               <%= t(".stream_kinds.#{stream.kind}") %> ·
               <%= retirement_stream_timing(stream) %>
+              <% if retirement_stream_never_starts?(stream, @moments) %>
+                · <span class="text-warning" data-never-starts><%= t(".never_starts") %></span>
+              <% end %>
               <% if !stream.indexed %>
                 · <span class="text-subdued"><%= t(".fixed") %></span>
               <% elsif !stream.growth_rate.zero? %>

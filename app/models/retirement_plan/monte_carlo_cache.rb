@@ -56,6 +56,7 @@ class RetirementPlan::MonteCarloCache
                                             savings_rate safe_withdrawal_rate return_volatility success_target
                                             pay_growth_rate part_time_share part_time_from part_time_to]),
         income: projection.annual_income, expenses: projection.annual_expenses, living_costs: projection.annual_living_costs,
+        milestones: plan.milestone_inputs(as_of: as_of).then { |inputs| [ inputs[:milestones].map { |m| [ m.id, m.criteria.map(&:to_h) ] }, inputs[:wealth].to_h ] },
         repayments: plan.loan_repayments(as_of: as_of).map(&:to_h).sort_by(&:to_json),
         funding: projection.current_assets,
         streams: plan.converted_streams(as_of: as_of).map(&:to_h).sort_by(&:to_json)

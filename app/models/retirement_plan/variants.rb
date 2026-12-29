@@ -41,17 +41,23 @@ module RetirementPlan::Variants
     what_if_of_id.present?
   end
 
-  # A new plan with this one's settings, streams and funding accounts.
+  # A new plan with this one's settings, milestones, streams and funding
+  # accounts, its streams and milestones tied to its own copies.
   # Streams keep the date their amounts are valued on, and links to accounts
   # that cannot fund a plan right now come too, so rows are copied as stored.
   def copy!(**attributes)
     transaction do
       lock!
       copy = self.class.create!(self.attributes.except(*OWN_ATTRIBUTES).merge(main: false, **attributes))
-      [ streams, funding_links ].each do |rows|
-        copied = rows.reload.map { |row| row.attributes.except("id", "created_at", "updated_at").merge("retirement_plan_id" => copy.id) }
-        rows.klass.insert_all!(copied) if copied.any?
+      ids = custom_milestones.reload.ids.index_with { SecureRandom.uuid }
+      copy_rows(custom_milestones.reorder(nil)) { |row| { "id" => ids.fetch(row["id"]), "retirement_plan_id" => copy.id } }
+      copy_rows(RetirementPlan::MilestoneCriterion.where(milestone_id: ids.keys)) do |row|
+        { "milestone_id" => ids.fetch(row["milestone_id"]), "other_milestone_id" => ids[row["other_milestone_id"]] }
       end
+      copy_rows(streams) do |row|
+        { "retirement_plan_id" => copy.id, "start_milestone_id" => ids[row["start_milestone_id"]], "end_milestone_id" => ids[row["end_milestone_id"]] }
+      end
+      copy_rows(funding_links) { { "retirement_plan_id" => copy.id } }
       copy
     end
   end
@@ -74,10 +80,11 @@ module RetirementPlan::Variants
       plan = self.class.lock.find(what_if_of_id)
       lock!
       plan.update!(attributes.except(*OWN_ATTRIBUTES))
-      [ :streams, :funding_links ].each do |rows|
-        plan.public_send(rows).destroy_all
-        public_send(rows).update_all(retirement_plan_id: plan.id)
-      end
+      plan.streams.destroy_all
+      plan.funding_links.destroy_all
+      plan.send(:clear_milestone_criteria)
+      plan.custom_milestones.destroy_all
+      [ streams, funding_links, custom_milestones.reorder(nil) ].each { |rows| rows.update_all(retirement_plan_id: plan.id) }
       self.class.find(id).destroy!
       plan
     end
@@ -89,6 +96,12 @@ module RetirementPlan::Variants
   end
 
   private
+    # Rows as stored, with what the block says of each in place of its own.
+    def copy_rows(rows)
+      copied = rows.reload.map { |row| row.attributes.except("id", "created_at", "updated_at").merge(yield(row.attributes)) }
+      rows.klass.insert_all!(copied) if copied.any?
+    end
+
     def share_birth_year
       self.class.where(user_id: user_id).where.not(id: id).update_all(birth_year: birth_year, updated_at: Time.current)
     end

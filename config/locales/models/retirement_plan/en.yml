@@ -1,0 +1,45 @@
+---
+en:
+  activerecord:
+    attributes:
+      retirement_plan/milestone:
+        name: Name
+        notes: Notes
+      retirement_plan/milestone/criteria:
+        year: Year
+        age: Age
+        amount: Amount
+        metric: Figure
+        offset_years: Years after
+        other_milestone: Milestone
+      retirement_plan/milestone_criterion:
+        year: Year
+        age: Age
+        amount: Amount
+        metric: Figure
+        offset_years: Years after
+        other_milestone: Milestone
+      retirement_plan/stream:
+        start_milestone: Start
+        end_milestone: End
+        start_offset_years: Years after the start
+        end_offset_years: Years after the end
+    errors:
+      models:
+        retirement_plan/milestone:
+          attributes:
+            base:
+              no_criteria: Add at least one condition.
+              waited_for: "Your plan never reaches this milestone, and these wait for it to start: %{names}. Choose when they should start first, or switch the milestone off instead."
+              unsettled: "%{name} would end before it starts without this milestone. Change its years first."
+              years_ahead: "These are set some years before this milestone, so it needs a date: %{names}."
+        retirement_plan/milestone_criterion:
+          attributes:
+            offset_years:
+              before_an_amount: "can't be negative for a milestone that depends on money, because its date isn't known ahead"
+        retirement_plan/stream:
+          attributes:
+            start_offset_years:
+              before_an_amount: "can't be negative for a milestone that depends on money, because its date isn't known ahead"
+            end_offset_years:
+              before_an_amount: "can't be negative for a milestone that depends on money, because its date isn't known ahead"

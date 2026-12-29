@@ -1,0 +1,42 @@
+<div class="space-y-6" id="milestone-list">
+  <% if missed.any? %>
+    <%= render DS::Alert.new(variant: :warning, message: t("planning.milestones.list.missed", names: missed.to_sentence, count: missed.size)) %>
+  <% end %>
+
+  <% sections.each do |key, entries| %>
+    <%= render DS::Section.new(title: t("planning.milestones.list.sections.#{key}"), count: entries.size) do %>
+      <% entries.each do |entry| %>
+        <%= tag.div class: "flex items-center gap-3 px-4 py-3", data: { milestone_row: entry.key } do %>
+          <span class="shrink-0 w-8 h-8 rounded-full bg-container-inset text-secondary flex items-center justify-center" aria-hidden="true"><%= helpers.icon(entry.icon, size: "sm", color: "current") %></span>
+          <div class="min-w-0 grow">
+            <p class="text-sm font-medium text-primary truncate"><%= entry.name %></p>
+            <p class="text-xs text-secondary">
+              <%= entry.milestone ? helpers.milestone_conditions(entry.milestone, currency: currency) : t("planning.milestones.list.built_in") %>
+            </p>
+            <% if entry.milestone&.notes.present? %>
+              <p class="text-xs text-subdued line-clamp-2"><%= entry.milestone.notes %></p>
+            <% end %>
+          </div>
+          <div class="shrink-0 text-right space-y-1">
+            <% if (at = when_text(entry)) %><p class="text-sm text-primary tabular-nums whitespace-nowrap"><%= at %></p><% end %>
+            <%= render DS::Pill.new(label: entry.milestone && !entry.milestone.active? ? t("planning.milestones.list.off") : status(entry), tone: tone(entry), marker: false) %>
+          </div>
+          <%= render DS::Menu.new do |menu| %>
+            <% if entry.milestone %>
+              <% menu.with_item(variant: "link", text: t("planning.milestones.list.edit"), icon: "pencil-line",
+                                href: helpers.edit_planning_milestone_path(entry.milestone, plan_id: plan.id), data: { turbo_frame: :modal }) %>
+              <% menu.with_item(variant: "button", text: t("planning.milestones.list.duplicate"), icon: "copy", href: helpers.duplicate_planning_milestone_path(entry.milestone, plan_id: plan.id)) %>
+              <% menu.with_item(variant: "button", text: t("planning.milestones.list.#{entry.milestone.active? ? "switch_off" : "switch_on"}"), icon: "power", method: :patch,
+                                href: helpers.planning_milestone_path(entry.milestone, plan_id: plan.id, milestone: { active: !entry.milestone.active? })) %>
+              <% menu.with_item(variant: "link", text: t("planning.milestones.list.delete"), icon: "trash-2", destructive: true,
+                                href: helpers.delete_planning_milestone_path(entry.milestone, plan_id: plan.id), data: { turbo_frame: :modal }) %>
+            <% else %>
+              <% menu.with_item(variant: "link", text: t("planning.milestones.list.settings"), icon: "settings-2",
+                                href: helpers.edit_retirement_plan_path(plan_id: plan.id), data: { turbo_frame: :modal }) %>
+            <% end %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

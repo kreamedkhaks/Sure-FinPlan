@@ -32,7 +32,7 @@ class RetirementPlans::ComparisonComponent < ViewComponent::Base
 
     RetirementPlans::ProjectionChartComponent.new(
       id: "plan-comparison-chart", simulation: first.simulation, currency: currency, name: plan_names.first,
-      markers: RetirementPlans::Marker.all(simulation: first.simulation, milestones: first.outlook.milestones, fi_number: first.outlook.fi_number),
+      markers: RetirementPlans::Marker.all(simulation: first.simulation, milestones: first.outlook.milestones, fi_number: first.outlook.fi_number, own: first.plan.custom_milestones),
       compared: second.simulation, compared_name: plan_names.second
     )
   end

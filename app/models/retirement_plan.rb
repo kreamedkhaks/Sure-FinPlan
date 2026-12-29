@@ -8,7 +8,12 @@ class RetirementPlan < ApplicationRecord
 
   belongs_to :user
   has_many :streams, class_name: "RetirementPlan::Stream", dependent: :destroy
+  has_many :custom_milestones, -> { in_order }, class_name: "RetirementPlan::Milestone", dependent: :destroy
   has_many :funding_links, class_name: "RetirementPlan::FundingAccount", dependent: :destroy
+
+  # Milestones can follow each other, so none can go while another's criteria
+  # stand.
+  before_destroy :clear_milestone_criteria, prepend: true
 
   validates :safe_withdrawal_rate, presence: true,
                                    numericality: { greater_than: 0, less_than_or_equal_to: 1 }
@@ -144,8 +149,8 @@ class RetirementPlan < ApplicationRecord
     return nil if retirement_year > birth_year + end_age
     return nil unless retirement_spending?(as_of: as_of, retirement_year: retirement_year)
 
-    RetirementPlan::Simulation.new(**simulation_inputs(as_of:), retirement_year: retirement_year,
-                                   retirement_on: retirement_day_in(retirement_year))
+    RetirementPlan::Timeline.simulate(**simulation_inputs(as_of:), retirement_year: retirement_year,
+                                      retirement_on: retirement_day_in(retirement_year))
   end
 
   # The milestones on the path the planner draws: a quarter, a half, three
@@ -314,7 +319,7 @@ class RetirementPlan < ApplicationRecord
   def retirement_spending?(as_of:, retirement_year: as_of.year)
     return false if birth_year.nil?
 
-    last = RetirementPlan::Simulation.last_spending_year(streams_as_of(as_of).streams, birth_year + end_age, first_year: as_of.year)
+    last = last_spending_year(streams_as_of(as_of).streams, as_of: as_of, retirement_year: retirement_year)
     last.present? && last >= retirement_year
   end
 
@@ -342,6 +347,30 @@ class RetirementPlan < ApplicationRecord
     streams_as_of(as_of).repayments
   end
 
+  # What the timeline settles the plan's milestones from. Balances outside the
+  # plan are read only when a milestone looks at them.
+  def milestone_inputs(as_of:)
+    wide = timeline_milestones.flat_map(&:criteria).any? { |criterion| criterion.metric.in?(%w[net_worth debt]) }
+    { milestones: timeline_milestones, wealth: (wealth_as_of(as_of) if wide) }
+  end
+
+  # When each milestone happens, by id, on the path the planner shows. Without
+  # one, as before a retirement date is set, only dates place any.
+  def milestone_moments(as_of:)
+    simulation = RetirementPlan::Outlook.new(self, as_of: as_of).simulation
+    return simulation.moments if simulation
+    return {} if birth_year.nil?
+
+    RetirementPlan::Timeline::Calendar.new(milestones: timeline_milestones, retirement_year: planned_retirement_year(as_of: as_of),
+                                           first_year: as_of.year, last_year: birth_year + end_age).moments
+  end
+
+  # Whether dates alone place a milestone, so its year is known ahead.
+  def dated_milestone?(id)
+    RetirementPlan::Timeline::Calendar.new(milestones: custom_milestones.includes(:criteria).map(&:to_timeline), retirement_year: nil,
+                                           first_year: nil, last_year: nil).dated?(id)
+  end
+
   # Streams left out of the simulation for want of an exchange rate into the
   # family's currency. An expense left out makes the plan look better than it
   # is, so the page should warn when this is above zero.
@@ -355,7 +384,7 @@ class RetirementPlan < ApplicationRecord
   def unconverted_retirement_spending?(as_of:, retirement_year:)
     return false if birth_year.nil?
 
-    last = RetirementPlan::Simulation.last_spending_year(streams_as_of(as_of).left_out, birth_year + end_age, first_year: as_of.year)
+    last = last_spending_year(streams_as_of(as_of).left_out, as_of: as_of, retirement_year: retirement_year)
     last.present? && last >= retirement_year
   end
 
@@ -399,7 +428,7 @@ class RetirementPlan < ApplicationRecord
       return planned_retirement_year(as_of: as_of) unless mode == "fire"
 
       solve(as_of: as_of).retirement_year ||
-        RetirementPlan::Simulation.last_spending_year(streams_as_of(as_of).streams, birth_year + end_age, first_year: as_of.year)
+        last_spending_year(streams_as_of(as_of).streams, as_of: as_of, retirement_year: as_of.year)
     end
 
     # Two spending figures, on purpose. The contribution before retirement is
@@ -419,8 +448,38 @@ class RetirementPlan < ApplicationRecord
         inflation_rate: inflation_rate,
         streams: RetirementPlan::Simulation.value_streams_on(streams_as_of(as_of).streams, as_of: as_of, inflation_rate: inflation_rate),
         birth_year: birth_year,
-        end_age: end_age
+        end_age: end_age,
+        **milestone_inputs(as_of: as_of)
       }
+    end
+
+    def last_spending_year(streams, as_of:, retirement_year:)
+      RetirementPlan::Timeline.last_spending_year(streams, birth_year + end_age, first_year: as_of.year,
+                                                  milestones: timeline_milestones, retirement_year: retirement_year)
+    end
+
+    def timeline_milestones
+      @timeline_milestones ||= custom_milestones.includes(:criteria).select(&:active?).map(&:to_timeline)
+    end
+
+    # Everything beside the savings, from a simulation of the bare balances:
+    # none of it depends on what the plan saves or spends.
+    def wealth_as_of(as_of)
+      @wealth_as_of ||= {}
+      @wealth_as_of[as_of] ||= begin
+        balances = RetirementPlan::Simulation.new(
+          as_of: as_of, current_assets: 0, annual_contribution: 0, expected_annual_return: 0, inflation_rate: inflation_rate,
+          streams: [], retirement_year: as_of.year, birth_year: birth_year, end_age: end_age
+        )
+        groups = RetirementPlan::AccountRoles.new(self, balance_sheet: user.family.balance_sheet(user: user), as_of: as_of).groups
+        net_worth = RetirementPlan::NetWorth.new(simulation: balances, groups: groups)
+        years = { today: net_worth.today, **net_worth.rows.index_by(&:year) }
+        RetirementPlan::Timeline::Wealth.new(other: years.transform_values { |row| row.total - row.savings }, debts: years.transform_values(&:debts))
+      end
+    end
+
+    def clear_milestone_criteria
+      RetirementPlan::MilestoneCriterion.where(milestone_id: custom_milestones.select(:id).reorder(nil)).delete_all
     end
 
     # Nil for a plan that saves the same every year, inflation aside, which
@@ -446,14 +505,14 @@ class RetirementPlan < ApplicationRecord
         repayments = []
         converted = streams.filter_map do |stream|
           stream.to_simulation_stream(currency: user.family.currency, date: as_of).tap do |line|
-            next unless stream.source == "seeded_loan" && line.seeded && line.end_year && line.end_year >= as_of.year
+            next unless line.repayment && line.end_year && line.end_year >= as_of.year
 
             repayments << RetirementPlan::Savings::Repayment.new(annual_amount: line.annual_amount, end_year: line.end_year)
           end
         rescue Money::ConversionError
           left_out << RetirementPlan::Simulation::Stream.new(kind: stream.kind, annual_amount: stream.annual_amount,
                                                              start_year: stream.start_year, end_year: stream.end_year,
-                                                             every_years: stream.every_years)
+                                                             every_years: stream.every_years, start_link: stream.start_link, end_link: stream.end_link)
           nil
         end
         SimulationStreams.new(streams: converted, left_out: left_out, repayments: repayments)

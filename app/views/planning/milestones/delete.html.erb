@@ -1,0 +1,22 @@
+<% tied = @milestone.tied_names.reject { |_, names| names.empty? } %>
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: t(".heading", name: @milestone.name)) %>
+  <% dialog.with_body do %>
+    <div class="space-y-4">
+      <% if @milestone.errors.any? %>
+        <%= render "shared/form_errors", model: @milestone %>
+      <% end %>
+      <% if tied.any? %>
+        <p class="text-sm text-secondary"><%= t(@moment ? ".tied" : ".tied_never") %></p>
+        <ul class="text-sm text-primary space-y-1" data-tied>
+          <% tied.each do |side, names| %>
+            <% names.each do |name| %><li><%= t(".sides.#{side}", name: name) %></li><% end %>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="text-sm text-secondary"><%= t(".untied") %></p>
+      <% end %>
+      <%= render DS::Button.new(text: t(".confirm"), variant: "destructive", href: planning_milestone_path(@milestone, plan_id: @retirement_plan.id), method: :delete, full_width: true) %>
+    </div>
+  <% end %>
+<% end %>

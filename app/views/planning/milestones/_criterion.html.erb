@@ -1,0 +1,47 @@
+<%# locals: (f:, milestone:) %>
+<%# One condition. The controller shows the fields its subject uses and turns the rest off. %>
+<% criterion = f.object %>
+<% operators = ->(subject) { RetirementPlan::MilestoneCriterion::OPERATORS.fetch(subject).map { |operator| [ t("planning.milestones.form.operators.#{subject}.#{operator}"), operator ] } } %>
+<%= tag.div class: "space-y-3 rounded-xl bg-container-inset p-3", hidden: criterion.marked_for_destruction?, data: { milestone_form_target: "criterion" } do %>
+  <%= f.hidden_field :_destroy, value: (criterion.marked_for_destruction? ? "1" : "0"), data: { field: "destroy" } %>
+  <div data-field="joiner">
+    <%= f.select :joiner, RetirementPlan::MilestoneCriterion::JOINERS.map { |joiner| [ t("planning.milestones.form.joiners.#{joiner}"), joiner ] }, { label: t("planning.milestones.form.joiner") } %>
+  </div>
+  <div class="flex items-center gap-2">
+    <div class="grow">
+      <%= f.select :subject, RetirementPlan::MilestoneCriterion::OPERATORS.keys.map { |subject| [ t("planning.milestones.form.subjects.#{subject}"), subject ] },
+                   { label: t("planning.milestones.form.subject") }, { data: { field: "subject", action: "milestone-form#update" } } %>
+    </div>
+    <%= render DS::Button.new(variant: "icon", icon: "trash-2", type: "button", title: t("planning.milestones.form.remove_condition"),
+                              aria: { label: t("planning.milestones.form.remove_condition") }, data: { field: "remove", action: "milestone-form#remove" }) %>
+  </div>
+
+  <div class="grid grid-cols-2 gap-3" data-subject="year">
+    <%= f.select :operator, operators.("year"), { label: t("planning.milestones.form.operator") } %>
+    <%= f.number_field :year, label: t("planning.milestones.form.year"), step: "1", required: true %>
+  </div>
+  <div class="grid grid-cols-2 gap-3" data-subject="age">
+    <%= f.select :operator, operators.("age"), { label: t("planning.milestones.form.operator") } %>
+    <%= f.number_field :age, label: t("planning.milestones.form.age"), step: "1", min: "0", max: "120", required: true %>
+  </div>
+  <div class="space-y-3" data-subject="milestone">
+    <div class="grid grid-cols-2 gap-3">
+      <%= f.select :operator, operators.("milestone"), { label: t("planning.milestones.form.operator") } %>
+      <%= f.select :other_anchor, milestone_anchor_options(milestone.retirement_plan, except: milestone), { label: t("planning.milestones.form.other") } %>
+    </div>
+    <%= f.number_field :offset_years, label: t("planning.milestones.form.offset"), help_text: t("planning.milestones.form.offset_hint"), step: "1",
+                       min: -RetirementPlan::MilestoneCriterion::OFFSET_LIMIT, max: RetirementPlan::MilestoneCriterion::OFFSET_LIMIT %>
+  </div>
+  <div class="space-y-3" data-subject="metric">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <%= f.select :metric, RetirementPlan::MilestoneCriterion::METRICS.map { |metric| [ t("planning.milestones.metrics.#{metric}").upcase_first, metric ] }, { label: t("planning.milestones.form.metric") } %>
+      <%= f.select :operator, operators.("metric"), { label: t("planning.milestones.form.operator") } %>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <%= f.number_field :amount, label: t("planning.milestones.form.amount"), step: "any", min: "0", required: true,
+                         value: criterion.amount && number_with_precision(criterion.amount, precision: 2, strip_insignificant_zeros: true) %>
+      <%= f.select :target, RetirementPlan::MilestoneCriterion::TARGETS.map { |target| [ t("planning.milestones.form.targets.#{target}"), target ] }, { label: t("planning.milestones.form.target") } %>
+    </div>
+    <p class="text-xs text-secondary"><%= t("planning.milestones.form.metric_hint") %></p>
+  </div>
+<% end %>
