@@ -56,6 +56,23 @@ class RetirementPlan::PlannerSettingsTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::StatementInvalid) { @plan.update_columns(end_age: 10) }
   end
 
+  test "a part-time stretch needs its share of pay and both years, in order" do
+    assert @plan.update(part_time_share_percent: "50", part_time_from: 2035, part_time_to: 2038)
+    [ { part_time_share_percent: "" }, { part_time_share_percent: "100" }, { part_time_from: nil }, { part_time_to: nil }, { part_time_to: 2034 } ].each do |bad|
+      plan = RetirementPlan.find(@plan.id)
+      assert_not plan.update(bad), "#{bad} should be refused"
+    end
+
+    assert @plan.update(part_time_share_percent: "", part_time_from: "", part_time_to: "")
+    assert_not @plan.part_time?
+  end
+
+  test "a raise left blank is none, and one past the limit is refused" do
+    assert @plan.update(pay_growth_rate_percent: "")
+    assert_equal 0, @plan.pay_growth_rate
+    assert_not @plan.update(pay_growth_rate_percent: "21")
+  end
+
   test "a stream needs a known kind, a positive amount and an end no earlier than its start" do
     assert @plan.streams.new(kind: "expense", name: "Living costs", annual_amount: 1).valid?
 

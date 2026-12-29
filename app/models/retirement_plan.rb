@@ -32,7 +32,19 @@ class RetirementPlan < ApplicationRecord
   validates :return_volatility, presence: true, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 1 }
   validates :success_target, presence: true, numericality: { greater_than: 0, less_than_or_equal_to: 1 }
 
-  PERCENT_ATTRIBUTES = %i[safe_withdrawal_rate expected_annual_return savings_rate inflation_rate return_volatility success_target].freeze
+  # Pay before retirement: a raise against inflation, and a stretch of years on
+  # part of it. Mirrors the database checks.
+  PAY_GROWTH_LIMIT = BigDecimal("0.2")
+  before_validation -> { self.pay_growth_rate ||= 0 }
+  validates :pay_growth_rate, numericality: { greater_than_or_equal_to: -PAY_GROWTH_LIMIT, less_than_or_equal_to: PAY_GROWTH_LIMIT }
+  with_options if: :part_time? do
+    validates :part_time_share, numericality: { greater_than_or_equal_to: 0, less_than: 1 }
+    validates :part_time_from, numericality: { only_integer: true }
+    validates :part_time_to, numericality: { only_integer: true, greater_than_or_equal_to: ->(plan) { plan.part_time_from || 0 } }
+  end
+
+  PERCENT_ATTRIBUTES = %i[safe_withdrawal_rate expected_annual_return savings_rate inflation_rate return_volatility success_target
+                          pay_growth_rate part_time_share].freeze
 
   # The form speaks in percent; the columns hold fractions. Blank stays blank,
   # which for the savings rate means "derive it". Input that is not a number
@@ -319,6 +331,17 @@ class RetirementPlan < ApplicationRecord
     birth_year.present? && birth_year <= as_of.year && birth_year + end_age >= as_of.year
   end
 
+  # Whether any part of a part-time stretch is filled in.
+  def part_time?
+    [ part_time_share, part_time_from, part_time_to ].any?
+  end
+
+  # The loan repayments among the plan's lines that end, and are still being
+  # paid at `as_of`, in the family's currency.
+  def loan_repayments(as_of:)
+    streams_as_of(as_of).repayments
+  end
+
   # Streams left out of the simulation for want of an exchange rate into the
   # family's currency. An expense left out makes the plan look better than it
   # is, so the page should warn when this is above zero.
@@ -353,7 +376,7 @@ class RetirementPlan < ApplicationRecord
 
     AssetTotal = Data.define(:total, :unconverted_count)
     # `left_out`: the streams with no rate, by kind and years only.
-    SimulationStreams = Data.define(:streams, :left_out)
+    SimulationStreams = Data.define(:streams, :left_out, :repayments)
 
     # A plan runs from the reference year to the end-age year. With no years
     # to plan an empty table would read as a plan that lasts, and so would a
@@ -391,12 +414,26 @@ class RetirementPlan < ApplicationRecord
         as_of: as_of,
         current_assets: funding_total(as_of),
         annual_contribution: projection(as_of: as_of).annual_contribution,
+        savings: changing_savings(as_of),
         expected_annual_return: expected_annual_return,
         inflation_rate: inflation_rate,
         streams: RetirementPlan::Simulation.value_streams_on(streams_as_of(as_of).streams, as_of: as_of, inflation_rate: inflation_rate),
         birth_year: birth_year,
         end_age: end_age
       }
+    end
+
+    # Nil for a plan that saves the same every year, inflation aside, which
+    # `annual_contribution` says on its own.
+    def changing_savings(as_of)
+      return if pay_growth_rate.zero? && !part_time? && loan_repayments(as_of: as_of).empty?
+
+      expenses = annual_expenses(as_of)
+      RetirementPlan::Savings.new(
+        annual_income: annual_income(as_of), annual_expenses: expenses, savings_rate: savings_rate, pay_growth_rate: pay_growth_rate,
+        part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to) if part_time?),
+        repayments: loan_repayments(as_of: as_of), loan_payments: [ expenses - annual_living_costs(as_of), 0 ].max
+      ).then { |savings| savings if savings.changes? }
     end
 
     # Each stream in the family's currency. A stream with no rate into it is
@@ -406,15 +443,20 @@ class RetirementPlan < ApplicationRecord
       @streams_as_of ||= {}
       @streams_as_of[as_of] ||= begin
         left_out = []
+        repayments = []
         converted = streams.filter_map do |stream|
-          stream.to_simulation_stream(currency: user.family.currency, date: as_of)
+          stream.to_simulation_stream(currency: user.family.currency, date: as_of).tap do |line|
+            next unless stream.source == "seeded_loan" && line.seeded && line.end_year && line.end_year >= as_of.year
+
+            repayments << RetirementPlan::Savings::Repayment.new(annual_amount: line.annual_amount, end_year: line.end_year)
+          end
         rescue Money::ConversionError
           left_out << RetirementPlan::Simulation::Stream.new(kind: stream.kind, annual_amount: stream.annual_amount,
                                                              start_year: stream.start_year, end_year: stream.end_year,
                                                              every_years: stream.every_years)
           nil
         end
-        SimulationStreams.new(streams: converted, left_out: left_out)
+        SimulationStreams.new(streams: converted, left_out: left_out, repayments: repayments)
       end
     end
 

@@ -481,6 +481,28 @@ class RetirementPlan::PlannerInputsTest < ActiveSupport::TestCase
 
   # 2040 is a leap year: 182 of its 366 days save 12,000 a year (5,967.21)
   # and 184 spend 30,000 a year (15,081.97).
+  # 5,000 a month in, 4,000 out, 1,000 of it on a loan whose line ends in 2027,
+  # and 1,000 a year of the user's own spending beside it.
+  test "once a loan's line ends, its tracked payments are saved" do
+    checking = own_account(amount: 1_000)
+    (1..12).each do |back|
+      date = AS_OF.beginning_of_month - back.months + 5.days
+      create_transaction(account: checking, date: date, amount: -5_000)
+      create_transaction(account: checking, date: date, amount: 3_000)
+      create_transaction(account: checking, date: date, amount: 1_000, kind: "loan_payment")
+    end
+    spend_in_retirement
+    @plan.update!(inflation_rate: 0)
+    loan = @plan.streams.create!(kind: "expense", name: "Car", annual_amount: 12_000, indexed: false, source: "seeded_loan", end_year: 2027)
+    saved = -> { RetirementPlan.find(@plan.id).simulation(as_of: AS_OF, retirement_year: 2040).rows[1, 2].map(&:contribution) }
+
+    assert_equal [ 11_000, 23_000 ], saved.call
+    loan.update!(annual_amount: 50_000)
+    assert_equal [ 11_000, 23_000 ], saved.call
+    loan.update!(kind: "income")
+    assert_equal [ 61_000, 11_000 ], saved.call
+  end
+
   test "a traditional plan retires on its date, and a year asked for retires on 1 January" do
     checking = own_account(amount: 100_000)
     create_transaction(account: checking, date: Date.new(2026, 2, 10), amount: -5_000)

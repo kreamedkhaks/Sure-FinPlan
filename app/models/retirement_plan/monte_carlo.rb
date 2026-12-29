@@ -117,7 +117,7 @@ class RetirementPlan::MonteCarlo
         rate = (@savings_rate + savings_step.to_d).clamp(0, 1)
         sim = simulation(
           expected_annual_return: @inputs.fetch(:expected_annual_return).to_d + return_step.to_d,
-          annual_contribution: @annual_income * rate
+          annual_contribution: @annual_income * rate, savings: savings_at(rate)
         )
         { return_step: return_step, savings_step: savings_step, success_rate: run(sim)[:success_rate] }
       end
@@ -125,6 +125,12 @@ class RetirementPlan::MonteCarlo
   end
 
   private
+    # The plan's own rate keeps its own savings, so that column is the plan.
+    def savings_at(rate)
+      savings = @inputs[:savings]
+      savings.nil? || rate == @savings_rate ? savings : savings.at_rate(rate)
+    end
+
     def base_simulation
       @base_simulation ||= simulation
     end

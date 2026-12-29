@@ -27,6 +27,17 @@
     <%= render DS::Alert.new(variant: :warning, message: t(".savings_rate_zero")) %>
   <% end %>
 
+  <h3 class="text-sm font-medium text-primary pt-2"><%= t(".pay_heading") %></h3>
+  <%= f.number_field :pay_growth_rate_percent, label: t(".pay_growth_rate"), help_text: t(".pay_growth_rate_hint"), step: "0.01", min: "-20", max: "20" %>
+  <%= f.number_field :part_time_share_percent, label: t(".part_time_share"), help_text: t(".part_time_share_hint"),
+                     placeholder: t(".part_time_share_placeholder"), step: "0.01", min: "0", max: "99.99" %>
+  <div class="grid grid-cols-2 gap-3">
+    <%= f.number_field :part_time_from, label: t(".part_time_from"), step: "1" %>
+    <%= f.number_field :part_time_to, label: t(".part_time_to"), step: "1" %>
+  </div>
+  <p class="text-xs text-secondary -mt-2"><%= t(".loans_paid_off_hint") %></p>
+
+  <h3 class="text-sm font-medium text-primary pt-2"><%= t(".retirement_heading") %></h3>
   <%= f.date_field :retirement_date, label: t(".retirement_date") %>
   <p class="text-xs text-secondary -mt-2"><%= t(".retirement_date_hint") %></p>
 
