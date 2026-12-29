@@ -49,6 +49,7 @@ permissions:
 jobs:
   prepare:
     name: Resolve canonical release
+    if: github.repository == 'we-promise/sure'
     runs-on: ubuntu-latest
     permissions:
       contents: read
