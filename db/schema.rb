@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2416,10 +2416,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
 
   create_table "retirement_plan_streams", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "account_id"
+    t.string "amount_period", default: "year", null: false
     t.decimal "annual_amount", precision: 19, scale: 4, null: false
     t.datetime "created_at", null: false
     t.string "currency", null: false
     t.integer "end_year"
+    t.integer "every_years"
+    t.decimal "growth_rate", precision: 6, scale: 4, default: "0.0", null: false
     t.boolean "indexed", default: true, null: false
     t.string "kind", null: false
     t.string "name", null: false
@@ -2430,9 +2433,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
     t.date "valued_on", null: false
     t.index ["account_id"], name: "index_retirement_plan_streams_on_account_id"
     t.index ["retirement_plan_id"], name: "index_retirement_plan_streams_on_retirement_plan_id"
+    t.check_constraint "amount_period::text = ANY (ARRAY['year'::character varying, 'month'::character varying]::text[])", name: "chk_retirement_plan_streams_amount_period"
     t.check_constraint "annual_amount > 0::numeric", name: "chk_retirement_plan_streams_amount"
     t.check_constraint "end_year IS NULL OR start_year IS NULL OR end_year >= start_year", name: "chk_retirement_plan_streams_years"
-    t.check_constraint "kind::text = ANY (ARRAY['expense'::character varying::text, 'income'::character varying::text, 'one_off'::character varying::text])", name: "chk_retirement_plan_streams_kind"
+    t.check_constraint "every_years IS NULL OR every_years > 0", name: "chk_retirement_plan_streams_every_years"
+    t.check_constraint "growth_rate >= '-0.2'::numeric AND growth_rate <= 0.2", name: "chk_retirement_plan_streams_growth_rate"
+    t.check_constraint "kind::text = ANY (ARRAY['expense'::character varying, 'income'::character varying, 'one_off'::character varying, 'one_off_income'::character varying]::text[])", name: "chk_retirement_plan_streams_kind"
     t.check_constraint "source::text = ANY (ARRAY['seeded_living_costs'::character varying::text, 'seeded_loan'::character varying::text, 'manual'::character varying::text])", name: "chk_retirement_plan_streams_source"
   end
 

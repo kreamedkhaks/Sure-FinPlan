@@ -2,21 +2,36 @@
 
 <%= styled_form_with model: stream, scope: :retirement_plan_stream,
                      url: stream.persisted? ? retirement_plan_stream_path(stream, plan_id: stream.retirement_plan_id) : retirement_plan_streams_path(plan_id: stream.retirement_plan_id),
-                     method: stream.persisted? ? :patch : :post, class: "space-y-4" do |f| %>
+                     method: stream.persisted? ? :patch : :post, class: "space-y-4",
+                     data: { controller: "retirement-stream-form" } do |f| %>
   <% if stream.errors.any? %>
     <%= render "shared/form_errors", model: stream %>
   <% end %>
 
-  <%= f.select :kind, RetirementPlan::Stream::KINDS.map { |kind| [ t(".kinds.#{kind}"), kind ] }, label: t(".kind") %>
+  <%= f.select :kind, RetirementPlan::Stream::KINDS.map { |kind| [ t(".kinds.#{kind}"), kind ] }, { label: t(".kind") },
+               { data: { retirement_stream_form_target: "kind", action: "retirement-stream-form#update" } } %>
   <%= f.text_field :name, label: t(".name"), required: true %>
-  <%= f.number_field :annual_amount, label: t(".annual_amount"), help_text: t(".annual_amount_hint"), step: "0.01", min: "0.01", required: true %>
+  <%= f.number_field :amount, label: t(".amount"), help_text: t(".amount_hint"), step: "0.01", min: "0.01", required: true %>
+  <%= tag.div hidden: stream.one_off?, data: { retirement_stream_form_target: "recurring" } do %>
+    <%= f.select :amount_period, RetirementPlan::Stream::AMOUNT_PERIODS.map { |period| [ t(".amount_periods.#{period}"), period ] }, label: t(".amount_period") %>
+  <% end %>
   <%= f.number_field :start_year, label: t(".start_year"), step: "1", placeholder: t(".start_year_placeholder") %>
-  <%= f.number_field :end_year, label: t(".end_year"), help_text: t(".end_year_hint"), step: "1", placeholder: t(".end_year_placeholder") %>
+  <%= tag.div hidden: !stream.one_off?, data: { retirement_stream_form_target: "oneOff" } do %>
+    <%= f.number_field :every_years, label: t(".every_years"), help_text: t(".every_years_hint"), step: "1", min: "1", max: "100",
+                       placeholder: t(".every_years_placeholder"),
+                       data: { retirement_stream_form_target: "everyYears", action: "retirement-stream-form#update" } %>
+  <% end %>
+  <%= tag.div hidden: stream.one_off? && stream.every_years.nil?, data: { retirement_stream_form_target: "endYear" } do %>
+    <%= f.number_field :end_year, label: t(".end_year"), step: "1", placeholder: t(".end_year_placeholder") %>
+  <% end %>
   <div class="flex items-center justify-between gap-3">
     <%= f.label :indexed, t(".indexed"), class: "text-sm text-primary" %>
-    <%= f.toggle :indexed %>
+    <%= f.toggle :indexed, { data: { retirement_stream_form_target: "indexed", action: "retirement-stream-form#update" } } %>
   </div>
   <p class="text-xs text-secondary -mt-2"><%= t(".indexed_hint") %></p>
+  <%= tag.div hidden: !stream.indexed, data: { retirement_stream_form_target: "growth" } do %>
+    <%= f.number_field :growth_rate_percent, label: t(".growth_rate"), help_text: t(".growth_rate_hint"), step: "0.01", min: "-20", max: "20" %>
+  <% end %>
 
   <%= f.submit t(".save") %>
 <% end %>

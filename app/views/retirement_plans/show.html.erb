@@ -52,15 +52,15 @@
             <p class="text-sm font-medium text-primary"><%= stream.name %></p>
             <p class="text-xs font-normal text-secondary">
               <%= t(".stream_kinds.#{stream.kind}") %> ·
-              <% if stream.kind == "one_off" %>
-                <%= t(".stream_once", year: stream.start_year || t(".now")) %>
-              <% else %>
-                <%= t(".stream_years", from: stream.start_year || t(".now"), to: stream.end_year || t(".end_age")) %>
+              <%= retirement_stream_timing(stream) %>
+              <% if !stream.indexed %>
+                · <span class="text-subdued"><%= t(".fixed") %></span>
+              <% elsif !stream.growth_rate.zero? %>
+                · <span class="text-subdued"><%= t(".growth.#{stream.growth_rate.positive? ? "faster" : "slower"}", rate: number_to_percentage(stream.growth_rate_percent.abs, precision: 2, strip_insignificant_zeros: true)) %></span>
               <% end %>
-              <% unless stream.indexed %>· <span class="text-subdued"><%= t(".fixed") %></span><% end %>
             </p>
           <% end %>
-          <% table.with_column(t(".columns.amount"), numeric: true, class: "privacy-sensitive") { |stream| Money.new(stream.annual_amount, stream.currency).format(precision: 0) } %>
+          <% table.with_column(t(".columns.amount"), numeric: true, class: "privacy-sensitive") { |stream| Money.new(stream.amount, stream.currency).format(precision: 0) } %>
           <% table.with_column("", align: :right) do |stream| %>
             <%= render DS::Menu.new do |menu| %>
               <% menu.with_item(variant: "link", text: t(".edit"), icon: "pencil-line",

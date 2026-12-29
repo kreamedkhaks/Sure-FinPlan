@@ -2,6 +2,7 @@
 
 require "test_helper"
 require Rails.root.join("db/migrate/20261008150200_add_planner_to_retirement_plans")
+require Rails.root.join("db/migrate/20261229210000_add_amount_options_to_retirement_plan_streams")
 
 # The migration owns five columns and four check constraints on
 # retirement_plans, and the retirement_plan_streams and retirement_plan_accounts
@@ -17,6 +18,10 @@ class AddPlannerToRetirementPlansMigrationTest < ActiveSupport::TestCase
     chk_retirement_plans_inflation_rate chk_retirement_plans_mode
   ].freeze
   TABLES = %w[retirement_plan_accounts retirement_plan_streams].freeze
+
+  # Later migrations change the streams table this one creates, so they come
+  # off first, as in a rollback.
+  setup { ActiveRecord::Migration.suppress_messages { AddAmountOptionsToRetirementPlanStreams.new.migrate(:down) } }
 
   test "down then up restores the columns, the tables and their constraints" do
     before = shape

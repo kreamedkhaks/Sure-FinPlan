@@ -63,11 +63,42 @@ class RetirementPlan::PlannerSettingsTest < ActiveSupport::TestCase
       { kind: "salary" },
       { annual_amount: 0 },
       { start_year: 2040, end_year: 2039 },
+      { amount_period: "week" },
+      { growth_rate_percent: "21" },
+      { growth_rate_percent: "abc" },
+      { amount: "abc" },
+      { kind: "one_off", start_year: 2030, every_years: 0 },
       { name: "" }
     ].each do |bad|
       stream = @plan.streams.new({ kind: "expense", name: "Living costs", annual_amount: 1 }.merge(bad))
       assert_not stream.valid?, "#{bad} should be refused"
     end
+  end
+
+  test "a monthly amount is kept as a year's, and read back as entered" do
+    stream = @plan.streams.create!(kind: "expense", name: "Rent", amount: "1500.50", amount_period: "month")
+
+    assert_equal [ BigDecimal("18006"), BigDecimal("1500.5") ], [ stream.annual_amount, stream.reload.amount ]
+  end
+
+  test "saving a monthly amount again unchanged keeps the date it is valued on" do
+    stream = @plan.streams.create!(kind: "expense", name: "Rent", amount: "1500", amount_period: "month", valued_on: Date.new(2025, 1, 1))
+    RetirementPlan::Stream.find(stream.id).update!(amount: "1500.0", amount_period: "month", name: "Flat")
+    assert_equal Date.new(2025, 1, 1), stream.reload.valued_on
+
+    RetirementPlan::Stream.find(stream.id).update!(amount: "1500", amount_period: "year")
+    assert_equal [ 1_500, Date.current ], stream.reload.then { [ _1.annual_amount, _1.valued_on ] }
+  end
+
+  test "a line keeps only the settings its type uses" do
+    one_off = @plan.streams.create!(kind: "one_off", name: "Roof", amount: "20000", amount_period: "month", start_year: 2030, end_year: 2040)
+    assert_equal [ 20_000, "year", nil ], [ one_off.annual_amount, one_off.amount_period, one_off.end_year ]
+
+    car = @plan.streams.create!(kind: "one_off", name: "Car", amount: "30000", start_year: 2030, end_year: 2060, every_years: 8)
+    assert_equal [ 8, 2060 ], [ car.every_years, car.end_year ]
+
+    loan = @plan.streams.create!(kind: "expense", name: "Loan", amount: "1", every_years: 3, indexed: false, growth_rate_percent: "2")
+    assert_equal [ nil, 0 ], [ loan.every_years, loan.growth_rate ]
   end
 
   test "the database refuses a stream amount of zero that bypasses the model" do

@@ -32,24 +32,37 @@
 # `expected_annual_return` is the compound annual return before inflation.
 # Amounts are in the money of a date: the contribution in the reference
 # date's, a stream in its `valued_on` date's (the reference date when nil).
-# Those marked `indexed` grow with `inflation_rate` from that date.
+# Those marked `indexed` grow with `inflation_rate` from that date, a stream
+# with a `growth_rate` by that much more, or less, a year.
 # `end_value_real` is the end value in money of the reference date.
 class RetirementPlan::Simulation
   # A calendar-year span of spending or income. `start_year` nil runs from the
-  # reference year; `end_year` nil runs to the end age. A one-off is paid once,
-  # in its start year. `seeded` marks a stream seeded from today's spending
-  # and loans, which the contribution already pays for until retirement.
-  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded) do
-    def initialize(kind:, annual_amount:, start_year: nil, end_year: nil, indexed: true, valued_on: nil, seeded: false)
-      super(kind: kind.to_s, annual_amount: annual_amount.to_d, start_year:, end_year:, indexed:, valued_on:, seeded:)
+  # reference year; `end_year` nil runs to the end age. A one-off, paid or
+  # received, falls in its start year, and with `every_years` again each time
+  # that many years have passed, up to its end year. `seeded` marks a stream
+  # seeded from today's spending and loans, which the contribution already
+  # pays for until retirement.
+  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years) do
+    def initialize(kind:, annual_amount:, start_year: nil, end_year: nil, indexed: true, valued_on: nil, seeded: false, growth_rate: 0, every_years: nil)
+      super(kind: kind.to_s, annual_amount: annual_amount.to_d, start_year:, end_year:, indexed:, valued_on:, seeded:, growth_rate: growth_rate.to_d, every_years:)
+    end
+
+    def one_off?
+      kind.in?(%w[one_off one_off_income])
     end
 
     def active_in?(year, first_year)
-      if kind == "one_off"
-        year == (start_year || first_year)
-      else
-        (start_year.nil? || year >= start_year) && (end_year.nil? || year <= end_year)
-      end
+      from = start_year || (first_year if one_off?)
+      return false if (from && year < from) || (end_year && year > end_year)
+      return true unless one_off?
+
+      every_years ? ((year - from) % every_years).zero? : year == from
+    end
+
+    # What the amount grows by a year. Kept above -100%, where a rate would
+    # leave nothing to grow.
+    def yearly_growth(inflation_rate)
+      growth_rate.zero? ? inflation_rate : [ inflation_rate + growth_rate, BigDecimal("-0.99") ].max
     end
   end
 
@@ -64,11 +77,19 @@ class RetirementPlan::Simulation
       when "expense"
         [ stream.end_year || last_year, last_year ].min if stream.start_year.nil? || stream.start_year <= last_year
       when "one_off"
-        stream.start_year if stream.start_year && stream.start_year <= last_year
+        last_payment_year(stream, last_year) if stream.start_year && stream.start_year <= last_year
       end
       year if year && year >= first_year
     end.max
   end
+
+  def self.last_payment_year(stream, last_year)
+    return stream.start_year unless stream.every_years
+
+    until_year = [ stream.end_year || last_year, last_year ].min
+    until_year - (until_year - stream.start_year) % stream.every_years
+  end
+  private_class_method :last_payment_year
 
   # The streams with each indexed amount carried from its valuation date to
   # `as_of`, so the many simulations the solver and Monte Carlo build from
@@ -78,7 +99,8 @@ class RetirementPlan::Simulation
     streams.map do |stream|
       next stream if !stream.indexed || stream.valued_on.nil? || stream.valued_on == as_of
 
-      factor = factors[stream.valued_on] ||= inflation_between(stream.valued_on, as_of, inflation_rate.to_d)
+      rate = stream.yearly_growth(inflation_rate.to_d)
+      factor = factors[[ stream.valued_on, rate ]] ||= inflation_between(stream.valued_on, as_of, rate)
       stream.with(annual_amount: stream.annual_amount * factor, valued_on: as_of)
     end
   end
@@ -175,14 +197,15 @@ class RetirementPlan::Simulation
 
   # The portfolio on the retirement date, in today's money, before it pays
   # anything in retirement: nil when no day of the retirement year saves.
-  # A year's one-offs have no date, and come out first as they do in its row.
+  # A year's one-offs have no date: what they cost comes out first, as it does
+  # in its row, and what they bring in comes last, so it is not in yet.
   # Rounded, as a share of a year has no exact decimal.
   def value_at_retirement
     return if retirement_on.nil? || (share = retirement_shares.first).zero?
 
     n = retirement_year - first_year
     net = saving_net(retirement_year, n, share)
-    spent = [ -net, 0 ].max + total(retirement_year, "one_off", 1)
+    spent = [ -net, 0 ].max + [ -net_one_offs(retirement_year), 0 ].max
     value = [ rows.fetch(n).start_value - spent, 0 ].max * (1 + @return_rate).power(share, 20) + [ net, 0 ].max
     (value / ((n.zero? ? 1 : inflation_factor(years_elapsed(n - 1))) * (1 + @inflation_rate).power(share, 20))).round(10)
   end
@@ -217,9 +240,11 @@ class RetirementPlan::Simulation
     # manual income, goes in; what it cannot cover comes out, with one-offs.
     # From the retirement year: spending less income comes out, and income
     # beyond spending goes back in. A retirement year split at a date nets
-    # its saving and retired parts.
+    # its saving and retired parts. One-off income pays for the year's one-offs
+    # first and then its spending; a one-off it does not cover comes out of the
+    # portfolio, not out of the year's saving.
     def flows_for(year, n)
-      one_offs = total(year, "one_off", 1)
+      one_offs = net_one_offs(year)
 
       net = if year == retirement_year && @retirement_on
         # A manual stream runs through both parts, so it is counted once over
@@ -232,7 +257,12 @@ class RetirementPlan::Simulation
         net_income(year, part_of_year(n))
       end
 
-      [ [ net, 0 ].max, [ -net, 0 ].max + one_offs ]
+      net += [ one_offs, 0 ].max
+      [ [ net, 0 ].max, [ -net, 0 ].max + [ -one_offs, 0 ].max ]
+    end
+
+    def net_one_offs(year)
+      total(year, "one_off_income", 1) - total(year, "one_off", 1)
     end
 
     def saving_net(year, n, share)
@@ -240,7 +270,7 @@ class RetirementPlan::Simulation
     end
 
     def contribution_for(n, share)
-      @annual_contribution * contribution_inflation(n) * share
+      @annual_contribution * growth_to_year(n) * share
     end
 
     def net_income(year, share, **streams)
@@ -265,8 +295,6 @@ class RetirementPlan::Simulation
     # year: the part of the first year left, or a part of a split retirement
     # year. `seeded` keeps the seeded streams or the manual ones only.
     def total(year, kind, share, seeded: nil)
-      share = 1 if kind == "one_off"
-
       @streams
         .select { |stream| stream.kind == kind && stream.active_in?(year, first_year) && (seeded.nil? || stream.seeded == seeded) }
         .sum(BigDecimal("0")) { |stream| amount_in(stream, year) * share }
@@ -275,24 +303,25 @@ class RetirementPlan::Simulation
     def amount_in(stream, year)
       return stream.annual_amount unless stream.indexed
 
-      stream.annual_amount * inflation_to_reference_date(stream.valued_on) * contribution_inflation(year - first_year)
+      rate = stream.yearly_growth(@inflation_rate)
+      stream.annual_amount * growth_to_reference_date(stream.valued_on, rate) * growth_to_year(year - first_year, rate)
     end
 
     # From the date a stream's amount is valued on to the reference date;
     # from there the stream grows as the contribution does.
-    def inflation_to_reference_date(valued_on)
+    def growth_to_reference_date(valued_on, rate)
       return 1 if valued_on.nil? || valued_on == as_of
 
-      @inflation_to_reference_date ||= {}
-      @inflation_to_reference_date[valued_on] ||= self.class.inflation_between(valued_on, as_of, @inflation_rate)
+      @growth_to_reference_date ||= {}
+      @growth_to_reference_date[[ valued_on, rate ]] ||= self.class.inflation_between(valued_on, as_of, rate)
     end
 
     # The contribution is today's money, so it grows from the reference date
     # to the start of row n, as end_value_real deflates from it: indexed by
     # calendar years instead, 31 December would save a year's inflation more
     # than 1 January did the next morning.
-    def contribution_inflation(n)
-      n.zero? ? 1 : inflation_factor(years_elapsed(n) - 1)
+    def growth_to_year(n, rate = @inflation_rate)
+      n.zero? ? 1 : inflation_factor(years_elapsed(n) - 1, rate)
     end
 
     def part_of_year(n)
@@ -309,20 +338,21 @@ class RetirementPlan::Simulation
     end
 
     # Whole years exactly; a fraction of a year (only ever f + n) through the
-    # first year's inflation, computed once, as BigDecimal#power is costly and
-    # the solver runs a simulation per candidate year.
-    def inflation_factor(years)
+    # first year's inflation, computed once a rate, as BigDecimal#power is
+    # costly and the solver runs a simulation per candidate year.
+    def inflation_factor(years, rate = @inflation_rate)
       whole = years.floor
-      factor = (1 + @inflation_rate)**whole
-      years == whole ? factor : factor * first_year_inflation
+      factor = (1 + rate)**whole
+      years == whole ? factor : factor * first_year_inflation(rate)
     end
 
     def first_year_growth
       @first_year_growth ||= fractional_power(1 + @return_rate)
     end
 
-    def first_year_inflation
-      @first_year_inflation ||= fractional_power(1 + @inflation_rate)
+    def first_year_inflation(rate)
+      @first_year_inflation ||= {}
+      @first_year_inflation[rate] ||= fractional_power(1 + rate)
     end
 
     # BigDecimal#** takes only whole exponents exactly; the first year's

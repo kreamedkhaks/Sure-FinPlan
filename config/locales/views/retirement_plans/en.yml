@@ -73,7 +73,15 @@ en:
       stream_kinds:
         expense: Spending
         income: Income
-        one_off: One-off
+        one_off: One-off cost
+        one_off_income: One-off income
+      stream_months: "each month, %{from} to %{to}"
+      stream_repeats:
+        one: "every year, %{from} to %{to}"
+        other: "every %{count} years, %{from} to %{to}"
+      growth:
+        faster: "inflation + %{rate}"
+        slower: "inflation − %{rate}"
       stream_years: "each year, %{from} to %{to}"
       stream_once: "once, %{year}"
       now: now
@@ -186,17 +194,26 @@ en:
         kinds:
           expense: Spending
           income: Income, such as a pension
-          one_off: One-off amount
+          one_off: One-off cost, such as a car
+          one_off_income: One-off income, such as an inheritance
         name: Name
-        annual_amount: Amount
-        annual_amount_hint: Each year for spending or income. A one-off is paid once, in the From year.
+        amount: Amount
+        amount_hint: In today's money. A one-off is paid or received in the From year.
+        amount_period: Paid
+        amount_periods:
+          year: Each year
+          month: Each month
         start_year: From year
         start_year_placeholder: Now
         end_year: To year
         end_year_placeholder: End of plan
-        end_year_hint: Leave blank for a one-off.
+        every_years: Repeat every (years)
+        every_years_placeholder: Just once
+        every_years_hint: 8 for a new car every 8 years, starting in the From year.
         indexed: Rises with inflation
         indexed_hint: Turn off for fixed amounts, such as a loan repayment.
+        growth_rate: Growth on top of inflation (%)
+        growth_rate_hint: 2 rises 2% a year faster than inflation, and -1 rises 1% slower. It starts from today, not from the From year.
         save: Save
       new:
         heading: Add spending or income

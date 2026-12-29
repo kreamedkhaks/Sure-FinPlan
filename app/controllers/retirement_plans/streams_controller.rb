@@ -71,6 +71,6 @@ class RetirementPlans::StreamsController < ApplicationController
     end
 
     def stream_params
-      params.require(:retirement_plan_stream).permit(:kind, :name, :annual_amount, :start_year, :end_year, :indexed)
+      params.require(:retirement_plan_stream).permit(:kind, :name, :amount, :amount_period, :annual_amount, :start_year, :end_year, :every_years, :indexed, :growth_rate_percent)
     end
 end

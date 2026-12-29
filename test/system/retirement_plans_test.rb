@@ -74,7 +74,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     within("dialog") do
       page.execute_script("document.querySelector('dialog form').noValidate = true")
       fill_in "retirement_plan_stream[name]", with: "Nothing"
-      fill_in "retirement_plan_stream[annual_amount]", with: "0"
+      fill_in "retirement_plan_stream[amount]", with: "0"
       click_button I18n.t("retirement_plans.streams.form.save")
     end
 
@@ -96,7 +96,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     within("dialog") do
       select I18n.t("retirement_plans.streams.form.kinds.income"), from: "retirement_plan_stream[kind]"
       fill_in "retirement_plan_stream[name]", with: "Pension"
-      fill_in "retirement_plan_stream[annual_amount]", with: "12000"
+      fill_in "retirement_plan_stream[amount]", with: "12000"
       fill_in "retirement_plan_stream[start_year]", with: "2052"
       click_button I18n.t("retirement_plans.streams.form.save")
     end
