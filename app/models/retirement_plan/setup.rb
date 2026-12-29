@@ -39,6 +39,8 @@ class RetirementPlan::Setup
   attribute :birth_year, :integer
   attribute :work_status, :string, default: "working"
   LIMITS.each_key { |name| attribute name, :decimal }
+  # Two letters, for the tax estimate only; the plan keeps the rate.
+  attribute :state, :string
   attribute :back_to_work_age, :integer
   attribute :retirement_age, :integer
   attribute :end_age, :integer
@@ -49,6 +51,7 @@ class RetirementPlan::Setup
 
   validates :birth_year, numericality: { only_integer: true, greater_than_or_equal_to: 1900, less_than_or_equal_to: ->(setup) { setup.as_of.year } }
   validates :work_status, inclusion: { in: WORK_STATUSES }
+  validates :state, inclusion: { in: ->(_) { RetirementPlan::IncomeTax.states.map(&:last) } }, allow_blank: true
   validate :plan_is_valid
 
   def initialize(user:, as_of:, **attributes)
@@ -100,7 +103,7 @@ class RetirementPlan::Setup
   # What a blank answer counts as; nil when there is nothing to go by.
   def estimate(name)
     case name
-    when :tax_rate_percent then works? ? TYPICAL_TAX_ON_PAY : TYPICAL_TAX_IN_RETIREMENT
+    when :tax_rate_percent then works? ? tax_on_pay : TYPICAL_TAX_IN_RETIREMENT
     when :monthly_spending then usual_spending || typical(name)
     when :social_security then social_security_estimate
     else typical(name)
@@ -124,6 +127,11 @@ class RetirementPlan::Setup
     when :social_security_age then RetirementPlan::SocialSecurity::CLAIM_AGES
     else [ now, age_figure(:end_age) ].min..age_figure(:end_age)
     end
+  end
+
+  # Whether there are tax tables to go by.
+  def in_dollars?
+    user.family.currency == "USD"
   end
 
   def account_groups
@@ -200,8 +208,12 @@ class RetirementPlan::Setup
       TYPICAL[name] if in_dollars?
     end
 
-    def in_dollars?
-      user.family.currency == "USD"
+    def tax_on_pay
+      return TYPICAL_TAX_ON_PAY unless in_dollars? && figure(:salary).positive?
+
+      salary = figure(:salary)
+      untaxed = salary * figure(:contribution_percent) / 100
+      RetirementPlan::IncomeTax.new(pay: salary + figure(:bonus), untaxed: untaxed, state: state).percent.clamp(LIMITS[:tax_rate_percent])
     end
 
     def social_security_estimate

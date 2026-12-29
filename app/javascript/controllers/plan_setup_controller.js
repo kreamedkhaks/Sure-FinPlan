@@ -63,6 +63,25 @@ export default class extends Controller {
       );
       element.textContent = estimates.dataset[name] ?? "";
     }
+    this.#estimate("setup[tax_rate_percent]", estimates.dataset.taxRatePercent);
+    this.#estimate(
+      "setup[monthly_spending]",
+      estimates.dataset.monthlySpending,
+    );
+  }
+
+  #estimate(name, value) {
+    const field = this.#field(name);
+    if (!field) return;
+
+    field
+      .closest("[data-controller='DS--slider-field']")
+      .setAttribute("data-DS--slider-field-estimate-value", value ?? "");
+    field.dispatchEvent(new Event("change"));
+  }
+
+  #field(name) {
+    return this.element.querySelector(`[name="${name}"]`);
   }
 
   next() {
@@ -183,7 +202,7 @@ export default class extends Controller {
     });
 
     this.#fitQuestions();
-    if (!alone) this.#preview();
+    this.#preview();
     if (!moved) return;
 
     this.scrollerTarget.scrollTop = 0;
@@ -230,7 +249,8 @@ export default class extends Controller {
   // One at a time, the next as soon as it is back: a slider sends changes
   // faster than they can be drawn, and a new request would cancel the last.
   #preview = () => {
-    if (this.besidePlanTarget.hidden) return;
+    // The estimates come with the plan, and the tax screen shows one.
+    if (this.besidePlanTarget.hidden && this.step !== "taxes") return;
 
     this.outdated = this.drawing;
     if (this.drawing) return;

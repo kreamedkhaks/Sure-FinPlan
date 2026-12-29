@@ -252,6 +252,9 @@ en:
         taxes:
           title: How much tax do you pay?
           body: A rough share is enough to start with.
+          state: Where you live
+          choose_state: Choose your state
+          estimated: The estimate is for a single person with your salary, so it moves when you enter that. City and county taxes are left out.
           note: One rate for all your pay, so treat it as a rough guide. Each income can have its own later.
         have:
           title: What do you have?

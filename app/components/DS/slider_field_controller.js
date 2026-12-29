@@ -21,13 +21,6 @@ export default class extends Controller {
     this.#showRange();
   }
 
-  estimateValueChanged() {
-    if (!this.hasBoxTarget || !this.boxTarget.dataset.ready) return;
-
-    this.#showBox();
-    this.#showRange();
-  }
-
   slide() {
     this.#set(this.rangeTarget.value);
     this.#showBox();
@@ -59,7 +52,8 @@ export default class extends Controller {
     this.#showRange();
   }
 
-  // The field was given a number from outside, as a saved draft does.
+  // The field or its estimate was given a number from outside, which sends a
+  // `change` event to the field to say so.
   restore() {
     this.#showBox();
     this.#showRange();
@@ -78,7 +72,6 @@ export default class extends Controller {
     this.boxTarget.value = value === "" ? "" : this.#format(Number(value));
     this.boxTarget.placeholder =
       this.estimateValue === "" ? "" : this.#format(Number(this.estimateValue));
-    this.boxTarget.dataset.ready = "true";
   }
 
   #showRange() {

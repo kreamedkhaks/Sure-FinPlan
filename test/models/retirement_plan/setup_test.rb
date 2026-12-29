@@ -135,6 +135,16 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     assert_empty build(accounts: eligible.index_with("1")).plan.funding_links
   end
 
+  test "estimates tax from the salary and state until a rate is given" do
+    texas, california = %w[TX CA].map { |state| build(salary: "90000", state: state) }
+
+    assert_operator california.estimate(:tax_rate_percent), :>, texas.estimate(:tax_rate_percent)
+    assert_equal texas.estimate(:tax_rate_percent), salary_of(texas).tax_rate_percent
+    assert_operator build(salary: "200000", state: "TX").estimate(:tax_rate_percent), :>, texas.estimate(:tax_rate_percent)
+    assert_equal 30, build(salary: "90000", state: "CA", tax_rate_percent: "30").figure(:tax_rate_percent)
+    assert_not build(state: "ZZ").valid?
+  end
+
   test "building the plan to show it saves nothing" do
     setup = build(salary: "100000", tax_rate_percent: "25", contribution_percent: "0")
 

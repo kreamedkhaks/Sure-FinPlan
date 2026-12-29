@@ -210,7 +210,10 @@ class RetirementPlansTest < ApplicationSystemTestCase
     click_button I18n.t("planning.setups.steps.work.working")
 
     box = find_field("setup_tax_rate_percent")
-    assert_equal "22%", box[:placeholder]
+    before = box[:placeholder]
+    select "California", from: "setup[state]"
+    assert_no_selector "#setup_tax_rate_percent[placeholder='#{before}']"
+    estimate = box[:placeholder]
     fill_in_slider :tax_rate_percent, "90"
     assert_equal "50%", box.value
     slider = find("input[type=range][aria-label='#{I18n.t("planning.setups.fields.tax_rate_percent.label")}']")
@@ -220,7 +223,8 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_equal "49.5%", box.value
 
     fill_in_slider :tax_rate_percent, ""
-    assert_equal [ "", "22" ], [ box.value, slider.value ]
+    assert_equal [ "", estimate ], [ box.value, box[:placeholder] ]
+    assert_in_delta estimate.to_f, slider.value.to_f, 0.5
   end
 
   private
