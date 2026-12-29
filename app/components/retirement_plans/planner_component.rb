@@ -80,7 +80,9 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
 
   # The milestones, with retirement and the year the money runs out.
   def markers
-    @markers ||= RetirementPlans::Marker.all(simulation: simulation, milestones: milestones, fi_number: fi_number)
+    return [] if simulation.nil?
+
+    @markers ||= RetirementPlans::Marker.all(simulation: simulation, milestones: milestones, fi_number: fi_number, own: plan.custom_milestones)
   end
 
   # The plan's years, and for a traditional plan a retirement no later
@@ -101,9 +103,13 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
     "bg-warning/10" if row.year == simulation.depletion_year
   end
 
+  def listed
+    markers.select { |marker| marker.kind.in?(%i[milestone own]) }
+  end
+
   # The milestones reached within the plan, by the year they land in.
   def milestones_in(year)
-    @milestones_by_year ||= milestones.select(&:year).group_by(&:year)
+    @milestones_by_year ||= listed.select(&:year).group_by(&:year)
     @milestones_by_year.fetch(year, [])
   end
 
@@ -136,7 +142,7 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
   end
 
   def milestone_name(milestone)
-    t("retirement_plans.planner.milestones.names.#{milestone.key}")
+    milestone.name || t("retirement_plans.planner.milestones.names.#{milestone.key}")
   end
 
   def money(amount)

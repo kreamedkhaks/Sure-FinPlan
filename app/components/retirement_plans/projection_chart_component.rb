@@ -150,7 +150,7 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
 
   private
     def dated_markers
-      @markers.select { |marker| marker.year&.between?(simulation.first_year, simulation.last_year) }.sort_by(&:year)
+      @markers.select { |marker| marker.on_chart && marker.year&.between?(simulation.first_year, simulation.last_year) }.sort_by(&:year)
     end
 
     def index_of(marker)

@@ -6,18 +6,29 @@
 # one_off: a single amount out of the portfolio in its start year, or one
 #          that comes round every so many years, such as a new car.
 # one_off_income: the same coming in, such as an inheritance.
+#
+# Each end is a year, or tied to a milestone or retirement: it starts "from"
+# or "after" it, ends "until" it or "through" it, moved by an offset in years.
 class RetirementPlan::Stream < ApplicationRecord
+  include RetirementPlan::Anchored
+
   KINDS = %w[expense income one_off one_off_income].freeze
   ONE_OFF_KINDS = %w[one_off one_off_income].freeze
   AMOUNT_PERIODS = %w[year month].freeze
   # Either side of inflation. Mirrors the database check.
   GROWTH_LIMIT = BigDecimal("0.2")
+  START_EDGES = %w[from after].freeze
+  END_EDGES = %w[until through].freeze
+  OFFSET_LIMIT = 30
   SOURCES = %w[seeded_living_costs seeded_loan manual].freeze
 
   belongs_to :retirement_plan
   # The loan a seeded repayment came from. Kept when the account goes: the
   # user may have edited the stream since.
   belongs_to :account, optional: true
+
+  anchors :start, milestone: :start_milestone, retirement: :start_at_retirement
+  anchors :end, milestone: :end_milestone, retirement: :end_at_retirement
 
   before_validation :default_currency, on: :create
   before_validation :drop_settings_of_other_kinds
@@ -37,6 +48,10 @@ class RetirementPlan::Stream < ApplicationRecord
   validates :growth_rate, numericality: { greater_than_or_equal_to: -GROWTH_LIMIT, less_than_or_equal_to: GROWTH_LIMIT }
   validates :every_years, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 100 }, allow_nil: true
   validate :growth_input_is_a_number
+  validates :start_edge, inclusion: { in: START_EDGES }
+  validates :end_edge, inclusion: { in: END_EDGES }
+  validates :start_offset_years, :end_offset_years, numericality: { only_integer: true, in: -OFFSET_LIMIT..OFFSET_LIMIT }
+  validate :milestones_can_place_it
   validate :ends_no_earlier_than_it_starts
   # Only when the account changes: a form resubmits the account a stream
   # already holds, and a loan that has since stopped being shared must not
@@ -45,6 +60,20 @@ class RetirementPlan::Stream < ApplicationRecord
 
   def one_off?
     kind.in?(ONE_OFF_KINDS)
+  end
+
+  # As RetirementPlan::Simulation::Stream reads them; nil for a plain year.
+  def start_link
+    [ start_anchor, start_edge, start_offset_years ] if start_anchor
+  end
+
+  def end_link
+    [ end_anchor, end_edge, end_offset_years ] if end_anchor
+  end
+
+  # A loan's repayments, unless the user made the line something else.
+  def repayment?
+    source == "seeded_loan" && kind == "expense"
   end
 
   # The amount as entered: a month's for a monthly line, otherwise
@@ -79,7 +108,8 @@ class RetirementPlan::Stream < ApplicationRecord
   def to_simulation_stream(currency:, date:)
     amount = Money.new(annual_amount, self.currency).exchange_to(currency, date: date).amount
     RetirementPlan::Simulation::Stream.new(kind:, annual_amount: amount, start_year:, end_year:, indexed:,
-                                           valued_on:, seeded: source != "manual" && kind == "expense", growth_rate:, every_years:)
+                                           valued_on:, seeded: source != "manual" && kind == "expense", growth_rate:, every_years:,
+                                           repayment: repayment?, start_link:, end_link:)
   end
 
   private
@@ -103,7 +133,7 @@ class RetirementPlan::Stream < ApplicationRecord
     # caller names. The year is stored, so the one-off stays in it. A new
     # stream always sets its kind, so creating one counts as the kind changing.
     def one_off_paid_now?
-      one_off? && start_year.nil? && (will_save_change_to_start_year? || will_save_change_to_kind?)
+      one_off? && start_year.nil? && start_anchor.nil? && (will_save_change_to_start_year? || will_save_change_to_kind?)
     end
 
     def date_one_off
@@ -116,11 +146,30 @@ class RetirementPlan::Stream < ApplicationRecord
     def drop_settings_of_other_kinds
       if one_off?
         self.amount_period = "year"
-        self.end_year = nil if every_years.nil?
+        self.end_year = self.end_anchor = nil if every_years.nil?
       else
         self.every_years = nil
       end
       self.growth_rate = 0 unless indexed
+
+      self.start_year = nil if start_anchor
+      self.end_year = nil if end_anchor
+      self.start_offset_years ||= 0
+      self.end_offset_years ||= 0
+    end
+
+    # Only the plan's own milestones, and no years ahead of one that waits on
+    # money, which nobody knows until it comes.
+    def milestones_can_place_it
+      { start: start_milestone_id, end: end_milestone_id }.each do |side, id|
+        next if id.nil?
+
+        if !retirement_plan&.custom_milestones&.exists?(id: id)
+          errors.add(:"#{side}_milestone", :invalid)
+        elsif public_send(:"#{side}_offset_years").to_i.negative? && !retirement_plan.dated_milestone?(id)
+          errors.add(:"#{side}_offset_years", :before_an_amount)
+        end
+      end
     end
 
     # Text that is no number goes on as it is, for the validation to refuse.

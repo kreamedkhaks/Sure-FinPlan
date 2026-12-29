@@ -1,6 +1,23 @@
 ---
 en:
   retirement_plans:
+    milestones:
+      presets:
+        custom: Custom
+        home: Buy a home
+        move: Move
+        new_job: New job
+        sabbatical: Sabbatical
+        marriage: Get married
+        kid: Have a child
+        school: Start school
+        graduation: Graduate
+        gap_year: Gap year
+        debt_free: Debt free
+        lean_fire: Lean FIRE
+        fire: Financial independence
+        chubby_fire: Chubby FIRE
+        fat_fire: Fat FIRE
     edit:
       heading: Financial independence settings
     form:
@@ -94,6 +111,8 @@ en:
         slower: "inflation − %{rate}"
       stream_years: "each year, %{from} to %{to}"
       stream_once: "once, %{year}"
+      through: "%{moment}, that year included"
+      never_starts: Never starts, as its milestone isn't reached
       now: now
       end_age: end of plan
       fixed: fixed amount
@@ -213,6 +232,17 @@ en:
         amount_periods:
           year: Each year
           month: Each month
+        starts: Starts
+        ends: Ends
+        in_a_year: In a year you choose
+        start_edge: Starting
+        end_edge: Ending
+        edges:
+          from: When it happens
+          after: The year after
+          until: Just before it
+          through: At the end of that year
+        offset: Years later
         start_year: From year
         start_year_placeholder: Now
         end_year: To year

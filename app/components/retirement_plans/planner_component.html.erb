@@ -39,7 +39,7 @@
       </div>
     <% end %>
 
-    <% if milestones.any? %>
+    <% if listed.any? %>
       <%= render RetirementPlans::MilestonesComponent.new(markers: markers, as_of: as_of, retirement_on: retirement_on) do |list| %>
         <% list.with_notes do %>
           <% if coast? %>

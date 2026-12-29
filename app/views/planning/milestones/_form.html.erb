@@ -1,0 +1,43 @@
+<%# locals: (milestone:) %>
+<% plan = milestone.retirement_plan %>
+<%= styled_form_with model: milestone, scope: :milestone,
+                     url: milestone.persisted? ? planning_milestone_path(milestone, plan_id: plan.id) : planning_milestones_path(plan_id: plan.id),
+                     method: milestone.persisted? ? :patch : :post, class: "space-y-4",
+                     data: { controller: "milestone-form" } do |f| %>
+  <% if milestone.errors.any? %>
+    <%= render "shared/form_errors", model: milestone %>
+  <% end %>
+
+  <%= f.hidden_field :preset %>
+  <%= f.text_field :name, label: t(".name"), placeholder: t(".name_placeholder"), required: true, maxlength: RetirementPlan::Milestone::NAME_LIMIT %>
+
+  <fieldset class="space-y-3">
+    <legend class="text-sm font-medium text-primary mb-1"><%= t(".when") %></legend>
+    <div class="space-y-3" data-milestone-form-target="list">
+      <%= f.fields_for :criteria do |criterion| %>
+        <%= render "criterion", f: criterion, milestone: milestone %>
+      <% end %>
+    </div>
+    <template data-milestone-form-target="template">
+      <%= f.fields_for :criteria, RetirementPlan::MilestoneCriterion.new(milestone: RetirementPlan::Milestone.new(retirement_plan: plan), subject: "year", operator: "in"), child_index: "NEW_INDEX" do |criterion| %>
+        <%= render "criterion", f: criterion, milestone: milestone %>
+      <% end %>
+    </template>
+    <%= render DS::Button.new(text: t(".add_condition"), variant: "secondary", size: "sm", icon: "plus", type: "button", data: { action: "milestone-form#add" }) %>
+    <p class="text-xs text-secondary"><%= t(".order_hint") %></p>
+  </fieldset>
+
+  <% %i[active show_on_chart warn_if_never].each do |setting| %>
+    <div class="flex items-center justify-between gap-3">
+      <%= f.label setting, t(".#{setting}"), class: "text-sm text-primary" %>
+      <%= f.toggle setting %>
+    </div>
+  <% end %>
+
+  <%= f.text_area :notes, label: t(".notes"), rows: 2, maxlength: RetirementPlan::Milestone::NOTES_LIMIT %>
+  <%= render DS::Disclosure.new(title: t(".icon")) do %>
+    <%= render DS::IconPicker.new(form: f, method: :icon, icons: RetirementPlan::Milestone::ICONS) %>
+  <% end %>
+
+  <%= f.submit t(".save") %>
+<% end %>

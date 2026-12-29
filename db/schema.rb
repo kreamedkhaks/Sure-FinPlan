@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_230000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2414,6 +2414,42 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_220000) do
     t.index ["retirement_plan_id"], name: "index_retirement_plan_accounts_on_retirement_plan_id"
   end
 
+  create_table "retirement_plan_milestone_criteria", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "milestone_id", null: false
+    t.integer "position", default: 0, null: false
+    t.string "joiner", default: "and", null: false
+    t.string "subject", null: false
+    t.string "operator", null: false
+    t.integer "year"
+    t.integer "age"
+    t.uuid "other_milestone_id"
+    t.boolean "at_retirement", default: false, null: false
+    t.integer "offset_years", default: 0, null: false
+    t.string "metric"
+    t.string "target"
+    t.decimal "amount", precision: 19, scale: 4
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["milestone_id"], name: "index_retirement_plan_milestone_criteria_on_milestone_id"
+    t.index ["other_milestone_id"], name: "index_retirement_plan_milestone_criteria_on_other_milestone_id"
+    t.check_constraint "joiner::text = ANY (ARRAY['and'::character varying, 'or'::character varying]::text[])", name: "chk_retirement_plan_milestone_criteria_joiner"
+    t.check_constraint "subject::text = ANY (ARRAY['year'::character varying, 'age'::character varying, 'milestone'::character varying, 'metric'::character varying]::text[])", name: "chk_retirement_plan_milestone_criteria_subject"
+  end
+
+  create_table "retirement_plan_milestones", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "retirement_plan_id", null: false
+    t.string "name", null: false
+    t.string "preset", default: "custom", null: false
+    t.string "icon"
+    t.text "notes"
+    t.boolean "active", default: true, null: false
+    t.boolean "show_on_chart", default: true, null: false
+    t.boolean "warn_if_never", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["retirement_plan_id"], name: "index_retirement_plan_milestones_on_retirement_plan_id"
+  end
+
   create_table "retirement_plan_streams", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "account_id"
     t.string "amount_period", default: "year", null: false
@@ -2431,8 +2467,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_220000) do
     t.integer "start_year"
     t.datetime "updated_at", null: false
     t.date "valued_on", null: false
+    t.uuid "start_milestone_id"
+    t.boolean "start_at_retirement", default: false, null: false
+    t.string "start_edge", default: "from", null: false
+    t.integer "start_offset_years", default: 0, null: false
+    t.uuid "end_milestone_id"
+    t.boolean "end_at_retirement", default: false, null: false
+    t.string "end_edge", default: "until", null: false
+    t.integer "end_offset_years", default: 0, null: false
     t.index ["account_id"], name: "index_retirement_plan_streams_on_account_id"
+    t.index ["end_milestone_id"], name: "index_retirement_plan_streams_on_end_milestone_id"
     t.index ["retirement_plan_id"], name: "index_retirement_plan_streams_on_retirement_plan_id"
+    t.index ["start_milestone_id"], name: "index_retirement_plan_streams_on_start_milestone_id"
     t.check_constraint "amount_period::text = ANY (ARRAY['year'::character varying, 'month'::character varying]::text[])", name: "chk_retirement_plan_streams_amount_period"
     t.check_constraint "annual_amount > 0::numeric", name: "chk_retirement_plan_streams_amount"
     t.check_constraint "end_year IS NULL OR start_year IS NULL OR end_year >= start_year", name: "chk_retirement_plan_streams_years"
@@ -3577,7 +3623,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_220000) do
   add_foreign_key "rejected_transfers", "transactions", column: "outflow_transaction_id", on_delete: :cascade
   add_foreign_key "retirement_plan_accounts", "accounts", on_delete: :cascade
   add_foreign_key "retirement_plan_accounts", "retirement_plans", on_delete: :cascade
+  add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "milestone_id", on_delete: :cascade
+  add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "other_milestone_id"
+  add_foreign_key "retirement_plan_milestones", "retirement_plans", on_delete: :cascade
   add_foreign_key "retirement_plan_streams", "accounts", on_delete: :nullify
+  add_foreign_key "retirement_plan_streams", "retirement_plan_milestones", column: "end_milestone_id"
+  add_foreign_key "retirement_plan_streams", "retirement_plan_milestones", column: "start_milestone_id"
   add_foreign_key "retirement_plan_streams", "retirement_plans", on_delete: :cascade
   add_foreign_key "retirement_plans", "retirement_plans", column: "what_if_of_id", on_delete: :cascade
   add_foreign_key "retirement_plans", "users", on_delete: :cascade

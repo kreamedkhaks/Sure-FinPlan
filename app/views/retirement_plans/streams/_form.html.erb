@@ -15,14 +15,32 @@
   <%= tag.div hidden: stream.one_off?, data: { retirement_stream_form_target: "recurring" } do %>
     <%= f.select :amount_period, RetirementPlan::Stream::AMOUNT_PERIODS.map { |period| [ t(".amount_periods.#{period}"), period ] }, label: t(".amount_period") %>
   <% end %>
-  <%= f.number_field :start_year, label: t(".start_year"), step: "1", placeholder: t(".start_year_placeholder") %>
+  <%= f.select :start_anchor, [ [ t(".in_a_year"), "" ], *milestone_anchor_options(stream.retirement_plan) ], { label: t(".starts") },
+               { data: { retirement_stream_form_target: "startAnchor", action: "retirement-stream-form#update" } } %>
+  <%= tag.div hidden: stream.start_anchor.present?, data: { retirement_stream_form_target: "startYear" } do %>
+    <%= f.number_field :start_year, label: t(".start_year"), step: "1", placeholder: t(".start_year_placeholder") %>
+  <% end %>
+  <%= tag.div class: "grid grid-cols-2 gap-3", hidden: stream.start_anchor.blank?, data: { retirement_stream_form_target: "startLink" } do %>
+    <%= f.select :start_edge, RetirementPlan::Stream::START_EDGES.map { |edge| [ t(".edges.#{edge}"), edge ] }, { label: t(".start_edge") } %>
+    <%= f.number_field :start_offset_years, label: t(".offset"), step: "1", min: -RetirementPlan::Stream::OFFSET_LIMIT, max: RetirementPlan::Stream::OFFSET_LIMIT %>
+  <% end %>
   <%= tag.div hidden: !stream.one_off?, data: { retirement_stream_form_target: "oneOff" } do %>
     <%= f.number_field :every_years, label: t(".every_years"), help_text: t(".every_years_hint"), step: "1", min: "1", max: "100",
                        placeholder: t(".every_years_placeholder"),
                        data: { retirement_stream_form_target: "everyYears", action: "retirement-stream-form#update" } %>
   <% end %>
   <%= tag.div hidden: stream.one_off? && stream.every_years.nil?, data: { retirement_stream_form_target: "endYear" } do %>
-    <%= f.number_field :end_year, label: t(".end_year"), step: "1", placeholder: t(".end_year_placeholder") %>
+    <div class="space-y-4">
+      <%= f.select :end_anchor, [ [ t(".in_a_year"), "" ], *milestone_anchor_options(stream.retirement_plan) ], { label: t(".ends") },
+                   { data: { retirement_stream_form_target: "endAnchor", action: "retirement-stream-form#update" } } %>
+      <%= tag.div hidden: stream.end_anchor.present?, data: { retirement_stream_form_target: "endYearField" } do %>
+        <%= f.number_field :end_year, label: t(".end_year"), step: "1", placeholder: t(".end_year_placeholder") %>
+      <% end %>
+      <%= tag.div class: "grid grid-cols-2 gap-3", hidden: stream.end_anchor.blank?, data: { retirement_stream_form_target: "endLink" } do %>
+        <%= f.select :end_edge, RetirementPlan::Stream::END_EDGES.map { |edge| [ t(".edges.#{edge}"), edge ] }, { label: t(".end_edge") } %>
+        <%= f.number_field :end_offset_years, label: t(".offset"), step: "1", min: -RetirementPlan::Stream::OFFSET_LIMIT, max: RetirementPlan::Stream::OFFSET_LIMIT %>
+      <% end %>
+    </div>
   <% end %>
   <div class="flex items-center justify-between gap-3">
     <%= f.label :indexed, t(".indexed"), class: "text-sm text-primary" %>

@@ -9,11 +9,12 @@ class RetirementPlansController < ApplicationController
   # One reference date for every figure on the page.
   def show
     @as_of = Date.current
-    @streams = @retirement_plan.persisted? ? @retirement_plan.streams.order(:kind, :start_year, :name) : RetirementPlan::Stream.none
+    @streams = @retirement_plan.persisted? ? @retirement_plan.streams.includes(:start_milestone, :end_milestone).order(:kind, :start_year, :name) : RetirementPlan::Stream.none
 
     outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: @as_of)
     @solution = outlook.solution
     @simulation = outlook.simulation
+    @moments = @simulation ? @simulation.moments : @retirement_plan.milestone_moments(as_of: @as_of)
     @milestones = outlook.milestones
     @fi_number = outlook.fi_number if @milestones.any?
     @unconverted = outlook.unconverted

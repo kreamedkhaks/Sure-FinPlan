@@ -1,0 +1,96 @@
+# The milestones of the plan being worked on. Always within one of the
+# signed-in user's own plans: anyone else's milestone is not found.
+class Planning::MilestonesController < ApplicationController
+  include RetirementPlanScoped
+
+  before_action :require_preview_features!
+  before_action :enter_planning_mode, only: :index
+  before_action :set_retirement_plan
+  before_action :require_saved_plan, except: :index
+  before_action :set_milestone, only: %i[edit update delete destroy duplicate]
+
+  def index
+    @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.milestones"), nil ] ]
+    return if @retirement_plan.new_record?
+
+    @as_of = Date.current
+    @moments = moments
+  end
+
+  def new
+    @milestone = RetirementPlan::Milestone.from_preset(@retirement_plan, params[:preset].to_s, year: Date.current.year + 1)
+  end
+
+  def create
+    @milestone = @retirement_plan.custom_milestones.new(milestone_params)
+
+    if @milestone.save
+      saved t(".success", name: @milestone.name)
+    else
+      render :new, status: :unprocessable_entity
+    end
+  end
+
+  def edit
+  end
+
+  def update
+    if @milestone.update(milestone_params)
+      saved t(".success", name: @milestone.name)
+    else
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
+  def duplicate
+    copy = @milestone.duplicate!
+    redirect_to planning_milestones_path(plan_id: @retirement_plan.id), status: :see_other, notice: t(".success", name: copy.name)
+  end
+
+  # Asks first, naming everything tied to it.
+  def delete
+    @moment = moments[@milestone.id]
+  end
+
+  def destroy
+    @moment = (all = moments)[@milestone.id]
+
+    if @milestone.remove(all)
+      saved t(".success", name: @milestone.name)
+    else
+      render :delete, status: :unprocessable_entity
+    end
+  end
+
+  private
+    def moments
+      @retirement_plan.milestone_moments(as_of: Date.current)
+    end
+
+    def require_saved_plan
+      raise ActiveRecord::RecordNotFound if @retirement_plan.new_record?
+    end
+
+    def set_milestone
+      @milestone = @retirement_plan.custom_milestones.find(params[:id])
+    end
+
+    # The forms sit in a modal, whose frame a plain redirect would stay in.
+    def saved(notice)
+      path = planning_milestones_path(plan_id: @retirement_plan.id)
+      respond_to do |format|
+        format.html { redirect_to path, status: :see_other, notice: notice }
+        format.turbo_stream do
+          flash[:notice] = notice
+          render turbo_stream: turbo_stream.action(:redirect, path)
+        end
+      end
+    end
+
+    def milestone_params
+      params.require(:milestone).permit(
+        :name, :preset, :icon, :notes, :active, :show_on_chart, :warn_if_never,
+        criteria_attributes: %i[id _destroy joiner subject operator year age other_anchor offset_years metric target amount]
+      )
+    end
+end

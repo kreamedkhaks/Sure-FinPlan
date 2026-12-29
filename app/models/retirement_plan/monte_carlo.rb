@@ -19,6 +19,8 @@
 # The year's contribution and withdrawal do not depend on returns, so they
 # come from RetirementPlan::Simulation once per retirement year and are
 # replayed here in Float, which is what makes thousands of paths affordable.
+# Milestones that wait on money are settled there too, on the expected return,
+# so every path starts and ends what is tied to them in the same years.
 # The normals are drawn once per run and shared by every question asked of
 # it: the success rate, the confident year, and every heatmap cell (common
 # random numbers), so answers differ only by their inputs.
@@ -103,7 +105,7 @@ class RetirementPlan::MonteCarlo
   # nothing to fund would last on every path.
   def confident_year(target)
     target = target.to_f
-    last_try = RetirementPlan::Simulation.last_spending_year(@inputs.fetch(:streams), last_year, first_year: first_year)
+    last_try = RetirementPlan::Timeline.last_spending_year(@inputs.fetch(:streams), last_year, first_year: first_year, milestones: @inputs.fetch(:milestones, []))
     return nil if last_try.nil?
 
     (first_year..last_try).detect { |year| success_rate(retirement_year: year) >= target }
@@ -137,7 +139,7 @@ class RetirementPlan::MonteCarlo
 
     def simulation(retirement_year: nil, **overrides)
       dated = retirement_year.nil? ? { retirement_year: @retirement_year, retirement_on: @retirement_on } : { retirement_year: retirement_year }
-      RetirementPlan::Simulation.new(**@inputs.merge(overrides), **dated)
+      RetirementPlan::Timeline.simulate(**@inputs.merge(overrides), **dated)
     end
 
     def first_year

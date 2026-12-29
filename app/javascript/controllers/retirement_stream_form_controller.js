@@ -9,7 +9,13 @@ export default class extends Controller {
     "recurring",
     "oneOff",
     "everyYears",
+    "startAnchor",
+    "startYear",
+    "startLink",
     "endYear",
+    "endAnchor",
+    "endYearField",
+    "endLink",
     "indexed",
     "growth",
   ];
@@ -23,7 +29,15 @@ export default class extends Controller {
 
     this.#show(this.recurringTarget, !oneOff);
     this.#show(this.oneOffTarget, oneOff);
-    this.#show(this.endYearTarget, !oneOff || this.everyYearsTarget.value);
+    this.#show(this.startYearTarget, !this.startAnchorTarget.value);
+    this.#show(this.startLinkTarget, this.startAnchorTarget.value);
+
+    const ends = !oneOff || this.everyYearsTarget.value;
+    this.#show(this.endYearTarget, ends);
+    if (ends) {
+      this.#show(this.endYearFieldTarget, !this.endAnchorTarget.value);
+      this.#show(this.endLinkTarget, this.endAnchorTarget.value);
+    }
     this.#show(this.growthTarget, this.indexedTarget.checked);
   }
 
