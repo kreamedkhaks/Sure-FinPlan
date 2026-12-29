@@ -1,0 +1,50 @@
+require "test_helper"
+
+class RetirementPlan::AccountSuggestionTest < ActiveSupport::TestCase
+  test "cash keeps up with prices, holds steady and is always free to use" do
+    cash = suggest(Depository.new(subtype: "savings"))
+
+    assert_equal :cash, cash.kind
+    assert cash.steady?
+    assert_equal "0.03".to_d, cash.growth_rate(inflation_rate: "0.03".to_d)
+    assert_nil cash.access_age
+    assert_equal 0, cash.penalty_rate
+  end
+
+  test "retirement accounts of the United States open at 60, with a tenth lost before" do
+    %w[401k roth_ira].each do |subtype|
+      account = suggest(Investment.new(subtype: subtype))
+
+      assert_equal :retirement, account.kind
+      assert_equal [ 60, "0.1".to_d ], [ account.access_age, account.penalty_rate ]
+      assert_nil account.growth_rate(inflation_rate: "0.03".to_d)
+      assert_not account.steady?
+    end
+  end
+
+  test "a health savings account opens at 65, with a fifth lost before, wherever it is held" do
+    [ Investment.new(subtype: "hsa"), Depository.new(subtype: "hsa") ].each do |accountable|
+      account = suggest(accountable)
+
+      assert_equal [ :retirement, 65, "0.2".to_d ], [ account.kind, account.access_age, account.penalty_rate ]
+    end
+  end
+
+  test "other countries' retirement accounts are kept for last without United States rules" do
+    account = suggest(Investment.new(subtype: "sipp"))
+
+    assert_equal :retirement, account.kind
+    assert_nil account.access_age
+    assert_equal 0, account.penalty_rate
+  end
+
+  test "crypto and taxable investments are told apart" do
+    assert_equal :crypto, suggest(Crypto.new(subtype: "wallet")).kind
+    assert_equal :taxable, suggest(Investment.new(subtype: "brokerage")).kind
+  end
+
+  private
+    def suggest(accountable)
+      RetirementPlan::AccountSuggestion.new(Account.new(accountable: accountable, subtype: accountable.subtype))
+    end
+end
