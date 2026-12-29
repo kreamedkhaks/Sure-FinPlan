@@ -1,30 +1,62 @@
 <%# locals: (f:, setup:) %>
+<% years = (setup.as_of.year - 100..setup.as_of.year - 14).to_a.reverse %>
+<% child_years = (setup.as_of.year - 30..setup.as_of.year + 1).to_a.reverse %>
 <%= render "planning/setups/heading", title: t("planning.setups.steps.people.title"), body: t("planning.setups.steps.people.body"), centered: true %>
 <div data-controller="plan-setup-life" data-plan-setup-life-this-year-value="<%= setup.as_of.year %>" data-plan-setup-life-end-age-value="<%= setup.base.end_age %>"
-     data-plan-setup-life-age-text-value="<%= t("planning.setups.steps.people.age", age: "AGE") %>">
-  <div class="flex justify-center mt-9">
-    <div class="w-60 p-5 rounded-2xl border border-secondary flex flex-col items-center gap-3">
-      <%= render DS::FilledIcon.new(variant: :text, text: Current.user.initial, size: :lg, rounded: true, hex_color: "var(--color-planning)") %>
-      <p class="font-medium text-primary"><%= Current.user.first_name || t("planning.setups.steps.people.you") %></p>
-      <div class="w-full">
-        <%= f.select :birth_year, (setup.as_of.year - 100..setup.as_of.year - 14).to_a.reverse,
-                     { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
-                     { required: true, data: { plan_setup_target: "birthYear", plan_setup_life_target: "birthYear", action: "change->plan-setup-life#draw" } } %>
-      </div>
-      <p class="text-sm text-secondary min-h-5" data-plan-setup-life-target="age"></p>
+     data-plan-setup-life-age-text-value="<%= t("planning.setups.steps.people.age", age: "AGE") %>"
+     data-plan-setup-life-grown-text-value="<%= t("planning.setups.moments.grown", name: "NAME", age: RetirementPlan::Setup::GROWN_AGE) %>"
+     data-plan-setup-life-grown-age-value="<%= RetirementPlan::Setup::GROWN_AGE %>"
+     data-action="plan-setup:people@window->plan-setup-life#draw">
+  <%= f.hidden_field :with_partner, value: ("1" if setup.with_partner), data: { plan_setup_target: "withPartner" } %>
+  <div class="flex flex-wrap justify-center gap-3.5 mt-9">
+    <%= render layout: "planning/setups/person_card", locals: { letter: Current.user.initial } do %>
+      <p class="font-medium text-primary text-center"><%= setup.you.name.presence || t("planning.setups.you") %></p>
+      <%= f.fields_for :you, setup.you do |person| %>
+        <%= person.select :birth_year, years, { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
+                          { required: true, disabled: setup.base.birth_year.present?, data: { plan_setup_target: "birthYear", person: "you", plan_setup_life_target: "birthYear", action: "change->plan-setup-life#draw" } } %>
+      <% end %>
+    <% end %>
+
+    <%= render layout: "planning/setups/person_card", locals: { letter: t("planning.setups.partner").first, data: { plan_setup_target: "partnerCard" }, remove: "plan-setup#removePartner", remove_label: t("planning.setups.steps.people.remove_partner") } do %>
+      <%= f.fields_for :partner, setup.partner do |person| %>
+        <%= person.text_field :name, label: t("planning.setups.steps.people.name"), placeholder: t("planning.setups.partner"), maxlength: RetirementPlan::PERSON_NAME_LIMIT, autocomplete: "off", data: { plan_setup_target: "partnerName" } %>
+        <%= person.select :birth_year, years, { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
+                          { required: true, data: { plan_setup_target: "birthYear", person: "partner", plan_setup_life_target: "birthYear", action: "change->plan-setup-life#draw" } } %>
+      <% end %>
+    <% end %>
+
+    <% RetirementPlan::Setup::MAX_CHILDREN.times do |index| %>
+      <% child = RetirementPlan::Setup::Child.new(*(setup.children[index] || {}).values_at("name", "birth_year")) %>
+      <%= render layout: "planning/setups/person_card", locals: { letter: t("planning.setups.child").first, data: { plan_setup_target: "childCard", plan_setup_life_target: "child" }, remove: "plan-setup#removeChild", remove_label: t("planning.setups.steps.people.remove_child") } do %>
+        <%= fields_for "setup[children][#{index}]", child, builder: StyledFormBuilder do |person| %>
+          <%= person.text_field :name, label: t("planning.setups.steps.people.name"), placeholder: t("planning.setups.child"), maxlength: RetirementPlan::PERSON_NAME_LIMIT, autocomplete: "off", data: { action: "plan-setup-life#draw" } %>
+          <%= person.select :birth_year, child_years, { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
+                            { required: true, data: { action: "change->plan-setup-life#draw" } } %>
+        <% end %>
+      <% end %>
+    <% end %>
+
+    <div class="flex flex-col gap-3.5 w-full sm:w-60">
+      <% { addPartner: "add_partner", addChild: "add_child" }.each do |action, text| %>
+        <%= tag.button type: "button", data: { plan_setup_target: action, action: "plan-setup##{action}" },
+                       class: "grow min-h-14 flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border border-dashed border-secondary text-sm font-medium text-secondary hover:text-primary hover:border-planning" do %>
+          <%= icon("plus", color: "current") %><%= t("planning.setups.steps.people.#{text}") %>
+        <% end %>
+      <% end %>
     </div>
   </div>
 
   <div class="mt-12 pt-10 pb-12 px-2" data-plan-setup-life-target="line" role="img" aria-label="<%= t("planning.setups.steps.people.timeline", end: setup.base.end_age) %>" hidden>
     <div class="relative h-28">
       <div class="absolute inset-0 overflow-hidden"><div class="h-56 rounded-[50%] border-2 border-dashed border-planning"></div></div>
-      <% [ [ "today", t("planning.setups.steps.people.today"), "bg-planning" ],
-           [ RetirementPlan::Setup::DEFAULT_RETIREMENT_AGE, t("planning.setups.steps.people.turn", age: RetirementPlan::Setup::DEFAULT_RETIREMENT_AGE), "bg-success" ],
+      <% retirement_age = RetirementPlan::Setup::Person::DEFAULT_RETIREMENT_AGE %>
+      <% [ [ "today", t("planning.setups.steps.people.today"), "bg-planning" ], [ "grown", nil, "bg-warning" ],
+           [ retirement_age, t("planning.setups.steps.people.turn", age: retirement_age), "bg-success" ],
            [ setup.base.end_age, t("planning.setups.steps.people.turn", age: setup.base.end_age), "bg-planning" ] ].each do |at, label, color| %>
         <div class="absolute" data-plan-setup-life-target="point" data-at="<%= at %>">
           <span class="absolute -translate-x-1/2 translate-y-1/2 bottom-0 size-3.5 rounded-full <%= color %>"></span>
           <p class="absolute bottom-3 data-[side=start]:-left-2 data-[side=start]:bottom-auto data-[side=start]:top-3 data-[side=end]:-right-2 data-[side=end]:bottom-auto data-[side=end]:top-3 data-[side=end]:text-right data-[side=middle]:-translate-x-1/2 data-[side=middle]:text-center text-sm font-medium text-primary whitespace-nowrap" data-label>
-            <%= label %><span class="block text-xs font-normal text-secondary tabular-nums" data-when></span>
+            <span data-what><%= label %></span><span class="block text-xs font-normal text-secondary tabular-nums" data-when></span>
           </p>
         </div>
       <% end %>

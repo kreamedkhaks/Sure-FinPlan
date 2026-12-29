@@ -204,6 +204,13 @@ en:
         main_plan: Your main plan can't be deleted.
     setups:
       plan_name: Plan %{number}
+      you: You
+      partner: Partner
+      child: Child
+      partner_line: "%{type} (%{name})"
+      moments:
+        stops: "%{name} stops working"
+        grown: "%{name} turns %{age}"
       show:
         title: New plan
         steps: Setup steps
@@ -215,7 +222,7 @@ en:
         loading: Working out your plan…
         your_plan: Your plan so far
         step_names:
-          people: You
+          people: People
           work: Work
           taxes: Taxes
           have: What you have
@@ -232,8 +239,12 @@ en:
       steps:
         people:
           title: Who is this plan for?
-          body: Your year of birth places everything on your timeline.
-          you: You
+          body: Years of birth place everything on your timeline.
+          name: First name
+          add_partner: Add a partner
+          remove_partner: Remove your partner
+          add_child: Add a child
+          remove_child: Remove this child
           birth_year: Year of birth
           choose_year: Choose a year
           age: Age %{age}
@@ -241,20 +252,33 @@ en:
           today: Today
           turn: You turn %{age}
         work:
-          title: Are you working right now?
+          title:
+            one: Are you working right now?
+            two: Who's working right now?
           body: You'll only be asked about what applies.
-          working: I'm working
+          my_partner: my partner
+          working_html: I'm working
           working_hint: A job, a business or part-time
-          retired: I'm retired
+          retired_html: I'm retired
           retired_hint: Living on savings and pensions
-          break: I'm taking a break
+          break_html: I'm taking a break
           break_hint: Between jobs, or caring for someone
+          both_html: We both work
+          both_hint: Two incomes
+          only_me_html: Only I work
+          only_me_hint: One income for now
+          only_partner_html: Only %{partner} works
+          only_partner_hint: One income for now
+          neither_html: Neither of us works
+          neither_hint: Retired, or living on savings
         taxes:
           title: How much tax do you pay?
           body: A rough share is enough to start with.
           state: Where you live
           choose_state: Choose your state
-          estimated: The estimate is for a single person with your salary, so it moves when you enter that. City and county taxes are left out.
+          estimated: The estimate follows your salary, so it moves when you enter that. City and county taxes are left out.
+          married: Are you married?
+          married_hint: If so, your tax is estimated together
           note: One rate for all your pay, so treat it as a rough guide. Each income can have its own later.
         have:
           title: What do you have?

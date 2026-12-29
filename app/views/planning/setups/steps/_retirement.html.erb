@@ -1,13 +1,19 @@
 <%# locals: (f:, setup:) %>
-<% { title: "working break", title_retired: "retired" }.each do |title, work| %>
-  <div data-plan-setup-target="forWork" data-work="<%= work %>">
+<% { title: "some", title_retired: "none" }.each do |title, working| %>
+  <div data-plan-setup-target="question" data-working="<%= working %>">
     <%= render "planning/setups/heading", title: t("planning.setups.steps.retirement.#{title}"), body: t("planning.setups.steps.retirement.body") %>
   </div>
 <% end %>
-<div class="mt-5">
-  <%= render layout: "planning/setups/box" do %>
-    <div data-plan-setup-target="forWork" data-work="working break"><%= setup_age_slider(setup, :retirement_age) %></div>
-    <div><%= setup_age_slider(setup, :end_age) %></div>
-    <div><%= setup_age_slider(setup, :social_security_age) %></div>
+<div class="mt-5 space-y-6">
+  <% [ setup.you, setup.partner ].each do |person| %>
+    <% earner = person.earner %>
+    <div class="space-y-4" data-plan-setup-target="question" data-person="<%= earner %>">
+      <%= render "planning/setups/whose", person: person %>
+      <%= render layout: "planning/setups/box" do %>
+        <div data-plan-setup-target="question" data-person="<%= earner %>" data-work="working break"><%= setup_age_slider(person, :retirement_age) %></div>
+        <div><%= setup_age_slider(person, :end_age) %></div>
+        <div><%= setup_age_slider(person, :social_security_age) %></div>
+      <% end %>
+    </div>
   <% end %>
 </div>

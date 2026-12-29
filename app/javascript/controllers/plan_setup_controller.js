@@ -1,5 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 
+const ESTIMATE = "data-DS--slider-field-estimate-value";
+
 // Walks through setting up a plan, a screen at a time in one form. Every
 // change draws the plan again beside the questions. Answers are kept in this
 // tab until the plan is made, so a reload or a visit to add an account does
@@ -19,10 +21,16 @@ export default class extends Controller {
     "skip",
     "next",
     "create",
+    "withPartner",
+    "partnerCard",
+    "partnerName",
+    "addPartner",
+    "childCard",
+    "addChild",
     "birthYear",
     "workStatus",
     "workChoice",
-    "forWork",
+    "question",
     "extra",
     "addExtra",
     "account",
@@ -36,13 +44,13 @@ export default class extends Controller {
   static values = {
     steps: Array,
     draft: String,
-    birthYear: Number,
-    work: String,
+    filledIn: Boolean,
   };
 
   connect() {
     this.index = 0;
-    this.reached = 0;
+    // A plan that starts from another has an answer on every screen.
+    this.reached = this.filledInValue ? this.stepsValue.length - 1 : 0;
     this.skipping = false;
     this.phone = window.matchMedia("(max-width: 1023px)");
     this.phone.addEventListener("change", this.#preview);
@@ -63,21 +71,27 @@ export default class extends Controller {
       );
       element.textContent = estimates.dataset[name] ?? "";
     }
-    this.#estimate("setup[tax_rate_percent]", estimates.dataset.taxRatePercent);
-    this.#estimate(
-      "setup[monthly_spending]",
-      estimates.dataset.monthlySpending,
-    );
+    const fields = JSON.parse(estimates.dataset.fields);
+    for (const [name, value] of Object.entries(fields)) {
+      this.#estimate(name, value);
+    }
+    this.#fitQuestions();
   }
 
   #estimate(name, value) {
     const field = this.#field(name);
-    if (!field) return;
-
-    field
-      .closest("[data-controller='DS--slider-field']")
-      .setAttribute("data-DS--slider-field-estimate-value", value ?? "");
+    this.#sliderOf(field).setAttribute(ESTIMATE, value ?? "");
     field.dispatchEvent(new Event("change"));
+  }
+
+  // The answer in a slider's field, or its estimate.
+  #figure(name) {
+    const field = this.#field(name);
+    return field.value || this.#sliderOf(field).getAttribute(ESTIMATE);
+  }
+
+  #sliderOf(field) {
+    return field.closest("[data-controller='DS--slider-field']");
   }
 
   #field(name) {
@@ -125,8 +139,37 @@ export default class extends Controller {
     if (!this.skipping) this.next();
   }
 
+  addPartner() {
+    this.withPartnerTarget.value = "1";
+    this.#peopleChanged(this.partnerCardTarget);
+  }
+
+  removePartner() {
+    this.withPartnerTarget.value = "";
+    this.#peopleChanged();
+  }
+
+  addChild() {
+    const card = this.childCardTargets.find((one) => one.hidden);
+    card.dataset.added = "true";
+    this.#peopleChanged(card);
+  }
+
+  removeChild(event) {
+    const card = event.currentTarget.closest("[data-plan-setup-target]");
+    delete card.dataset.added;
+    for (const field of card.querySelectorAll("input, select")) {
+      field.value = "";
+    }
+    this.#peopleChanged();
+  }
+
   chooseWork(event) {
-    this.workStatusTarget.value = event.currentTarget.dataset.status;
+    const { you, partner } = event.currentTarget.dataset;
+    for (const status of this.workStatusTargets) {
+      const theirs = status.dataset.person === "you" ? you : partner;
+      if (theirs) status.value = theirs;
+    }
     this.changed();
     this.next();
   }
@@ -152,6 +195,12 @@ export default class extends Controller {
     this.#preview();
   }
 
+  // Nothing is drawn from here on: a preview would cancel making the plan.
+  submitting(event) {
+    const { submitter } = event.detail.formSubmission;
+    this.creating = submitter !== this.previewButtonTarget;
+  }
+
   submitted(event) {
     const { success, formSubmission } = event.detail;
     if (formSubmission.submitter === this.previewButtonTarget) {
@@ -159,6 +208,8 @@ export default class extends Controller {
       if (this.outdated) this.#preview();
     } else if (success) {
       this.#store((storage) => storage.removeItem(this.draftValue));
+    } else {
+      this.creating = false;
     }
   }
 
@@ -213,17 +264,54 @@ export default class extends Controller {
       ?.focus({ preventScroll: true });
   }
 
-  // Only what applies to someone's work, and the years their ages fall in.
+  // Only what applies to who is in the plan and to their work, and the years
+  // their ages fall in.
   #fitQuestions() {
-    const work = this.hasWorkStatusTarget
-      ? this.workStatusTarget.value
-      : this.workValue;
-    const applies = (element) => element.dataset.work.split(" ").includes(work);
+    const two = this.withPartnerTarget.value === "1";
+    const work = Object.fromEntries(
+      this.workStatusTargets.map((one) => [one.dataset.person, one.value]),
+    );
+    if (!two) work.partner = undefined;
+    const applies = ({ dataset }) => {
+      if (dataset.household && (dataset.household === "two") !== two) {
+        return false;
+      }
+      if (dataset.working) {
+        const some = [work.you, work.partner].some(
+          (status) => status && status !== "retired",
+        );
+        return some === (dataset.working === "some");
+      }
+      if (!dataset.person) return true;
+
+      const statuses =
+        dataset.person === "anyone"
+          ? [work.you, work.partner]
+          : [work[dataset.person]];
+      const wanted = dataset.work?.split(" ");
+      return statuses.some(
+        (status) => status && (!wanted || wanted.includes(status)),
+      );
+    };
+
+    this.partnerCardTarget.hidden = !two;
+    this.addPartnerTarget.hidden = two;
+    for (const card of this.childCardTargets) {
+      card.hidden =
+        card.dataset.added !== "true" && !card.querySelector("select").value;
+    }
+    this.addChildTarget.hidden = !this.childCardTargets.some(
+      (card) => card.hidden,
+    );
 
     for (const choice of this.workChoiceTargets) {
-      choice.setAttribute("aria-pressed", choice.dataset.status === work);
+      const { you, partner } = choice.dataset;
+      choice.setAttribute(
+        "aria-pressed",
+        you === work.you && (!partner || partner === work.partner),
+      );
     }
-    for (const question of this.forWorkTargets) {
+    for (const question of this.questionTargets) {
       question.hidden = !applies(question);
     }
     for (const extra of this.extraTargets) {
@@ -237,13 +325,28 @@ export default class extends Controller {
       button.hidden = !applies(extra) || added;
     }
 
-    const born = this.hasBirthYearTarget
-      ? Number(this.birthYearTarget.value)
-      : this.birthYearValue;
-    for (const year of this.yearTargets) {
-      const age = this.element.elements[`setup[${year.dataset.field}]`].value;
-      year.textContent = year.dataset.text.replace("YEAR", born + Number(age));
+    for (const name of this.element.querySelectorAll(
+      "[data-name-of='partner']",
+    )) {
+      name.textContent =
+        this.partnerNameTarget.value.trim() || name.dataset.fallback;
     }
+    for (const year of this.yearTargets) {
+      const { person, field, text } = year.dataset;
+      const born = Number(this.#birthYearOf(person).value);
+      const age = this.#figure(`setup[${person}][${field}]`);
+      year.textContent = text.replace("YEAR", born + Number(age));
+    }
+  }
+
+  #peopleChanged(card = null) {
+    this.changed();
+    this.dispatch("people");
+    card?.querySelector("input[type=text]").focus();
+  }
+
+  #birthYearOf(person) {
+    return this.birthYearTargets.find((one) => one.dataset.person === person);
   }
 
   // One at a time, the next as soon as it is back: a slider sends changes
@@ -253,22 +356,33 @@ export default class extends Controller {
     if (this.besidePlanTarget.hidden && this.step !== "taxes") return;
 
     this.outdated = this.drawing;
-    if (this.drawing) return;
+    if (this.drawing || this.creating) return;
 
     this.drawing = true;
     this.compactTarget.value = this.phone.matches ? "1" : "0";
     this.element.requestSubmit(this.previewButtonTarget);
   };
 
-  // Everything has an estimate but the year of birth.
+  // Everything has an estimate but the years of birth.
   #complete() {
-    return this.step !== "people" || this.birthYearTarget.reportValidity();
+    if (this.step !== "people") return true;
+
+    return [...this.element.querySelectorAll("select[required]")]
+      .filter((year) => year.offsetParent)
+      .every((year) => year.reportValidity());
   }
 
-  // Without the off value beside each switch, which shares its name.
+  // Without the off value beside each switch, which shares its name, and what
+  // cannot be changed here.
   get #answers() {
-    return [...this.element.querySelectorAll("[name^='setup[']")].filter(
-      (field) => field.type !== "hidden" || !field.name.includes("[accounts]"),
+    const fields = [...this.element.querySelectorAll("[name^='setup[']")];
+    const switches = new Set(
+      fields.filter((one) => one.type === "checkbox").map((one) => one.name),
+    );
+    return fields.filter(
+      (field) =>
+        !field.disabled &&
+        (field.type !== "hidden" || !switches.has(field.name)),
     );
   }
 

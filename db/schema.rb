@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_020000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_030000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2523,6 +2523,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_020000) do
     t.uuid "user_id", null: false
     t.uuid "what_if_of_id"
     t.boolean "own_income", default: false, null: false
+    t.string "partner_name"
+    t.integer "partner_birth_year"
+    t.jsonb "children", default: [], null: false
     t.index ["user_id", "name"], name: "index_retirement_plans_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_retirement_plans_on_user_id", unique: true, where: "main"
     t.index ["what_if_of_id"], name: "index_retirement_plans_on_what_if_of_id", unique: true
@@ -2539,6 +2542,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_020000) do
     t.check_constraint "(num_nonnulls(part_time_share, part_time_from, part_time_to) = ANY (ARRAY[0, 3])) AND (part_time_from IS NULL OR part_time_from <= part_time_to)", name: "chk_retirement_plans_part_time_years"
     t.check_constraint "part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plans_part_time_share"
     t.check_constraint "pay_growth_rate >= '-0.2'::numeric AND pay_growth_rate <= 0.2", name: "chk_retirement_plans_pay_growth_rate"
+    t.check_constraint "partner_birth_year IS NULL OR partner_birth_year >= 1900 AND partner_birth_year <= 2100", name: "chk_retirement_plans_partner_birth_year"
   end
 
   create_table "rule_actions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

@@ -1,9 +1,20 @@
 <%# locals: (f:, setup:) %>
-<%= render "planning/setups/heading", title: t("planning.setups.steps.work.title"), body: t("planning.setups.steps.work.body"), centered: true %>
-<%= f.hidden_field :work_status, data: { plan_setup_target: "workStatus" } %>
-<div class="flex flex-wrap justify-center gap-3.5 mt-9">
-  <% { "working" => "briefcase", "retired" => "sun", "break" => "circle-pause" }.each do |status, icon| %>
-    <%= render DS::ChoiceCard.new(title: t("planning.setups.steps.work.#{status}"), description: t("planning.setups.steps.work.#{status}_hint"), icon: icon, active: false,
-                                  data: { plan_setup_target: "workChoice", status: status, action: "plan-setup#chooseWork" }) %>
-  <% end %>
-</div>
+<% partner = tag.span(setup.partner.name.presence || t("planning.setups.steps.work.my_partner"), data: { name_of: "partner", fallback: t("planning.setups.steps.work.my_partner") }) %>
+<% households = {
+     one: { working: %w[working working], retired: %w[retired retired], break: %w[break break] },
+     two: { both: %w[working working], only_me: %w[working retired], only_partner: %w[retired working], neither: %w[retired retired] }
+   } %>
+<% icons = { retired: "sun", neither: "sun", break: "circle-pause" } %>
+<%= f.fields_for(:you, setup.you) { |person| person.hidden_field :work_status, data: { plan_setup_target: "workStatus", person: "you" } } %>
+<%= f.fields_for(:partner, setup.partner) { |person| person.hidden_field :work_status, data: { plan_setup_target: "workStatus", person: "partner" } } %>
+<% households.each do |household, choices| %>
+  <div data-plan-setup-target="question" data-household="<%= household %>">
+    <%= render "planning/setups/heading", title: t("planning.setups.steps.work.title.#{household}"), body: t("planning.setups.steps.work.body"), centered: true %>
+    <div class="flex flex-wrap justify-center gap-3.5 mt-9">
+      <% choices.each do |choice, (yours, theirs)| %>
+        <%= render DS::ChoiceCard.new(title: t("planning.setups.steps.work.#{choice}_html", partner: partner), description: t("planning.setups.steps.work.#{choice}_hint"), icon: icons.fetch(choice, "briefcase"), active: false,
+                                      data: { plan_setup_target: "workChoice", you: yours, partner: (theirs if household == :two), action: "plan-setup#chooseWork" }) %>
+      <% end %>
+    </div>
+  </div>
+<% end %>

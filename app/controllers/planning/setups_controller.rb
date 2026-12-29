@@ -51,7 +51,10 @@ class Planning::SetupsController < ApplicationController
     end
 
     def setup_params
-      params.require(:setup).permit(*RetirementPlan::Setup.attribute_names, accounts: {}).to_h.symbolize_keys
+      person = RetirementPlan::Setup::Person.attribute_names
+      permitted = params.require(:setup).permit(*RetirementPlan::Setup.attribute_names, you: person, partner: person, children: %i[name birth_year], accounts: {})
+      accounts = permitted.delete(:accounts)
+      permitted.to_h.deep_symbolize_keys.merge(accounts: accounts&.to_h)
     end
 
     def set_plan

@@ -27,9 +27,12 @@ class RetirementPlan < ApplicationRecord
 
   # The year-by-year planner. Mirrors the database checks.
   MODES = %w[traditional fire].freeze
-  validates :end_age, numericality: { only_integer: true, greater_than_or_equal_to: 50, less_than_or_equal_to: 120 }
-  validates :birth_year, numericality: { only_integer: true, greater_than_or_equal_to: 1900, less_than_or_equal_to: 2100 },
-                         allow_nil: true
+  END_AGES = 50..120
+  validates :end_age, numericality: { only_integer: true, in: END_AGES }
+  validates :birth_year, :partner_birth_year, numericality: { only_integer: true, greater_than_or_equal_to: 1900, less_than_or_equal_to: 2100 },
+                                              allow_nil: true
+  PERSON_NAME_LIMIT = 40
+  validates :partner_name, length: { maximum: PERSON_NAME_LIMIT }
   validates :inflation_rate, presence: true, numericality: { greater_than: -1, less_than_or_equal_to: 1 }
   validates :mode, inclusion: { in: MODES }
 

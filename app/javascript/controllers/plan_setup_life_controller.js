@@ -1,38 +1,78 @@
 import { Controller } from "@hotwired/stimulus";
 
-// The line from today to the end of the plan, placed by the year of birth.
+const LABEL_WIDTH = 110;
+
+// How old everyone is, and the line from today to the end of the plan, placed
+// by the user's year of birth.
 export default class extends Controller {
-  static targets = ["birthYear", "age", "line", "point"];
-  static values = { thisYear: Number, endAge: Number, ageText: String };
+  static targets = ["birthYear", "age", "child", "line", "point"];
+  static values = {
+    thisYear: Number,
+    endAge: Number,
+    ageText: String,
+    grownText: String,
+    grownAge: Number,
+  };
 
   connect() {
     this.draw();
   }
 
   draw() {
+    for (const text of this.ageTargets) {
+      const born = Number(text.parentElement.querySelector("select").value);
+      const age = Math.max(this.thisYearValue - born, 0);
+      text.textContent = born ? this.ageTextValue.replace("AGE", age) : "";
+    }
+
     const born = Number(this.birthYearTarget.value);
     const age = this.thisYearValue - born;
-    this.ageTarget.textContent = born
-      ? this.ageTextValue.replace("AGE", age)
-      : "";
     this.lineTarget.hidden = !born || age >= this.endAgeValue;
     if (this.lineTarget.hidden) return;
 
-    for (const point of this.pointTargets) {
-      const at = point.dataset.at === "today" ? age : Number(point.dataset.at);
+    const placed = [];
+    const room = LABEL_WIDTH / this.lineTarget.clientWidth;
+    for (const point of this.pointTargets.toReversed()) {
+      const at = this.#ageAt(point, born, age);
       const along = (at - age) / (this.endAgeValue - age);
+      const first = point.dataset.at === "today";
       const last = at === this.endAgeValue;
-      // Behind them, or too close to either end for its label to fit.
+      // Not there, behind them, or too close to another for its label to fit.
       point.hidden =
-        point.dataset.at !== "today" && !last && (along < 0.2 || along > 0.8);
+        Number.isNaN(at) ||
+        (!first &&
+          !last &&
+          (along < 0.2 ||
+            along > 0.8 ||
+            placed.some((other) => Math.abs(other - along) < room)));
+      if (point.hidden) continue;
 
+      placed.push(along);
       // On the arc above: half an ellipse, as wide as the line.
       point.style.left = `${along * 100}%`;
       point.style.bottom = `${Math.sqrt(1 - (2 * along - 1) ** 2) * 100}%`;
 
       const label = point.querySelector("[data-label]");
-      label.dataset.side = along === 0 ? "start" : last ? "end" : "middle";
+      label.dataset.side = first ? "start" : last ? "end" : "middle";
       label.querySelector("[data-when]").textContent = born + at;
     }
+  }
+
+  // The user's age at a point; NaN for a child there is not.
+  #ageAt(point, born, age) {
+    if (point.dataset.at === "today") return age;
+    if (point.dataset.at !== "grown") return Number(point.dataset.at);
+
+    const child = this.childTargets.find(
+      (card) => card.querySelector("select").value,
+    );
+    if (!child) return Number.NaN;
+
+    const name = child.querySelector("input[type=text]");
+    point.querySelector("[data-what]").textContent =
+      this.grownTextValue.replace("NAME", name.value || name.placeholder);
+    return (
+      Number(child.querySelector("select").value) + this.grownAgeValue - born
+    );
   }
 }

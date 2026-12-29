@@ -21,8 +21,18 @@ class RetirementPlan::IncomeTaxTest < ActiveSupport::TestCase
   end
 
   test "stops the Social Security part at its limit and takes less from a couple" do
-    assert_operator percent(120_000, filing: :joint), :<, percent(120_000)
+    assert_operator percent(120_000, joint: true), :<, percent(120_000)
     assert_in_delta 37.7, percent(5_000_000), 0.2
+  end
+
+  test "adds up two people, together or apart" do
+    pays = [ [ 100_000, 0 ], [ 100_000, 0 ] ]
+    assert_equal percent(100_000), RetirementPlan::IncomeTax.new(pays).percent
+    # The brackets of a couple are twice as wide here.
+    assert_equal percent(100_000), RetirementPlan::IncomeTax.new(pays, joint: true).percent
+
+    uneven = [ [ 180_000, 0 ], [ 20_000, 0 ] ]
+    assert_operator RetirementPlan::IncomeTax.new(uneven, joint: true).percent, :<, RetirementPlan::IncomeTax.new(uneven).percent
   end
 
   test "owes nothing on no pay" do
@@ -46,7 +56,7 @@ class RetirementPlan::IncomeTaxTest < ActiveSupport::TestCase
   end
 
   private
-    def percent(pay, **options)
-      RetirementPlan::IncomeTax.new(pay: pay, **options).percent
+    def percent(pay, untaxed: 0, **options)
+      RetirementPlan::IncomeTax.new([ [ pay, untaxed ] ], **options).percent
     end
 end
