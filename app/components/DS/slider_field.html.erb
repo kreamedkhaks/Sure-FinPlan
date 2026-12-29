@@ -1,0 +1,24 @@
+<%= tag.div class: "grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-x-4 gap-y-1", data: controller_data do %>
+  <div>
+    <label for="<%= id %>" class="block text-sm font-medium text-primary"><%= label %></label>
+    <% if hint %>
+      <%= tag.p hint, id: "#{id}_hint", class: "text-sm text-secondary", data: hint_data %>
+    <% end %>
+  </div>
+
+  <div class="flex items-center gap-1 h-11 px-3 rounded-lg border border-secondary bg-container focus-ring-within">
+    <%= tag.input type: "text", inputmode: "decimal", autocomplete: "off", id: id, "aria-describedby": ("#{id}_hint" if hint),
+                  class: "w-full min-w-0 p-0 border-none bg-transparent text-base text-right text-primary placeholder:text-subdued tabular-nums focus:ring-0 focus:outline-hidden privacy-sensitive privacy-sensitive-interactive",
+                  data: { DS__slider_field_target: "box", action: "input->DS--slider-field#type change->DS--slider-field#settle keydown.enter->DS--slider-field#settle" } %>
+    <% if suffix %><span class="text-sm text-subdued shrink-0"><%= suffix %></span><% end %>
+  </div>
+  <%= tag.input type: "hidden", name: name, value: plain(value), autocomplete: "off", data: { DS__slider_field_target: "field", action: "change->DS--slider-field#restore" } %>
+
+  <div class="col-span-2">
+    <%= tag.input type: "range", min: min, max: scale_max, step: step, value: plain(shown), style: range_style, class: "slider focus-ring", "aria-label": label,
+                  data: { DS__slider_field_target: "range", action: "input->DS--slider-field#slide" } %>
+    <div class="flex justify-between px-1 text-xs text-subdued tabular-nums" aria-hidden="true" data-DS--slider-field-target="ticks">
+      <% ticks.each do |tick| %><span data-value="<%= plain(tick) %>"></span><% end %>
+    </div>
+  </div>
+<% end %>

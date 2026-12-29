@@ -1,0 +1,28 @@
+<%# locals: (f:, setup:) %>
+<%= render "planning/setups/heading", title: t("planning.setups.steps.have.title"), body: t("planning.setups.steps.have.body") %>
+<div class="mt-5 space-y-4">
+  <% rows = setup.account_groups.flat_map(&:rows) %>
+  <% funding, others = rows.partition(&:switchable?) %>
+  <% if rows.empty? %><p class="text-sm text-secondary"><%= t("planning.setups.steps.have.empty") %></p><% end %>
+  <% [ funding, others ].reject(&:empty?).each do |accounts| %>
+    <%= render layout: "planning/setups/box" do %>
+      <% accounts.each do |row| %>
+        <% owed = row.account.classification == "liability" %>
+        <div class="flex items-center gap-3">
+          <%= render "accounts/logo", account: row.account, size: "sm" %>
+          <div class="min-w-0 grow">
+            <p class="text-sm font-medium text-primary truncate"><%= row.account.name %></p>
+            <p class="text-xs text-secondary"><%= row.switchable? ? row.account.long_subtype_label || row.account.accountable.class.display_name : planning_role_text(row) %></p>
+          </div>
+          <p class="text-sm font-medium text-primary tabular-nums whitespace-nowrap privacy-sensitive"><%= Money.new(row.account.balance * (owed ? -1 : 1), row.account.currency).format(precision: 0) %></p>
+          <% if row.switchable? %>
+            <%= render DS::Toggle.new(id: "setup-account-#{row.account.id}-funds", name: "setup[accounts][#{row.account.id}]", checked: row.role == :funds,
+                                      "aria-label": t("planning.setups.steps.have.use", name: row.account.name), data: { plan_setup_target: "account", action: "plan-setup#keepOneAccount" }) %>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+  <% end %>
+  <p class="text-sm text-secondary" data-plan-setup-target="lastAccount" role="status" hidden><%= t("planning.setups.steps.have.last_account") %></p>
+  <%= render DS::Link.new(text: t("planning.setups.steps.have.add"), variant: "outline", icon: "plus", href: new_account_path(return_to: planning_setup_path), frame: :modal) %>
+</div>

@@ -1,0 +1,27 @@
+<% content_for :title, t(".title") %>
+<div class="h-full overflow-y-auto">
+  <div class="max-w-6xl mx-auto px-4 sm:px-8 py-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(22rem,1fr)] gap-10 items-start">
+    <section class="min-w-0"><%= render "outlook", plan: @plan, outlook: @outlook %></section>
+
+    <section class="space-y-5 order-first lg:order-none">
+      <%= render "heading", title: t(".title"), body: t(".body") %>
+      <%= styled_form_with model: @plan, scope: :retirement_plan, url: planning_setup_path(plan_id: @plan.id), method: :patch, class: "space-y-4" do |f| %>
+        <% if @plan.errors.any? %><%= render DS::Alert.new(variant: :error, message: @plan.errors.full_messages.to_sentence) %><% end %>
+        <%= f.text_field :name, label: t(".name"), placeholder: (t(".main_plan_name") if @plan.main?), maxlength: RetirementPlan::Variants::NAME_LIMIT, required: !@plan.main? %>
+        <%= render DS::Button.new(text: t(".open"), variant: "primary", size: "lg", full_width: true, type: "submit") %>
+      <% end %>
+      <%= render layout: "box" do %>
+        <% @plan.streams.order(:created_at).partition(&:income?).flatten.each do |stream| %>
+          <%= link_to edit_retirement_plan_stream_path(stream, plan_id: @plan.id), data: { turbo_frame: :modal }, "aria-label": t(".edit", name: stream.name),
+                      class: "flex items-center justify-between gap-3 hover:bg-container-inset-hover first:rounded-t-2xl last:rounded-b-2xl" do %>
+            <span class="min-w-0">
+              <span class="block text-sm font-medium text-primary truncate"><%= stream.name %></span>
+              <span class="block text-xs text-secondary"><%= retirement_stream_timing(stream) %></span>
+            </span>
+            <span class="text-sm font-medium text-primary tabular-nums whitespace-nowrap privacy-sensitive"><%= Money.new(stream.amount, stream.currency).format(precision: 0) %></span>
+          <% end %>
+        <% end %>
+      <% end %>
+    </section>
+  </div>
+</div>

@@ -1,0 +1,6 @@
+<%# A page that brings its own header and takes the whole window. %>
+<%= render "layouts/shared/htmldoc" do %>
+  <div class="h-full bg-container pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <%= yield %>
+  </div>
+<% end %>

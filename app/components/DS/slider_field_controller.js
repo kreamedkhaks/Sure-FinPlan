@@ -1,0 +1,140 @@
+import { Controller } from "@hotwired/stimulus";
+
+// Keeps a slider, the box beside it and the field that is submitted on one
+// number. Nothing typed is refused with a message: what is not part of a
+// number is dropped, and a number out of range is brought into it.
+export default class extends Controller {
+  static targets = ["box", "field", "range", "ticks"];
+  static values = {
+    unit: String,
+    currency: String,
+    locale: String,
+    estimate: String,
+    limit: Number,
+  };
+
+  connect() {
+    for (const tick of this.ticksTarget.children) {
+      tick.textContent = this.#format(Number(tick.dataset.value), true);
+    }
+    this.#showBox();
+    this.#showRange();
+  }
+
+  estimateValueChanged() {
+    if (!this.hasBoxTarget || !this.boxTarget.dataset.ready) return;
+
+    this.#showBox();
+    this.#showRange();
+  }
+
+  slide() {
+    this.#set(this.rangeTarget.value);
+    this.#showBox();
+    this.#paint();
+  }
+
+  // The slider follows as a number is typed; the box itself is left alone.
+  type() {
+    const number = this.#read(this.boxTarget.value);
+    if (number === null || number < Number(this.rangeTarget.min)) return;
+
+    this.#set(Math.min(number, this.limitValue));
+    this.#showRange();
+  }
+
+  settle() {
+    const number = this.#read(this.boxTarget.value);
+    if (number !== null) {
+      this.#set(
+        Math.min(
+          Math.max(number, Number(this.rangeTarget.min)),
+          this.limitValue,
+        ),
+      );
+    } else if (this.hasEstimateValue && this.estimateValue !== "") {
+      this.#set("");
+    }
+    this.#showBox();
+    this.#showRange();
+  }
+
+  // The field was given a number from outside, as a saved draft does.
+  restore() {
+    this.#showBox();
+    this.#showRange();
+  }
+
+  #set(value) {
+    const next = String(value);
+    if (this.fieldTarget.value === next) return;
+
+    this.fieldTarget.value = next;
+    this.fieldTarget.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  #showBox() {
+    const { value } = this.fieldTarget;
+    this.boxTarget.value = value === "" ? "" : this.#format(Number(value));
+    this.boxTarget.placeholder =
+      this.estimateValue === "" ? "" : this.#format(Number(this.estimateValue));
+    this.boxTarget.dataset.ready = "true";
+  }
+
+  #showRange() {
+    const number = Number(
+      this.fieldTarget.value || this.estimateValue || this.rangeTarget.min,
+    );
+    if (number > Number(this.rangeTarget.max)) {
+      this.rangeTarget.max = Math.ceil(number);
+    }
+    this.rangeTarget.value = number;
+    this.rangeTarget.setAttribute("aria-valuetext", this.#format(number));
+    this.#paint();
+  }
+
+  #paint() {
+    const { min, max, value } = this.rangeTarget;
+    const share = max === min ? 0 : ((value - min) / (max - min)) * 100;
+    this.rangeTarget.style.setProperty("--slider-fill", `${share}%`);
+  }
+
+  // Digits and the locale's decimal mark; letters, signs and grouping go.
+  #read(text) {
+    const mark = new Intl.NumberFormat(this.localeValue)
+      .formatToParts(1.5)
+      .find((part) => part.type === "decimal").value;
+    const plain = [...text]
+      .filter((character) => /\d/.test(character) || character === mark)
+      .join("")
+      .replace(mark, ".");
+    const number = Number.parseFloat(plain);
+    return Number.isFinite(number) ? number : null;
+  }
+
+  #format(number, short = false) {
+    const options = { maximumFractionDigits: 2 };
+    if (short) {
+      Object.assign(options, {
+        notation: "compact",
+        maximumFractionDigits: 1,
+      });
+    }
+    if (this.unitValue === "money" && !short) {
+      Object.assign(options, {
+        style: "currency",
+        currency: this.currencyValue,
+        minimumFractionDigits: 0,
+        currencyDisplay: "narrowSymbol",
+      });
+    }
+    if (this.unitValue === "percent") {
+      return new Intl.NumberFormat(this.localeValue, {
+        style: "percent",
+        maximumFractionDigits: 1,
+      }).format(number / 100);
+    }
+    if (this.unitValue === "number") options.useGrouping = false;
+    return new Intl.NumberFormat(this.localeValue, options).format(number);
+  }
+}

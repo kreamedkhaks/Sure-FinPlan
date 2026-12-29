@@ -1,18 +1,8 @@
 <%= turbo_frame_tag "plan-setup-preview" do %>
   <% if @outlook %>
-    <% projection = @setup.projection %>
-    <% currency = Current.family.currency %>
-    <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8" id="plan-setup-figures">
-      <% { income: projection.annual_income, spending: projection.annual_expenses, left: projection.annual_income - projection.annual_expenses }.each do |figure, amount| %>
-        <div class="bg-container-inset rounded-xl p-4">
-          <dt class="text-xs text-secondary"><%= t(".#{figure}") %></dt>
-          <dd class="text-lg font-medium text-primary tabular-nums privacy-sensitive"><%= Money.new(amount, currency).format(precision: 0) %></dd>
-        </div>
-      <% end %>
-    </dl>
-    <%= render RetirementPlans::PlannerComponent.new(
-      plan: @setup.plan, simulation: @outlook.simulation, solution: nil, currency: currency, as_of: @setup.as_of, spending: @outlook.spending, table: false
-    ) %>
+    <%= render "outlook", plan: @setup.plan, outlook: @outlook, compact: params[:compact] == "1" %>
+    <% benefit = @setup.estimate(:social_security) %>
+    <%= tag.div hidden: true, data: { plan_setup_target: "estimates", social_security: (t("planning.setups.steps.income.a_month", amount: Money.new(benefit, Current.family.currency).format(precision: 0)) if benefit) } %>
   <% else %>
     <%= render DS::Alert.new(variant: :warning, message: @setup.errors.full_messages.to_sentence) %>
   <% end %>

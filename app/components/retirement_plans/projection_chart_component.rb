@@ -6,7 +6,7 @@
 #
 # Drawn as HTML, so it is there before any script runs and follows the theme;
 # the `projection-chart` controller adds only the figures under the pointer.
-# Heights are pixels worked out here, against a plot of a fixed height.
+# Heights are pixels worked out here, against a plot of a given height.
 #
 # A year can also carry the range its simulated markets fall in, shaded, and
 # another plan's portfolio, as a dash. The axis makes room for both.
@@ -21,7 +21,7 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   # Fewer years than this share of the plan leave no room for the words.
   WARNING_LABEL_SHARE = 0.2
 
-  attr_reader :simulation, :currency, :id, :compared_name
+  attr_reader :simulation, :currency, :id, :compared_name, :plot_height
 
   Badge = Data.define(:marker, :left, :bottom)
 
@@ -29,8 +29,9 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   #   today's money (RetirementPlan::MonteCarloCache.range)
   # @param compared [RetirementPlan::Simulation, nil] the plan drawn as dashes
   # @param compared_name [String, nil] what the legend calls it
+  # @param plot_height [Integer] in pixels
   # @param name [String, nil] what the legend calls the plan the columns show
-  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_name: nil, name: nil)
+  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_name: nil, name: nil, plot_height: PLOT_HEIGHT)
     @simulation = simulation
     @markers = markers
     @currency = currency
@@ -39,6 +40,7 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
     @compared = compared
     @compared_name = compared_name
     @name = name
+    @plot_height = plot_height
   end
 
   def name
@@ -82,7 +84,7 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   end
 
   def height(row)
-    pixels = (value(row) / axis_top * PLOT_HEIGHT).to_f.round(1)
+    pixels = (value(row) / axis_top * plot_height).to_f.round(1)
     value(row).positive? ? [ pixels, 1 ].max : 0
   end
 
@@ -92,7 +94,7 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
 
   # Where an amount sits on the axis, in pixels.
   def bottom_of(amount)
-    (amount / axis_top * PLOT_HEIGHT).to_f.round(1)
+    (amount / axis_top * plot_height).to_f.round(1)
   end
 
   # Ages under the columns, as many as fit; the narrow set is a subset, so a
@@ -117,7 +119,7 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
 
   # Room above the plot for the badges that stand higher than its top.
   def headroom
-    [ (badges.map(&:bottom).max || 0) + BADGE - PLOT_HEIGHT, 0 ].max.ceil + 4
+    [ (badges.map(&:bottom).max || 0) + BADGE - plot_height, 0 ].max.ceil + 4
   end
 
   def depletion_left

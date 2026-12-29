@@ -3,18 +3,15 @@ en:
   activemodel:
     attributes:
       retirement_plan/setup:
-        name: Name
         birth_year: Year of birth
-        retirement_age: Retirement age
-        end_age: Plan to age
-        monthly_spending: Monthly spending
+        work_status: Work
     errors:
       models:
         retirement_plan/setup:
           attributes:
             base:
-              no_income: Add an income, or say that this plan has none
-              income: "%{name}: %{problems}"
+              taken: You already have a plan by this name, so this one was not made. Try again.
+              invalid_plan: "%{problems}"
   activerecord:
     attributes:
       retirement_plan/milestone:
