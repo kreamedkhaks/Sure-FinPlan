@@ -80,10 +80,7 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
 
   # The milestones, with retirement and the year the money runs out.
   def markers
-    @markers ||= milestones.map { |milestone| RetirementPlans::Marker.for(milestone, current_assets: simulation.current_assets, fi_number: fi_number) } + [
-      marker(:retirement, simulation.retirement_year),
-      (marker(:depletion, simulation.depletion_year) if simulation.depletion_year)
-    ].compact
+    @markers ||= RetirementPlans::Marker.all(simulation: simulation, milestones: milestones, fi_number: fi_number)
   end
 
   # The plan's years, and for a traditional plan a retirement no later
@@ -145,9 +142,4 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
   def money(amount)
     Money.new(amount, currency).format(precision: 0)
   end
-
-  private
-    def marker(kind, year)
-      RetirementPlans::Marker.new(key: kind.to_s, kind: kind, year: year, age: year - plan.birth_year)
-    end
 end

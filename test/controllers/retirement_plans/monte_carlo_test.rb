@@ -47,6 +47,34 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
     assert_select "[data-success-rate]", count: 0
   end
 
+  test "the chart waits for its range in a lazy frame" do
+    RetirementPlan::MonteCarloCache.expects(:range).never
+
+    [ retirement_plan_url, planning_root_url ].each do |url|
+      get url
+      assert_select "turbo-frame#retirement-planner-chart-frame[loading='lazy'][src='#{chart_retirement_plan_path(as_of: Date.current.iso8601, plan_id: @plan.id)}'] #retirement-planner-chart"
+      assert_select "[data-chart-range]", count: 0
+    end
+  end
+
+  test "the chart's frame shades the middle half of the simulated markets, and keeps them" do
+    get chart_retirement_plan_url(as_of: Date.current.iso8601, plan_id: @plan.id)
+
+    assert_response :success
+    assert_select "turbo-frame#retirement-planner-chart-frame #retirement-planner-chart [data-chart-range]", count: 1980 + 90 - Date.current.year + 1
+
+    RetirementPlan::MonteCarlo.any_instance.expects(:percentiles).never
+    get chart_retirement_plan_url(as_of: Date.current.iso8601, plan_id: @plan.id)
+    assert_select "[data-chart-range]"
+  end
+
+  test "another user's chart is not found" do
+    other = RetirementPlan.create!(user: users(:family_member))
+
+    get chart_retirement_plan_url(plan_id: other.id)
+    assert_response :not_found
+  end
+
   test "the frame shows the run's result" do
     get monte_carlo_retirement_plan_url
 

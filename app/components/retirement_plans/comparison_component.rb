@@ -25,6 +25,18 @@ class RetirementPlans::ComparisonComponent < ViewComponent::Base
     [ comparison.first, comparison.second ].map { |side| helpers.plan_name(side.plan) }
   end
 
+  # Both plans' portfolios, when both have one to draw.
+  def chart
+    first, second = comparison.first, comparison.second
+    return unless first.simulation && second.simulation
+
+    RetirementPlans::ProjectionChartComponent.new(
+      id: "plan-comparison-chart", simulation: first.simulation, currency: currency, name: plan_names.first,
+      markers: RetirementPlans::Marker.all(simulation: first.simulation, milestones: first.outlook.milestones, fi_number: first.outlook.fi_number),
+      compared: second.simulation, compared_name: plan_names.second
+    )
+  end
+
   # The plans that have nothing to project, and so no figures.
   def unprojected
     [ comparison.first, comparison.second ].select { |side| side.simulation.nil? }.map { |side| helpers.plan_name(side.plan) }

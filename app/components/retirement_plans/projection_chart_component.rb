@@ -7,6 +7,9 @@
 # Drawn as HTML, so it is there before any script runs and follows the theme;
 # the `projection-chart` controller adds only the figures under the pointer.
 # Heights are pixels worked out here, against a plot of a fixed height.
+#
+# A year can also carry the range its simulated markets fall in, shaded, and
+# another plan's portfolio, as a dash. The axis makes room for both.
 class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   PLOT_HEIGHT = 256
   BADGE = 24
@@ -18,15 +21,52 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   # Fewer years than this share of the plan leave no room for the words.
   WARNING_LABEL_SHARE = 0.2
 
-  attr_reader :simulation, :currency, :id
+  attr_reader :simulation, :currency, :id, :compared_name
 
   Badge = Data.define(:marker, :left, :bottom)
 
-  def initialize(simulation:, markers:, currency:, id:)
+  # @param range [Hash, nil] `low:` and `high:`, each with an amount a year in
+  #   today's money (RetirementPlan::MonteCarloCache.range)
+  # @param compared [RetirementPlan::Simulation, nil] the plan drawn as dashes
+  # @param compared_name [String, nil] what the legend calls it
+  # @param name [String, nil] what the legend calls the plan the columns show
+  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_name: nil, name: nil)
     @simulation = simulation
     @markers = markers
     @currency = currency
     @id = id
+    @range = range
+    @compared = compared
+    @compared_name = compared_name
+    @name = name
+  end
+
+  def name
+    @name || t("retirement_plans.planner.legend.expected")
+  end
+
+  def range?
+    @range.present?
+  end
+
+  def compared?
+    @compared.present?
+  end
+
+  # The year's [low, high]; nil without a range.
+  def range_in(row)
+    return unless range?
+
+    index = row.year - simulation.first_year
+    [ @range[:low][index].to_d, @range[:high][index].to_d ]
+  end
+
+  # The other plan's portfolio that year; nil in a year it does not reach.
+  def compared_in(row)
+    return unless compared?
+
+    @compared_values ||= @compared.rows.to_h { |other| [ other.year, value(other) ] }
+    @compared_values[row.year]
   end
 
   def render?
@@ -50,8 +90,9 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
     @ticks ||= (0..(peak / tick_step).ceil).map { |n| n * tick_step }
   end
 
-  def tick_bottom(tick)
-    (tick / axis_top * PLOT_HEIGHT).to_f.round(1)
+  # Where an amount sits on the axis, in pixels.
+  def bottom_of(amount)
+    (amount / axis_top * PLOT_HEIGHT).to_f.round(1)
   end
 
   # Ages under the columns, as many as fit; the narrow set is a subset, so a
@@ -129,7 +170,7 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
     end
 
     def peak
-      @peak ||= rows.map { |row| value(row) }.max
+      @peak ||= rows.flat_map { |row| [ value(row), range_in(row)&.last, compared_in(row) ] }.compact.max
     end
 
     def axis_top

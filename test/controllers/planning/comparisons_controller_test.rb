@@ -28,6 +28,8 @@ class Planning::ComparisonsControllerTest < ActionDispatch::IntegrationTest
     assert_select "select[name=second] option[selected][value='#{copy.id}']"
     assert_select "[data-comparison=retirement]", text: /5 years earlier/
     assert_select "turbo-frame#comparison-success[loading=lazy]"
+    assert_select "#plan-comparison-chart [data-chart-compared]"
+    assert_select "#plan-comparison-chart [data-chart-legend]", text: /Main plan.*Earlier/m
     assert_select "#plan-comparison-years tbody tr", count: @plan.birth_year + @plan.end_age - Date.current.year + 1
   end
 
