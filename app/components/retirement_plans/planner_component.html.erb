@@ -64,7 +64,7 @@
       </div>
     <% end %>
 
-    <% if rows.any? %>
+    <% if table? %>
       <%= render DS::Table.new(rows: rows, id: "retirement-planner-table", sticky_header: true,
                                label: t("retirement_plans.planner.table_label"),
                                row_class: ->(row) { row_class(row) }, row_opts: ->(row) { row_attributes(row) }) do |table| %>

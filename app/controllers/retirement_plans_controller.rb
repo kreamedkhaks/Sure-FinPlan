@@ -1,5 +1,6 @@
 class RetirementPlansController < ApplicationController
   before_action :require_preview_features!
+  before_action :enter_planning_mode, only: :show
   before_action :set_retirement_plan
   helper_method :ticked_funding_account_ids
 
@@ -8,22 +9,14 @@ class RetirementPlansController < ApplicationController
     @as_of = Date.current
     @streams = @retirement_plan.persisted? ? @retirement_plan.streams.order(:kind, :start_year, :name) : RetirementPlan::Stream.none
 
-    if @retirement_plan.mode == "fire"
-      @solution = @retirement_plan.solve(as_of: @as_of)
-      @simulation = @solution&.retirement_year && @retirement_plan.simulation(as_of: @as_of, retirement_year: @solution.retirement_year)
-    else
-      @simulation = @retirement_plan.simulation(as_of: @as_of)
-    end
+    outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: @as_of)
+    @solution = outlook.solution
+    @simulation = outlook.simulation
+    @milestones = outlook.milestones
+    @unconverted = outlook.unconverted
+    @spending = outlook.spending
 
-    @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.plan"), plan_path ], [ t("breadcrumbs.retirement_plan"), nil ] ]
-    @milestones = @simulation ? @retirement_plan.milestones(as_of: @as_of, simulation: @simulation) : []
-    # Left out of the figures for want of an exchange rate: an expense left
-    # out makes the plan look better than it is, so the page says so.
-    @unconverted = {
-      streams: @retirement_plan.unconverted_stream_count(as_of: @as_of),
-      accounts: @retirement_plan.unconverted_account_count(as_of: @as_of)
-    }.select { |_, count| count.positive? }
-    @spending = planner_spending
+    @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.retirement_plan"), nil ] ]
     # The run is its own lazy frame (#monte_carlo), so only whether there is
     # one to show is decided here: a saved plan (the seed is its id) with a
     # retirement year to run to.
@@ -60,20 +53,6 @@ class RetirementPlansController < ApplicationController
   end
 
   private
-    # Whether the retirement the page shows has spending to fund. Spending
-    # left out for want of a rate that would count from the retirement year
-    # on is not missing: the page says it waits on the rate instead of asking
-    # for spending the user already has.
-    def planner_spending
-      return :present if @retirement_plan.birth_year.nil?
-      return :present if @retirement_plan.mode != "fire" && @retirement_plan.retirement_date.nil?
-
-      retirement_year = @retirement_plan.mode == "fire" ? @as_of.year : @retirement_plan.planned_retirement_year(as_of: @as_of)
-      return :present if @retirement_plan.retirement_spending?(as_of: @as_of, retirement_year: retirement_year)
-
-      @retirement_plan.unconverted_retirement_spending?(as_of: @as_of, retirement_year: retirement_year) ? :unconverted : :missing
-    end
-
     # Always the signed-in user's own plan: there is no id to tamper with, and
     # `user_id` is not a permitted parameter.
     def set_retirement_plan

@@ -227,6 +227,37 @@ class RetirementPlan < ApplicationRecord
     finance_accounts.where(accountable_type: LIQUID_AND_INVESTMENT_TYPES)
   end
 
+  # The accounts the plan draws on now: the linked ones that can still fund
+  # it, or every eligible account when there are none.
+  def funding_account_ids
+    linked_funding_accounts.pluck(:id).presence || eligible_funding_accounts.pluck(:id)
+  end
+
+  # Adds an account to the ones that fund the plan, or takes it out. False
+  # when that would leave none, which the plan would read as all of them.
+  # With every eligible account in, the links go: the plan is back on the
+  # default set, which takes in accounts added later.
+  def update_funding(account, funds:)
+    with_lock do
+      eligible = eligible_funding_accounts.pluck(:id)
+      chosen = funds ? funding_account_ids | [ account.id ] : funding_account_ids - [ account.id ]
+      next false if chosen.empty?
+
+      if (eligible - chosen).empty?
+        funding_links.destroy_all
+      else
+        funding_links.where(account_id: eligible - chosen).destroy_all
+        (chosen - funding_links.pluck(:account_id)).each { |id| funding_links.create!(account_id: id) }
+      end
+      true
+    end
+  end
+
+  # What the funding accounts hold, in the family's currency.
+  def funding_money(as_of:)
+    Money.new(funding_total(as_of), user.family.currency)
+  end
+
   # Converts the asset balances into the family's currency, which can fetch
   # and store a missing exchange rate from the provider. A caller about to
   # lock the plan's row calls this first, so that call is not made under the
@@ -400,10 +431,14 @@ class RetirementPlan < ApplicationRecord
       funding_assets(as_of).total
     end
 
+    def linked_funding_accounts
+      eligible_funding_accounts.where(id: funding_links.select(:account_id))
+    end
+
     def funding_assets(as_of)
       @funding_assets ||= {}
       @funding_assets[as_of] ||= begin
-        linked = eligible_funding_accounts.where(id: funding_links.select(:account_id))
+        linked = linked_funding_accounts
         linked.exists? ? asset_total(as_of, linked) : assets_as_of(as_of)
       end
     end

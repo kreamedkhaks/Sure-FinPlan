@@ -20,6 +20,15 @@ en:
         reports: Reports
         goals: Goals
         transactions: Transactions
+        planning_overview: Overview
+        planning_accounts: Accounts
+        planning_retirement: Retirement
+      mode_switch:
+        label: App mode
+        everyday: Everyday
+        planning: Planning
+        to_everyday: Switch to everyday mode
+        to_planning: Switch to planning mode
     auth:
       existing_account: Already have an account?
       no_account: New to %{product_name}?

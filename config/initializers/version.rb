@@ -8,7 +8,8 @@ module Sure
       if Rails.env.production?
         ENV["BUILD_COMMIT_SHA"]
       else
-        `git rev-parse HEAD`.chomp
+        # Pages read this several times each, and every call starts a process.
+        @commit_sha ||= `git rev-parse HEAD`.chomp
       end
     rescue Errno::ENOENT
       nil

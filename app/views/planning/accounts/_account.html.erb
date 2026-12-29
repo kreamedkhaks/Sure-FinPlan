@@ -1,0 +1,34 @@
+<%# locals: (row:) %>
+<% account = row.account %>
+<%= tag.div class: "flex items-center gap-3 px-4 py-3", data: { planning_account: account.id, role: row.role } do %>
+  <%= render "accounts/logo", account: account, size: "md" %>
+
+  <div class="min-w-0 grow">
+    <div class="flex items-center gap-2 min-w-0">
+      <%= link_to account.name, account_path(account), id: "planning-account-#{account.id}",
+                  class: "text-sm font-medium text-primary truncate hover:underline focus-ring rounded-sm" %>
+      <% if account.investment? %>
+        <span class="shrink-0"><%= render "accounts/tax_treatment_badge", account: account %></span>
+      <% end %>
+    </div>
+    <p id="planning-account-<%= account.id %>-role" class="text-xs text-secondary"><%= planning_role_text(row) %></p>
+  </div>
+
+  <p class="text-sm text-primary tabular-nums whitespace-nowrap privacy-sensitive"><%= format_money(account.balance_money) %></p>
+
+  <%# The empty slot keeps the balances in one line across the groups. %>
+  <div class="w-9 shrink-0">
+    <% if row.switchable? %>
+      <%= form_with url: planning_account_path(account), method: :patch, data: { controller: "auto-submit-form" } do %>
+        <%= render DS::Toggle.new(
+              id: "planning-account-#{account.id}-funds",
+              name: "funds",
+              checked: row.role == :funds,
+              "aria-labelledby": "planning-account-#{account.id}",
+              "aria-describedby": "planning-account-#{account.id}-role",
+              data: { auto_submit_form_target: "auto" }
+            ) %>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

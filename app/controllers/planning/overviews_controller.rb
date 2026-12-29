@@ -1,0 +1,13 @@
+class Planning::OverviewsController < ApplicationController
+  before_action :require_preview_features!
+  before_action :enter_planning_mode
+
+  def show
+    @as_of = Date.current
+    @balance_sheet = Current.family.balance_sheet
+    @retirement_plan = RetirementPlan.for(Current.user)
+    # Medians and converted balances are not free, so they wait for a saved plan.
+    @outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: @as_of) if @retirement_plan.persisted?
+    @breadcrumbs = [ [ t("breadcrumbs.planning"), nil ] ]
+  end
+end

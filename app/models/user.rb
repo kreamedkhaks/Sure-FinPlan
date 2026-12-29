@@ -1241,6 +1241,16 @@ class User < ApplicationRecord
     preferences&.dig("preview_features_enabled") == true
   end
 
+  # Whether the app is in planning mode rather than everyday mode. Read it
+  # through PlanningModeable#planning_mode?, which adds the preview gate.
+  def planning_mode?
+    preferences&.dig("planning_mode") == true
+  end
+
+  def update_planning_mode(enabled)
+    with_locked_preferences { |prefs| prefs["planning_mode"] = enabled }
+  end
+
   # The experimental Sankey comparison chart (and its feedback prompt) is
   # opt-in on top of preview features, so a user can keep preview features
   # enabled without a second chart rendering underneath the cash flow widget.

@@ -1,0 +1,32 @@
+---
+en:
+  planning:
+    overviews:
+      show:
+        title: Planning
+        subtitle: Where you stand today, and where your plan takes you.
+        net_worth: Net worth today
+        assets: Assets
+        debts: Debts
+        see_accounts: Accounts in your plan
+        retirement: Retirement
+        open_planner: Open the planner
+        empty_title: Set up your plan
+        empty_body: Add your year of birth and when you want to retire. Your balances, income and spending come from your accounts.
+        set_up: Set up
+    accounts:
+      index:
+        title: Accounts in your plan
+        subtitle: Your plan starts from these balances. Switch off cash, investment or crypto accounts you don't want it to use.
+        funding_total: Funds your plan
+        funding_total_hint: The balances of the accounts switched on below.
+        empty_title: No accounts yet
+        empty_body: Accounts you count in your finances appear here.
+      update:
+        last_account: At least one account has to fund your plan, so this one stays on.
+      roles:
+        funds: Funds your plan
+        switched_off: Not used by your plan
+        repayments: Repayments count to the end of your plan
+        repayments_until: Repayments count until %{year}
+        net_worth: In your net worth, not projected yet

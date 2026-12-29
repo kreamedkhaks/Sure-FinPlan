@@ -52,6 +52,6 @@
     <%= render DS::Link.new(text: t("retirement_plans.summary.edit"), variant: "secondary", size: "sm",
                             icon: "settings-2", href: helpers.edit_retirement_plan_path, frame: :modal) %>
     <%= render DS::Link.new(text: t("retirement_plans.summary.planner"), variant: "secondary", size: "sm",
-                            icon: "table-2", href: helpers.retirement_plan_path) %>
+                            icon: "table-2", href: helpers.retirement_plan_path, data: { turbo_prefetch: false }) %>
   </div>
 </div>
