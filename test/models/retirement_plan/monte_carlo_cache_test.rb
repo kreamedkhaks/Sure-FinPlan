@@ -46,7 +46,7 @@ class RetirementPlan::MonteCarloCacheTest < ActiveSupport::TestCase
   # A result cached by older code is not read back under a changed shape or
   # engine. A literal, so a change that forgets to raise it fails here.
   test "the key carries the cache's version" do
-    assert key.start_with?("retirement_plan/monte_carlo/v2/"), key
+    assert key.start_with?("retirement_plan/monte_carlo/v3/"), key
   end
 
   test "the key is the same for the same inputs, and changes with each input the run reads" do
@@ -54,6 +54,8 @@ class RetirementPlan::MonteCarloCacheTest < ActiveSupport::TestCase
 
     changes = {
       "a setting" => -> { @plan.update!(return_volatility: BigDecimal("0.2")) },
+      "a raise" => -> { @plan.update!(pay_growth_rate: BigDecimal("0.01")) },
+      "part-time years" => -> { @plan.update!(part_time_share: BigDecimal("0.5"), part_time_from: 2030, part_time_to: 2032) },
       "a stream" => -> { @plan.streams.create!(kind: "income", name: "Pension", annual_amount: 12_000, source: "manual") },
       "the date" => -> { @as_of = @as_of.next_day },
       "spending" => -> { IncomeStatement.any_instance.stubs(:median_expense).returns(BigDecimal("1234")) },

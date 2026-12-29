@@ -25,6 +25,15 @@ class RetirementPlan::MonteCarloTest < ActiveSupport::TestCase
     )
   end
 
+  test "the heatmap's middle cell is the plan itself when its savings change along the way" do
+    savings = RetirementPlan::Savings.new(annual_income: 50_000, annual_expenses: 30_000, pay_growth_rate: "0.02",
+                                          part_time: RetirementPlan::Savings::PartTime.new(share: BigDecimal("0.5"), from: 2030, to: 2031))
+    run = monte_carlo(savings: savings)
+
+    assert_equal run.success_rate, run.heatmap[2][2][:success_rate]
+    assert_operator run.heatmap[2][0][:success_rate], :<=, run.heatmap[2][4][:success_rate]
+  end
+
   # 10,000.10 due this year and 20,000.20 next, at no return, retiring after
   # the end age: the deterministic simulation and the Monte Carlo of one plan.
   def one_offs_plan(current_assets:)

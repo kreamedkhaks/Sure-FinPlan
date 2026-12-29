@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2451,6 +2451,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_210000) do
     t.boolean "main", default: true, null: false
     t.string "mode", default: "traditional", null: false
     t.string "name"
+    t.integer "part_time_from"
+    t.decimal "part_time_share", precision: 5, scale: 4
+    t.integer "part_time_to"
+    t.decimal "pay_growth_rate", precision: 6, scale: 4, default: "0.0", null: false
     t.date "retirement_date"
     t.decimal "return_volatility", precision: 5, scale: 4, default: "0.12", null: false
     t.decimal "safe_withdrawal_rate", precision: 5, scale: 4, default: "0.04", null: false
@@ -2473,6 +2477,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_210000) do
     t.check_constraint "safe_withdrawal_rate > 0::numeric AND safe_withdrawal_rate <= 1::numeric", name: "chk_retirement_plans_safe_withdrawal_rate"
     t.check_constraint "savings_rate IS NULL OR savings_rate >= 0::numeric AND savings_rate <= 1::numeric", name: "chk_retirement_plans_savings_rate"
     t.check_constraint "success_target > 0::numeric AND success_target <= 1::numeric", name: "chk_retirement_plans_success_target"
+    t.check_constraint "(num_nonnulls(part_time_share, part_time_from, part_time_to) = ANY (ARRAY[0, 3])) AND (part_time_from IS NULL OR part_time_from <= part_time_to)", name: "chk_retirement_plans_part_time_years"
+    t.check_constraint "part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plans_part_time_share"
+    t.check_constraint "pay_growth_rate >= '-0.2'::numeric AND pay_growth_rate <= 0.2", name: "chk_retirement_plans_pay_growth_rate"
   end
 
   create_table "rule_actions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

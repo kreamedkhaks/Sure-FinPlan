@@ -133,7 +133,8 @@ class RetirementPlansController < ApplicationController
       params.require(:retirement_plan).permit(
         :safe_withdrawal_rate_percent, :expected_annual_return_percent, :savings_rate_percent, :retirement_date,
         :birth_year, :end_age, :inflation_rate_percent, :mode,
-        :return_volatility_percent, :success_target_percent
+        :return_volatility_percent, :success_target_percent,
+        :pay_growth_rate_percent, :part_time_share_percent, :part_time_from, :part_time_to
       )
     end
 end

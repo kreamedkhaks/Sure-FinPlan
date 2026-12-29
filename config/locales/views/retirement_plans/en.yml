@@ -12,6 +12,16 @@ en:
       savings_rate_hint: "Leave blank to use what you actually save, from your median monthly income and spending over the last 12 whole months. The rate applies to your tracked income of %{income} a year."
       savings_rate_zero: Your tracked spending is at or above your tracked income, so the derived savings rate is 0% and the plan adds nothing from your income. Set a savings rate to plan with one.
       no_tracked_income: No income is tracked in the last 12 whole months, so the plan adds nothing from your income, whatever the savings rate. It counts income that lands in your accounts.
+      pay_heading: Your pay until you retire
+      pay_growth_rate: Raises on top of inflation (%)
+      pay_growth_rate_hint: Your spending stays at today's level, so a raise is saved in full. With a savings rate set, that share of it is saved.
+      part_time_share: Part-time pay (% of full pay)
+      part_time_share_placeholder: Full pay throughout
+      part_time_share_hint: 50 for half pay. If pay no longer covers your spending, the rest comes out of your savings. With a savings rate set, that share of the lower pay is saved.
+      part_time_from: From year
+      part_time_to: To year
+      loans_paid_off_hint: Once a loan in your plan is paid off, what you were paying on it goes to your savings, as far as Sure tracks those payments.
+      retirement_heading: Retirement
       retirement_date: Retirement date
       retirement_date_hint: Retiring on your retirement date, the plan stops saving and starts drawing on that day. Retiring as early as the money allows, it retires on 1 January of the year it finds.
       save: Save

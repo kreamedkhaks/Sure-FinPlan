@@ -17,7 +17,8 @@
 # on 31 December would count a whole year that has a day left.
 #
 # Before retirement the contribution is what the user saves after today's
-# spending, so the seeded streams (today's living costs and loan repayments)
+# spending (`savings`, a RetirementPlan::Savings, works it out year by year
+# when it changes along the way), so the seeded streams (today's living costs and loan repayments)
 # stay out of it, while streams the user adds move it: an expense comes off
 # it, income adds to it, and what the contribution cannot cover comes out of
 # the portfolio. From the retirement year, W is spending less income, never
@@ -59,11 +60,16 @@ class RetirementPlan::Simulation
       every_years ? ((year - from) % every_years).zero? : year == from
     end
 
-    # What the amount grows by a year. Kept above -100%, where a rate would
-    # leave nothing to grow.
+    # What the amount grows by a year.
     def yearly_growth(inflation_rate)
-      growth_rate.zero? ? inflation_rate : [ inflation_rate + growth_rate, BigDecimal("-0.99") ].max
+      RetirementPlan::Simulation.growth_against(inflation_rate, growth_rate)
     end
+  end
+
+  # A rate on top of inflation, or below it. Kept above -100%, where it would
+  # leave nothing to grow.
+  def self.growth_against(inflation_rate, growth_rate)
+    growth_rate.zero? ? inflation_rate : [ inflation_rate + growth_rate, BigDecimal("-0.99") ].max
   end
 
   # The last year from `first_year` up to `last_year` with spending: an
@@ -121,10 +127,11 @@ class RetirementPlan::Simulation
 
   attr_reader :as_of, :retirement_year, :retirement_on, :birth_year, :end_age
 
-  def initialize(as_of:, current_assets:, annual_contribution:, expected_annual_return:, inflation_rate:, streams:, retirement_year:, birth_year:, end_age:, retirement_on: nil)
+  def initialize(as_of:, current_assets:, annual_contribution:, expected_annual_return:, inflation_rate:, streams:, retirement_year:, birth_year:, end_age:, retirement_on: nil, savings: nil)
     @as_of = as_of.to_date
     @current_assets = current_assets.to_d
     @annual_contribution = annual_contribution.to_d
+    @savings = savings
     @return_rate = expected_annual_return.to_d
     @inflation_rate = inflation_rate.to_d
     @streams = streams
@@ -269,8 +276,12 @@ class RetirementPlan::Simulation
       contribution_for(n, share) + net_income(year, share, seeded: false)
     end
 
+    # Below zero in a year whose pay does not cover its spending.
     def contribution_for(n, share)
-      @annual_contribution * growth_to_year(n) * share
+      return @annual_contribution * growth_to_year(n) * share unless @savings
+
+      pay_growth = growth_to_year(n, self.class.growth_against(@inflation_rate, @savings.pay_growth_rate))
+      @savings.in_year(first_year + n, inflation: growth_to_year(n), pay_growth: pay_growth) * share
     end
 
     def net_income(year, share, **streams)

@@ -131,6 +131,24 @@ class RetirementPlan::SimulationTest < ActiveSupport::TestCase
     [ [ stream ], carried ].each { |streams| assert_equal 1_050, simulation(streams: streams, **options).rows.first.withdrawal }
   end
 
+  # Pay 100,000 less 90,000 spent, at 3% inflation and a 2% raise on top:
+  #   year 2: 105,000 − 92,700 = 12,300. Half pay in year 3: 110,250 − 95,481
+  #   = 14,769 less the 55,125 not earned = −40,356, out of the portfolio.
+  test "savings that change along the way go in, or come out, year by year" do
+    savings = RetirementPlan::Savings.new(annual_income: 100_000, annual_expenses: 90_000, pay_growth_rate: "0.02",
+                                          part_time: RetirementPlan::Savings::PartTime.new(share: BigDecimal("0.5"), from: AS_OF.year + 2, to: AS_OF.year + 2))
+    rows = simulation(inflation_rate: BigDecimal("0.03"), savings: savings).rows
+
+    assert_equal [ 10_000, 12_300, 0 ], rows.first(3).map(&:contribution)
+    assert_equal [ 0, 0, 40_356 ], rows.first(3).map(&:withdrawal)
+  end
+
+  test "from retirement on, changing savings add nothing" do
+    savings = RetirementPlan::Savings.new(annual_income: 100_000, annual_expenses: 90_000, pay_growth_rate: "0.02")
+
+    assert_equal [ 0, 0 ], simulation(savings: savings, retirement_year: AS_OF.year).rows.first(2).map(&:contribution)
+  end
+
   test "a stream with an end year stops after that year" do
     sim = simulation(retirement_year: AS_OF.year,
                      streams: [ Stream.new(kind: "expense", annual_amount: 12_000, end_year: AS_OF.year + 1) ])

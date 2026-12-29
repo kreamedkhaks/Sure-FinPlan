@@ -8,7 +8,7 @@
 class RetirementPlan::MonteCarloCache
   # Part of the key: raise it when the result's shape or the engine changes,
   # so a result cached by older code is not read back.
-  VERSION = 2
+  VERSION = 3
   EXPIRES_IN = 1.day
 
   class << self
@@ -53,8 +53,10 @@ class RetirementPlan::MonteCarloCache
       fingerprint = {
         paths: RetirementPlan::MONTE_CARLO_PATHS, seed: plan.monte_carlo_seed, as_of: as_of.iso8601,
         settings: plan.attributes.slice(*%w[mode retirement_date birth_year end_age expected_annual_return inflation_rate
-                                            savings_rate safe_withdrawal_rate return_volatility success_target]),
-        income: projection.annual_income, expenses: projection.annual_expenses,
+                                            savings_rate safe_withdrawal_rate return_volatility success_target
+                                            pay_growth_rate part_time_share part_time_from part_time_to]),
+        income: projection.annual_income, expenses: projection.annual_expenses, living_costs: projection.annual_living_costs,
+        repayments: plan.loan_repayments(as_of: as_of).map(&:to_h).sort_by(&:to_json),
         funding: projection.current_assets,
         streams: plan.converted_streams(as_of: as_of).map(&:to_h).sort_by(&:to_json)
       }
