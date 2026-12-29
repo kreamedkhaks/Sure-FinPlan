@@ -30,6 +30,16 @@ class RetirementPlan::Outlook
     @milestones ||= simulation ? plan.milestones(as_of: as_of, simulation: simulation) : []
   end
 
+  # What the milestones are measured against; nil without spending to base it on.
+  def fi_number
+    projection.fi_number
+  end
+
+  # How far today's savings are towards it, as a ratio; nil without one.
+  def progress
+    projection.progress
+  end
+
   # Whether the retirement the page shows has spending to fund. Spending
   # left out for want of a rate that would count from the retirement year
   # on is not missing: the page says it waits on the rate instead of asking
@@ -54,6 +64,10 @@ class RetirementPlan::Outlook
   end
 
   private
+    def projection
+      @projection ||= plan.projection(as_of: as_of)
+    end
+
     def fire?
       plan.mode == "fire"
     end

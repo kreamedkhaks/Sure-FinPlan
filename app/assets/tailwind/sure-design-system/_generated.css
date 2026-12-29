@@ -16,6 +16,7 @@
   --color-destructive: var(--color-red-500);
   --color-info: var(--color-blue-600);
   --color-shadow: --alpha(var(--color-black) / 6%);
+  --color-planning: var(--color-indigo-600);
   --color-link: var(--color-blue-600);
   --color-focus-ring: var(--color-alpha-black-700);
   --color-tertiary: var(--color-alpha-black-100);
@@ -254,6 +255,7 @@
     --color-destructive: var(--color-red-400);
     --color-info: var(--color-blue-500);
     --color-shadow: --alpha(var(--color-white) / 8%);
+    --color-planning: var(--color-indigo-400);
     --color-link: var(--color-blue-500);
     --color-focus-ring: var(--color-alpha-white-700);
     --color-tertiary: var(--color-alpha-white-200);

@@ -5,11 +5,17 @@ module PlanningModeable
   extend ActiveSupport::Concern
 
   included do
-    helper_method :planning_mode?
+    helper_method :planning_mode?, :planning_page?
   end
 
   def planning_mode?
     preview_features_enabled? && (@planning_page || Current.user.planning_mode?)
+  end
+
+  # Whether this is one of planning's own pages, which are laid out on planning's
+  # canvas. An everyday page opened from planning keeps its usual surface.
+  def planning_page?
+    planning_mode? && @planning_page.present?
   end
 
   private

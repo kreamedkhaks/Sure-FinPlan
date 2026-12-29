@@ -1,0 +1,20 @@
+<div id="retirement-planner-milestones">
+  <h2 class="text-sm font-medium text-secondary mb-2"><%= t("retirement_plans.planner.milestones.title") %></h2>
+  <ul class="grid grid-cols-1 @2xl:grid-cols-2 gap-x-14">
+    <% markers.each do |marker| %>
+      <%= tag.li class: "flex items-center gap-4 py-3", data: attributes(marker) do %>
+        <%= render DS::ProgressRing.new(percent: marker.progress || 0, size: 44, stroke_width: 3, tone: marker.tone, label: ring_label(marker)) do %>
+          <%= render RetirementPlans::MarkerBadgeComponent.new(marker: marker) %>
+        <% end %>
+        <div class="min-w-0 grow">
+          <p class="text-sm font-semibold <%= marker.reached? ? "text-primary" : "text-secondary" %>">
+            <%= t("retirement_plans.planner.milestones.names.#{marker.key}") %>
+          </p>
+          <p class="text-sm text-secondary tabular-nums"><%= detail(marker) %></p>
+        </div>
+        <%= render DS::Pill.new(label: status(marker), tone: status_tone(marker), marker: false) %>
+      <% end %>
+    <% end %>
+  </ul>
+  <%= notes %>
+</div>

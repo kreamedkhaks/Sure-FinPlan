@@ -2,7 +2,7 @@ class ProgressRingComponentPreview < ViewComponent::Preview
   # @param percent number
   # @param size number
   # @param stroke_width number
-  # @param tone select ["success", "warning", "destructive", "neutral"]
+  # @param tone select ["success", "warning", "destructive", "planning", "neutral"]
   # @param show_percent toggle
   # @param label text
   def default(percent: 65, size: 64, stroke_width: 6, tone: "neutral", show_percent: true, label: nil)
@@ -27,6 +27,10 @@ class ProgressRingComponentPreview < ViewComponent::Preview
 
   def destructive
     render DS::ProgressRing.new(percent: 50, tone: :destructive)
+  end
+
+  def planning
+    render DS::ProgressRing.new(percent: 50, tone: :planning)
   end
 
   def neutral

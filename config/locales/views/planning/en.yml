@@ -1,15 +1,21 @@
 ---
 en:
   planning:
+    short_units:
+      thousand: K
+      million: M
+      billion: B
     overviews:
       show:
         title: Planning
         subtitle: Where you stand today, and where your plan takes you.
         net_worth: Net worth today
-        assets: Assets
-        debts: Debts
+        net_worth_hint: "%{assets} in assets, less %{debts} owed"
+        funding: Funds your plan
+        independence: Financial independence
+        independence_of: "of %{amount}"
+        independence_hint: Your yearly spending, divided by your withdrawal rate
         see_accounts: Accounts in your plan
-        retirement: Retirement
         open_planner: Open the planner
         empty_title: Set up your plan
         empty_body: Add your year of birth and when you want to retire. Your balances, income and spending come from your accounts.
@@ -19,7 +25,8 @@ en:
         title: Accounts in your plan
         subtitle: Your plan starts from these balances. Switch off cash, investment or crypto accounts you don't want it to use.
         funding_total: Funds your plan
-        funding_total_hint: The balances of the accounts switched on below.
+        net_worth_only: In your net worth, not projected yet
+        repayments: Counted through repayments
         empty_title: No accounts yet
         empty_body: Accounts you count in your finances appear here.
       update:
