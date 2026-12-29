@@ -34,6 +34,13 @@
         milestones: @outlook.milestones, table: false
       ) %>
     <% end %>
+
+    <% if @projected_net_worth %>
+      <%= render DS::Card.new(id: "planning-projected-net-worth") do %>
+        <h2 class="text-sm font-medium text-primary mb-3"><%= t(".projected_net_worth") %></h2>
+        <%= render RetirementPlans::NetWorthComponent.new(net_worth: @projected_net_worth, currency: Current.family.currency) %>
+      <% end %>
+    <% end %>
   <% else %>
     <%= render DS::Card.new(id: "planning-retirement") do %>
       <%= render DS::EmptyState.new(icon: "sunrise", title: t(".empty_title"), description: t(".empty_body")) do |empty| %>

@@ -30,6 +30,27 @@ class Planning::OverviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#retirement-planner-table", count: 0
   end
 
+  test "projects the whole net worth, starting from the figure shown today" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(Date.current.year + 15, 1, 1), streams_seeded_on: Date.current)
+    plan.streams.create!(kind: "expense", name: "Living", annual_amount: 10_000, source: "manual")
+    today = @user.family.balance_sheet(user: @user).net_worth_money.format(precision: 0)
+
+    get planning_root_url
+
+    assert_select "#projected-net-worth [data-net-worth='today']", text: today
+    assert_select "#projected-net-worth [data-net-worth='retirement']"
+    assert_select "#projected-net-worth-table tbody tr", count: plan.birth_year + plan.end_age - Date.current.year + 2
+  end
+
+  test "a plan with nothing to project yet shows no projected net worth" do
+    RetirementPlan.create!(user: @user, streams_seeded_on: Date.current)
+
+    get planning_root_url
+
+    assert_response :success
+    assert_select "#projected-net-worth", count: 0
+  end
+
   test "a plan that retires as early as possible shows the year found" do
     plan = RetirementPlan.create!(user: @user, birth_year: 1985, mode: "fire", streams_seeded_on: Date.current)
     plan.streams.create!(kind: "expense", name: "Living", annual_amount: 1, source: "manual")

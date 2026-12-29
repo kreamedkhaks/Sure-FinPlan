@@ -7,7 +7,8 @@ class RetirementPlan::AccountRoles
   #   :switched_off  it could fund the plan, and the user chose others
   #   :repayments    a loan whose repayments the plan counts, to `until_year`
   #                  (nil runs to the end of the plan)
-  #   :net_worth     counted in net worth only; nothing projects it yet
+  #   :net_worth     counted in net worth only, where RetirementPlan::NetWorth
+  #                  projects it
   Row = Data.define(:account, :role, :until_year) do
     def switchable?
       role.in?(%i[funds switched_off])
