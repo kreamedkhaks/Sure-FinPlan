@@ -151,6 +151,11 @@ class RetirementPlansTest < ApplicationSystemTestCase
     fill_in_slider :category_food, "1000"
     assert_selector "[data-estimate-of='spending_total']", text: "$3,340/mo"
 
+    # A figure past the end of the scale takes the numbers under it along.
+    fill_in_slider :category_other, "5000"
+    assert_equal "6K", find("#setup_category_other").ancestor("[data-controller]", match: :first).all("[data-value]").last.text
+    fill_in_slider :category_other, "360"
+
     # Figures that come back while someone types leave their box alone.
     box = find("#setup_category_home")
     box.click

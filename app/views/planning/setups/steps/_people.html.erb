@@ -19,7 +19,7 @@
 
     <%= render layout: "planning/setups/person_card", locals: { letter: t("planning.setups.partner").first, data: { plan_setup_target: "partnerCard" }, remove: "plan-setup#removePartner", remove_label: t("planning.setups.steps.people.remove_partner") } do %>
       <%= f.fields_for :partner, setup.partner do |person| %>
-        <%= person.text_field :name, label: t("planning.setups.steps.people.name"), placeholder: t("planning.setups.partner"), maxlength: RetirementPlan::PERSON_NAME_LIMIT, autocomplete: "off", data: { plan_setup_target: "partnerName" } %>
+        <%= person.text_field :name, label: t("planning.setups.steps.people.name"), placeholder: t("planning.setups.partner"), maxlength: RetirementPlan::PERSON_NAME_LIMIT, autocomplete: "off", data: { plan_setup_target: "partnerName", action: "plan-setup-life#draw" } %>
         <%= person.select :birth_year, years, { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
                           { required: true, data: { plan_setup_target: "birthYear", person: "partner", plan_setup_life_target: "birthYear", action: "change->plan-setup-life#draw" } } %>
       <% end %>

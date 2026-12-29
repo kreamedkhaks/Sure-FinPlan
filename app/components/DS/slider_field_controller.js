@@ -14,9 +14,8 @@ export default class extends Controller {
   };
 
   connect() {
-    for (const tick of this.ticksTarget.children) {
-      tick.textContent = this.#format(Number(tick.dataset.value), true);
-    }
+    this.scale = Number(this.rangeTarget.max);
+    this.#showTicks();
     this.#showBox();
     this.#showRange();
   }
@@ -83,12 +82,28 @@ export default class extends Controller {
     const number = Number(
       this.fieldTarget.value || this.estimateValue || this.rangeTarget.min,
     );
-    if (number > Number(this.rangeTarget.max)) {
-      this.rangeTarget.max = Math.ceil(number);
-    }
+    if (number > Number(this.rangeTarget.max)) this.#grow(number);
     this.rangeTarget.value = number;
     this.rangeTarget.setAttribute("aria-valuetext", this.#format(number));
     this.#paint();
+  }
+
+  // In whole multiples of the scale, so that the numbers under it stay round.
+  #grow(number) {
+    const max = Math.ceil(number / this.scale) * this.scale;
+    const min = Number(this.rangeTarget.min);
+    const ticks = [...this.ticksTarget.children];
+    this.rangeTarget.max = max;
+    ticks.forEach((tick, index) => {
+      tick.dataset.value = min + ((max - min) * index) / (ticks.length - 1);
+    });
+    this.#showTicks();
+  }
+
+  #showTicks() {
+    for (const tick of this.ticksTarget.children) {
+      tick.textContent = this.#format(Number(tick.dataset.value), true);
+    }
   }
 
   #paint() {
