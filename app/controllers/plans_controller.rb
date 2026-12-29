@@ -6,6 +6,7 @@ class PlansController < ApplicationController
   # ApplicationHelper#plan_nav_item). Without the flag, fall through to the
   # budgets flow so a shared /plan link still lands somewhere sensible.
   before_action :redirect_to_budgets_unless_preview
+  before_action :enter_everyday_mode
 
   def show
     # Captured once: the retirement card's projection takes it, and the

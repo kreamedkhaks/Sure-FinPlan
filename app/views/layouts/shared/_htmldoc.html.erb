@@ -11,6 +11,12 @@
   class="h-[var(--app-height, 100dvh)] text-primary bg-surface overflow-hidden overscroll-none font-sans <%= @os %>">
   <head>
     <%= render "layouts/shared/head" %>
+    <%# A page both modes share links to everyday pages, which switch the mode when
+        visited. Turbo shows a prefetched page without a second request, so the
+        server would never learn of the visit. %>
+    <% if planning_mode? && !planning_page? %>
+      <meta name="turbo-prefetch" content="false">
+    <% end %>
     <%= yield :head %>
   </head>
 

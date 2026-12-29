@@ -2,6 +2,7 @@ require "test_helper"
 
 class ReleaseHighlightsTest < ActiveSupport::TestCase
   setup do
+    Sure.stubs(:version).returns(Calver.new("2026.11.30"))
     @user = users(:family_admin)
     @user.update!(preferences: {})
   end
@@ -89,6 +90,12 @@ class ReleaseHighlightsTest < ActiveSupport::TestCase
     @user.mark_release_seen!("v0.7.5-alpha.7")
 
     assert_equal "v0.7.5-alpha.7", @user.reload.last_seen_release_tag
+  end
+
+  test "a development build has no release to highlight" do
+    Sure.stubs(:version).returns(Calver.new("0.0.0-dev.123abc"))
+
+    assert_nil ReleaseHighlights.pending_tag_for(@user)
   end
 
   test "every release is eligible while the rollout is being tested" do

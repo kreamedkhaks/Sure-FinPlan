@@ -21,6 +21,7 @@ class ReportsController < ApplicationController
   # Note: We run authentication_for_export which handles both session and API key auth
   skip_authentication only: :export_transactions
   before_action :authenticate_for_export, only: :export_transactions
+  before_action :enter_everyday_mode, only: :index
 
   helper_method :filter_tags
 

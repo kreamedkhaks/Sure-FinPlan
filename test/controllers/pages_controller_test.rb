@@ -865,6 +865,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "dashboard mounts the release highlight when the deployed release is unseen" do
+    Sure.stubs(:version).returns(Calver.new("2026.11.30"))
     @user.update!(preferences: {})
 
     get root_path
@@ -874,6 +875,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "dashboard omits the release highlight once the deployed release was seen" do
+    Sure.stubs(:version).returns(Calver.new("2026.11.30"))
     @user.mark_release_seen!(Sure.version.to_release_tag)
 
     get root_path
