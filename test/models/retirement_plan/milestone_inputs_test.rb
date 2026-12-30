@@ -42,12 +42,12 @@ class RetirementPlan::MilestoneInputsTest < ActiveSupport::TestCase
     @plan.milestones(as_of: AS_OF)
   end
 
-  # 181 days of 2046 save before 1 July.
+  # Six months of 2046 save before 1 July.
   test "a traditional plan's Coast FI is measured to its retirement date" do
     @plan.update!(retirement_date: Date.new(2046, 7, 1))
     value = @plan.simulation(as_of: AS_OF).value_at_retirement
     assert_operator value, :>, 0
-    RetirementPlan::Milestones.expects(:new).with(has_entries(retirement_year: 2046, retirement_fraction: BigDecimal(181) / 365, value_at_retirement: value))
+    RetirementPlan::Milestones.expects(:new).with(has_entries(retirement_year: 2046, retirement_fraction: BigDecimal("0.5"), value_at_retirement: value))
                               .returns(stub(all: []))
 
     @plan.milestones(as_of: AS_OF)

@@ -18,16 +18,37 @@ class RetirementPlan::TaxedSavings
     @taxable, @basis, @deferred, @free = [ mix.taxable, mix.basis, mix.deferred, mix.free ].map { |amount| [ amount, 0.0 ].max }
   end
 
-  # What of an amount withdrawn now is taxed as income, and what is a gain.
-  def taxed_part(amount, _year = nil)
+  # What a year's withdrawals bring that is taxed as income, and what is a gain.
+  def taxed_part(stretches, _year = nil)
+    taxed_part_of(stretches.sum(&:withdrawn))
+  end
+
+  def taxed_part_of(amount)
     RetirementPlan::Taxes::Drawn.new(income: amount.to_f * income_share, gain: amount.to_f * gain_share)
   end
 
-  # Takes the pot through a RetirementPlan::TaxedFlows::Year.
-  def pass(year, withdrawal:, contribution:, bill: nil)
-    withdraw(withdrawal)
-    grow(year.growth)
-    add(contribution, untaxed: year.untaxed)
+  # Takes the pot through the months of a RetirementPlan::TaxedFlows::Year.
+  def pass(year, stretches, bill: nil)
+    saved = stretches.sum(&:contribution)
+    withdrawn = stretches.sum(&:withdrawn)
+    closing = stretches.reduce(total.to_d) do |value, stretch|
+      stretch.through(value, RetirementPlan::Stretch.part_of(year.growth.to_d, stretch.share / year.share)).closing
+    end
+    move(withdrawn: withdrawn, growth: closing - total.to_d + withdrawn - saved)
+    add(saved, untaxed: year.untaxed)
+  end
+
+  # Takes out a year's withdrawals and adds its growth. The two happen side by
+  # side, so more can come out than the year opened with. What comes out takes
+  # its part of the cost with it, as #taxed_part_of has it.
+  def move(withdrawn:, growth:)
+    return unless total.positive?
+
+    left = [ (total + growth.to_f - withdrawn.to_f) / total, 0 ].max
+    cost_left = [ 1 - withdrawn.to_f / total, 0 ].max
+    basis = left.zero? ? 0.0 : @basis * cost_left
+    scale(left)
+    @basis = basis
   end
 
   def total
@@ -42,16 +63,6 @@ class RetirementPlan::TaxedSavings
   # And what is a long-term gain.
   def gain_share
     total.positive? ? [ @taxable - @basis, 0 ].max / total : 0.0
-  end
-
-  def withdraw(amount)
-    scale(total.positive? ? [ 1 - amount.to_f / total, 0 ].max : 0.0)
-  end
-
-  def grow(factor)
-    basis = @basis
-    scale([ factor.to_f, 0 ].max)
-    @basis = basis
   end
 
   # `untaxed` of it goes into a workplace plan before tax, and the rest is

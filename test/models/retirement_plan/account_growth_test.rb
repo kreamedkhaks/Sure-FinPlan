@@ -57,10 +57,10 @@ class RetirementPlan::AccountGrowthTest < ActiveSupport::TestCase
     projection = projection_of(reloaded, as_of: Date.new(2027, 1, 1))
     balances = projection.rows.first.accounts.balances
 
-    # 10% of 1,000 and the employer's 3%, on 1 at 5%.
-    assert_in_delta 131.05, balances.fetch(retirement.id), 0.05
+    # 10% of 1,000 and the employer's 3%, a twelfth a month, on 1 at 5%.
+    assert_in_delta 1.05 + 130 * 1.022715, balances.fetch(retirement.id), 0.05
     # 90% of 1,000 after 20% tax, less 400 of spending.
-    assert_in_delta 20_000 * 1.07 + 320, balances.fetch(@cash.id), 0.5
+    assert_in_delta 20_000 * 1.07 + 320 * 1.031691, balances.fetch(@cash.id), 0.5
   end
 
   test "savings go to the account the plan names" do

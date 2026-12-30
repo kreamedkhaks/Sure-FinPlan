@@ -475,12 +475,10 @@ class RetirementPlan::PlannerInputsTest < ActiveSupport::TestCase
     assert_equal [ 2040, 2050 ], [ sim.retirement_year, sim.last_year ]
     assert_equal BigDecimal("100000"), sim.rows.first.start_value
     assert_equal BigDecimal("12000"), sim.rows.second.contribution, "20% of 60,000 a year of income"
-    assert_equal "9600.0", sim.rows.first.contribution.round(2).to_s("F"), "292 of 2026's 365 days left from 15 March"
+    assert_equal "9548.39", sim.rows.first.contribution.round(2).to_s("F"), "nine months and 17 of March's 31 days left from 15 March"
     assert_equal BigDecimal("30000"), sim.rows.find { |r| r.year == 2040 }.withdrawal
   end
 
-  # 2040 is a leap year: 182 of its 366 days save 12,000 a year (5,967.21)
-  # and 184 spend 30,000 a year (15,081.97).
   # 5,000 a month in, 4,000 out, 1,000 of it on a loan whose line ends in 2027,
   # and 1,000 a year of the user's own spending beside it.
   test "once a loan's line ends, its tracked payments are saved" do
@@ -503,6 +501,7 @@ class RetirementPlan::PlannerInputsTest < ActiveSupport::TestCase
     assert_equal [ 61_000, 11_000 ], saved.call
   end
 
+  # Six months save 12,000 a year and six spend 30,000 a year.
   test "a traditional plan retires on its date, and a year asked for retires on 1 January" do
     checking = own_account(amount: 100_000)
     create_transaction(account: checking, date: Date.new(2026, 2, 10), amount: -5_000)
@@ -510,7 +509,7 @@ class RetirementPlan::PlannerInputsTest < ActiveSupport::TestCase
                   end_age: 70, retirement_date: Date.new(2040, 7, 1))
     @plan.streams.create!(kind: "expense", name: "Living costs", annual_amount: 30_000, source: "seeded_living_costs")
 
-    assert_equal "9114.75", @plan.simulation(as_of: AS_OF).rows.find { |r| r.year == 2040 }.withdrawal.round(2).to_s("F")
+    assert_equal "9000.0", @plan.simulation(as_of: AS_OF).rows.find { |r| r.year == 2040 }.withdrawal.round(2).to_s("F")
     assert_equal BigDecimal("30000"), @plan.simulation(as_of: AS_OF, retirement_year: 2041).rows.find { |r| r.year == 2041 }.withdrawal
   end
 
@@ -603,8 +602,8 @@ class RetirementPlan::PlannerInputsTest < ActiveSupport::TestCase
   end
 
   # Entered at 10,000 on 15 March 2026 at 3% inflation, the stream has
-  # grown by the 292 days to 1 January 2027 by 2027: 10,000 x 1.03^(292/365)
-  # = 10,239.29, whether the plan is read on the day it was entered or on
+  # grown by the 9.55 months to 1 January 2027 by 2027: 10,000 x 1.03^0.7957
+  # = 10,237.99, whether the plan is read on the day it was entered or on
   # 1 January 2027.
   test "a plan read a year later keeps the inflation since a stream was entered" do
     @plan.update!(inflation_rate: BigDecimal("0.03"), end_age: 70, retirement_date: Date.new(2027, 1, 1))
@@ -613,12 +612,12 @@ class RetirementPlan::PlannerInputsTest < ActiveSupport::TestCase
     read_in_2026 = RetirementPlan.find(@plan.id).simulation(as_of: AS_OF).rows.find { _1.year == 2027 }.withdrawal
     read_in_2027 = RetirementPlan.find(@plan.id).simulation(as_of: Date.new(2027, 1, 1)).rows.first.withdrawal
 
-    assert_equal [ "10239.29", "10239.29" ], [ read_in_2026, read_in_2027 ].map { _1.round(2).to_s("F") }
+    assert_equal [ "10237.99", "10237.99" ], [ read_in_2026, read_in_2027 ].map { _1.round(2).to_s("F") }
   end
 
   # 10,000 entered on 31 December 2026 at 10% inflation has a day of
   # inflation on it by 2027, as the contribution read that day does:
-  # 10,000 x 1.1^(1/365) = 10,002.61, not a whole year's 11,000. Read the
+  # 10,000 x 1.1^(1/372) = 10,002.56, not a whole year's 11,000. Read the
   # next morning, the same stored stream gives the same 2027 figure.
   test "a stream entered on 31 December grows by a day into the next year, whichever day the plan is read" do
     @plan.update!(inflation_rate: BigDecimal("0.1"), end_age: 70, retirement_date: Date.new(2027, 1, 1))
@@ -627,7 +626,7 @@ class RetirementPlan::PlannerInputsTest < ActiveSupport::TestCase
     read_dec31 = RetirementPlan.find(@plan.id).simulation(as_of: Date.new(2026, 12, 31)).rows.find { _1.year == 2027 }.withdrawal
     read_jan1 = RetirementPlan.find(@plan.id).simulation(as_of: Date.new(2027, 1, 1)).rows.first.withdrawal
 
-    assert_equal [ "10002.61", "10002.61" ], [ read_dec31, read_jan1 ].map { _1.round(2).to_s("F") }
+    assert_equal [ "10002.56", "10002.56" ], [ read_dec31, read_jan1 ].map { _1.round(2).to_s("F") }
   end
 
   # A one-off entered without a year is stored in the year it is entered,

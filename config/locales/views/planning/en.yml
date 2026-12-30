@@ -476,7 +476,7 @@ en:
         growth_rate: Growth a year (%)
         growth_rate_hint: "Before inflation, dividends included. Leave blank for your plan's %{rate}."
         fee_rate: Yearly fee (%)
-        fee_rate_hint: Taken from the balance at the end of each year.
+        fee_rate_hint: Taken a little at a time, as each month ends.
         dividend_rate: Dividends a year (%)
         dividend_rate_hint: "The part of the growth that's paid out and taxed each year. Leave blank for %{rate}."
         access: When your plan can use it

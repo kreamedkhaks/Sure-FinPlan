@@ -10,8 +10,8 @@ class RetirementPlan::AccountPoolTest < ActiveSupport::TestCase
     pool = pool_of(pot(:cash, :cash), pot(:brokerage, :taxable), pot(:ira, :retirement))
     balances = { cash: 50_000.to_d, brokerage: 150_000.to_d, ira: 200_000.to_d }
 
-    simulation.rows.zip(simulation.yearly_flows).each_with_index do |(row, (contribution, withdrawal)), n|
-      result = pool.advance(balances, year: row.year, withdrawal: withdrawal, savings: contribution, fraction: n.zero? ? simulation.first_year_fraction : 1)
+    simulation.rows.zip(simulation.stretches) do |row, stretches|
+      result = pool.advance(balances, year: row.year, stretches: stretches)
       balances = result.balances
 
       assert_in_delta row.end_value, result.total, 0.0001
@@ -25,7 +25,9 @@ class RetirementPlan::AccountPoolTest < ActiveSupport::TestCase
 
     assert_equal 1_020, result.balances[:cash]
     assert_equal 53_900, result.balances[:fund]
-    assert_equal [ 5_000, 1_100 ], [ result.growth[:fund], result.fees[:fund] ]
+    # Charged a little each month, so on less than the whole year's growth.
+    assert_equal 3_900, result.growth[:fund] - result.fees[:fund]
+    assert_in_delta 1_053, result.fees[:fund], 1
   end
 
   test "part of a year grows and charges for that part" do
@@ -35,7 +37,7 @@ class RetirementPlan::AccountPoolTest < ActiveSupport::TestCase
   end
 
   test "withdraws from cash, crypto, taxable, then retirement accounts" do
-    pool = pool_of(pot(:ira, :retirement), pot(:fund, :taxable), pot(:coins, :crypto), pot(:cash, :cash))
+    pool = pool_of(*{ ira: :retirement, fund: :taxable, coins: :crypto, cash: :cash }.map { |id, kind| pot(id, kind, growth_rate: 0) })
     result = pool.advance({ ira: 100.to_d, fund: 100.to_d, coins: 100.to_d, cash: 100.to_d }, year: 2030, withdrawal: 250.to_d)
 
     assert_equal({ cash: 100, coins: 100, fund: 50 }, result.withdrawals)
@@ -43,7 +45,8 @@ class RetirementPlan::AccountPoolTest < ActiveSupport::TestCase
   end
 
   test "money taken before its year costs the penalty on top, and only once nothing else is left" do
-    pool = pool_of(pot(:ira, :retirement, access_year: 2045, penalty_rate: "0.1".to_d), pot(:hsa, :retirement, access_year: 2050, penalty_rate: "0.2".to_d), pot(:cash, :cash))
+    pool = pool_of(pot(:ira, :retirement, growth_rate: 0, access_year: 2045, penalty_rate: "0.1".to_d),
+                   pot(:hsa, :retirement, growth_rate: 0, access_year: 2050, penalty_rate: "0.2".to_d), pot(:cash, :cash, growth_rate: 0))
     balances = { ira: 9_000.to_d, hsa: 50_000.to_d, cash: 1_000.to_d }
 
     early = pool.advance(balances, year: 2044, withdrawal: 9_900.to_d)
@@ -57,8 +60,8 @@ class RetirementPlan::AccountPoolTest < ActiveSupport::TestCase
   end
 
   test "what was paid into a Roth comes out first, without a penalty" do
-    pool = pool_of(pot(:roth, :retirement, tax: :free, layered: true, access_year: 2045, penalty_rate: "0.1".to_d),
-                   pot(:ira, :retirement, access_year: 2045, penalty_rate: "0.1".to_d))
+    pool = pool_of(pot(:roth, :retirement, growth_rate: 0, tax: :free, layered: true, access_year: 2045, penalty_rate: "0.1".to_d),
+                   pot(:ira, :retirement, growth_rate: 0, access_year: 2045, penalty_rate: "0.1".to_d))
     balances = { roth: 10_000.to_d, ira: 1_000.to_d }
 
     # 4,000 paid in, then the IRA's 1,000 at a tenth less, then growth.
@@ -80,7 +83,7 @@ class RetirementPlan::AccountPoolTest < ActiveSupport::TestCase
   end
 
   test "a Roth that has lost money hands over no more than it holds" do
-    pool = pool_of(pot(:roth, :retirement, layered: true, access_year: 2045, penalty_rate: "0.1".to_d))
+    pool = pool_of(pot(:roth, :retirement, growth_rate: 0, layered: true, access_year: 2045, penalty_rate: "0.1".to_d))
     result = pool.advance({ roth: 1_000.to_d }, year: 2030, withdrawal: 2_000.to_d, paid_in: { roth: 5_000.to_d })
 
     assert_equal [ 1_000, 0, 1_000 ], [ result.withdrawals[:roth], result.penalty, result.shortfall ]
@@ -110,7 +113,7 @@ class RetirementPlan::AccountPoolTest < ActiveSupport::TestCase
   end
 
   test "a locked account never pays for a shortfall, which says what it holds" do
-    pool = pool_of(pot(:cash, :cash), pot(:ira, :retirement, access_year: 2045, locked: true))
+    pool = pool_of(pot(:cash, :cash, growth_rate: 0), pot(:ira, :retirement, access_year: 2045, locked: true))
     balances = { cash: 1_000.to_d, ira: 80_000.to_d }
 
     result = pool.advance(balances, year: 2044, withdrawal: 3_000.to_d)
@@ -134,16 +137,59 @@ class RetirementPlan::AccountPoolTest < ActiveSupport::TestCase
     assert_equal 700, result.balances[:cash]
   end
 
-  test "a steady account does not move with the markets, and floats stay floats" do
-    result = pool_of(pot(:cash, :cash, growth_rate: 0.02, steady: true), pot(:fund, :taxable, growth_rate: 0.07))
-      .advance({ cash: 1_000.0, fund: 1_000.0 }, year: 2030, fraction: 0.5, market: 0.8)
+  # 1,200 a month: cash lasts two months and part of the third, the Roth's
+  # paid-in money some more, and then two accounts with a penalty, while a share
+  # of the IRA comes out every month. Growth and fees differ all along.
+  test "months worked out together come to what they do one at a time" do
+    pots = [ pot(:cash, :cash, growth_rate: "0.03".to_d), pot(:fund, :taxable, growth_rate: "0.08".to_d, fee_rate: "0.01".to_d),
+             pot(:roth, :retirement, growth_rate: "0.06".to_d, layered: true, access_year: 2045, penalty_rate: "0.1".to_d),
+             pot(:ira, :retirement, growth_rate: "0.05".to_d, required_born: 1955) ]
+    balances = { cash: 3_000.to_d, fund: 2_500.to_d, roth: 9_000.to_d, ira: 53_000.to_d }
+    pool = pool_of(*pots)
+    together = pool.advance(balances, year: 2028, withdrawal: 40_000.to_d, paid_in: { roth: 2_000.to_d })
 
-    assert_in_delta 1_000 * 1.02**0.5, result.balances[:cash], 1e-6
-    assert_in_delta 1_000 * 1.07**0.5 * 0.8, result.balances[:fund], 1e-6
-    assert_kind_of Float, result.total
+    held = balances
+    paid_in = { roth: 2_000.to_d }
+    required = 53_000.to_d / 26.5.to_d / 12
+    spent = 12.times.sum do
+      month = month_by_hand(pool, held, 40_000.to_d / 12, required, paid_in)
+      held = month[:held]
+      month[:out]
+    end
+
+    held.each { |id, balance| assert_in_delta balance, together.balances[id], 0.0001, id }
+    assert_in_delta spent, together.withdrawals.values.sum, 0.0001
+  end
+
+  test "money left in an account until its month keeps growing" do
+    pool = pool_of(pot(:cash, :cash, growth_rate: 0), pot(:fund, :taxable, growth_rate: "0.12".to_d))
+    result = pool.advance({ cash: 6_000.to_d, fund: 100_000.to_d }, year: 2030, withdrawal: 12_000.to_d)
+
+    # Cash pays for six months, and the fund from July on.
+    assert_equal({ cash: 6_000, fund: 6_000 }, result.withdrawals)
+    expected = 6.times.reduce(100_000 * 1.12**0.5) { |held, _| (held - 1_000) * 1.12**(1 / 12.0) }
+    assert_in_delta expected, result.balances[:fund], 0.001
   end
 
   private
+    # One month of the pool's rules, spelled out.
+    def month_by_hand(pool, held, needed, required, paid_in)
+      held = held.merge(ira: held[:ira] - required)
+      out = required
+      needed -= required
+      pool.draws_in(2028).each do |draw|
+        id = draw.pot.id
+        available = draw.paid_in ? [ held[id], paid_in[id] ].min : held[id]
+        taken = [ available, needed / draw.kept ].min
+        held = held.merge(id => held[id] - taken)
+        paid_in[id] -= taken if draw.paid_in
+        needed -= taken * draw.kept
+        out += taken
+      end
+      grown = pool.pots.to_h { |pot| [ pot.id, held[pot.id] * ((1 + pot.growth_rate) * (1 - pot.fee_rate)).to_f**(1 / 12.0) ] }
+      { held: grown, out: out }
+    end
+
     def pool_of(*pots)
       RetirementPlan::AccountPool.new(pots)
     end

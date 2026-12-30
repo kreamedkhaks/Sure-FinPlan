@@ -62,9 +62,9 @@ class RetirementPlan::TaxedFlowsTest < ActiveSupport::TestCase
     savings.add(100, alike: true)
     assert_equal [ 0.5, 0 ], [ savings.income_share, savings.gain_share ]
 
-    savings.grow(2)
+    savings.move(withdrawn: 0, growth: 200)
     assert_in_delta 0.25, savings.gain_share
-    savings.withdraw(1_000)
+    savings.move(withdrawn: 1_000, growth: 0)
     assert_equal [ 0, 0, 0 ], [ savings.total, savings.income_share, savings.gain_share ]
   end
 

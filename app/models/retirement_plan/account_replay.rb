@@ -4,97 +4,246 @@
 # plain arrays: RetirementPlan::MonteCarlo asks for thousands of runs, and
 # hashes and BigDecimal would make each several times slower. Everything that
 # does not depend on the markets is worked out once.
+#
+# The months of a RetirementPlan::Stretch are worked out together while one
+# account can pay for all of them, and one by one when it can't.
 class RetirementPlan::AccountReplay
   # Half a cent, as in RetirementPlan::MonteCarlo#replay.
   SLACK = 0.005
+  DUST = 1e-8
+
+  # A stretch in amounts a month, but for `one_off` and `received`. `required` is
+  # the share of a year's opening balance each account has to give up a month, or
+  # nil when none has to. `orders` are the accounts in the order they pay, with
+  # what they hand over of each unit taken out, and `growth` what each grows by
+  # over the stretch, and over a month, after its fee. `whole` marks a stretch
+  # that is all its row covers, and otherwise `part` is how much of that it is.
+  Months = Struct.new(:count, :need, :savings, :workplace, :one_off, :received, :required, :orders, :growth, :monthly_growth, :whole, :part, keyword_init: true)
 
   def initialize(simulation)
     accounts = simulation.accounts
     pool, balances = accounts.pool.merged(accounts.balances)
-    index = pool.pots.each_with_index.to_h { |pot, i| [ pot.id, i ] }
-    fraction = simulation.first_year_fraction.to_f
+    @index = pool.pots.each_with_index.to_h { |pot, i| [ pot.id, i ] }
 
     @opening = pool.pots.map { |pot| balances.fetch(pot.id).to_f }
-    @needs = simulation.yearly_flows.map { |_, withdrawal| withdrawal.to_f }
-    @workplace = simulation.workplace_savings.map(&:to_f)
-    @savings = simulation.yearly_flows.each_with_index.map { |(contribution, _), n| contribution.to_f - @workplace[n] }
     # What was paid into each, which a layered one hands over first.
     @paid_in = pool.pots.map { |pot| accounts.paid_in.fetch(pot.id, 0).to_f }
-    @savings_to = index.fetch(pool.savings_to)
-    @workplace_to = index.fetch(pool.retirement_savings_to)
-    @reinvested_to = index.fetch(pool.reinvested_to)
-    # The share of each account that has to come out in a year, for those with one.
-    @required = @needs.each_index.map do |n|
-      pool.pots.each_with_index.filter_map do |pot, i|
-        divisor = pot.divisor_in(simulation.first_year + n)
-        [ i, (n.zero? ? fraction : 1) / divisor.to_f ] if divisor
-      end
-    end
+    @savings_to = @index.fetch(pool.savings_to)
+    @workplace_to = @index.fetch(pool.retirement_savings_to)
+    @reinvested_to = @index.fetch(pool.reinvested_to)
+    @layered = pool.pots.any?(&:layered)
     @steady = pool.pots.map(&:steady)
-    # A year's growth and fee together, for a whole year and for the first.
-    @whole = pool.pots.map { |pot| [ 1 + pot.growth_rate.to_f, 0.0 ].max * (1 - pot.fee_rate.to_f) }
-    @part = @whole.map { |factor| factor**fraction }
-    # Each year's accounts in the order they pay, with what they hand over of
-    # each unit taken out.
-    @orders = @needs.each_index.map do |n|
-      year = simulation.first_year + n
-      pool.draws_in(year).map { |draw| [ index.fetch(draw.pot.id), draw.kept.to_f, draw.paid_in ] }
+    # A year's growth and fee together.
+    @yearly = pool.pots.map { |pot| [ 1 + pot.growth_rate.to_f, 0.0 ].max * (1 - pot.fee_rate.to_f) }
+    @years = simulation.stretches.each_with_index.map do |stretches, n|
+      stretches.map { |stretch| months_of(stretch, pool, simulation.first_year + n, stretches.sum(&:share).to_f) }
     end
   end
 
   # Whether the money lasts, and, when kept, the total at each year's end.
-  # `market` is what the markets did to each year on top of the expected rate.
-  def call(market, keep_values: false)
+  # `market` is what the markets did to each year on top of the expected rate,
+  # and `monthly_market` the same for a month of it.
+  def call(market, monthly_market = monthly(market), keep_values: false)
     balances = @opening.dup
     paid_in = @paid_in.dup
-    count = balances.size
     lasted = true
     values = [] if keep_values
-    n = 0
 
-    while n < @needs.size
-      need = @needs[n]
-      @required[n].each do |i, share|
-        taken = balances[i] * share
-        balances[i] -= taken
-        need -= taken
-      end
-      reinvested = need < 0 ? -need : 0.0
-      if need > 0
-        @orders[n].each do |i, kept, from_paid_in|
-          available = balances[i]
-          available = paid_in[i] if from_paid_in && paid_in[i] < available
-          next if available <= 0
+    @years.each_with_index do |stretches, n|
+      opening = stretches.first.required && balances.dup
+      stretches.each do |months|
+        moved = months.whole ? market[n] : market[n]**months.part
+        monthly_moved = months.whole ? monthly_market[n] : moved**(1.0 / months.count)
+        next if pass(months, balances, paid_in, opening, moved, monthly_moved)
 
-          emptied = available * kept <= need
-          taken = emptied ? available : need / kept
-          balances[i] -= taken
-          paid_in[i] -= taken if from_paid_in
-          need = emptied ? need - available * kept : 0.0
-          break unless emptied
-        end
-        if need > SLACK
-          lasted = false
-          return [ false, nil ] unless keep_values
-        end
+        lasted = false
+        return [ false, nil ] unless keep_values
       end
-
-      factors = n.zero? ? @part : @whole
-      moved = market[n]
-      i = 0
-      while i < count
-        balances[i] *= @steady[i] ? factors[i] : factors[i] * moved
-        i += 1
-      end
-      balances[@savings_to] += @savings[n]
-      balances[@workplace_to] += @workplace[n]
-      balances[@reinvested_to] += reinvested
-      paid_in[@savings_to] += @savings[n]
-      paid_in[@workplace_to] += @workplace[n]
       values << balances.sum if keep_values
-      n += 1
     end
 
     [ lasted, values ]
   end
+
+  private
+    def months_of(stretch, pool, year, share)
+      count = stretch.months
+      divisors = pool.pots.map { |pot| pot.divisor_in(year) }
+      growth = @yearly.map { |factor| factor**stretch.share.to_f }
+      Months.new(
+        count: count, need: stretch.withdrawal.to_f / count, savings: stretch.savings.to_f / count, workplace: stretch.workplace.to_f / count,
+        one_off: stretch.one_off.to_f, received: stretch.received.to_f,
+        required: (divisors.map { |divisor| divisor ? stretch.share.to_f / divisor.to_f / count : 0.0 } if divisors.any?),
+        orders: pool.draws_in(year).map { |draw| [ @index.fetch(draw.pot.id), draw.kept.to_f, draw.paid_in ] },
+        growth: growth, monthly_growth: growth.map { |factor| factor**(1.0 / count) },
+        whole: stretch.share.to_f == share, part: stretch.share.to_f / share
+      )
+    end
+
+    def monthly(market)
+      market.each_with_index.map { |moved, n| moved**(1.0 / @years[n].first.count) }
+    end
+
+    # Takes the balances through a stretch. False when it runs short.
+    def pass(months, balances, paid_in, opening, moved, monthly_moved)
+      met = true
+      met = pay(months.one_off, months.orders, balances, paid_in) <= SLACK if months.one_off > 0
+      if months.received > 0
+        balances[@savings_to] += months.received
+        paid_in[@savings_to] += months.received
+      end
+      return met if together(months, balances, paid_in, opening, moved, monthly_moved)
+
+      short = 0.0
+      left = months.count
+      while left > 0
+        short += month(months, balances, paid_in, opening, monthly_moved)
+        left -= 1
+        # The next account may be able to pay for all the months still to come.
+        break if left > 1 && together(months, balances, paid_in, opening, monthly_moved**left, monthly_moved, left)
+      end
+      met && short <= SLACK
+    end
+
+    # All the months at once, when the same account can pay for every one.
+    # False, with nothing changed, when none can. Written out in full because
+    # it runs for every row of every market.
+    def together(months, balances, paid_in, opening, moved, monthly_moved, count = months.count)
+      return with_required(months, balances, paid_in, opening, moved, monthly_moved, count) if months.required
+
+      need = months.need
+      growth = months.growth
+      monthly_growth = months.monthly_growth
+      growth = monthly_growth.map { |factor| factor**count } if count != months.count
+      steady = @steady
+      payer = nil
+      if need > 0
+        payer, kept, from_paid_in = payer_in(months.orders, balances, paid_in)
+        return false if payer.nil?
+
+        taken = need / kept
+        return false if from_paid_in && paid_in[payer] < taken * count
+
+        grown = growth[payer]
+        monthly = monthly_growth[payer]
+        unless steady[payer]
+          grown *= moved
+          monthly *= monthly_moved
+        end
+        rate = monthly - 1
+        left = balances[payer] * grown - taken * monthly * (rate.abs < 1e-9 ? count : (grown - 1) / rate)
+        return false if left < 0
+
+        paid_in[payer] -= taken * count if from_paid_in
+      end
+
+      i = 0
+      size = balances.size
+      while i < size
+        balances[i] *= steady[i] ? growth[i] : growth[i] * moved
+        i += 1
+      end
+      balances[payer] = left if payer
+      balances[@savings_to] += months.savings * evenly(@savings_to, months, moved, monthly_moved, count) if months.savings > 0
+      balances[@workplace_to] += months.workplace * evenly(@workplace_to, months, moved, monthly_moved, count) if months.workplace > 0
+      put_in(months, paid_in, count) if @layered
+      true
+    end
+
+    # The same in a year when some accounts have to give up a share.
+    def with_required(months, balances, paid_in, opening, moved, monthly_moved, count)
+      outs = months.required.each_with_index.map { |share, i| opening[i] * share }
+      need = months.need - outs.sum
+      if need > 0
+        payer, kept, from_paid_in = payer_in(months.orders, balances, paid_in)
+        return false if payer.nil? || (from_paid_in && paid_in[payer] < need / kept * count)
+
+        outs[payer] += need / kept
+      end
+      closing = outs.each_with_index.map do |out, i|
+        left = balances[i] * growth_of(i, months, moved, count)
+        next left unless out > 0
+
+        left -= drawn(out, i, months, moved, monthly_moved, count)
+        return false if left < 0
+
+        left
+      end
+
+      balances.replace(closing)
+      { @savings_to => months.savings, @workplace_to => months.workplace }.each { |i, saved| balances[i] += saved * evenly(i, months, moved, monthly_moved, count) if saved > 0 }
+      balances[@reinvested_to] -= need * evenly(@reinvested_to, months, moved, monthly_moved, count) if need < 0
+      paid_in[payer] -= need / kept * count if from_paid_in
+      put_in(months, paid_in, count) if @layered
+      true
+    end
+
+    # The first account in turn that has something to give.
+    def payer_in(orders, balances, paid_in)
+      n = 0
+      while (order = orders[n])
+        i, _, from_paid_in = order
+        return order if balances[i] > DUST && (!from_paid_in || paid_in[i] > DUST)
+
+        n += 1
+      end
+    end
+
+    def growth_of(i, months, moved, count)
+      growth = count == months.count ? months.growth[i] : months.monthly_growth[i]**count
+      @steady[i] ? growth : growth * moved
+    end
+
+    # What a unit put in as each month ends comes to by the last.
+    def evenly(i, months, moved, monthly_moved, count)
+      monthly = @steady[i] ? months.monthly_growth[i] : months.monthly_growth[i] * monthly_moved
+      grown = monthly - 1
+      grown.abs < 1e-9 ? count : (growth_of(i, months, moved, count) - 1) / grown
+    end
+
+    # What a sum taken out as each month starts, and so not grown, comes to.
+    def drawn(taken, i, months, moved, monthly_moved, count)
+      monthly = @steady[i] ? months.monthly_growth[i] : months.monthly_growth[i] * monthly_moved
+      taken * monthly * evenly(i, months, moved, monthly_moved, count)
+    end
+
+    # One month, and what it runs short by.
+    def month(months, balances, paid_in, opening, monthly_moved)
+      need = months.need
+      months.required&.each_with_index do |share, i|
+        taken = [ opening[i] * share, balances[i] ].min
+        balances[i] -= taken
+        need -= taken
+      end
+      short = need > 0 ? pay(need, months.orders, balances, paid_in) : 0.0
+
+      balances.each_index { |i| balances[i] *= @steady[i] ? months.monthly_growth[i] : months.monthly_growth[i] * monthly_moved }
+      balances[@savings_to] += months.savings
+      balances[@workplace_to] += months.workplace
+      balances[@reinvested_to] -= need if need < 0
+      put_in(months, paid_in, 1) if @layered
+      short
+    end
+
+    def put_in(months, paid_in, count)
+      paid_in[@savings_to] += months.savings * count
+      paid_in[@workplace_to] += months.workplace * count
+    end
+
+    # Takes an amount from each account in turn, and says what is still needed.
+    def pay(need, orders, balances, paid_in)
+      orders.each do |i, kept, from_paid_in|
+        available = balances[i]
+        available = paid_in[i] if from_paid_in && paid_in[i] < available
+        next if available <= 0
+
+        emptied = available * kept <= need
+        taken = emptied ? available : need / kept
+        balances[i] -= taken
+        paid_in[i] -= taken if from_paid_in
+        need = emptied ? need - available * kept : 0.0
+        break unless emptied
+      end
+      need
+    end
 end

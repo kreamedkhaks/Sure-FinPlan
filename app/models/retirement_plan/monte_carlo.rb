@@ -13,10 +13,11 @@
 # can never fall below -100%. The first year is only the part of it left
 # from the reference date, as in the Simulation, so its draw covers that
 # fraction f of a year: (1 + r)^f * exp(sigma * sqrt(f) * z), the log-normal
-# over f years. A path whose withdrawal the portfolio cannot
-# meet has run out and counts as a failure.
+# over f years. A year's return is spread evenly over its months, as the
+# Simulation's is. A path whose withdrawal the portfolio cannot meet has run
+# out and counts as a failure.
 #
-# The year's contribution and withdrawal do not depend on returns, so they
+# What goes in and comes out each month does not depend on returns, so they
 # come from RetirementPlan::Simulation once per retirement year and are
 # replayed here in Float, which is what makes thousands of paths affordable.
 # Milestones that wait on money are settled there too, on the expected return,
@@ -34,6 +35,9 @@ class RetirementPlan::MonteCarlo
   SAVINGS_STEPS = [ -0.10, -0.05, 0, 0.05, 0.10 ].freeze
 
   ACCOUNT_PATHS = 2_000
+  # Half a cent of slack for the Float replay: an exact-to-the-cent plan the
+  # Simulation meets must not fail here on rounding.
+  SLACK = 0.005
 
   def self.paths_for(paths, accounts:)
     accounts ? [ paths, ACCOUNT_PATHS ].min : paths
@@ -181,21 +185,14 @@ class RetirementPlan::MonteCarlo
     def run(sim, keep_values: false, worst_first: false)
       return run_accounts(sim, keep_values:, worst_first:) if sim.accounts
 
-      flows = sim.yearly_flows.map { |c, w| [ c.to_f, w.to_f ] }
-      # A return of -100% or worse leaves nothing: the heatmap's lower steps
-      # can take a valid return past it, and a negative factor would flip
-      # the portfolio's sign rather than empty it.
-      base = [ 1 + sim.return_rate.to_f, 0.0 ].max
-      fraction = sim.first_year_fraction.to_f
+      years = years_of(sim)
       sorted_from = worst_first_from(sim)
       survived = 0
       values = [] if keep_values
 
-      draws.each do |z|
-        lasted, path_values = replay(sim.current_assets.to_f, flows, growth_factors(z, base, fraction), keep_values:)
-        # Sorting the draws, not the factors, keeps the first year's factor
-        # a fraction of a year's.
-        lasted &&= replay(sim.current_assets.to_f, flows, growth_factors(z[0...sorted_from] + z[sorted_from..].sort, base, fraction)).first if worst_first
+      markets.each_with_index do |(market, monthly), path|
+        lasted, path_values = replay(sim.current_assets.to_f, years, market, monthly, keep_values:)
+        lasted &&= replay(sim.current_assets.to_f, years, *worst_first_market(path, sorted_from)).first if worst_first
 
         survived += 1 if lasted
         values << path_values if keep_values
@@ -213,10 +210,26 @@ class RetirementPlan::MonteCarlo
       sim.first_year_fraction < 1 ? [ split, 1 ].max.clamp(0, year_count) : split
     end
 
-    # What the markets did to each year on top of the expected rate depends on
-    # the draws alone, so it is worked out once for every question.
+    # What the markets did to each year on top of the expected rate, and to a
+    # month of it, depends on the draws alone, so it is worked out once for
+    # every question.
     def markets
-      @markets ||= draws.map { |z| growth_factors(z, 1.0, base_simulation.first_year_fraction.to_f) }
+      @markets ||= draws.map { |z| market_of(z) }
+    end
+
+    # Sorting the draws, not the factors, keeps the first year's factor a
+    # fraction of a year's.
+    def worst_first_market(path, sorted_from)
+      z = draws[path]
+      market_of(z[0...sorted_from] + z[sorted_from..].sort)
+    end
+
+    def market_of(z)
+      fraction = base_simulation.first_year_fraction.to_f
+      shocks = z.each_with_index.map { |zt, t| t.zero? ? @sigma * Math.sqrt(fraction) * zt : @sigma * zt }
+      # The months of a row that is one stretch; #replay works out the others.
+      first_months = RetirementPlan::Stretch.new(share: base_simulation.first_year_fraction).months
+      [ shocks.map { |shock| Math.exp(shock) }, shocks.each_with_index.map { |shock, t| Math.exp(shock / (t.zero? ? first_months : RetirementPlan::Stretch::MONTHS)) } ]
     end
 
     def run_accounts(sim, keep_values:, worst_first:)
@@ -225,12 +238,9 @@ class RetirementPlan::MonteCarlo
       survived = 0
       values = [] if keep_values
 
-      markets.each_with_index do |market, path|
-        lasted, path_values = replay.call(market, keep_values:)
-        if lasted && worst_first
-          z = draws[path]
-          lasted = replay.call(growth_factors(z[0...sorted_from] + z[sorted_from..].sort, 1.0, sim.first_year_fraction.to_f)).first
-        end
+      markets.each_with_index do |(market, monthly), path|
+        lasted, path_values = replay.call(market, monthly, keep_values:)
+        lasted &&= replay.call(*worst_first_market(path, sorted_from)).first if worst_first
 
         survived += 1 if lasted
         values << path_values if keep_values
@@ -239,28 +249,54 @@ class RetirementPlan::MonteCarlo
       { success_rate: survived.fdiv(@paths), values: values }
     end
 
-    def growth_factors(z, base, fraction)
-      z.each_with_index.map do |zt, t|
-        t.zero? ? base**fraction * Math.exp(@sigma * Math.sqrt(fraction) * zt) : base * Math.exp(@sigma * zt)
+    # Each year's stretches as #replay reads them: how many months, what comes
+    # out and goes in each month, what does once, what the expected return grows
+    # it by over the stretch and over a month, and the part it is of its row.
+    def years_of(sim)
+      # A return of -100% or worse leaves nothing: the heatmap's lower steps
+      # can take a valid return past it, and a negative factor would flip
+      # the portfolio's sign rather than empty it.
+      base = [ 1 + sim.return_rate.to_f, 0.0 ].max
+      sim.stretches.map do |stretches|
+        whole = stretches.sum(&:share).to_f
+        stretches.map do |stretch|
+          count = stretch.months
+          growth = base**stretch.share.to_f
+          [ count, stretch.withdrawal.to_f / count, (stretch.savings + stretch.workplace).to_f / count, stretch.received.to_f - stretch.one_off.to_f,
+            growth, growth**(1.0 / count), stretch.share.to_f / whole ]
+        end
       end
     end
 
     # Whether one path lasts, and, when kept, its value at the end of each
     # year.
-    def replay(value, flows, growth, keep_values: false)
+    def replay(value, years, market, monthly_market, keep_values: false)
       lasted = true
       path_values = [] if keep_values
 
-      flows.each_with_index do |(contribution, withdrawal), t|
-        # Half a cent of slack for the Float replay: an exact-to-the-cent
-        # plan the Simulation meets must not fail here on rounding.
-        if withdrawal > value + 0.005
-          lasted = false
-          value = 0.0
-        else
-          value -= withdrawal
+      years.each_with_index do |stretches, t|
+        stretches.each do |count, withdrawn, saved, at_once, growth, monthly, part|
+          if part == 1
+            growth *= market[t]
+            monthly *= monthly_market[t]
+          else
+            moved = market[t]**part
+            growth *= moved
+            monthly *= moved**(1.0 / count)
+          end
+          value += at_once
+          met = value >= -SLACK
+          value = 0.0 if value < 0
+          grown = monthly - 1
+          # What an amount put in as each month ends comes to; one taken out as
+          # each starts has a month more.
+          evenly = grown.abs < 1e-9 ? count : (growth - 1) / grown
+          value = value * growth + (saved - withdrawn * monthly) * evenly
+          if !met || value < -SLACK
+            lasted = false
+            value = 0.0 if value < 0
+          end
         end
-        value = value * growth[t] + contribution
         path_values << value if keep_values
       end
 

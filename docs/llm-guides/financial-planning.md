@@ -37,9 +37,10 @@ RetirementPlan                            settings, streams, milestones, funding
         ↓
 RetirementPlan::Timeline.simulate         settles when milestones happen, earliest first
         ↓
-RetirementPlan::Simulation                one row per calendar year to the end age
+RetirementPlan::Simulation                one row per calendar year to the end age, moved month by month
   ├─ Savings                              what a year puts away, for a plan without its own income
-  ├─ AccountPool                          which account money leaves, grows in, goes into
+  ├─ Stretch                              months in a row that move the same money
+  ├─ AccountPool → Walk                   which account money leaves, grows in, goes into
   ├─ TaxedFlows → Taxes                   the year's tax, withdrawals included
   └─ AccountLedger                        one record a year of all of it, by account
         ↓
@@ -51,10 +52,21 @@ RetirementPlan::MonteCarlo                replays the simulation's flows under r
   └─ MonteCarloCache                      keeps the result under a digest of every input
 ```
 
-Within a year, required withdrawals come out first, then what else the year
-needs. What is left grows, fees come off, and savings go in last, with what the
-year didn't need of a required withdrawal. The first year counts only the part of
-it left from the reference date.
+Within a year, money moves every month. As a month starts, required withdrawals
+come out first, then what else the month needs. What is left grows and fees come
+off, and savings go in as the month ends, with what it didn't need of a required
+withdrawal. Every month is a twelfth of a year. The first year counts only the
+part of it left from the reference date.
+
+A year is one or more `RetirementPlan::Stretch`es: runs of months that all move
+the same money, so a year of retirement has two when it starts mid-year.
+`AccountPool::Walk` works the months of a stretch out together, by formula, and
+only takes a month on its own when an account runs out in it.
+
+Some things stay yearly: the tax bill (worked out for the year, paid evenly over
+it), the size of a required withdrawal, inflation and raises (each January), and
+the return a simulated market draws, which is spread over the year's months.
+Dates of birth, lines and milestones still go by whole years.
 
 A traditional plan (`mode: "traditional"`) retires on its date. A FIRE plan
 (`mode: "fire"`) asks `RetirementPlan::Solver` for the earliest year the money
@@ -64,7 +76,8 @@ lasts to the end age.
 
 Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan.rb`:
 
-- `simulation.rb`, `timeline.rb`, `savings.rb`, `solver.rb`: the yearly projection.
+- `simulation.rb`, `timeline.rb`, `savings.rb`, `solver.rb`: the projection.
+- `stretch.rb`, `account_pool/walk.rb`: how months in a row change a balance, and a year of them account by account.
 - `type_growth.rb`, `account_growth.rb`, `account_pool.rb`, `account_setting.rb`, `account_suggestion.rb`: accounts on their own terms.
 - `account_roles.rb`, `net_worth.rb`, `account_projection.rb`: the part each account plays, and the path by account.
 - `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
@@ -143,6 +156,9 @@ shared by all their plans.
 - **Accounts are pooled only when it matters.** While every account grows at the
   plan's rate, moves with the markets, has no fee and is open, and the plan has
   no brackets, the simulation uses one pot. Both routes must give the same total.
+- **Three places move money by the month.** `Stretch#through`, `AccountPool::Walk`
+  and the Float replays (`MonteCarlo#replay`, `AccountReplay`) follow the same
+  order within a month. Change them together: with no volatility they must agree.
 - **Early access rules apply by default.** A setting's `access` is `usual`, which
   `AccountSuggestion#access` works out: 10% before 60 for U.S. retirement
   accounts, 20% before 65 for an HSA, and none for a 457(b). It goes by the
@@ -193,6 +209,9 @@ Know these before comparing a plan with another tool:
   without is an amount that keeps up with inflation.
 - Simulated markets replay the yearly flows and tax of the expected path, so tax
   does not change with the market.
+- Tax is paid evenly over the year, without early or late instalments.
+- One-off amounts, paid or received, come whole as the year starts. What a year
+  brings in pays for the rest of that year before any of it is saved.
 - Access ages work in whole years, so 59½ is 60.
 
 ## Figures that go out of date
