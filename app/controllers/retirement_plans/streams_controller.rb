@@ -10,7 +10,7 @@ class RetirementPlans::StreamsController < ApplicationController
 
   def new
     @stream = @retirement_plan.streams.new(kind: params[:kind].presence_in(RetirementPlan::Stream::KINDS) || "expense", indexed: true)
-    prefill_salary if @stream.income?
+    prefill_income(params[:income_type].presence_in(RetirementPlan::Stream::INCOME_TYPES) || "salary") if @stream.income?
   end
 
   def create
@@ -34,7 +34,7 @@ class RetirementPlans::StreamsController < ApplicationController
 
   def destroy
     @stream.destroy!
-    redirect_to planner_path, notice: t(".success")
+    redirect_to planner_path, status: :see_other, notice: t(".success")
   end
 
   private
@@ -50,18 +50,24 @@ class RetirementPlans::StreamsController < ApplicationController
       end
     end
 
-    # The planner, with its panel open on the side the line is on.
+    # Back to where the line was opened: the overview, the page of its side, or
+    # the planner with its panel open on that side.
     def planner_path
-      retirement_plan_path(tab: @stream.taxed? ? "income" : "spending")
+      side = @stream.taxed? ? :income : :spending
+      pages = { income: planning_income_path, spending: planning_expenses_path }
+      from = url_from(request.referer)&.then { |url| URI(url).path }
+      return url_from(request.referer) if from == planning_root_path
+
+      from.in?(pages.values) ? pages.fetch(side) : retirement_plan_path(tab: side)
     end
 
     # A plan reading income from transactions carries its raises and part-time
     # years itself; its salary takes them over.
-    def prefill_salary
-      @stream.income_type = "salary"
+    def prefill_income(type)
+      @stream.income_type = type
       @stream.tax_rate_percent = nil
       @stream.default_span
-      return if @retirement_plan.own_income?
+      return if @retirement_plan.own_income? || !@stream.salary?
 
       @stream.growth_rate = @retirement_plan.pay_growth_rate
       @stream.assign_attributes(@retirement_plan.slice(:part_time_share, :part_time_from, :part_time_to))

@@ -13,7 +13,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 
 | Area | Built | Not built |
 | --- | --- | --- |
-| Planning mode | Everyday/Planning switch, its own menu and pages | |
+| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading | One shared panel for editing an expense, income, asset or account |
 | Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
@@ -90,7 +90,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `required_withdrawals.rb`: what has to come out of pre-tax accounts, by age.
 - `account_ledger.rb`: one record a year of what each account gave, how it was taxed and what was left.
 - `taxed_flows.rb`, `taxed_savings.rb`: tax on what leaves the accounts.
-- `stream.rb`: a line of income or spending.
+- `stream.rb`: a line of income or spending. `line_years.rb` is what each comes to in every year.
 - `milestone.rb`, `milestone_criterion.rb`: milestones the user adds. `milestones.rb` is the built-in FI ones.
 - `monte_carlo.rb`, `account_replay.rb`, `monte_carlo_cache.rb`: simulated markets.
 - `inputs.rb`: changes made in the planner's panel, for a preview or a save.
@@ -100,17 +100,18 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 
 Controllers and routes:
 
-- `app/controllers/planning/`: overview, accounts, account settings, milestones, plans, What If, comparison and setup.
+- `app/controllers/planning/`: overview, income, expenses, assets, flows, accounts, account settings, milestones, plans, What If, comparison and setup.
 - `app/controllers/retirement_plans_controller.rb`, `retirement_plans/streams_controller.rb`: the planner page and its lines.
 - `app/controllers/concerns/planning_modeable.rb`: which mode a page shows in.
 - `app/controllers/concerns/retirement_plan_scoped.rb`: which plan a page works on.
+- `app/controllers/concerns/planning_section.rb`: a step with a list beside a chart.
 - `config/routes.rb`: `resource :retirement_plan` and `namespace :planning`.
 
 Views and JavaScript:
 
-- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets.
+- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart.
 - `app/views/planning/`, `app/views/retirement_plans/`, with the planner's panel in `inputs/` and its fields in `PlanInputsHelper`.
-- `app/views/layouts/shared/_mode_switch.html.erb`, `_planning_sidebar.html.erb`; `ApplicationHelper#planning_nav_items` for the menu.
+- `app/views/layouts/shared/_mode_switch.html.erb`, `_planning_sidebar.html.erb`; `_planning_steps.html.erb` for the steps on a phone; `ApplicationHelper#planning_nav_items` for the menu.
 - `app/javascript/controllers/`: `plan_setup*`, `plan_inputs`, `projection_chart`, `milestone_form`, `account_setting_form`, `retirement_stream_form` and `tax_home` controllers.
 
 Tests mirror these paths, with system tests in `test/system/planning_mode_test.rb`,
@@ -265,7 +266,10 @@ tables: brackets grow with inflation from those years.
 2. Call `enter_planning_mode` before the page itself, not before frames or saves.
 3. Use `RetirementPlanScoped`, and name the plan in forms and links with
    `plan_id`, so a page left open saves to the plan it shows.
-4. Add it to `planning_nav_items` if it belongs in the menu.
+4. Add it to `planning_step_items` if it is a step of the plan, or to
+   `planning_nav_items` if it belongs in the menu beside them.
+5. For a list beside a chart, include `PlanningSection` and render a
+   `RetirementPlans::SectionComponent` inside `planning/sections/_page`.
 
 ### Changing the simulated markets
 

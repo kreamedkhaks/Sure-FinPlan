@@ -1,0 +1,6 @@
+<%# locals: (plan:, accounts:) %>
+<%= styled_form_with url: planning_savings_account_path(plan_id: plan.id), method: :patch, class: "grow", data: { controller: "auto-submit-form" } do |f| %>
+  <%= f.select :savings_account_id, accounts.map { |account| [ account.name, account.id ] },
+               { label: t(".savings_account"), include_blank: t(".first_cash_account"), selected: plan.savings_account_id },
+               { data: { auto_submit_form_target: "auto" } } %>
+<% end %>

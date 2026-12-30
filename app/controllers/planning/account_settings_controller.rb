@@ -34,13 +34,14 @@ class Planning::AccountSettingsController < ApplicationController
   end
 
   private
-    # Saved from the modal, so the page around it has to be sent back to itself.
+    # Saved from the modal, so the page around it, any that lists accounts, has to
+    # be sent back to itself.
     def saved(notice)
       respond_to do |format|
-        format.html { redirect_to planning_accounts_path, status: :see_other, notice: notice }
+        format.html { redirect_back_or_to planning_accounts_path, status: :see_other, notice: notice }
         format.turbo_stream do
           flash[:notice] = notice
-          render turbo_stream: turbo_stream.action(:redirect, planning_accounts_path)
+          render turbo_stream: turbo_stream.action(:redirect, url_from(request.referer) || planning_accounts_path)
         end
       end
     end

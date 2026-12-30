@@ -38,6 +38,17 @@ class RetirementPlans::ProjectionChartComponentTest < ViewComponent::TestCase
     assert_operator (bottoms.first - bottoms.last).abs, :>=, RetirementPlans::ProjectionChartComponent::BADGE
   end
 
+  test "with a measure, columns and figures are what the parts add up to" do
+    simulation = simulate
+    part = RetirementPlans::ProjectionChartComponent::Part.new(name: "Pay", color: "red", opacity: 1, amounts: simulation.rows.to_h { |row| [ row.year, row.year < 2036 ? 50_000 : 0 ] })
+    chart = render_chart(simulation, parts: [ part ], measure: "Income")
+
+    assert_equal 50_000, chart.value(simulation.rows.first)
+    assert_equal 0, chart.height(simulation.rows.last)
+    assert_selector "[data-chart-part]", count: simulation.rows.count { |row| row.year < 2036 }
+    assert_selector "[role='img'][aria-label^='Income by age: $50']"
+  end
+
   test "a marker outside the plan's years has no badge" do
     render_chart(simulate, markers: [ marker("fi_100", nil), marker("fi_25", 2030) ])
 

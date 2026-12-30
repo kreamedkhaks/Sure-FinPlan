@@ -37,6 +37,28 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#retirement-plan-income [data-stream-id='#{stream.id}']", text: /State pension/
   end
 
+  test "a line opened from a step of the plan goes back to the step it is now on" do
+    stream = RetirementPlan.create!(user: @user).streams.create!(kind: "expense", name: "Rent", annual_amount: 1000)
+    change = { retirement_plan_stream: { name: "Rent" } }
+
+    patch retirement_plan_stream_url(stream), params: change, headers: { "Referer" => planning_expenses_url }
+    assert_redirected_to planning_expenses_path
+
+    patch retirement_plan_stream_url(stream), params: { retirement_plan_stream: { kind: "one_off_income", start_year: 2040 } }, headers: { "Referer" => planning_expenses_url }
+    assert_redirected_to planning_income_path
+
+    delete retirement_plan_stream_url(stream), headers: { "Referer" => "https://elsewhere.example#{planning_income_path}" }
+    assert_redirected_to retirement_plan_path(tab: "income")
+  end
+
+  test "new income starts as the type asked for" do
+    get new_retirement_plan_stream_url(kind: "income", income_type: "pension")
+    assert_select "select[name='retirement_plan_stream[income_type]'] option[selected][value=pension]"
+
+    get new_retirement_plan_stream_url(kind: "income", income_type: "lottery")
+    assert_select "select[name='retirement_plan_stream[income_type]'] option[selected][value=salary]"
+  end
+
   test "a first stream that loses the race for the plan is added to the winner's" do
     winner = RetirementPlan.create!(user: @user)
     RetirementPlan.stubs(:for).returns(RetirementPlan.new(user: @user))
