@@ -1,0 +1,2 @@
+<%= render RetirementPlans::LinesSectionComponent.new(side: @stream.taxed? ? :income : :spending, plan: @outlook.plan, outlook: @outlook, saved: @saved, currency: Current.family.currency,
+                                                      editing: @stream, preview: true, errors: @errors, texts: retirement_stream_step_texts(@stream)) %>

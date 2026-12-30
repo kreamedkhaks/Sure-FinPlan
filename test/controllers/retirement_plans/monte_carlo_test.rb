@@ -41,7 +41,7 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
     RetirementPlan::MonteCarloCache.expects(:result).never
     RetirementPlan::MonteCarlo.expects(:new).never
 
-    get retirement_plan_url
+    get planning_chance_url
 
     assert_select "turbo-frame#retirement-plan-monte-carlo-frame[loading='lazy'][src='#{monte_carlo_retirement_plan_path(as_of: Date.current.iso8601, plan_id: @plan.id)}']"
     assert_select "#retirement-plan-heatmap", count: 0
@@ -115,7 +115,7 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
   test "a plan that cannot be simulated has no section, and its frame says so" do
     @plan.update!(birth_year: nil)
 
-    get retirement_plan_url
+    get planning_chance_url
     assert_select "#retirement-plan-monte-carlo-frame", count: 0
 
     get monte_carlo_retirement_plan_url
@@ -127,7 +127,7 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
   test "a plan with no retirement spending has no section, and its frame says so" do
     @plan.streams.delete_all
 
-    get retirement_plan_url
+    get planning_chance_url
     assert_select "#retirement-plan-monte-carlo-frame", count: 0
 
     get monte_carlo_retirement_plan_url
@@ -144,7 +144,7 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
     @plan.streams.create!(kind: "expense", name: "Rent", annual_amount: 10_000, end_year: Date.current.year - 1, source: "manual")
     @plan.streams.create!(kind: "one_off", name: "Roof", annual_amount: 5_000, start_year: Date.current.year - 2, source: "manual")
 
-    get retirement_plan_url
+    get planning_chance_url
     assert_select "[data-planner-needs='retirement_spending']"
     assert_select "#retirement-plan-monte-carlo-frame", count: 0
 

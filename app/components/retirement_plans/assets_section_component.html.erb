@@ -1,6 +1,12 @@
-<%= render RetirementPlans::SectionComponent.new(id: "plan-assets", groups: groups, figures: figures, chart_title: t("planning.sections.assets.chart"), chart_hint: t("planning.sections.chart_hint"),
-                                                 cards: cards?, href: helpers.planning_assets_path) do |section| %>
-  <% if !cards? && chart? %>
-    <% section.with_chart { render chart } %>
+<% outlook_part = lambda do |part| %>
+  <% part.with_chart { render chart } if chart? %>
+<% end %>
+<% if @preview %>
+  <%= render(RetirementPlans::SectionOutlookComponent.new(**outlook_options), &outlook_part) %>
+<% else %>
+  <%= render RetirementPlans::SectionComponent.new(id: "plan-assets", groups: groups, cards: cards?, href: helpers.planning_assets_path) do |section| %>
+    <% section.with_outlook(**outlook_options, &outlook_part) unless cards? %>
+    <% section.with_panel { content } if content? %>
+    <% section.with_footer { render RetirementPlans::EstateComponent.new(plan: plan, estate: estate) } if estate %>
   <% end %>
 <% end %>

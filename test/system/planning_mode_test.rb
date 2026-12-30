@@ -33,7 +33,7 @@ class PlanningModeTest < ApplicationSystemTestCase
     plan.streams.create!(kind: "expense", name: "Living", annual_amount: 10_000)
     visit planning_root_path
 
-    within("#plan-bar") { click_button I18n.t("planning.plans.main") }
+    within("#plan-switcher") { click_button I18n.t("planning.plans.main") }
     click_button I18n.t("planning.plans.bar.try_what_if")
     assert_selector "#what-if"
 
@@ -46,7 +46,7 @@ class PlanningModeTest < ApplicationSystemTestCase
     click_button I18n.t("planning.plans.form.save")
 
     assert_no_selector "#what-if"
-    assert_selector "#plan-bar", text: "Earlier"
+    assert_selector "#plan-switcher", text: "Earlier"
     assert_equal "Earlier", RetirementPlan.selected_for(@user.reload).name
   end
 
@@ -58,9 +58,9 @@ class PlanningModeTest < ApplicationSystemTestCase
     within("#planning-steps") { click_link I18n.t("layouts.application.nav.planning_expenses") }
     assert_selector "#planning-steps a[aria-current=page]", text: I18n.t("layouts.application.nav.planning_expenses")
     click_link I18n.t("planning.sections.add.living")
-    fill_in I18n.t("retirement_plans.streams.form.name"), with: "Travel"
+    fill_in "retirement_plan_stream[name]", with: "Travel"
     fill_in "retirement_plan_stream[amount]", with: "5000"
-    click_button I18n.t("retirement_plans.streams.form.save")
+    click_button I18n.t("planning.panel.add")
 
     assert_selector "#plan-spending [data-section-item]", text: "Travel"
     assert_current_path planning_expenses_path

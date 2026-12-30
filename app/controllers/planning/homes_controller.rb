@@ -6,16 +6,34 @@ class Planning::HomesController < ApplicationController
   before_action :set_account
 
   def edit
-    @home = RetirementPlan::Home.new(plan: @retirement_plan, account: @account, as_of: Date.current)
+    @home = home
+    set_page
+  end
+
+  # The assets' chart with the changes in the panel, saved nowhere.
+  def preview
+    @home = home(**entered)
+    @saved = saved_outlook
+
+    if @home.valid?
+      @home.apply
+      @outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: @saved.as_of)
+      @errors = []
+    else
+      @errors = @home.errors.full_messages
+      @outlook, @saved = @saved, nil
+    end
+    set_account_roles
   end
 
   def update
     save_new_plan
-    @home = RetirementPlan::Home.new(plan: @retirement_plan, account: @account, as_of: Date.current, **home_params.to_h.symbolize_keys)
+    @home = home(**entered)
 
     if @home.save
-      saved t(".success", home: @account.name)
+      redirect_to planning_assets_path, status: :see_other, notice: t(".success", home: @account.name)
     else
+      set_page
       render :edit, status: :unprocessable_entity
     end
   end
@@ -25,15 +43,16 @@ class Planning::HomesController < ApplicationController
       @account = @retirement_plan.homes.find(params[:id])
     end
 
-    # The form opens over the accounts or the plan's spending, and goes back to it.
-    def saved(notice)
-      respond_to do |format|
-        format.html { redirect_back_or_to planning_accounts_path, status: :see_other, notice: notice }
-        format.turbo_stream do
-          flash[:notice] = notice
-          render turbo_stream: turbo_stream.action(:redirect, url_from(request.referer) || planning_accounts_path)
-        end
-      end
+    def home(**answers)
+      RetirementPlan::Home.new(plan: @retirement_plan, account: @account, as_of: Date.current, **answers)
+    end
+
+    def set_page
+      set_account_page(step: planning_assets_path, breadcrumb: t("breadcrumbs.planning_assets"))
+    end
+
+    def entered
+      home_params.to_h.symbolize_keys
     end
 
     def home_params

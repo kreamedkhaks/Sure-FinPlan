@@ -54,6 +54,15 @@ module Planning::MilestonesHelper
     end
   end
 
+  # What each step of a milestone's panel is set to, in words.
+  def milestone_step_texts(milestone)
+    scope = "planning.milestones.form.settings"
+    {
+      "settings" => t(!milestone.active? ? "#{scope}.off" : (milestone.show_on_chart? ? "#{scope}.on_chart" : "#{scope}.off_chart")),
+      "look" => milestone.notes.present? ? truncate(milestone.notes, length: 60, escape: false) : t("#{scope}.no_notes")
+    }
+  end
+
   private
     def milestone_measure(criterion)
       return t("planning.milestones.metrics.#{criterion.metric}") unless criterion.metric == "account"

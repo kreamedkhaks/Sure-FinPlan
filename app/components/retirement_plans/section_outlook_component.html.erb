@@ -1,0 +1,27 @@
+<%# First on a phone, as on a wide screen it is always in view. %>
+<%= helpers.turbo_frame_tag RetirementPlans::SectionOutlookComponent::FRAME, class: "block @container min-w-0 bg-container-inset rounded-xl p-4 @4xl:p-6 space-y-6 @4xl:order-last @4xl:sticky @4xl:top-20", data: { section_outlook: true } do %>
+  <% if errors.any? %>
+    <%= render DS::Alert.new(variant: :warning, message: errors.to_sentence) %>
+  <% end %>
+  <% if figures.any? %>
+    <div class="flex flex-wrap gap-x-10 gap-y-4">
+      <% figures.each do |figure| %>
+        <%= render DS::Stat.new(label: figure.label, value: figure.value, hint: figure.hint, prominent: true, value_class: "privacy-sensitive", hint_class: "privacy-sensitive") %>
+      <% end %>
+    </div>
+  <% end %>
+  <% if chart? %>
+    <div>
+      <% if chart_title %>
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-2">
+          <h2 class="text-sm font-medium text-primary"><%= chart_title %></h2>
+          <% if chart_hint %><p class="text-xs text-secondary"><%= chart_hint %></p><% end %>
+        </div>
+      <% end %>
+      <%= chart %>
+    </div>
+  <% end %>
+  <% texts.each do |step, text| %>
+    <template data-plan-panel-target="text" data-step="<%= step %>"><%= text %></template>
+  <% end %>
+<% end %>

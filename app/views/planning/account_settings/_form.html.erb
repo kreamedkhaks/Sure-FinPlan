@@ -1,0 +1,68 @@
+<%# locals: (setting:, account:, plan:) %>
+<%# How the plan treats an account, as the panel beside what they all hold. %>
+<% scope = "planning.account_settings.edit"
+   params_of_plan = { plan_id: plan.id }.compact
+   texts = account_setting_step_texts(setting)
+   usual_dividends = setting.suggestion.dividend_rate
+   dividends = usual_dividends.positive? && plan.bracket_taxes?
+   percent = ->(form, field, **options) { form.number_field(field, label: false, step: "0.01", class: "form-field__input text-right", value: plan_number(setting.public_send(field)), **options) } %>
+<%= styled_form_with model: setting, scope: :retirement_plan_account_setting, method: :patch, url: planning_account_setting_path(account, params_of_plan),
+                     html: { novalidate: true, id: "plan-account-form" }, data: plan_panel_form_data(controller: "account-setting-form") do |f| %>
+  <%= render RetirementPlans::PanelComponent.new(icon: account.accountable.icon, color: account.accountable.color, errors: setting.errors.full_messages,
+                                                 back_text: t("planning.sections.accounts.title"), back_href: planning_accounts_path, save_text: t("planning.panel.add")) do |panel| %>
+    <% panel.with_title { render("planning/accounts/panel_title", account: account) } %>
+    <% if setting.persisted? %>
+      <% panel.with_actions do %>
+        <%= render DS::Link.new(variant: "icon", icon: "rotate-ccw", frame: :_top, "aria-label": t("#{scope}.reset"), title: t("#{scope}.reset"),
+                                href: planning_account_setting_path(account, params_of_plan), method: :delete, data: { turbo_confirm: t("#{scope}.confirm_reset", account: account.name) }) %>
+      <% end %>
+    <% end %>
+
+    <% usual_growth = plan.usual_growth_rate(account) %>
+    <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:growth_rate_percent), label: t("#{scope}.growth_rate"), hint: t("#{scope}.growth_rate_hint", rate: plan_percentage(usual_growth)), unit: "%") do %>
+      <%= percent.(f, :growth_rate_percent, min: "-99.99", max: "100", placeholder: plan_number(usual_growth * 100)) %>
+    <% end %>
+    <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:fee_rate_percent), label: t("#{scope}.fee_rate"), hint: t("#{scope}.fee_rate_hint"), unit: "%") do %>
+      <%= percent.(f, :fee_rate_percent, min: "0", max: "20") %>
+    <% end %>
+
+    <% panel.with_step(key: "access", icon: "lock-keyhole-open", label: t("#{scope}.access"), summary: texts["access"]) do %>
+      <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:access), label: t("#{scope}.access_rule"), hint: usual_access_text(setting), width: :wide) do %>
+        <%= f.select :access, RetirementPlan::AccountSetting::ACCESSES.map { |access| [ t("#{scope}.accesses.#{access}"), access ] }, { label: false },
+                     { data: { account_setting_form_target: "access", action: "account-setting-form#update" } } %>
+      <% end %>
+      <%= tag.div hidden: !setting.aged?, data: { account_setting_form_target: "aged" } do %>
+        <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:access_age), label: t("#{scope}.access_age"), hint: t("#{scope}.access_age_hint")) do %>
+          <%= f.number_field :access_age, label: false, class: "form-field__input text-right", step: "1", min: RetirementPlan::AccountSetting::ACCESS_AGES.min,
+                             max: RetirementPlan::AccountSetting::ACCESS_AGES.max, required: true %>
+        <% end %>
+      <% end %>
+      <%= tag.div hidden: setting.access != "penalty", data: { account_setting_form_target: "penalty" } do %>
+        <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:penalty_rate_percent), label: t("#{scope}.penalty_rate"), hint: t("#{scope}.penalty_rate_hint"), unit: "%") do %>
+          <%= percent.(f, :penalty_rate_percent, min: "0", max: "99.99") %>
+        <% end %>
+      <% end %>
+      <% if plan.partner? %>
+        <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:owner), label: t("#{scope}.owner"), hint: t("#{scope}.owner_hint"), width: :wide) do %>
+          <%= f.select :owner, account_owner_options(setting, plan: plan), { label: false, selected: setting.owner || setting.suggestion.owner(user: plan.user) } %>
+        <% end %>
+      <% end %>
+    <% end %>
+
+    <% if dividends || setting.paid_in_counts? %>
+      <% panel.with_step(key: "tax", icon: "receipt", label: dividends ? t("#{scope}.steps.tax") : t("#{scope}.paid_in"), summary: texts["tax"]) do %>
+        <% if dividends %>
+          <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:dividend_rate_percent), label: t("#{scope}.dividend_rate"), hint: t("#{scope}.dividend_rate_hint", rate: plan_percentage(usual_dividends)), unit: "%") do %>
+            <%= percent.(f, :dividend_rate_percent, min: "0", max: "20", placeholder: plan_number(usual_dividends * 100)) %>
+          <% end %>
+        <% end %>
+        <% if setting.paid_in_counts? %>
+          <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:paid_in), label: t("#{scope}.paid_in"), hint: t("#{scope}.paid_in_hint.#{setting.suggestion.layered? ? "roth" : "taxable"}")) do %>
+            <%= percent.(f, :paid_in, min: "0") %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+  <%= plan_panel_preview_button(preview_planning_account_setting_path(account, params_of_plan)) %>
+<% end %>

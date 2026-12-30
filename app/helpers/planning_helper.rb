@@ -36,17 +36,6 @@ module PlanningHelper
     number_to_percentage(rate * 100, precision: 2, strip_insignificant_zeros: true)
   end
 
-  # A percent for a field to hold. What was typed and is no number stays as is.
-  def plain_percent(percent)
-    percent.is_a?(BigDecimal) ? number_with_precision(percent, precision: 2, strip_insignificant_zeros: true, delimiter: "", locale: :en) : percent
-  end
-
-  # A cost for a field to hold: whole where it is, and as typed where it is no
-  # number.
-  def home_amount(amount)
-    amount.is_a?(Numeric) ? number_with_precision(amount, precision: 2, strip_insignificant_zeros: true, delimiter: "", locale: :en) : amount
-  end
-
   # The same cost of a home in the unit it wasn't entered in.
   def home_cost_hint(home, cost)
     return if home.share_of_value(cost).nil?
@@ -70,7 +59,8 @@ module PlanningHelper
     parts.join(" · ")
   end
 
-  # The choice that goes by the kind of account, with what that comes to.
+  # What goes for an account of its kind, beside the choice of when its money
+  # can be used.
   def usual_access_text(setting)
     access = setting.suggestion.access
     t("planning.account_settings.edit.usual_access.#{access.kind}", age: age_text(access.age), rate: plan_percentage(access.penalty_rate))
@@ -79,6 +69,24 @@ module PlanningHelper
   # An age in years, which can end in a half: 59½.
   def age_text(age)
     age.to_i == age ? age.to_i.to_s : "#{age.to_i}½" if age
+  end
+
+  # What each step of an account's panel is set to, in words.
+  def account_setting_step_texts(setting)
+    access = setting.access_terms
+    {
+      "access" => access.kind == "open" ? t("planning.account_settings.edit.accesses.open") : t("planning.accounts.terms_text.#{access.kind}", age: age_text(access.age), rate: plan_percentage(access.penalty_rate)),
+      "tax" => setting.paid_in ? t("planning.account_settings.edit.paid_in_text", amount: Money.new(setting.paid_in, setting.account.currency).format(precision: 0)) : t("planning.account_settings.edit.usual_tax")
+    }
+  end
+
+  # The same for a property's.
+  def home_step_texts(home)
+    costs = home.yearly_costs
+    {
+      "costs" => costs.positive? ? t("planning.homes.edit.a_year", amount: Money.new(costs, home.account.currency).format(precision: 0)) : t("planning.panel.none"),
+      "replaces" => t("planning.homes.edit.replaced", count: home.replaced.size)
+    }
   end
 
   # A retirement account has one owner.

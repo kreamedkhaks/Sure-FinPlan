@@ -44,6 +44,8 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   # @param range [Hash, nil] `low:` and `high:`, each with an amount a year in
   #   today's money (RetirementPlan::MonteCarloCache.range)
   # @param compared [RetirementPlan::Simulation, nil] the plan drawn as dashes
+  # @param compared_amounts [Hash, nil] the measure's amount by year in the
+  #   plan drawn as dashes, where the columns show one
   # @param compared_name [String, nil] what the legend calls it
   # @param parts [Array<Part>] what the columns are made up of
   # @param measure [String, nil] what the parts add up to, where that isn't the
@@ -54,13 +56,14 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   # @param name [String, nil] what the legend calls the plan the columns show
   # @param adjustable [Boolean] make retirement a handle to drag along the
   #   years, for the `plan-inputs` controller around the chart
-  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_name: nil, name: nil, parts: [], measure: nil, amounts: nil, breakdown: {}, plot_height: PLOT_HEIGHT, adjustable: false)
+  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_amounts: nil, compared_name: nil, name: nil, parts: [], measure: nil, amounts: nil, breakdown: {}, plot_height: PLOT_HEIGHT, adjustable: false)
     @simulation = simulation
     @markers = markers
     @currency = currency
     @id = id
     @range = range
     @compared = compared
+    @compared_amounts = compared_amounts
     @compared_name = compared_name
     @name = name
     @parts = parts
@@ -112,7 +115,7 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   end
 
   def compared?
-    @compared.present?
+    @compared.present? || @compared_amounts.present?
   end
 
   # The year's [low, high]; nil without a range.
@@ -126,6 +129,7 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   # The other plan's portfolio that year; nil in a year it does not reach.
   def compared_in(row)
     return unless compared?
+    return @compared_amounts[row.year] if @compared_amounts
 
     @compared_values ||= @compared.rows.to_h { |other| [ other.year, value(other) ] }
     @compared_values[row.year]

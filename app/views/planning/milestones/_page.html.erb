@@ -1,0 +1,6 @@
+<%# locals: (milestone:, outlook:) %>
+<%= render layout: "planning/sections/page", locals: { section: :milestones, plan: outlook.plan, outlook: outlook } do %>
+  <%= render RetirementPlans::MilestonesSectionComponent.new(plan: outlook.plan, outlook: outlook, currency: Current.family.currency, editing: milestone) do %>
+    <%= render "planning/milestones/form", milestone: milestone %>
+  <% end %>
+<% end %>

@@ -1,7 +1,7 @@
 require "application_system_test_case"
 
 # The planner's critical paths in a browser: the panel of inputs, a stream added
-# from its own modal, and setting up a new plan.
+# beside its chart, and setting up a new plan.
 class RetirementPlansTest < ApplicationSystemTestCase
   setup do
     @user = users(:family_admin)
@@ -35,14 +35,9 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_button I18n.t("retirement_plans.inputs.put_back", value: 60)
     fill_in_number "main_retirement_plan_expected_annual_return_percent", "7"
 
-    # The same setting on another tab follows, and so do the types left blank.
-    click_button I18n.t("retirement_plans.inputs.tabs.growth")
-    assert_field "growth_retirement_plan_expected_annual_return_percent", with: "7%"
-    assert_selector "#retirement_plan_crypto_growth_rate_percent[placeholder='7%']", visible: :all
-
+    assert_field "main_retirement_plan_expected_annual_return_percent", with: "7%"
     click_button I18n.t("retirement_plans.inputs.undo"), exact: true
-    assert_field "growth_retirement_plan_expected_annual_return_percent", with: "5%"
-    click_button I18n.t("retirement_plans.inputs.tabs.main"), exact: true
+    assert_field "main_retirement_plan_expected_annual_return_percent", with: "5%"
     assert_field "retirement_plan_retirement_age", with: "57"
 
     # Not saved, but still there after a reload.
@@ -62,14 +57,26 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_no_button keep
   end
 
-  test "a home's growth and costs are set over the planner, which lists them" do
+  test "a type left blank follows the plan's growth" do
+    plan_with_spending
+    visit planning_growth_path
+    fill_in_number "retirement_plan_expected_annual_return_percent", "7"
+    assert_selector "#retirement_plan_crypto_growth_rate_percent[placeholder='7%']", visible: :all
+    assert_selector "[data-chart-compared]"
+    click_button keep
+    assert_text I18n.t("retirement_plans.update.success")
+    assert_current_path planning_growth_path
+  end
+
+  test "a home's growth and costs are set in its panel, and the planner lists them" do
     plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), own_income: true, streams_seeded_on: Date.current)
     home = accounts(:property)
 
     visit retirement_plan_path(tab: "spending")
     click_link I18n.t("retirement_plans.show.add_home_costs")
-    within("dialog") do
+    within("#plan-home-form") do
       fill_in "retirement_plan_home[growth_rate_percent]", with: "4"
+      find("[data-plan-panel-target=row][data-step=costs]").click
       within("[data-home-cost='property_tax']") do
         fill_in "retirement_plan_home[property_tax]", with: "1.2"
         assert_text "$550 a month"
@@ -81,10 +88,11 @@ class RetirementPlansTest < ApplicationSystemTestCase
         find("[data-unit='money']").click
         fill_in "retirement_plan_home[property_tax]", with: "500"
       end
-      click_button I18n.t("planning.homes.edit.save")
+      click_button I18n.t("planning.panel.add")
     end
 
-    assert_no_selector "dialog[open]"
+    assert_current_path planning_assets_path
+    visit retirement_plan_path(tab: "spending")
     assert_selector "[data-follows-home]", count: 2
     assert_equal [ 6_000, BigDecimal("0.04") ], [ plan.streams.find_by(home_cost: "property_tax").annual_amount, plan.home_growth_rate(home.id) ]
 
@@ -101,7 +109,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
     find("[data-stream-id='#{upkeep.id}'] summary").click unless page.has_link?(I18n.t("retirement_plans.show.edit_home"), wait: 1)
     click_link I18n.t("retirement_plans.show.edit_home"), match: :first
-    assert_selector "dialog [name='retirement_plan_home[upkeep]']"
+    assert_selector "#plan-home-form [data-plan-panel-target=row][data-step=costs]"
   end
 
   test "the retirement marker is moved by dragging it and by the arrow keys" do
@@ -159,47 +167,31 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_nil plan.reload.part_time_share
   end
 
-  test "a refused stream is shown in the modal, over the planner" do
-    RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
-    visit retirement_plan_path
-    click_button I18n.t("retirement_plans.inputs.tabs.spending")
-    click_link I18n.t("retirement_plans.show.add_spending"), match: :first
-
-    within("dialog") do
-      page.execute_script("document.querySelector('dialog form').noValidate = true")
-      fill_in "retirement_plan_stream[name]", with: "Nothing"
-      fill_in "retirement_plan_stream[amount]", with: "0"
-      click_button I18n.t("retirement_plans.streams.form.save")
-    end
-
-    assert_selector "dialog input[name='retirement_plan_stream[name]'][value='Nothing']"
-    assert_selector "h1", text: I18n.t("retirement_plans.show.title")
-    assert_equal 0, RetirementPlan.find_by!(user: @user).streams.count
-  end
-
-  test "a user adds a pension from its own modal" do
+  test "a user adds a pension beside its chart" do
     plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
     # Spending to fund, without which the plan has no Monte Carlo run.
     plan.streams.create!(kind: "expense", name: "Living costs", annual_amount: 30_000)
-    visit retirement_plan_path
+    visit planning_chance_path
     # The Monte Carlo section is a lazy frame: it loads once scrolled into view.
     scroll_to find("#retirement-plan-monte-carlo-frame")
     assert_selector "#retirement-plan-monte-carlo #retirement-plan-heatmap"
 
+    visit retirement_plan_path
     click_button I18n.t("retirement_plans.inputs.tabs.income")
     click_link I18n.t("retirement_plans.show.add_income")
-    within("dialog") do
+    within("#plan-line-form") do
       select I18n.t("retirement_plans.income_types.pension"), from: "retirement_plan_stream[income_type]"
+      fill_in "retirement_plan_stream[name]", with: "Pension"
+      fill_in "retirement_plan_stream[amount]", with: "12000"
+      find("[data-plan-panel-target=row][data-step=time]").click
       # A pension usually starts at retirement, so that is what it offers.
       assert_field "retirement_plan_stream[start_anchor]", with: "retirement"
       select I18n.t("retirement_plans.streams.form.in_a_year"), from: "retirement_plan_stream[start_anchor]"
-      fill_in "retirement_plan_stream[name]", with: "Pension"
-      fill_in "retirement_plan_stream[amount]", with: "12000"
       fill_in "retirement_plan_stream[start_year]", with: "2052"
-      click_button I18n.t("retirement_plans.streams.form.save")
+      click_button I18n.t("planning.panel.add")
     end
 
-    assert_selector "#retirement-plan-income", text: "Pension"
+    assert_selector "#plan-income [data-section-item]", text: "Pension"
     assert_equal 2052, RetirementPlan.find_by!(user: @user).streams.find_by!(name: "Pension").start_year
   end
 
@@ -210,20 +202,23 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
     click_button I18n.t("retirement_plans.inputs.tabs.income")
     click_link I18n.t("retirement_plans.show.add_income")
-    within("dialog") do
+    within("#plan-line-form") do
       assert_text I18n.t("retirement_plans.streams.form.salary_switches_plan")
       fill_in "retirement_plan_stream[name]", with: "Main job"
       fill_in "retirement_plan_stream[amount]", with: "4000"
       select I18n.t("retirement_plans.streams.form.amount_periods.two_weeks"), from: "retirement_plan_stream[amount_period]"
+      find("[data-plan-panel-target=row][data-step=tax]").click
       fill_in "retirement_plan_stream[tax_rate_percent]", with: "25"
-      find("summary", text: /#{Regexp.escape(I18n.t("retirement_plans.streams.form.contributions"))}/i).click
+      # The dots go from one step to the next.
+      find("button[aria-label='#{I18n.t("retirement_plans.streams.form.contributions")}']").click
       fill_in "retirement_plan_stream[contribution_rate_percent]", with: "6"
       fill_in "retirement_plan_stream[match_rate_percent]", with: "50"
       fill_in "retirement_plan_stream[match_up_to_percent]", with: "6"
-      click_button I18n.t("retirement_plans.streams.form.save")
+      click_button I18n.t("planning.panel.add")
     end
 
-    assert_selector "#retirement-plan-income", text: "Main job"
+    assert_selector "#plan-income [data-section-item]", text: "Main job"
+    visit retirement_plan_path(tab: "income")
     assert_text I18n.t("retirement_plans.show.income_explainer.own")
     salary = plan.streams.find_by!(name: "Main job")
     assert_equal [ 104_000, true, "salary" ], [ salary.annual_amount, salary.end_at_retirement, salary.income_type ]
@@ -397,17 +392,39 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_selector "#planning-retirement [data-planner-chart]"
     assert_equal "OH/Columbus", @user.retirement_plans.sole.tax_place
 
-    visit retirement_plan_path
-    within("#retirement-plan-taxes") do
-      assert_text "Columbus"
-      click_link I18n.t("retirement_plans.taxes.settings")
-    end
+    visit planning_taxes_path
+    within("#retirement-plan-taxes") { assert_text "Columbus" }
     assert_select "retirement_plan[tax_place]", selected: "Columbus"
     select "Maryland", from: "retirement_plan[tax_state]"
     select "Baltimore City", from: "retirement_plan[tax_place]"
     click_button keep
     assert_text I18n.t("retirement_plans.update.success")
     within("#retirement-plan-taxes") { assert_text "Baltimore City" }
+    assert_select "retirement_plan[tax_place]", selected: "Baltimore City"
+  end
+
+  test "changes are kept only after the drawing before them is back" do
+    plan_with_spending.update!(tax_by_bracket: true, tax_state: "OH")
+    visit planning_taxes_path
+    assert_select "retirement_plan[tax_state]", selected: "Ohio"
+
+    # Both in one go, so the drawing is always on its way.
+    execute_script(<<~JS, find_field("retirement_plan[tax_state]"), find_button(keep, visible: :all))
+      const [state, keep] = arguments;
+      window.submits = [];
+      for (const name of ["turbo:submit-start", "turbo:submit-end"]) {
+        document.addEventListener(name, ({ detail }) => {
+          const kept = detail.formSubmission.submitter === keep;
+          window.submits.push(`${kept ? "keep" : "draw"} ${name.split("-").pop()}`);
+        });
+      }
+      state.value = "MD";
+      state.dispatchEvent(new Event("change", { bubbles: true }));
+      keep.click();
+    JS
+
+    assert_text I18n.t("retirement_plans.update.success")
+    assert_equal [ "draw start", "draw end", "keep start", "keep end" ], evaluate_script("window.submits")
   end
 
   test "a plan is set up for a couple with a child" do
