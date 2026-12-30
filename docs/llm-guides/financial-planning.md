@@ -124,7 +124,7 @@ Controllers and routes:
 
 Views and JavaScript:
 
-- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart. `PanelComponent` is one of its items opened in place of the list: rows, and steps that open in place of them. `TimelineComponent` is when an item starts and ends, as handles that snap to milestones.
+- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart. `PanelComponent` is one of its items opened in place of the list: rows, and steps that open in place of them. `TimelineComponent` is when an item starts and ends, as handles that snap to milestones: a drag goes by whole years, and the fields below it take a month too.
 - `app/views/planning/`, `app/views/retirement_plans/`, with the planner's panel in `inputs/` and its fields in `PlanInputsHelper`.
 - `app/views/layouts/shared/_mode_switch.html.erb`, `_planning_sidebar.html.erb`; `_planning_steps.html.erb` for the steps on a phone; `ApplicationHelper#planning_nav_items` for the menu.
 - `app/javascript/controllers/`: `plan_setup*`, `plan_inputs`, `projection_chart`, `milestone_form`, `account_setting_form`, `retirement_stream_form` and `tax_home` controllers.

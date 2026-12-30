@@ -22,6 +22,7 @@ export default class extends Controller {
     "endLink",
     "indexed",
     "growth",
+    "month",
   ];
 
   // Where each type of income usually starts and ends. Only a new line has
@@ -67,6 +68,12 @@ export default class extends Controller {
       this.#show(this.endLinkTarget, this.endAnchorTarget.value);
     }
     this.#show(this.growthTarget, this.indexedTarget.checked);
+
+    // A month is of a year, so without one there is nothing to choose.
+    for (const month of this.monthTargets) {
+      const year = document.getElementById(month.dataset.year);
+      this.#show(month, !year.disabled && year.value !== "");
+    }
   }
 
   #show(section, shown) {
