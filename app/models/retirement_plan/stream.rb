@@ -186,7 +186,7 @@ class RetirementPlan::Stream < ApplicationRecord
     amount = Money.new(annual_amount, self.currency).exchange_to(currency, date: date).amount
     RetirementPlan::Simulation::Stream.new(kind:, annual_amount: amount * kept_share, start_year:, end_year:, indexed:,
                                            valued_on:, seeded: source != "manual" && kind == "expense", growth_rate:, every_years:,
-                                           repayment: repayment?, start_link:, end_link:,
+                                           repayment: repayment?, start_link:, end_link:, workplace_share: (contribution_rate + employer_rate) / kept_share,
                                            part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to) if part_time?))
   end
 

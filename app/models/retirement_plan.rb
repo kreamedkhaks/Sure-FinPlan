@@ -4,7 +4,7 @@
 # accounts its user can see (see #projection), so a family-level plan would
 # project a different set of accounts for each member who opened it.
 class RetirementPlan < ApplicationRecord
-  include Variants
+  include Variants, AccountGrowth
 
   belongs_to :user
   has_many :streams, class_name: "RetirementPlan::Stream", dependent: :destroy
@@ -454,7 +454,8 @@ class RetirementPlan < ApplicationRecord
       non_numeric_percents.each { |attribute| errors.add(:"#{attribute}_percent", :not_a_number) }
     end
 
-    AssetTotal = Data.define(:total, :unconverted_count)
+    # `balances` is what each account holds, by id.
+    AssetTotal = Data.define(:total, :unconverted_count, :balances)
     # `left_out`: the streams with no rate, by kind and years only.
     SimulationStreams = Data.define(:streams, :left_out, :repayments)
 
@@ -496,6 +497,7 @@ class RetirementPlan < ApplicationRecord
       {
         as_of: as_of,
         current_assets: funding_total(as_of),
+        accounts: simulated_accounts(as_of: as_of),
         annual_contribution: own_income? ? 0 : projection(as_of: as_of).annual_contribution,
         savings: changing_savings(as_of),
         expected_annual_return: expected_annual_return,
@@ -665,16 +667,16 @@ class RetirementPlan < ApplicationRecord
     # that.
     def asset_total(as_of, accounts)
       currency = user.family.currency
-      total = BigDecimal("0")
+      balances = {}
       unconverted = 0
 
       latest_balances(as_of, accounts).each do |row|
-        total += Money.new(row.balance, row.currency).exchange_to(currency, date: as_of).amount
+        balances[row.account_id] = Money.new(row.balance, row.currency).exchange_to(currency, date: as_of).amount
       rescue Money::ConversionError
         unconverted += 1
       end
 
-      AssetTotal.new(total: total, unconverted_count: unconverted)
+      AssetTotal.new(total: balances.values.sum(BigDecimal("0")), unconverted_count: unconverted, balances: balances)
     end
 
     # Each account's latest balance on or before the reference date, in the

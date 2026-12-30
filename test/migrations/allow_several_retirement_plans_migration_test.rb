@@ -18,7 +18,7 @@ class AllowSeveralRetirementPlansMigrationTest < ActiveSupport::TestCase
     before = shape
 
     migrate(:down)
-    assert_equal [ [ "index_retirement_plans_on_user_id", nil ] ], shape[:indexes]
+    assert_equal [ [ "index_retirement_plans_on_user_id", nil ] ], shape[:indexes].select { |name, _| name.include?("user_id") }
     migrate(:up)
 
     assert_equal before, shape

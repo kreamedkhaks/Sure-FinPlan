@@ -27,6 +27,11 @@ class RetirementPlan::AccountPool
       super
     end
 
+    # Everything but which account it is: pots alike in this can be one.
+    def settings
+      [ kind, growth_rate, fee_rate, access_year, penalty_rate, locked, steady ]
+    end
+
     def free_in?(year)
       access_year.nil? || year >= access_year
     end
@@ -49,7 +54,7 @@ class RetirementPlan::AccountPool
     end
   end
 
-  attr_reader :pots
+  attr_reader :pots, :savings_to, :retirement_savings_to
 
   # `savings_to` is the account that takes what a year saves: the first in
   # cash unless told otherwise. `retirement_savings_to` takes what is paid
@@ -57,9 +62,33 @@ class RetirementPlan::AccountPool
   def initialize(pots, savings_to: nil, retirement_savings_to: nil)
     raise ArgumentError, "a pool needs an account" if pots.empty?
 
-    @pots = pots
+    # Alike ones next to each other, so that #merged keeps the order.
+    @pots = pots.group_by(&:settings).values.flatten
     @savings_to = known(savings_to) || pots.min_by.with_index { |pot, index| [ KINDS.index(pot.kind), index ] }.id
     @retirement_savings_to = known(retirement_savings_to) || pots.find { |pot| pot.kind == :retirement }&.id || @savings_to
+  end
+
+  # The same pool with alike accounts as one, and their balances added up: the
+  # totals are the same, for less work.
+  def merged(balances)
+    groups = pots.group_by(&:settings).values
+    pool = self.class.new(groups.map(&:first), savings_to: first_alike(savings_to, groups), retirement_savings_to: first_alike(retirement_savings_to, groups))
+    [ pool, groups.to_h { |alike| [ alike.first.id, alike.sum { |pot| balances.fetch(pot.id) } ] } ]
+  end
+
+  # The pool with the markets `step` a year better, or worse.
+  def with_return_step(step)
+    moved = pots.map { |pot| pot.steady ? pot : pot.with(growth_rate: [ pot.growth_rate + step, -1 ].max) }
+    self.class.new(moved, savings_to: savings_to, retirement_savings_to: retirement_savings_to)
+  end
+
+  # The accounts money comes out of in a year, in turn: what is free to take
+  # first, by kind, then what has a penalty, the smallest penalty first.
+  def order_in(year)
+    (@orders ||= {})[year] ||= pots.each_with_index
+      .reject { |pot, _| pot.locked_in?(year) }
+      .sort_by { |pot, index| [ pot.penalty_in(year), KINDS.index(pot.kind), index ] }
+      .map(&:first)
   end
 
   # `fraction` is the part of the year that counts, and `market` what
@@ -84,6 +113,10 @@ class RetirementPlan::AccountPool
   end
 
   private
+    def first_alike(id, groups)
+      groups.find { |alike| alike.any? { |pot| pot.id == id } }.first.id
+    end
+
     def known(id)
       id if pots.any? { |pot| pot.id == id }
     end
@@ -115,15 +148,6 @@ class RetirementPlan::AccountPool
       end
 
       [ withdrawals, penalty, needed ]
-    end
-
-    # Money that is free to take first, by kind, then money with a penalty,
-    # the smallest penalty first.
-    def order_in(year)
-      (@orders ||= {})[year] ||= pots.each_with_index
-        .reject { |pot, _| pot.locked_in?(year) }
-        .sort_by { |pot, index| [ pot.penalty_in(year), KINDS.index(pot.kind), index ] }
-        .map(&:first)
     end
 
     # A factor over a part of a year. BigDecimal#** is exact only for whole

@@ -36,6 +36,11 @@
 # Those marked `indexed` grow with `inflation_rate` from that date, a stream
 # with a `growth_rate` by that much more, or less, a year.
 # `end_value_real` is the end value in money of the reference date.
+#
+# With `accounts`, a RetirementPlan::AccountPool and what each of its accounts
+# holds, the portfolio is those accounts, each at its own rate. A row then has
+# early withdrawal penalties in its withdrawal and fees off its growth, and a
+# year runs short when the accounts within reach cannot pay for it.
 class RetirementPlan::Simulation
   # A calendar-year span of spending or income. `start_year` nil runs from the
   # reference year; `end_year` nil runs to the end age. A one-off, paid or
@@ -48,14 +53,16 @@ class RetirementPlan::Simulation
   # offset in years ]. RetirementPlan::Timeline puts years in their place
   # before a simulation reads the stream.
   #
+  # `workplace_share` is the part of an income that goes into a workplace plan.
+  #
   # `part_time` is a stretch of years on a share of the amount, and `working`
   # marks income that stops the day its owner retires: of a retirement year
   # split at a date, it is paid for the days before it.
-  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working) do
+  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working, :workplace_share) do
     def initialize(kind:, annual_amount:, start_year: nil, end_year: nil, indexed: true, valued_on: nil, seeded: false, growth_rate: 0, every_years: nil,
-                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false)
+                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false, workplace_share: 0)
       super(kind: kind.to_s, annual_amount: annual_amount.to_d, start_year:, end_year:, indexed:, valued_on:, seeded:, growth_rate: growth_rate.to_d, every_years:,
-            repayment:, start_link:, end_link:, part_time:, working:)
+            repayment:, start_link:, end_link:, part_time:, working:, workplace_share:)
     end
 
     def linked?
@@ -143,13 +150,21 @@ class RetirementPlan::Simulation
   # When each milestone happens, by id: RetirementPlan::Timeline::Moment. One
   # that never does is not in it.
   attr_reader :moments
+  attr_reader :accounts
 
-  def initialize(as_of:, current_assets:, annual_contribution:, expected_annual_return:, inflation_rate:, streams:, retirement_year:, birth_year:, end_age:, retirement_on: nil, savings: nil, moments: {})
+  Accounts = Data.define(:pool, :balances) do
+    def with_return_step(step)
+      with(pool: pool.with_return_step(step))
+    end
+  end
+
+  def initialize(as_of:, current_assets:, annual_contribution:, expected_annual_return:, inflation_rate:, streams:, retirement_year:, birth_year:, end_age:, retirement_on: nil, savings: nil, moments: {}, accounts: nil)
     @as_of = as_of.to_date
     @current_assets = current_assets.to_d
     @annual_contribution = annual_contribution.to_d
     @savings = savings
     @moments = moments
+    @accounts = accounts
     @return_rate = expected_annual_return.to_d
     @inflation_rate = inflation_rate.to_d
     @streams = streams
@@ -191,6 +206,17 @@ class RetirementPlan::Simulation
   # RetirementPlan::MonteCarlo replays them under varying returns.
   def yearly_flows
     @yearly_flows ||= (first_year..last_year).map { |year| flows_for(year, year - first_year) }
+  end
+
+  # The part of each year's contribution that goes into a workplace plan. When
+  # a year saves less than its pay puts in there, all it saves does.
+  def workplace_savings
+    @workplace_savings ||= yearly_flows.each_with_index.map do |(contribution, _), n|
+      year = first_year + n
+      paid_in = @streams.select { |stream| stream.kind == "income" && !stream.workplace_share.zero? && stream.active_in?(year, first_year) }
+        .sum(BigDecimal("0")) { |stream| amount_in(stream, year) * stream.workplace_share * (stream.working ? working_share(year, part_of_year(n)) : part_of_year(n)) }
+      [ paid_in, contribution ].min
+    end
   end
 
   def inflation_rate
@@ -243,12 +269,19 @@ class RetirementPlan::Simulation
     n = retirement_year - first_year
     net = saving_net(retirement_year, n, share)
     spent = [ -net, 0 ].max + [ -net_one_offs(retirement_year), 0 ].max
-    value = [ rows.fetch(n).start_value - spent, 0 ].max * (1 + @return_rate).power(share, 20) + [ net, 0 ].max
+    value = if accounts
+      rows
+      accounts.pool.advance(@openings.fetch(n), year: retirement_year, withdrawal: spent, savings: [ net, 0 ].max, fraction: share).total
+    else
+      [ rows.fetch(n).start_value - spent, 0 ].max * (1 + @return_rate).power(share, 20) + [ net, 0 ].max
+    end
     (value / ((n.zero? ? 1 : inflation_factor(years_elapsed(n - 1))) * (1 + @inflation_rate).power(share, 20))).round(10)
   end
 
   private
     def build_rows
+      return build_account_rows if accounts
+
       value = @current_assets
       @depletion_year = nil
 
@@ -269,6 +302,27 @@ class RetirementPlan::Simulation
           year: year, age: year - birth_year, start_value: start_value,
           contribution: contribution, withdrawal: withdrawal, growth: growth,
           end_value: value, end_value_real: value / inflation_factor(years_elapsed(n))
+        )
+      end
+    end
+
+    def build_account_rows
+      balances = accounts.balances
+      @openings = []
+
+      yearly_flows.each_with_index.map do |(contribution, withdrawal), n|
+        year = first_year + n
+        @openings << balances
+        workplace = workplace_savings.fetch(n)
+        passed = accounts.pool.advance(balances, year: year, withdrawal: withdrawal, savings: contribution - workplace,
+                                                 retirement_savings: workplace, fraction: part_of_year(n))
+        @depletion_year ||= year if passed.shortfall.positive?
+        start_value = balances.values.sum
+        balances = passed.balances
+
+        Row.new(
+          year: year, age: year - birth_year, start_value: start_value, contribution: contribution, withdrawal: withdrawal + passed.penalty,
+          growth: passed.growth.values.sum - passed.fees.values.sum, end_value: passed.total, end_value_real: passed.total / inflation_factor(years_elapsed(n))
         )
       end
     end

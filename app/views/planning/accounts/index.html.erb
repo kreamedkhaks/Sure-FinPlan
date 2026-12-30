@@ -40,6 +40,8 @@
       </aside>
 
       <div class="min-w-0 space-y-8">
+        <%= render "planning/accounts/terms", plan: @retirement_plan, rows: @account_roles.groups.flat_map(&:rows).select { |row| row.role == :funds } %>
+
         <% @account_roles.groups.each do |group| %>
           <section>
             <div class="flex items-baseline justify-between gap-3 mb-1">
@@ -47,7 +49,7 @@
               <p class="text-sm font-semibold text-primary tabular-nums privacy-sensitive"><%= format_money(group.total_money) %></p>
             </div>
             <% group.rows.each do |row| %>
-              <%= render "planning/accounts/account", row: row, plan: @retirement_plan %>
+              <%= render "planning/accounts/account", row: row, plan: @retirement_plan, setting: @account_settings[row.account.id] %>
             <% end %>
           </section>
         <% end %>
