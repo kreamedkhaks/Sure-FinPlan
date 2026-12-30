@@ -195,6 +195,26 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
 
     assert RetirementPlan::Setup.new(user: @user, as_of: @as_of, you: { birth_year: "1988" }).save
     assert_equal [ 1988, 1988 ], @user.retirement_plans.reload.map(&:birth_year)
+
+    assert RetirementPlan::Setup.new(user: @user, as_of: @as_of, you: { birth_year: "1988", birth_month: "5" }).save
+    assert_equal [ [ 1988, 5 ] ], @user.retirement_plans.reload.map { |plan| [ plan.birth_year, plan.birth_month ] }.uniq
+  end
+
+  test "a month of birth sets the month they retire in, and is kept for everyone" do
+    setup = couple(you: { birth_month: "9" }, partner: { birth_month: "4" }, children: [ { name: "Ada", birth_year: "2020", birth_month: "11" }, { name: "Bo", birth_year: "2022", birth_month: "13" } ])
+    assert setup.save, setup.errors.full_messages.to_sentence
+
+    plan = setup.plan.reload
+    assert_equal [ Date.new(2046, 9, 1), 9, 4 ], [ plan.retirement_date, plan.birth_month, plan.partner_birth_month ]
+    assert_equal [ 11, nil ], plan.children.map { |child| child["birth_month"] }
+
+    later = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
+    assert_equal [ 9, 4, 11 ], [ later.you.birth_month, later.partner.birth_month, later.children.first["birth_month"] ]
+  end
+
+  test "someone who retires later this year is paid until then" do
+    assert_equal Date.new(2026, 9, 1), build(birth_year: 1966, birth_month: 9).plan.retirement_date
+    assert_equal [ true, false ], [ 9, 2 ].map { |month| salary_of(build(birth_year: 1966, birth_month: month, salary: "100000")).present? }
   end
 
   test "brings answers out of range into it" do

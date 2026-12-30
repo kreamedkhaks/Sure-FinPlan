@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2566,11 +2566,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_130000) do
     t.decimal "tax_local_rate", precision: 6, scale: 5
     t.uuid "savings_account_id"
     t.jsonb "growth_rates", default: {}, null: false
+    t.integer "birth_month"
+    t.integer "partner_birth_month"
     t.index ["savings_account_id"], name: "index_retirement_plans_on_savings_account_id"
     t.index ["user_id", "name"], name: "index_retirement_plans_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_retirement_plans_on_user_id", unique: true, where: "main"
     t.index ["what_if_of_id"], name: "index_retirement_plans_on_what_if_of_id", unique: true
     t.check_constraint "NOT (main AND what_if_of_id IS NOT NULL)", name: "chk_retirement_plans_what_if"
+    t.check_constraint "birth_month IS NULL OR birth_month >= 1 AND birth_month <= 12", name: "chk_retirement_plans_birth_month"
     t.check_constraint "birth_year IS NULL OR birth_year >= 1900 AND birth_year <= 2100", name: "chk_retirement_plans_birth_year"
     t.check_constraint "end_age >= 50 AND end_age <= 120", name: "chk_retirement_plans_end_age"
     t.check_constraint "expected_annual_return > '-1'::integer::numeric AND expected_annual_return <= 1::numeric", name: "chk_retirement_plans_expected_annual_return"
@@ -2584,6 +2587,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_130000) do
     t.check_constraint "(num_nonnulls(part_time_share, part_time_from, part_time_to) = ANY (ARRAY[0, 3])) AND (part_time_from IS NULL OR part_time_from <= part_time_to)", name: "chk_retirement_plans_part_time_years"
     t.check_constraint "part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plans_part_time_share"
     t.check_constraint "pay_growth_rate >= '-0.2'::numeric AND pay_growth_rate <= 0.2", name: "chk_retirement_plans_pay_growth_rate"
+    t.check_constraint "partner_birth_month IS NULL OR partner_birth_month >= 1 AND partner_birth_month <= 12", name: "chk_retirement_plans_partner_birth_month"
     t.check_constraint "partner_birth_year IS NULL OR partner_birth_year >= 1900 AND partner_birth_year <= 2100", name: "chk_retirement_plans_partner_birth_year"
   end
 

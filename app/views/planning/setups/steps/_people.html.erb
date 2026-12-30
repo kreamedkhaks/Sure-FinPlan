@@ -27,7 +27,7 @@
     <% end %>
 
     <% RetirementPlan::Setup::MAX_CHILDREN.times do |index| %>
-      <% child = RetirementPlan::Setup::Child.new(*(setup.children[index] || {}).values_at("name", "birth_year")) %>
+      <% child = RetirementPlan::Setup::Child.new(*(setup.children[index] || {}).values_at("name", "birth_year", "birth_month")) %>
       <%= render layout: "planning/setups/person_card", locals: { letter: t("planning.setups.child").first, data: { plan_setup_target: "childCard", plan_setup_life_target: "child" }, remove: "plan-setup#removeChild", remove_label: t("planning.setups.steps.people.remove_child") } do %>
         <%= fields_for "setup[children][#{index}]", child, builder: StyledFormBuilder do |person| %>
           <%= person.text_field :name, label: t("planning.setups.steps.people.name"), placeholder: t("planning.setups.child"), maxlength: RetirementPlan::PERSON_NAME_LIMIT, autocomplete: "off", data: { action: "plan-setup-life#draw" } %>

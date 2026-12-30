@@ -55,7 +55,7 @@ class RetirementPlan::MonteCarloCache
         settings: plan.attributes.slice(*%w[mode retirement_date birth_year end_age expected_annual_return inflation_rate
                                             savings_rate safe_withdrawal_rate return_volatility success_target
                                             pay_growth_rate part_time_share part_time_from part_time_to own_income
-                                            tax_by_bracket tax_joint tax_state tax_place tax_local_rate partner_birth_year]),
+                                            tax_by_bracket tax_joint tax_state tax_place tax_local_rate partner_birth_year birth_month partner_birth_month]),
         income: projection.annual_income, expenses: projection.annual_expenses, living_costs: projection.annual_living_costs,
         milestones: plan.milestone_inputs(as_of: as_of).then { |inputs|
           [ inputs[:milestones].map { |m| [ m.id, m.criteria.map(&:to_h) ] }, inputs[:wealth].to_h, accounts_read(inputs[:account_detail]) ]

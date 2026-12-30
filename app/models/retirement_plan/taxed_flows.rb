@@ -6,13 +6,13 @@
 class RetirementPlan::TaxedFlows
   # A year before tax: `parts`, the RetirementPlan::Stretch::Parts of the
   # `share` of the year it covers, `one_offs` what one-off payments bring in or
-  # cost, and `income` its RetirementPlan::Taxes::Income. `workplace` goes into
-  # workplace plans, the employer's part included, `untaxed` is what of it no
-  # tax was paid on, and `growth` what the year grows by.
-  Year = Data.define(:year, :parts, :one_offs, :income, :share, :workplace, :untaxed, :growth) do
+  # cost, and `income` its RetirementPlan::Taxes::Income. `untaxed` is what of
+  # the pay put into workplace plans no tax was paid on, and `growth` what the
+  # year grows by.
+  Year = Data.define(:year, :parts, :one_offs, :income, :share, :untaxed, :growth) do
     # Its months with a tax paid over them, and `extra` with its one-offs.
     def stretches(bill = 0, extra: 0)
-      RetirementPlan::Stretch.year(parts, one_offs: one_offs - extra, bill: bill, workplace: workplace)
+      RetirementPlan::Stretch.year(parts, one_offs: one_offs - extra, bill: bill)
     end
   end
 

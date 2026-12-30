@@ -1,6 +1,6 @@
 # A user's several plans: the main one, named ones beside it, and a What If
 # draft of any of them. Each has its own settings, streams and funding
-# accounts; balances and the year of birth are the user's, so every plan
+# accounts; balances and the date of birth are the user's, so every plan
 # shares them.
 module RetirementPlan::Variants
   extend ActiveSupport::Concern
@@ -21,7 +21,7 @@ module RetirementPlan::Variants
     validates :name, presence: true, unless: -> { main? || what_if? }
     validates :name, length: { maximum: NAME_LIMIT }, uniqueness: { scope: :user_id }, allow_nil: true
 
-    after_update :share_birth_year, if: -> { saved_change_to_birth_year? && !what_if? }
+    after_update :share_birth, if: -> { (saved_change_to_birth_year? || saved_change_to_birth_month?) && !what_if? }
   end
 
   class_methods do
@@ -104,7 +104,7 @@ module RetirementPlan::Variants
       rows.klass.insert_all!(copied) if copied.any?
     end
 
-    def share_birth_year
-      self.class.where(user_id: user_id).where.not(id: id).update_all(birth_year: birth_year, updated_at: Time.current)
+    def share_birth
+      self.class.where(user_id: user_id).where.not(id: id).update_all(birth_year: birth_year, birth_month: birth_month, updated_at: Time.current)
     end
 end

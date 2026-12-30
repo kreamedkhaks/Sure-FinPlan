@@ -66,7 +66,12 @@ only takes a month on its own when an account runs out in it.
 Some things stay yearly: the tax bill (worked out for the year, paid evenly over
 it), the size of a required withdrawal, inflation and raises (each January), and
 the return a simulated market draws, which is spread over the year's months.
-Dates of birth, lines and milestones still go by whole years.
+Lines and milestones still go by whole years. So do the ages a page shows (the
+one someone turns that year) and the ages tax and required withdrawals go by.
+
+A month of birth, blank for January, sets the month an account opens in and the
+month a new plan retires in. The pool says which months accounts open in
+(`AccountPool#openings_in`), and `Simulation#parts_of` ends a stretch before each.
 
 A traditional plan (`mode: "traditional"`) retires on its date. A FIRE plan
 (`mode: "fire"`) asks `RetirementPlan::Solver` for the earliest year the money
@@ -125,7 +130,7 @@ Locales are in `config/locales/views/planning/`, `views/retirement_plans/` and
 | `retirement_plan_account_settings` | An account's growth, fee, dividends, access, owner and cost basis (`paid_in`). No row means its type's rate, no fee and the usual access rules of its kind. |
 
 Plans belong to a user, not a family, because they are built from the accounts
-that user counts in their finances. Balances and the user's year of birth are
+that user counts in their finances. Balances and the user's date of birth are
 shared by all their plans.
 
 ## Rules to keep
@@ -160,9 +165,9 @@ shared by all their plans.
   and the Float replays (`MonteCarlo#replay`, `AccountReplay`) follow the same
   order within a month. Change them together: with no volatility they must agree.
 - **Early access rules apply by default.** A setting's `access` is `usual`, which
-  `AccountSuggestion#access` works out: 10% before 60 for U.S. retirement
+  `AccountSuggestion#access` works out: 10% before 59½ for U.S. retirement
   accounts, 20% before 65 for an HSA, and none for a 457(b). It goes by the
-  owner's year of birth.
+  owner's month and year of birth.
 - **A Roth has two layers.** What was paid in comes out first, free of tax and
   penalty. Its growth is income with a penalty until the account opens. The pool
   takes and returns what is left of the first as `paid_in`, beside the balances.
@@ -212,7 +217,7 @@ Know these before comparing a plan with another tool:
 - Tax is paid evenly over the year, without early or late instalments.
 - One-off amounts, paid or received, come whole as the year starts. What a year
   brings in pays for the rest of that year before any of it is saved.
-- Access ages work in whole years, so 59½ is 60.
+- An account opens at the start of the month its owner reaches the age.
 
 ## Figures that go out of date
 

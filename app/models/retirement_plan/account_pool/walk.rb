@@ -12,8 +12,9 @@ class RetirementPlan::AccountPool::Walk
   DUST = BigDecimal("0.00000001")
 
   # What a month takes: `outs` is what leaves each account, `layers` what of
-  # the paid-in money, and `last` whether nothing ran out paying for it.
-  Month = Data.define(:outs, :layers, :penalties, :short, :spare, :last)
+  # the paid-in money, `early` what is the growth of a layered account that
+  # hasn't opened, and `last` whether nothing ran out paying for it.
+  Month = Data.define(:outs, :layers, :early, :penalties, :short, :spare, :last)
 
   # @param required [Hash] what has to come out over the `share` of the year walked
   def initialize(pool, balances, paid_in, year:, required:, share:)
@@ -25,6 +26,7 @@ class RetirementPlan::AccountPool::Walk
     @paid_in = pool.pots.select(&:layered).to_h { |pot| [ pot.id, paid_in.fetch(pot.id, 0) ] }
     @withdrawals = {}
     @penalties = {}
+    @early_growth = {}
     @growth = pool.pots.to_h { |pot| [ pot.id, 0 ] }
     @fees = @growth.dup
     @shortfall = 0
@@ -32,13 +34,13 @@ class RetirementPlan::AccountPool::Walk
   end
 
   def through(stretch)
-    pay_one_off(stretch.one_off) if stretch.one_off.positive?
+    pay_one_off(stretch.one_off, stretch.month) if stretch.one_off.positive?
     receive(stretch.received) if stretch.received.positive?
 
     months = stretch.months
     left = months
     while left.positive?
-      month = month_of(stretch.withdrawal.zero? ? 0 : stretch.withdrawal / months, required_a_month(stretch))
+      month = month_of(stretch.withdrawal.zero? ? 0 : stretch.withdrawal / months, required_a_month(stretch), stretch.month)
       count = month.last ? left.downto(2).find { |n| lasts?(month, stretch, n) } || 1 : 1
       move(month, stretch, count)
       left -= count
@@ -48,6 +50,7 @@ class RetirementPlan::AccountPool::Walk
   def balances = rounded(@balances)
   def withdrawals = rounded(@withdrawals)
   def penalties = rounded(@penalties)
+  def early_growth = rounded(@early_growth)
   def growth = rounded(@growth)
   def fees = rounded(@fees)
   def paid_in = rounded(@paid_in)
@@ -58,8 +61,8 @@ class RetirementPlan::AccountPool::Walk
   end
 
   private
-    def pay_one_off(amount)
-      payment = month_of(amount, {})
+    def pay_one_off(amount, month)
+      payment = month_of(amount, {}, month)
       payment.outs.each { |id, out| @balances[id] -= out }
       note(payment, 1)
     end
@@ -75,16 +78,17 @@ class RetirementPlan::AccountPool::Walk
 
     # Takes what a month needs from each account in turn, after what has to
     # come out. One with a penalty gives up more than it hands over.
-    def month_of(needed, required)
+    def month_of(needed, required, month)
       outs = required.to_h { |id, amount| [ id, [ amount, @balances.fetch(id) ].min ] }
       layers = {}
+      early = {}
       penalties = {}
       last = true
       covered = outs.values.sum
       spare = [ covered - needed, 0 ].max
       needed = [ needed - covered, 0 ].max
 
-      @pool.draws_in(@year).each do |draw|
+      @pool.draws_in(@year, month).each do |draw|
         break unless needed.positive?
 
         id = draw.pot.id
@@ -104,10 +108,11 @@ class RetirementPlan::AccountPool::Walk
         end
         outs[id] = outs.fetch(id, 0) + taken
         layers[id] = layers.fetch(id, 0) + taken if draw.paid_in
+        early[id] = taken if !draw.paid_in && draw.pot.layered_in?(@year, month)
         penalties[id] = penalties.fetch(id, 0) + taken * (1 - draw.kept)
       end
 
-      Month.new(outs:, layers:, penalties:, short: needed, spare:, last:)
+      Month.new(outs:, layers:, early:, penalties:, short: needed, spare:, last:)
     end
 
     # Whether the accounts can pay for `count` months like this one.
@@ -166,6 +171,7 @@ class RetirementPlan::AccountPool::Walk
         @paid_in[id] = [ @paid_in[id] - out * count, 0 ].max if @paid_in.key?(id)
       end
       month.penalties.each { |id, penalty| @penalties[id] = @penalties.fetch(id, 0) + penalty * count }
+      month.early.each { |id, taken| @early_growth[id] = @early_growth.fetch(id, 0) + taken * count }
       @shortfall += month.short * count
       @reinvested += month.spare * count
     end

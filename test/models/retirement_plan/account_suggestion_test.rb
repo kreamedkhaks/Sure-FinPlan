@@ -11,12 +11,12 @@ class RetirementPlan::AccountSuggestionTest < ActiveSupport::TestCase
     assert_equal 0, cash.penalty_rate
   end
 
-  test "retirement accounts of the United States open at 60, with a tenth lost before" do
+  test "retirement accounts of the United States open at 59 and a half, with a tenth lost before" do
     %w[401k roth_ira].each do |subtype|
       account = suggest(Investment.new(subtype: subtype))
 
       assert_equal :retirement, account.kind
-      assert_equal [ 60, "0.1".to_d ], [ account.access_age, account.penalty_rate ]
+      assert_equal [ "59.5".to_d, "0.1".to_d ], [ account.access_age, account.penalty_rate ]
       assert_nil account.growth_rate(inflation_rate: "0.03".to_d)
       assert_not account.steady?
     end
