@@ -13,16 +13,15 @@
 <%= styled_form_with model: stream, scope: :retirement_plan_stream,
                      url: added ? retirement_plan_streams_path(params_of_plan) : retirement_plan_stream_path(stream, params_of_plan),
                      method: added ? :post : :patch, html: { novalidate: true, id: "plan-line-form" },
-                     data: { turbo_frame: "_top", plan_panel_target: "form", controller: "retirement-stream-form plan-timeline",
-                             retirement_stream_form_spans_value: (retirement_stream_spans.to_json if added),
-                             retirement_stream_form_work_value: RetirementPlan::Stream::WORK_TYPES.to_json,
-                             plan_timeline_first_value: simulation&.first_year || Date.current.year, plan_timeline_last_value: simulation&.last_year || Date.current.year,
-                             plan_timeline_birth_year_value: outlook.plan.birth_year, plan_timeline_marks_value: marks.map(&:to_h).to_json,
-                             plan_timeline_text_value: outlook.plan.birth_year ? t("retirement_plans.planner.milestones.in_year", year: "YEAR", age: "AGE") : "YEAR",
-                             plan_timeline_never_value: t("retirement_plans.show.never_starts"),
-                             action: "input->plan-panel#changed change->plan-panel#changed plan-timeline:changed->plan-panel#changed plan-timeline:settled->plan-panel#settled " \
-                                     "input->plan-timeline#show change->plan-timeline#show pointermove@window->plan-timeline#drag pointerup@window->plan-timeline#drop pointercancel@window->plan-timeline#drop " \
-                                     "turbo:submit-start->plan-panel#submitting turbo:submit-end->plan-panel#submitted" } do |f| %>
+                     data: plan_panel_form_data(controller: "retirement-stream-form plan-timeline",
+                                                retirement_stream_form_spans_value: (retirement_stream_spans.to_json if added),
+                                                retirement_stream_form_work_value: RetirementPlan::Stream::WORK_TYPES.to_json,
+                                                plan_timeline_first_value: simulation&.first_year || Date.current.year, plan_timeline_last_value: simulation&.last_year || Date.current.year,
+                                                plan_timeline_birth_year_value: outlook.plan.birth_year, plan_timeline_marks_value: marks.map(&:to_h).to_json,
+                                                plan_timeline_text_value: outlook.plan.birth_year ? t("retirement_plans.planner.milestones.in_year", year: "YEAR", age: "AGE") : "YEAR",
+                                                plan_timeline_never_value: t("retirement_plans.show.never_starts"),
+                                                action: "plan-timeline:changed->plan-panel#changed plan-timeline:settled->plan-panel#settled " \
+                                                        "input->plan-timeline#show change->plan-timeline#show pointermove@window->plan-timeline#drag pointerup@window->plan-timeline#drop pointercancel@window->plan-timeline#drop") do |f| %>
   <%= render RetirementPlans::PanelComponent.new(icon: RetirementPlans::LinesSectionComponent.icon_of(stream), color: color, added: added, errors: stream.errors.full_messages,
                                                  back_text: t("planning.sections.#{stream.taxed? ? :income : :spending}.title"), back_href: stream.taxed? ? planning_income_path : planning_expenses_path,
                                                  save_text: t("planning.panel.add")) do |panel| %>
@@ -164,6 +163,5 @@
       <% end %>
     <% end %>
   <% end %>
-  <%= tag.button type: "submit", hidden: true, formaction: added ? preview_retirement_plan_streams_path(params_of_plan) : preview_retirement_plan_stream_path(stream, params_of_plan),
-                 data: { plan_panel_target: "previewButton", turbo_frame: RetirementPlans::SectionOutlookComponent::FRAME } %>
+  <%= plan_panel_preview_button(added ? preview_retirement_plan_streams_path(params_of_plan) : preview_retirement_plan_stream_path(stream, params_of_plan)) %>
 <% end %>

@@ -19,7 +19,7 @@
           <div class="flex flex-wrap gap-2 py-3">
             <% if stream.home_cost && stream.account_id.in?(home_ids) %>
               <%= render DS::Link.new(text: t("retirement_plans.show.edit_home"), variant: "secondary", size: "sm", icon: "home",
-                                      href: edit_planning_home_path(stream.account, plan_id: plan.id), frame: :modal) %>
+                                      href: edit_planning_home_path(stream.account, plan_id: plan.id), frame: :_top) %>
             <% end %>
             <%= render DS::Link.new(text: t("retirement_plans.inputs.all_details"), variant: "secondary", size: "sm", icon: "pencil-line",
                                     href: edit_retirement_plan_stream_path(stream, plan_id: plan.id), frame: :_top) %>
@@ -37,7 +37,7 @@
       <div class="flex items-center justify-between gap-3 mt-3" data-home-without-costs="<%= home.id %>">
         <p class="text-sm text-secondary"><%= t("retirement_plans.show.home_without_costs", home: home.name) %></p>
         <%= render DS::Link.new(text: t("retirement_plans.show.add_home_costs"), variant: "secondary", size: "sm", icon: "home",
-                                href: edit_planning_home_path(home, plan_id: plan.id), frame: :modal, class: "shrink-0") %>
+                                href: edit_planning_home_path(home, plan_id: plan.id), frame: :_top, class: "shrink-0") %>
       </div>
     <% end %>
   <% end %>

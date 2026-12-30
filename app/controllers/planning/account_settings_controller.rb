@@ -14,6 +14,24 @@ class Planning::AccountSettingsController < ApplicationController
 
   def edit
     @setting = @retirement_plan.account_setting_for(@account)
+    set_page
+  end
+
+  # The accounts' chart with the changes in the panel, saved nowhere.
+  def preview
+    @setting = @retirement_plan.account_settings.load.find { |setting| setting.account_id == @account.id } || @retirement_plan.account_settings.build
+    @setting.account = @account
+    @setting.assign_attributes(setting_params)
+    @saved = saved_outlook
+
+    if @setting.valid?
+      @outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: @saved.as_of)
+      @errors = []
+    else
+      @errors = @setting.errors.full_messages
+      @outlook, @saved = @saved, nil
+    end
+    set_account_roles
   end
 
   def update
@@ -21,8 +39,9 @@ class Planning::AccountSettingsController < ApplicationController
     @setting = @retirement_plan.account_setting_for(@account)
 
     if @setting.update(setting_params)
-      saved t(".success", account: @account.name)
+      redirect_to planning_accounts_path, status: :see_other, notice: t(".success", account: @account.name)
     else
+      set_page
       render :edit, status: :unprocessable_entity
     end
   end
@@ -30,20 +49,12 @@ class Planning::AccountSettingsController < ApplicationController
   # Back to the plan's rate, open and without a fee.
   def destroy
     @retirement_plan.account_settings.where(account_id: @account.id).destroy_all
-    saved t(".success", account: @account.name)
+    redirect_to planning_accounts_path, status: :see_other, notice: t(".success", account: @account.name)
   end
 
   private
-    # Saved from the modal, so the page around it, any that lists accounts, has to
-    # be sent back to itself.
-    def saved(notice)
-      respond_to do |format|
-        format.html { redirect_back_or_to planning_accounts_path, status: :see_other, notice: notice }
-        format.turbo_stream do
-          flash[:notice] = notice
-          render turbo_stream: turbo_stream.action(:redirect, url_from(request.referer) || planning_accounts_path)
-        end
-      end
+    def set_page
+      set_account_page(step: planning_accounts_path, breadcrumb: t("breadcrumbs.accounts"))
     end
 
     def setting_params

@@ -196,7 +196,7 @@ module ApplicationHelper
     steps = planning_step_items
     [
       { name: t("layouts.application.nav.planning_plan"), path: planning_root_path, icon: "map", icon_custom: false, active: steps.any? { |step| step[:active] }, accent: true, children: steps },
-      { name: t("layouts.application.nav.planning_accounts"), path: planning_accounts_path, icon: "landmark", icon_custom: false, active: page_active?(planning_accounts_path), accent: true },
+      { name: t("layouts.application.nav.planning_accounts"), path: planning_accounts_path, icon: "landmark", icon_custom: false, active: page_active?(planning_accounts_path) || @planning_step == planning_accounts_path, accent: true },
       { name: t("layouts.application.nav.planning_retirement"), path: retirement_plan_path, icon: "sunrise", icon_custom: false, active: page_active?(retirement_plan_path) && @planning_step.nil?, accent: true },
       { name: t("layouts.application.nav.planning_plans"), path: planning_plans_path, icon: "copy", icon_custom: false, active: page_active?(planning_plans_path), accent: true }
     ]

@@ -6,6 +6,18 @@
 # at once. Formatting only: the figures come in as text.
 class RetirementPlans::SectionComponent < ViewComponent::Base
   FRAME = "plan-section"
+  # How far the other items step back on the chart while one is being changed.
+  BEHIND = 0.4
+
+  # The opacity of the nth item of one color on a chart where one is `selected`.
+  def self.opacity_beside(index, selected:)
+    selected ? 1 : (RetirementPlans::ProjectionChartComponent.fade(index) * BEHIND).round(2)
+  end
+
+  # The amounts to draw as dashes beside `amounts`: none where nothing moved.
+  def self.compared(before, amounts)
+    before unless before == amounts
+  end
 
   # What the step comes to, beside its items.
   renders_one :outlook, RetirementPlans::SectionOutlookComponent

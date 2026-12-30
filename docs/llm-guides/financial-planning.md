@@ -13,7 +13,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 
 | Area | Built | Not built |
 | --- | --- | --- |
-| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading; an expense or income opens beside its chart in a shared panel | The same panel for an asset, an account and a milestone |
+| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading; an expense, income, account or property opens beside its chart in a shared panel | The same panel for a milestone |
 | Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
@@ -267,7 +267,8 @@ tables: brackets grow with inflation from those years.
    `RetirementPlans::SectionComponent` inside `planning/sections/_page`.
    An item that can be changed opens on a page of its own that renders the same
    section with a `RetirementPlans::PanelComponent` in it, and a `preview` action
-   that draws only its outlook. See `RetirementPlans::StreamsController`.
+   that draws only its outlook. See `RetirementPlans::StreamsController` and
+   `Planning::AccountSettingsController`.
 
 ### Changing the simulated markets
 

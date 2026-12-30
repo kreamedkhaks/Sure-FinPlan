@@ -20,11 +20,10 @@ class Planning::HomesControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='retirement_plan_home[property_tax]'][value='0.89']"
     assert_select "input[name='retirement_plan_home[property_tax_unit]'][value='percent']"
 
-    patch planning_home_url(@home), params: { retirement_plan_home: { growth_rate_percent: "4", property_tax: "1.1", property_tax_unit: "percent", insurance: "", upkeep: "", association: "" } },
-                                    headers: { "HTTP_REFERER" => retirement_plan_url }
-    assert_redirected_to retirement_plan_url
+    patch planning_home_url(@home), params: { retirement_plan_home: { growth_rate_percent: "4", property_tax: "1.1", property_tax_unit: "percent", insurance: "", upkeep: "", association: "" } }
+    assert_redirected_to planning_assets_path
 
-    follow_redirect!
+    get retirement_plan_url
     assert_select "[data-home-without-costs]", count: 0
     assert_select "[data-follows-home]", text: "1.1% of the value of 123 Maybe Court a year"
 
@@ -39,6 +38,24 @@ class Planning::HomesControllerTest < ActionDispatch::IntegrationTest
 
     patch planning_home_url(@home), params: { retirement_plan_home: { upkeep: "400", upkeep_unit: "money", replaced_ids: [ "", twice.id ] } }
     assert_not @plan.streams.exists?(twice.id)
+  end
+
+  test "a change is drawn with its growth and its costs, and saved nowhere" do
+    @plan.update!(retirement_date: Date.new(2045, 1, 1), own_income: true, streams_seeded_on: Date.current)
+    twice = @plan.streams.create!(kind: "expense", name: "Property tax", annual_amount: 6_000)
+
+    assert_no_difference [ "RetirementPlan::Stream.count", "RetirementPlan::AccountSetting.count" ] do
+      patch preview_planning_home_url(@home), params: { retirement_plan_home: { growth_rate_percent: "9", property_tax: "1.2", property_tax_unit: "percent", insurance: "", upkeep: "", association: "", replaced_ids: [ twice.id ] } }
+    end
+
+    assert_response :success
+    assert_select "turbo-frame#plan-section-outlook [data-chart-compared]"
+    assert_select "template[data-step=costs]", text: "$6,600 a year"
+    assert_select "template[data-step=replaces]", text: "1 expense comes out of your plan"
+
+    patch preview_planning_home_url(@home), params: { retirement_plan_home: { property_tax: "lots" } }
+    assert_select "[data-chart-compared]", count: 0
+    assert_select "#plan-section-outlook", text: /is not a number/
   end
 
   test "an amount that is no number goes back to the form" do

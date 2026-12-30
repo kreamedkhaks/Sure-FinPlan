@@ -50,10 +50,22 @@ module RetirementPlansHelper
     end
   end
 
+  # For the form around a RetirementPlans::PanelComponent: each change goes to
+  # the controller that draws the chart again. `action` is what else follows one.
+  def plan_panel_form_data(action: nil, **data)
+    panel = "input->plan-panel#changed change->plan-panel#changed turbo:submit-start->plan-panel#submitting turbo:submit-end->plan-panel#submitted"
+    { turbo_frame: "_top", plan_panel_target: "form", action: [ panel, action ].compact.join(" "), **data }
+  end
+
+  # What that controller sends the form with, to the chart's own frame.
+  def plan_panel_preview_button(url)
+    tag.button(type: "submit", hidden: true, formaction: url, data: { plan_panel_target: "previewButton", turbo_frame: RetirementPlans::SectionOutlookComponent::FRAME })
+  end
+
   # A figure for a number field, without zeros it doesn't need. Text that is no
   # number is given back as it was typed.
   def plan_number(value)
-    value.is_a?(Numeric) ? number_with_precision(value, precision: 2, strip_insignificant_zeros: true) : value
+    value.is_a?(Numeric) ? number_with_precision(value, precision: 2, strip_insignificant_zeros: true, delimiter: "", locale: :en) : value
   end
 
   # What each step of a line's panel is set to, in words.

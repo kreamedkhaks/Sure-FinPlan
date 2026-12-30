@@ -80,7 +80,7 @@ class RetirementPlans::FlowsSectionComponent < ViewComponent::Base
     def workplace_savings
       plan.streams.select { |stream| stream.contribution_rate.positive? }.map do |stream|
         summary = "#{helpers.retirement_stream_contributions(stream).upcase_first} · #{t("planning.sections.flows.goes_to", account: accounts.fetch(pool.retirement_savings_to).name).downcase_first}"
-        item(stream.id, stream.name, summary, "briefcase", href: helpers.edit_retirement_plan_stream_path(stream, plan_id: plan.id), frame: :_top)
+        item(stream.id, stream.name, summary, "briefcase", href: helpers.edit_retirement_plan_stream_path(stream, plan_id: plan.id))
       end
     end
 
@@ -106,8 +106,8 @@ class RetirementPlans::FlowsSectionComponent < ViewComponent::Base
       end
     end
 
-    def item(id, name, summary, icon, amount: nil, href: nil, frame: :modal)
-      RetirementPlans::SectionComponent::Item.new(id: id, name: name, summary: summary, icon: icon, amount: amount, href: href, frame: (frame if href))
+    def item(id, name, summary, icon, amount: nil, href: nil)
+      RetirementPlans::SectionComponent::Item.new(id: id, name: name, summary: summary, icon: icon, amount: amount, href: href, frame: (:_top if href))
     end
 
     def parts

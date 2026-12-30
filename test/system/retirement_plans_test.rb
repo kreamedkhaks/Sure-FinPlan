@@ -62,14 +62,15 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_no_button keep
   end
 
-  test "a home's growth and costs are set over the planner, which lists them" do
+  test "a home's growth and costs are set in its panel, and the planner lists them" do
     plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), own_income: true, streams_seeded_on: Date.current)
     home = accounts(:property)
 
     visit retirement_plan_path(tab: "spending")
     click_link I18n.t("retirement_plans.show.add_home_costs")
-    within("dialog") do
+    within("#plan-home-form") do
       fill_in "retirement_plan_home[growth_rate_percent]", with: "4"
+      find("[data-plan-panel-target=row][data-step=costs]").click
       within("[data-home-cost='property_tax']") do
         fill_in "retirement_plan_home[property_tax]", with: "1.2"
         assert_text "$550 a month"
@@ -81,10 +82,11 @@ class RetirementPlansTest < ApplicationSystemTestCase
         find("[data-unit='money']").click
         fill_in "retirement_plan_home[property_tax]", with: "500"
       end
-      click_button I18n.t("planning.homes.edit.save")
+      click_button I18n.t("planning.panel.add")
     end
 
-    assert_no_selector "dialog[open]"
+    assert_current_path planning_assets_path
+    visit retirement_plan_path(tab: "spending")
     assert_selector "[data-follows-home]", count: 2
     assert_equal [ 6_000, BigDecimal("0.04") ], [ plan.streams.find_by(home_cost: "property_tax").annual_amount, plan.home_growth_rate(home.id) ]
 
@@ -101,7 +103,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
     find("[data-stream-id='#{upkeep.id}'] summary").click unless page.has_link?(I18n.t("retirement_plans.show.edit_home"), wait: 1)
     click_link I18n.t("retirement_plans.show.edit_home"), match: :first
-    assert_selector "dialog [name='retirement_plan_home[upkeep]']"
+    assert_selector "#plan-home-form [data-plan-panel-target=row][data-step=costs]"
   end
 
   test "the retirement marker is moved by dragging it and by the arrow keys" do

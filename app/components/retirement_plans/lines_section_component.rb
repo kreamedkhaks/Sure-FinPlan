@@ -13,9 +13,6 @@ class RetirementPlans::LinesSectionComponent < ViewComponent::Base
   # Groups offered before they have a line.
   ALWAYS = { income: %i[work benefits one_time], spending: %i[living one_time] }.freeze
 
-  # How far the other lines step back while one is being changed.
-  BEHIND = 0.4
-
   attr_reader :side, :plan, :outlook, :currency
 
   def self.color_of(stream)
@@ -196,18 +193,10 @@ class RetirementPlans::LinesSectionComponent < ViewComponent::Base
         lines.each_with_index.map do |stream, index|
           RetirementPlans::ProjectionChartComponent::Part.new(
             name: stream.name, color: COLORS.fetch(group), amounts: years.amounts_of(stream),
-            opacity: opacity_of(stream, index)
+            opacity: @editing ? RetirementPlans::SectionComponent.opacity_beside(index, selected: stream == @editing) : RetirementPlans::ProjectionChartComponent.fade(index)
           )
         end
       end
-    end
-
-    # The line being changed stands out from the rest.
-    def opacity_of(stream, index)
-      fade = RetirementPlans::ProjectionChartComponent.fade(index)
-      return fade if @editing.nil?
-
-      stream == @editing ? 1 : (fade * BEHIND).round(2)
     end
 
     def money(amount)

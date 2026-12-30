@@ -35,14 +35,16 @@ class RetirementPlans::PanelComponent < ViewComponent::Base
   # @param color [String] a CSS color
   # @param added [Boolean] whether the item is still to be added, and so has
   #   nothing saved to go back to
+  # @param not_added_text [String, nil] what is said over the way to add it
   # @param errors [Array<String>] why it was not saved
-  def initialize(icon:, color:, back_text:, back_href:, save_text:, added: false, errors: [])
+  def initialize(icon:, color:, back_text:, back_href:, save_text:, added: false, not_added_text: nil, errors: [])
     @icon = icon
     @color = color
     @back_text = back_text
     @back_href = back_href
     @save_text = save_text
     @added = added
+    @not_added_text = not_added_text
     @errors = errors
   end
 
@@ -52,6 +54,10 @@ class RetirementPlans::PanelComponent < ViewComponent::Base
 
   def save_text
     added? ? @save_text : t("retirement_plans.inputs.keep")
+  end
+
+  def status_text
+    added? ? @not_added_text || t("planning.panel.not_added") : t("planning.panel.not_saved")
   end
 
   # Whether what is in the fields differs from what is saved, before any change.

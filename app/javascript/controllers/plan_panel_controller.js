@@ -17,16 +17,19 @@ export default class extends Controller {
     "text",
   ];
 
-  static values = { unsaved: Boolean };
-
   connect() {
     if (!this.hasFormTarget) return;
 
     this.saved = this.#read();
     this.values = this.saved;
     this.history = [];
+    this.unsaved = !this.unsavedTarget.hidden;
     this.#show();
     this.#reveal();
+    // One still to be added is drawn from the start, if it says enough.
+    if (this.unsavedTarget.dataset.draw === "true") {
+      this.pause = setTimeout(() => this.#preview());
+    }
   }
 
   disconnect() {
@@ -112,7 +115,7 @@ export default class extends Controller {
   }
 
   #show() {
-    this.unsavedTarget.hidden = !this.#dirty && !this.unsavedValue;
+    this.unsavedTarget.hidden = !this.#dirty && !this.unsaved;
     for (const button of this.undoTargets) button.hidden = !this.#dirty;
   }
 
@@ -141,7 +144,7 @@ export default class extends Controller {
   #putAll(values) {
     this.restoring = true;
     for (const field of this.#fields()) {
-      const value = values.get(field.name);
+      const value = values.get(this.#keyOf(field));
       if (this.#valueOf(field) === value) continue;
 
       if (field.type === "checkbox") field.checked = value === "1";
@@ -155,16 +158,24 @@ export default class extends Controller {
 
   #read() {
     return new Map(
-      this.#fields().map((field) => [field.name, this.#valueOf(field)]),
+      this.#fields().map((field) => [this.#keyOf(field), this.#valueOf(field)]),
     );
   }
 
-  // Without the off value beside each switch, which shares its name. Fields that
-  // don't apply are disabled, and still remembered.
+  // Without the hidden fields, such as the off value beside each switch, unless
+  // one says it is chosen by the user. Fields that don't apply are disabled, and
+  // still remembered.
   #fields() {
     return [...this.formTarget.elements].filter(
-      (field) => field.name.includes("[") && field.type !== "hidden",
+      (field) =>
+        field.name.includes("[") &&
+        (field.type !== "hidden" || "planPanelChosen" in field.dataset),
     );
+  }
+
+  // Checkboxes of one list share their name.
+  #keyOf(field) {
+    return field.id || field.name;
   }
 
   #valueOf(field) {

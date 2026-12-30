@@ -93,6 +93,13 @@ en:
         this_year: Spending this year
         retired_year: A year in retirement
         whole_plan: Over the whole plan
+      accounts:
+        title: Accounts
+        subtitle: What each account earns, and when your plan can use it.
+        chart: Your savings by account, by year
+        measure: Savings
+        at_retirement: Held when you retire
+        at_end: "Held at %{age}"
       assets:
         title: Assets
         subtitle: What you own beside the savings that fund your plan, and what you owe.
@@ -586,26 +593,28 @@ en:
       destroy:
         success: "%{account} is back on your plan's rate."
       edit:
-        subtitle: How your plan treats this account
-        growth_rate: Growth a year (%)
+        view: "Open %{account}"
+        growth_rate: Growth a year
         growth_rate_hint: "Before inflation, dividends included. Leave blank for your plan's %{rate}."
-        fee_rate: Yearly fee (%)
+        fee_rate: Yearly fee
         fee_rate_hint: Taken a little at a time, as each month ends.
-        dividend_rate: Dividends a year (%)
+        dividend_rate: Dividends a year
         dividend_rate_hint: "The part of the growth that's paid out and taxed each year. Leave blank for %{rate}."
         access: When your plan can use it
+        access_rule: Available
         accesses:
           open: Any time
-          penalty: Any time, with a penalty before an age
+          usual: The usual rules
+          penalty: Penalty before an age
           locked: Only from an age
           never: Never
         access_age: Your age
         access_age_hint: Counts from the start of the year you reach it.
-        penalty_rate: Early withdrawal penalty (%)
+        penalty_rate: Early withdrawal penalty
         penalty_rate_hint: Usually 10% for U.S. retirement accounts and 20% for an HSA.
         usual_access:
-          open: The usual rules (any time)
-          penalty: "The usual rules (%{rate} penalty before %{age})"
+          open: Usually any time
+          penalty: "Usually a %{rate} penalty before %{age}"
         owner: Whose account it is
         owner_hint: Early withdrawal rules go by this person's age.
         owners:
@@ -616,8 +625,12 @@ en:
         paid_in_hint:
           roth: What you've put in and not taken out. You can take this part out at any age, without tax or a penalty. Leave blank to count half the balance.
           taxable: What you paid for the investments in it. Only the growth above this is taxed. Leave blank to use the cost Sure has for your holdings, or half the balance if it has none.
-        save: Save
+        paid_in_text: "Cost basis of %{amount}"
+        usual_tax: Estimated for you
+        steps:
+          tax: Dividends and cost basis
         reset: Go back to your plan's rate
+        confirm_reset: "Put %{account} back on your plan's rate and the usual rules?"
     homes:
       cost:
         units:
@@ -631,9 +644,10 @@ en:
         success: "%{home} saved in your plan."
       edit:
         subtitle: "Worth %{value} today"
-        growth_rate: Growth a year (%)
+        growth_rate: Growth a year
         growth_rate_hint: "Before inflation. Leave it blank to grow at %{rate}, or go below zero for a home that loses value."
         costs: What it costs
+        not_added: These costs aren't in your plan yet.
         costs_hint:
           own: These become expenses in your plan. A percent of your home's value changes with it, and an amount in %{currency} keeps up with inflation. The starting amounts are estimates, so put in your own. Leave out anything another expense already covers.
           tracked: These become expenses in your plan. A percent of your home's value changes with it, and an amount in %{currency} keeps up with inflation. Your living costs already include what you pay directly, so only add what goes through your mortgage payment.
@@ -642,7 +656,11 @@ en:
         replaces: Expenses this replaces
         replaces_hint: These look like the same costs. Checked ones are removed when you save, so nothing counts twice.
         a_month: "%{amount} a month"
-        save: Save
+        a_year: "%{amount} a year"
+        replaced:
+          zero: None
+          one: 1 expense comes out of your plan
+          other: "%{count} expenses come out of your plan"
     accounts:
       index:
         title: Accounts in your plan

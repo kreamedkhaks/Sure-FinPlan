@@ -91,7 +91,57 @@ class PlanPanelTest < ApplicationSystemTestCase
     page.current_window.resize_to(390, 844)
     open_travel
 
-    assert_operator page.evaluate_script("document.querySelector('#plan-line-form').getBoundingClientRect().top"), :<, 422
+    assert_in_view "#plan-line-form"
+
+    visit planning_assets_path
+    click_link accounts(:property).name
+    assert_button I18n.t("planning.panel.add")
+    assert_in_view "#plan-home-form"
+  end
+
+  test "an account's growth and access are drawn beside it, undone and kept" do
+    account = accounts(:depository)
+    visit planning_accounts_path
+    find("[data-planning-account='#{account.id}'] a[href*='account_settings']").click
+    assert_selector "#plan-accounts-chart"
+
+    fill_in "retirement_plan_account_setting[growth_rate_percent]", with: "9"
+    assert_selector "[data-chart-compared]", visible: :all
+    open_step "access"
+    assert_no_field "retirement_plan_account_setting[access_age]"
+    select I18n.t("planning.account_settings.edit.accesses.locked"), from: "retirement_plan_account_setting[access]"
+    fill_in "retirement_plan_account_setting[access_age]", with: "55"
+    close_step
+    assert_selector "[data-step-text=access]", text: "Locked until 55"
+
+    click_button I18n.t("retirement_plans.inputs.undo_all")
+    assert_field "retirement_plan_account_setting[growth_rate_percent]", with: ""
+    assert_no_selector "[data-chart-compared]", visible: :all
+    assert_selector "[data-step-text=access]", text: I18n.t("planning.account_settings.edit.accesses.open")
+
+    fill_in "retirement_plan_account_setting[growth_rate_percent]", with: "3"
+    click_button I18n.t("retirement_plans.inputs.keep")
+    assert_current_path planning_accounts_path
+    assert_equal BigDecimal("0.03"), @plan.account_setting_for(account).growth_rate
+  end
+
+  test "a home's cost goes back to the unit it was in when undone" do
+    home = accounts(:property)
+    @plan.streams.create!(kind: "expense", source: "seeded_home", name: "Upkeep", home_cost: "upkeep", home_rate: "0.01", annual_amount: 5_500, account: home)
+    visit planning_assets_path
+    click_link home.name
+    assert_no_button I18n.t("retirement_plans.inputs.keep")
+
+    open_step "costs"
+    within("[data-home-cost=upkeep]") { find("[data-unit=money]").click }
+    assert_button I18n.t("retirement_plans.inputs.keep")
+    click_button I18n.t("retirement_plans.inputs.undo"), exact: true
+
+    within("[data-home-cost=upkeep]") do
+      assert_field "retirement_plan_home[upkeep]", with: "1"
+      assert_selector "[data-unit=percent][aria-pressed=true]"
+    end
+    assert_no_button I18n.t("retirement_plans.inputs.keep")
   end
 
   private
@@ -99,6 +149,10 @@ class PlanPanelTest < ApplicationSystemTestCase
       visit planning_expenses_path
       click_link "Travel"
       assert_selector "#plan-line-form"
+    end
+
+    def assert_in_view(selector)
+      assert_operator page.evaluate_script("document.querySelector('#{selector}').getBoundingClientRect().top"), :<, 422
     end
 
     def open_step(key)

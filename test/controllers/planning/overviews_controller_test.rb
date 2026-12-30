@@ -58,13 +58,6 @@ class Planning::OverviewsControllerTest < ActionDispatch::IntegrationTest
     assert_operator response.body.index("net-worth-chart"), :<, response.body.index("planning-net-worth")
   end
 
-  test "an account changed from a card goes back to its tab" do
-    page = planning_root_url(tab: "accounts")
-
-    patch planning_account_setting_url(accounts(:depository)), params: { retirement_plan_account_setting: { growth_rate_percent: "2" } }, headers: { "Referer" => page }
-    assert_redirected_to page
-  end
-
   test "a plan with nothing to project yet shows no projected net worth" do
     RetirementPlan.create!(user: @user, streams_seeded_on: Date.current)
 

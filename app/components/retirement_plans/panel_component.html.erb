@@ -45,8 +45,8 @@
     <% end %>
   <% end %>
 
-  <%= tag.div class: "sticky -bottom-4 lg:bottom-0 z-10 bg-surface border-t border-secondary py-3 space-y-3", hidden: !unsaved?, data: { plan_panel_target: "unsaved" } do %>
-    <p class="max-lg:sr-only text-sm text-secondary" role="status"><%= added? ? t("planning.panel.not_added") : t("planning.panel.not_saved") %></p>
+  <%= tag.div class: "sticky -bottom-4 lg:bottom-0 z-10 bg-surface border-t border-secondary py-3 space-y-3", hidden: !unsaved?, data: { plan_panel_target: "unsaved", draw: added? && errors.none? } do %>
+    <p class="max-lg:sr-only text-sm text-secondary" role="status"><%= status_text %></p>
     <div class="flex gap-2">
       <%= render DS::Button.new(text: t("retirement_plans.inputs.undo"), variant: "outline", data: { action: "plan-panel#undo", plan_panel_target: "undo" }) %>
       <%= render DS::Button.new(text: t("retirement_plans.inputs.undo_all"), variant: "outline", data: { action: "plan-panel#undoAll", plan_panel_target: "undo" }) %>

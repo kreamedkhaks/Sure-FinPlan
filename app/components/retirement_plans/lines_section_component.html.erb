@@ -14,7 +14,7 @@
             <div class="flex items-center justify-between gap-3" data-home-without-costs="<%= home.id %>">
               <p class="text-sm text-secondary"><%= t("retirement_plans.show.home_without_costs", home: home.name) %></p>
               <%= render DS::Link.new(text: t("retirement_plans.show.add_home_costs"), variant: "secondary", size: "sm", icon: "home",
-                                      href: helpers.edit_planning_home_path(home, plan_id: plan.id), frame: :modal, class: "shrink-0") %>
+                                      href: helpers.edit_planning_home_path(home, plan_id: plan.id), frame: :_top, class: "shrink-0") %>
             </div>
           <% end %>
         </div>
