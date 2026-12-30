@@ -27,8 +27,5 @@
   <div class="mt-auto pt-4 px-2.5 border-t border-tertiary flex items-center gap-3">
     <%= render "users/user_menu", user: Current.user %>
     <p class="min-w-0 text-sm font-medium text-primary truncate"><%= Current.user.display_name %></p>
-    <div class="ml-auto">
-      <%= render DS::Link.new(variant: "icon", icon: "message-circle-question", href: "https://discord.gg/36ZGBsxYEK", target: "_blank") %>
-    </div>
   </div>
 </nav>
