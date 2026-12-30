@@ -32,6 +32,14 @@ en:
       safe_withdrawal_rate: Safe withdrawal rate (%)
       safe_withdrawal_rate_hint: The share of your portfolio you plan to live on each year. 4% is the common rule of thumb.
       expected_annual_return: Expected annual return (%)
+      growth_by_type: Growth by account type
+      growth_by_type_hint: In percent a year, before inflation. Brokerage accounts use the expected annual return above, and so does any type left blank. Real estate left blank keeps up with inflation.
+      growth_types:
+        cash: Cash and checking
+        savings: Savings and CDs
+        retirement: 401(k), IRA, HSA, 529
+        crypto: Crypto
+        property: Real estate
       savings_rate: Savings rate (%)
       savings_rate_placeholder: Worked out from your income and spending
       savings_rate_hint: "Leave blank to use what you actually save, from your median monthly income and spending over the last 12 whole months. The rate applies to your tracked income of %{income} a year."
@@ -247,8 +255,10 @@ en:
       at_end: At the end of your plan
       year_end: "End of %{year}, age %{age}"
       by_year: Year by year
+      property_level: Property keeps its value after inflation
+      property_growing: "Property grows %{rate} a year before inflation"
       loans_left_owing: "Scheduled repayments don't clear these loans within your plan, so what is left counts as debt: %{loans}."
-      assumptions: "In today's money. Savings follow your plan. Property keeps its value after inflation, vehicles lose %{rate} a year, and loans your plan repays are paid off on schedule. Everything else stays at today's amount."
+      assumptions: "In today's money. Savings follow your plan. %{property}, vehicles lose %{rate} a year, and loans your plan repays are paid off on schedule. Everything else stays at today's amount."
       columns:
         year: Year end
         age: Age

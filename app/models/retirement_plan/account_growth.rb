@@ -16,11 +16,11 @@ module RetirementPlan::AccountGrowth
   end
 
   # Gives each account without a setting the one suggested for it, and returns
-  # how many that was.
+  # how many that was. A growth rate set for its type stands.
   def suggest_account_settings!
     with_lock do
       suggested = eligible_funding_accounts.where.not(id: account_settings.select(:account_id)).map do |account|
-        account_setting_for(account).suggest(inflation_rate: inflation_rate)
+        account_setting_for(account).suggest(inflation_rate: (inflation_rate unless type_growth_rate(account)))
       end.reject(&:default?)
       suggested.each(&:save!).size
     end
@@ -37,7 +37,7 @@ module RetirementPlan::AccountGrowth
   # the same terms, when one pot at the plan's rate gives the same answer. Not
   # so with tax, which goes by the accounts the money comes out of.
   def simulated_accounts(as_of:)
-    return if birth_year.nil? || (!bracket_taxes? && funding_settings(as_of).all?(&:default?))
+    return if birth_year.nil? || (!bracket_taxes? && !growth_by_type? && funding_settings(as_of).all?(&:default?))
 
     account_pool(as_of: as_of)&.then do |accounts|
       pool, balances = accounts.pool.merged(accounts.balances)
@@ -61,14 +61,16 @@ module RetirementPlan::AccountGrowth
       @funding_settings[as_of] ||= account_settings.select { |setting| funding_assets(as_of).balances.key?(setting.account_id) }
     end
 
-    # Cash with a rate of its own holds steady while the markets move.
+    # Cash with a rate, its own or its type's, holds steady while the markets
+    # move.
     def pot_for(account, setting)
       suggestion = RetirementPlan::AccountSuggestion.new(account)
       terms = if setting
         { fee_rate: setting.fee_rate, penalty_rate: setting.penalty_rate, locked: setting.access.in?(%w[locked never]),
-          access_year: access_year_of(setting), steady: suggestion.steady? && setting.growth_rate.present? }
+          access_year: access_year_of(setting) }
       end
-      RetirementPlan::AccountPool::Pot.new(id: account.id, kind: suggestion.kind, growth_rate: setting&.growth_rate || expected_annual_return,
+      RetirementPlan::AccountPool::Pot.new(id: account.id, kind: suggestion.kind, growth_rate: setting&.growth_rate || usual_growth_rate(account),
+                                             steady: suggestion.steady? && (setting&.growth_rate || type_growth_rate(account)).present?,
                                              **terms.to_h, **(bracket_taxes? ? tax_terms(account) : {}))
     end
 

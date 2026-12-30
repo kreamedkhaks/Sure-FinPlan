@@ -14,6 +14,17 @@
                      label: t(".expected_annual_return"),
                      step: "0.01", min: "-99.99", max: "100", required: true %>
 
+  <%= render DS::Disclosure.new(title: t(".growth_by_type"), open: retirement_plan.growth_by_type?) do %>
+    <p class="text-xs text-secondary mb-3"><%= t(".growth_by_type_hint") %></p>
+    <div class="grid grid-cols-2 gap-3">
+      <% RetirementPlan::TypeGrowth::STORED.each do |type| %>
+        <% name = :"#{type}_growth_rate_percent" %>
+        <%= f.number_field name, label: t(".growth_types.#{type}"), step: "0.01", min: "-99.99", max: "100", value: plain_percent(retirement_plan.public_send(name)),
+                                 placeholder: plain_percent((type == "property" ? retirement_plan.inflation_rate : retirement_plan.expected_annual_return)&.*(100)) %>
+      <% end %>
+    </div>
+  <% end %>
+
   <% if projection.own_income? %>
     <p class="text-sm text-secondary"><%= t(".own_income") %></p>
   <% else %>

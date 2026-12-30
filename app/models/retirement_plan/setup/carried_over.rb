@@ -5,20 +5,32 @@ class RetirementPlan::Setup::CarriedOver
     @plan = plan
   end
 
-  # As RetirementPlan::Setup takes them; nothing for a plan whose income comes
-  # from the user's transactions.
+  # As RetirementPlan::Setup takes them.
   def answers
-    return {} unless @plan.persisted? && @plan.own_income?
-
-    {
-      you: person("you", @plan.birth_year), partner: person("partner", @plan.partner_birth_year).merge(name: @plan.partner_name),
-      with_partner: @plan.partner_birth_year.present?, children: @plan.children,
-      state: @plan.tax_state, place: @plan.tax_place, local_rate_percent: @plan.tax_local_rate&.*(100), **married,
-      tax_rate_percent: ((salary("you") || salary("partner") || lines.find(&:income?))&.tax_rate_percent unless @plan.tax_by_bracket?)
-    }
+    { **rates, **people }
   end
 
   private
+    # A plan from before growth was asked for has only defaults to give.
+    def rates
+      return {} unless @plan.persisted? && @plan.growth_by_type?
+
+      stored = RetirementPlan::TypeGrowth::STORED.to_h { |type| [ :"#{type}_growth_percent", @plan.public_send(:"#{type}_growth_rate_percent") ] }
+      { inflation_percent: @plan.inflation_rate_percent, brokerage_growth_percent: @plan.expected_annual_return_percent, **stored }
+    end
+
+    # Nothing for a plan whose income comes from the user's transactions.
+    def people
+      return {} unless @plan.persisted? && @plan.own_income?
+
+      {
+        you: person("you", @plan.birth_year), partner: person("partner", @plan.partner_birth_year).merge(name: @plan.partner_name),
+        with_partner: @plan.partner_birth_year.present?, children: @plan.children,
+        state: @plan.tax_state, place: @plan.tax_place, local_rate_percent: @plan.tax_local_rate&.*(100), **married,
+        tax_rate_percent: ((salary("you") || salary("partner") || lines.find(&:income?))&.tax_rate_percent unless @plan.tax_by_bracket?)
+      }
+    end
+
     # A plan from before these were asked doesn't say.
     def married
       @plan.tax_by_bracket? ? { married: @plan.tax_joint? } : {}

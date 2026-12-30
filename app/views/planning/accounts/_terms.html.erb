@@ -3,7 +3,7 @@
   <section class="space-y-4">
     <div>
       <h2 class="text-sm font-medium text-primary"><%= t(".title") %></h2>
-      <p class="text-sm text-secondary mt-1"><%= t(".body", rate: plan_percentage(plan.expected_annual_return)) %></p>
+      <p class="text-sm text-secondary mt-1"><%= plan.growth_by_type? ? t(".body_by_type") : t(".body", rate: plan_percentage(plan.expected_annual_return)) %></p>
     </div>
 
     <div class="flex flex-col @xl:flex-row @xl:items-end gap-3">
@@ -14,6 +14,6 @@
       <% end %>
       <%= render DS::Button.new(text: t(".suggest"), icon: "sparkles", variant: "secondary", href: planning_account_settings_path(plan_id: plan.id), method: :post) %>
     </div>
-    <p class="text-xs text-secondary"><%= t(".suggest_hint") %></p>
+    <p class="text-xs text-secondary"><%= t(plan.growth_by_type? ? ".suggest_hint_by_type" : ".suggest_hint") %></p>
   </section>
 <% end %>
