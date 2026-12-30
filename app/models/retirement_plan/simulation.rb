@@ -403,7 +403,7 @@ class RetirementPlan::Simulation
     saving = stretches.fetch(n).first(spans_of(retirement_year).count { |span| !span.retired })
     value = if accounts
       record = records.fetch(n)
-      accounts.pool.advance(record.opening, paid_in: record.paid_in, year: retirement_year, stretches: saving).total
+      accounts.pool.advance(record.opening, paid_in: record.paid_in, year: retirement_year, stretches: saving, allowance: record.allowance).total
     else
       saving.reduce(rows.fetch(n).start_value) { |held, stretch| stretch.through(held, growth_over(stretch.share)).closing }
     end

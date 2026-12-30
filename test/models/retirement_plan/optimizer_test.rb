@@ -2,6 +2,7 @@ require "test_helper"
 
 class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
   setup do
+    travel_to Date.new(2026, 6, 1)
     @user = users(:family_admin)
     RetirementPlan.where(user: @user).delete_all
     @as_of = Date.new(Date.current.year, 1, 1)
@@ -29,6 +30,16 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
     saved = outlook(RetirementPlan.find(@plan.id))
     assert_in_delta best.net_estate, saved.estate(balance_sheet: balance_sheet).net, 1
     assert_in_delta best.taxes, saved.simulation.lifetime_taxes, 1
+  end
+
+  test "a plan that retires as early as it can is tried from the month it does" do
+    hold accounts(:depository) => 100_000, accounts(:investment) => 500_000
+    @plan.update!(mode: "fire", birth_year: @year - 45, retirement_date: nil)
+    @plan.streams.create!(kind: "income", name: "Salary", annual_amount: 180_000, income_type: "salary", end_at_retirement: true)
+    retires = outlook(@plan).simulation.retirement_on
+
+    assert_operator retires.month, :>, 1, "needs a month that isn't the first of its year"
+    assert_in_delta outlook(@plan).estate(balance_sheet: balance_sheet).net, optimizer.current.net_estate, 1
   end
 
   test "searching saves nothing" do

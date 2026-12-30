@@ -90,7 +90,7 @@ class RetirementPlan::Optimizer
     end
 
     def try(strategy, sources)
-      simulation = @plan.simulation_trying(strategy, sources: sources, as_of: @as_of, retirement_year: outlook.simulation.retirement_year)
+      simulation = @plan.simulation_trying(strategy, sources: sources, as_of: @as_of, retirement_year: outlook.simulation.retirement_year, retirement_on: outlook.simulation.retirement_on)
       untaxed = simulation.untaxed_at_end
       savings = [ simulation.rows.last.end_value_real, 0 ].max
       estate = RetirementPlan::Estate.new(terms: @plan.estate_terms, savings: savings, untaxed: untaxed.fetch(:income), gain: untaxed.fetch(:gain), **others)

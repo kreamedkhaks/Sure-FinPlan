@@ -23,14 +23,14 @@ module RetirementPlan::TaxStrategies
 
   # The plan's simulation with other STRATEGY_ATTRIBUTES and withdrawal order,
   # without saving them. The rest is worked out once for all that are tried.
-  def simulation_trying(strategy_attributes, sources:, as_of:, retirement_year:)
+  def simulation_trying(strategy_attributes, sources:, as_of:, retirement_year:, retirement_on:)
     @inputs_to_try ||= {}
     inputs = @inputs_to_try[as_of] ||= simulation_inputs(as_of: as_of).merge(accounts: build_account_pool(as_of, converts: true))
     accounts = inputs.fetch(:accounts)
     accounts = accounts.with(pool: accounts.pool.with_sources(sources), strategy: strategy_from(strategy_attributes, as_of: as_of))
     detail = { account_detail: accounts } if inputs[:account_detail]
 
-    RetirementPlan::Timeline.simulate(**inputs, accounts: accounts, **detail.to_h, retirement_year: retirement_year, retirement_on: retirement_day_in(retirement_year))
+    RetirementPlan::Timeline.simulate(**inputs, accounts: accounts, **detail.to_h, retirement_year: retirement_year, retirement_on: retirement_on)
   end
 
   private
