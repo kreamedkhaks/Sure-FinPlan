@@ -2,7 +2,7 @@
   <div class="flex items-center justify-between gap-2 mb-3">
     <h2 class="text-sm font-medium text-secondary"><%= t("retirement_plans.taxes.title") %></h2>
     <%= render DS::Link.new(text: t("retirement_plans.taxes.settings"), variant: "secondary", size: "sm", icon: "settings-2",
-                            href: helpers.edit_retirement_plan_path(plan_id: plan.id), frame: :modal) %>
+                            href: helpers.retirement_plan_path(plan_id: plan.id, tab: "taxes")) %>
   </div>
   <% if missing %>
     <div class="mb-3" data-local-tax-missing><%= render DS::Alert.new(message: missing) %></div>

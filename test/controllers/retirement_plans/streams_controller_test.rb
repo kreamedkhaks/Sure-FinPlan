@@ -28,13 +28,13 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
         kind: "income", name: "State pension", annual_amount: "11000", start_year: "2047", indexed: "1"
       } }
     end
-    assert_redirected_to retirement_plan_path
+    assert_redirected_to retirement_plan_path(tab: "income")
 
     stream = RetirementPlan.find_by!(user: @user).streams.sole
     assert_equal [ "income", BigDecimal("11000"), 2047, "manual" ], [ stream.kind, stream.annual_amount, stream.start_year, stream.source ]
 
     get retirement_plan_url
-    assert_select "#retirement-plan-streams tr[data-stream-id='#{stream.id}']", text: /State pension/
+    assert_select "#retirement-plan-income [data-stream-id='#{stream.id}']", text: /State pension/
   end
 
   test "a first stream that loses the race for the plan is added to the winner's" do
@@ -45,7 +45,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
       post retirement_plan_streams_url, params: { retirement_plan_stream: { kind: "expense", name: "Rent", annual_amount: "1000" } }
     end
 
-    assert_redirected_to retirement_plan_path
+    assert_redirected_to retirement_plan_path(tab: "spending")
     assert_equal [ "Rent" ], winner.streams.pluck(:name)
   end
 
@@ -57,9 +57,9 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
 
     get retirement_plan_url
 
-    assert_select "tr[data-stream-id='#{one_off.id}']", text: /#{Regexp.escape(I18n.t("retirement_plans.show.stream_once", year: 2030))}/
-    assert_select "tr[data-stream-id='#{one_off.id}']", text: /#{Regexp.escape(I18n.t("retirement_plans.show.end_age"))}/, count: 0
-    assert_select "tr[data-stream-id='#{recurring.id}']", text: /2030 to #{Regexp.escape(I18n.t("retirement_plans.show.end_age"))}/
+    assert_select "[data-stream-id='#{one_off.id}']", text: /#{Regexp.escape(I18n.t("retirement_plans.show.stream_once", year: 2030).upcase_first)}/
+    assert_select "[data-stream-id='#{one_off.id}']", text: /#{Regexp.escape(I18n.t("retirement_plans.show.end_age"))}/, count: 0
+    assert_select "[data-stream-id='#{recurring.id}']", text: /2030 to #{Regexp.escape(I18n.t("retirement_plans.show.end_age"))}/
   end
 
   # A one-off is paid once, so neither the form nor the planner calls its
@@ -75,9 +75,8 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
 
     get retirement_plan_url
 
-    assert_select "#retirement-plan-streams th", text: /a year/i, count: 0
-    assert_select "tr[data-stream-id='#{one_off.id}']", text: /a year|each year/i, count: 0
-    assert_select "tr[data-stream-id='#{recurring.id}']", text: /each year/i
+    assert_select "[data-stream-id='#{one_off.id}']", text: /a year|each year/i, count: 0
+    assert_select "[data-stream-id='#{recurring.id}']", text: /each year/i
   end
 
   # Each amount in its own currency, whole units, and the fixed tag only on
@@ -92,11 +91,11 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     get retirement_plan_url
 
     { rent => "$12,000", abroad => "€10,000", loan => "$6,000" }.each do |stream, amount|
-      assert_select "tr[data-stream-id='#{stream.id}'] td.privacy-sensitive", text: amount
+      assert_select "[data-stream-id='#{stream.id}'] p.privacy-sensitive", text: amount
     end
     fixed = I18n.t("retirement_plans.show.fixed")
-    assert_select "tr[data-stream-id='#{loan.id}'] span", text: fixed
-    [ rent, abroad ].each { |stream| assert_select "tr[data-stream-id='#{stream.id}'] span", text: fixed, count: 0 }
+    assert_select "[data-stream-id='#{loan.id}'] span", text: fixed
+    [ rent, abroad ].each { |stream| assert_select "[data-stream-id='#{stream.id}'] span", text: fixed, count: 0 }
   end
 
   test "the form starts with the fields its line uses" do
@@ -113,20 +112,20 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
 
   test "each way to enter an amount is saved and listed" do
     {
-      { kind: "expense", amount: "2000", amount_period: "month", growth_rate_percent: "2" } => [ 24_000, "$2,000", "each month, now to end of plan", "inflation + 2%" ],
-      { kind: "one_off", amount: "30000", start_year: "2030", every_years: "8" } => [ 30_000, "$30,000", "every 8 years, 2030 to end of plan", nil ],
-      { kind: "one_off_income", amount: "150000", start_year: "2040" } => [ 150_000, "$150,000", "once, 2040", nil ],
-      { kind: "income", amount: "9000", growth_rate_percent: "-1.5" } => [ 9_000, "$9,000", "each year, now to end of plan", "inflation − 1.5%" ]
+      { kind: "expense", amount: "2000", amount_period: "month", growth_rate_percent: "2" } => [ 24_000, "$2,000", "Each month, now to end of plan", "inflation + 2%" ],
+      { kind: "one_off", amount: "30000", start_year: "2030", every_years: "8" } => [ 30_000, "$30,000", "Every 8 years, 2030 to end of plan", nil ],
+      { kind: "one_off_income", amount: "150000", start_year: "2040" } => [ 150_000, "$150,000", "Once, 2040", nil ],
+      { kind: "income", amount: "9000", growth_rate_percent: "-1.5" } => [ 9_000, "$9,000", "Other income · each year, now to end of plan", "inflation − 1.5%" ]
     }.each_with_index do |(entry, (yearly, shown, timing, growth)), index|
       post retirement_plan_streams_url, params: { retirement_plan_stream: entry.merge(name: "Line #{index}", indexed: "1") }
-      assert_redirected_to retirement_plan_path
+      assert_redirected_to retirement_plan_path(tab: entry[:kind].end_with?("income") ? "income" : "spending")
       stream = RetirementPlan.find_by!(user: @user).streams.find_by!(name: "Line #{index}")
       assert_equal yearly, stream.annual_amount
 
       get retirement_plan_url
-      assert_select "tr[data-stream-id='#{stream.id}'] td.privacy-sensitive", text: shown
-      assert_select "tr[data-stream-id='#{stream.id}']", text: /#{Regexp.escape(timing)}/
-      assert_select "tr[data-stream-id='#{stream.id}']", text: /#{Regexp.escape(growth)}/ if growth
+      assert_select "[data-stream-id='#{stream.id}'] p.privacy-sensitive", text: shown
+      assert_select "[data-stream-id='#{stream.id}']", text: /#{Regexp.escape(timing)}/
+      assert_select "[data-stream-id='#{stream.id}']", text: /#{Regexp.escape(growth)}/ if growth
     end
   end
 
@@ -177,7 +176,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
 
     patch retirement_plan_stream_url(stream), params: { retirement_plan_stream: { kind: "income", annual_amount: "12000", start_year: next_year.to_s } }
 
-    assert_redirected_to retirement_plan_path
+    assert_redirected_to retirement_plan_path(tab: "income")
     assert_equal [ "income", "seeded_living_costs" ], [ stream.reload.kind, stream.source ]
     paid_in = ->(sim) { sim.rows.find { |row| row.year == next_year }.contribution }
     with_pension = paid_in.call(RetirementPlan.find(plan.id).simulation(as_of: Date.current))
@@ -245,9 +244,8 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     assert plan.own_income?
     assert_not_nil plan.streams_seeded_on
     get retirement_plan_url
-    assert_select "#retirement-plan-income tr", text: /Main job/
+    assert_select "#retirement-plan-income [data-stream-id]", text: /Main job/
     assert_select "p", text: I18n.t("retirement_plans.show.income_explainer.own")
-    get edit_retirement_plan_url
     assert_select "input[name='retirement_plan[savings_rate_percent]']", 0
   end
 

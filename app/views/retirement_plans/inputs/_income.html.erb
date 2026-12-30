@@ -1,0 +1,30 @@
+<%# locals: (f:, plan:, outlook:, texts:) %>
+<%= render "retirement_plans/inputs/streams", side: :income, plan: plan, outlook: outlook, texts: texts %>
+<% unless plan.own_income? %>
+  <% projection = outlook.projection %>
+  <div class="divide-y divide-subdued border-t border-subdued">
+    <div>
+      <%= plan_setting_slider(plan, :savings_rate_percent, estimate: savings_rate_estimate(outlook)) %>
+      <p class="text-sm text-secondary pb-4 privacy-sensitive">
+        <%= t("retirement_plans.inputs.savings_rate_income", income: Money.new(projection.annual_income, Current.family.currency).format(precision: 0)) %>
+      </p>
+      <% if projection.no_tracked_income? %>
+        <div class="pb-4"><%= render DS::Alert.new(variant: :warning, message: t("retirement_plans.inputs.no_tracked_income")) %></div>
+      <% elsif projection.spending_uses_all_income? %>
+        <div class="pb-4"><%= render DS::Alert.new(variant: :warning, message: t("retirement_plans.inputs.savings_rate_zero")) %></div>
+      <% end %>
+    </div>
+    <%= plan_setting_slider(plan, :pay_growth_rate_percent) %>
+    <% part_time = %i[part_time_share_percent part_time_from part_time_to] %>
+    <%= render layout: "retirement_plans/inputs/group", locals: { title: t("retirement_plans.inputs.groups.part_time"), text_key: "part-time", text: t("retirement_plans.inputs.hints.part_time") } do %>
+      <%= plan_input(names: part_time.map { |name| "retirement_plan[#{name}]" }, label: t("retirement_plans.inputs.groups.part_time"),
+                     saved: plan.part_time? ? t("retirement_plans.show.part_time", share: number_to_percentage(plan.part_time_share_percent, precision: 2, strip_insignificant_zeros: true), from: plan.part_time_from, to: plan.part_time_to) : t("retirement_plans.inputs.not_set")) do %>
+        <%= f.number_field :part_time_share_percent, label: t("retirement_plans.inputs.fields.part_time_share_percent"), value: plain_percent(plan.part_time_share_percent), step: "0.01", min: "0", max: "99.99" %>
+        <div class="grid grid-cols-2 gap-3">
+          <%= f.number_field :part_time_from, label: t("retirement_plans.inputs.fields.part_time_from"), step: "1" %>
+          <%= f.number_field :part_time_to, label: t("retirement_plans.inputs.fields.part_time_to"), step: "1" %>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

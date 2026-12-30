@@ -22,7 +22,7 @@
         plan: @retirement_plan, simulation: @outlook.simulation, solution: @outlook.solution,
         currency: Current.family.currency, as_of: @as_of, spending: @outlook.spending,
         milestones: @outlook.milestones, fi_number: (@outlook.fi_number if @outlook.milestones.any?),
-        table: false, heading: :h1
+        sections: %i[chart milestones], heading: :h1
       ) do %>
         <%= figures %>
       <% end %>

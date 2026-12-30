@@ -1,19 +1,19 @@
-<div id="retirement-planner" class="space-y-10">
-  <% if missing_input %>
+<%= tag.div id: ("retirement-planner" if section?(:chart)), class: "space-y-10" do %>
+  <% if missing_input && section?(:chart) %>
     <div data-planner-needs="<%= missing_input %>">
       <% if heading == :h1 %>
         <h1 class="text-2xl @xl:text-3xl font-bold text-primary mb-2"><%= t("planning.overviews.show.title") %></h1>
       <% end %>
-      <p class="text-sm text-secondary"><%= t("retirement_plans.planner.needs.#{missing_input}") %></p>
+      <p class="text-sm text-secondary"><%= needs_text %></p>
       <% if missing_input == :retirement_spending %>
         <div class="mt-3">
           <%= render DS::Link.new(text: t("retirement_plans.planner.add_spending"), variant: "secondary", size: "sm",
                                   icon: "plus", href: helpers.new_retirement_plan_stream_path(plan_id: plan.id), frame: :modal) %>
         </div>
-      <% elsif missing_input != :spending_unconverted %>
+      <% elsif missing_input != :spending_unconverted && !adjustable? %>
         <div class="mt-3">
           <%= render DS::Link.new(text: t("retirement_plans.planner.settings"), variant: "secondary", size: "sm",
-                                  icon: "settings-2", href: helpers.edit_retirement_plan_path(plan_id: plan.id), frame: :modal) %>
+                                  icon: "settings-2", href: helpers.retirement_plan_path(plan_id: plan.id)) %>
         </div>
       <% end %>
     </div>
@@ -24,18 +24,21 @@
   <%= content %>
 
   <% unless missing_input %>
-    <% if rows.size >= 2 %>
+    <% if section?(:chart) && rows.size >= 2 %>
       <div>
         <h2 class="text-sm font-medium text-secondary mb-2"><%= t("retirement_plans.planner.chart") %></h2>
         <%# The frame brings the same chart with its range, which takes a run of every simulated market. %>
-        <%= helpers.turbo_frame_tag "retirement-planner-chart-frame", loading: :lazy,
-              src: (helpers.chart_retirement_plan_path(as_of: as_of.iso8601, plan_id: plan.id) if plan.persisted?) do %>
-          <%= render RetirementPlans::ProjectionChartComponent.new(id: "retirement-planner-chart", simulation: simulation, markers: markers, currency: currency) %>
+        <%= helpers.turbo_frame_tag "retirement-planner-chart-frame", loading: :lazy, src: chart_src do %>
+          <%= render RetirementPlans::ProjectionChartComponent.new(id: "retirement-planner-chart", simulation: simulation, markers: markers, currency: currency, adjustable: draggable?,
+                                                                   compared: compared, compared_name: t("retirement_plans.inputs.saved_plan"), name: (t("retirement_plans.inputs.with_changes") if compared)) %>
+        <% end %>
+        <% if draggable? %>
+          <p class="hidden @2xl:block text-xs text-subdued mt-2"><%= t("retirement_plans.inputs.drag_hint") %></p>
         <% end %>
       </div>
     <% end %>
 
-    <% if markers.any? %>
+    <% if section?(:milestones) && markers.any? %>
       <%= render RetirementPlans::MilestonesComponent.new(markers: markers, as_of: as_of, retirement_on: retirement_on) do |list| %>
         <% list.with_notes do %>
           <% if coast? %>
@@ -48,7 +51,7 @@
       <% end %>
     <% end %>
 
-    <% if table? %>
+    <% if section?(:table) && rows.any? %>
       <%= render DS::Table.new(rows: rows, id: "retirement-planner-table", sticky_header: true,
                                label: t("retirement_plans.planner.table_label"),
                                row_class: ->(row) { row_class(row) }, row_opts: ->(row) { row_attributes(row) }) do |table| %>
@@ -67,4 +70,4 @@
       <% end %>
     <% end %>
   <% end %>
-</div>
+<% end %>

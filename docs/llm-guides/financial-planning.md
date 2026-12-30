@@ -17,6 +17,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
+| Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
 | Income and spending | Raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
 | Milestones | By date, age, another milestone, or an amount, including one account's balance | |
 | Accounts | Growth rates by account type, then growth, fee, access rules, owner and amount paid in for each account, and its balance over time | Dividends and bonds |
@@ -72,6 +73,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `stream.rb`: a line of income or spending.
 - `milestone.rb`, `milestone_criterion.rb`: milestones the user adds. `milestones.rb` is the built-in FI ones.
 - `monte_carlo.rb`, `account_replay.rb`, `monte_carlo_cache.rb`: simulated markets.
+- `inputs.rb`: changes made in the planner's panel, for a preview or a save.
 - `variants.rb`, `comparison.rb`: several plans and What If drafts.
 - `setup.rb`, `setup/`: the new-plan screens.
 - `social_security.rb`: the benefit estimate.
@@ -87,9 +89,9 @@ Controllers and routes:
 Views and JavaScript:
 
 - `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets.
-- `app/views/planning/`, `app/views/retirement_plans/`.
+- `app/views/planning/`, `app/views/retirement_plans/`, with the planner's panel in `inputs/` and its fields in `PlanInputsHelper`.
 - `app/views/layouts/shared/_mode_switch.html.erb`, `_planning_sidebar.html.erb`; `ApplicationHelper#planning_nav_items` for the menu.
-- `app/javascript/controllers/`: `plan_setup*`, `projection_chart`, `milestone_form`, `account_setting_form`, `retirement_stream_form` and `tax_home` controllers.
+- `app/javascript/controllers/`: `plan_setup*`, `plan_inputs`, `projection_chart`, `milestone_form`, `account_setting_form`, `retirement_stream_form` and `tax_home` controllers.
 
 Tests mirror these paths, with system tests in `test/system/planning_mode_test.rb`,
 `planning_milestones_test.rb` and `retirement_plans_test.rb`.
@@ -119,6 +121,8 @@ shared by all their plans.
 - **One reference date a page.** Take `Date.current` once in the controller and
   pass it as `as_of`.
 - **Opening a page writes no plan.** `RetirementPlan.for` returns an unsaved one.
+- **A preview writes nothing.** The panel sends only the fields that changed to
+  `retirement_plan/preview`, and keeps them in the browser until they are saved.
 - **Amounts carry a date.** A stream's amount is in the money of its
   `valued_on`. Rows are in the money of their year; `end_value_real` is in
   today's.
@@ -213,7 +217,9 @@ tables: brackets grow with inflation from those years.
    table needs adding to both `copy!` and `keep_what_if!`.
 5. If the setup asks for it, add it to `RetirementPlan::Setup`, and to
    `Setup::CarriedOver` so a later plan starts from it.
-6. Test the calculation on its own, then the page.
+6. To change it on the planner, add it to `RetirementPlan::Inputs` and to one of
+   the panel's groups in `app/views/retirement_plans/inputs/`.
+7. Test the calculation on its own, then the page.
 
 ### Adding a planning page
 

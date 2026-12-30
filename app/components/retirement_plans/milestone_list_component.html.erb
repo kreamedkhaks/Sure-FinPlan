@@ -32,7 +32,7 @@
                                 href: helpers.delete_planning_milestone_path(entry.milestone, plan_id: plan.id), data: { turbo_frame: :modal }) %>
             <% else %>
               <% menu.with_item(variant: "link", text: t("planning.milestones.list.settings"), icon: "settings-2",
-                                href: helpers.edit_retirement_plan_path(plan_id: plan.id), data: { turbo_frame: :modal }) %>
+                                href: helpers.retirement_plan_path(plan_id: plan.id)) %>
             <% end %>
           <% end %>
         <% end %>

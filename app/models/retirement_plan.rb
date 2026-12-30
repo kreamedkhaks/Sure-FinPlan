@@ -78,6 +78,29 @@ class RetirementPlan < ApplicationRecord
     end
   end
 
+  # The age they turn in the year they retire; nil until both years are known.
+  def retirement_age
+    retirement_date.year - birth_year if retirement_date && birth_year
+  end
+
+  def retirement_month
+    retirement_date&.month
+  end
+
+  # Moves the retirement date to the year they turn `age`, on the same day, or
+  # on the first of another `month`. A first date falls on 1 January.
+  def retire_at(age:, month: nil)
+    age = Integer(age.to_s, exception: false)
+    month = Integer(month.to_s, exception: false)&.clamp(1, 12)
+    year = age && birth_year ? birth_year + age.clamp(0, END_AGES.end) : retirement_date&.year
+    return if year.nil?
+
+    kept = retirement_date || Date.new(year, 1, 1)
+    month ||= kept.month
+    last_day = Date.new(year, month, -1).day
+    self.retirement_date = Date.new(year, month, month == kept.month ? [ kept.day, last_day ].min : 1)
+  end
+
   # The account types whose balance is money the user could live off:
   # cash, and what is invested. A property or a vehicle is wealth, but not a
   # portfolio a withdrawal rate can be applied to.
