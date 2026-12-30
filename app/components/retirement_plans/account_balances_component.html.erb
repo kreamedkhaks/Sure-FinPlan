@@ -1,0 +1,20 @@
+<section id="account-balances" class="space-y-4">
+  <div>
+    <h2 class="text-sm font-medium text-primary"><%= t("retirement_plans.account_balances.title") %></h2>
+    <p class="text-sm text-secondary mt-1"><%= t("retirement_plans.account_balances.body") %></p>
+  </div>
+
+  <%= render RetirementPlans::ProjectionChartComponent.new(id: "account-balances-chart", simulation: projection.simulation, markers: [], currency: currency, parts: parts) %>
+
+  <%= render DS::Disclosure.new(title: t("retirement_plans.account_balances.by_year")) do %>
+    <%= render DS::Table.new(rows: projection.rows, id: "account-balances-table", sticky_header: true, label: t("retirement_plans.account_balances.title"),
+                             row_opts: ->(row) { { data: { year: row.year } } }) do |table| %>
+      <% table.with_column(t("retirement_plans.planner.columns.year"), row_header: true) { |row| row.year.to_s } %>
+      <% table.with_column(t("retirement_plans.planner.columns.age")) { |row| row.age.to_s } %>
+      <% parts.each do |part| %>
+        <% table.with_column(part.name, numeric: true, class: "privacy-sensitive text-secondary") { |row| money(part.amounts.fetch(row.year)) } %>
+      <% end %>
+      <% table.with_column(t("retirement_plans.account_balances.total"), numeric: true, class: "privacy-sensitive") { |row| money(row.end_value_real) } %>
+    <% end %>
+  <% end %>
+</section>

@@ -156,6 +156,11 @@ en:
       edit: Edit
       delete: Delete
       confirm_delete: Delete %{name}?
+    account_balances:
+      title: Each account over time
+      body: What each account holds at the end of every year, in today's money.
+      by_year: Every account by year
+      total: Total
     taxes:
       title: Taxes
       caption: Tax by year, in today's money

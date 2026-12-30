@@ -23,6 +23,11 @@ class RetirementPlan::AccountProjection
     @rows ||= build_rows
   end
 
+  # What an account holds at a row's end, in money of the reference date.
+  def real_balance(row, account_id)
+    row.accounts.balances.fetch(account_id) / simulation.inflation_to_end_of(row.year)
+  end
+
   def survives?
     depletion_year.nil?
   end
