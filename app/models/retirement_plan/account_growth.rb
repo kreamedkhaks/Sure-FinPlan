@@ -39,10 +39,7 @@ module RetirementPlan::AccountGrowth
   def simulated_accounts(as_of:)
     return if birth_year.nil? || (!bracket_taxes? && !growth_by_type? && funding_settings(as_of).all?(&:default?))
 
-    account_pool(as_of: as_of)&.then do |accounts|
-      pool, balances = accounts.pool.merged(accounts.balances)
-      accounts.with(pool: pool, balances: balances)
-    end
+    account_pool(as_of: as_of)
   end
 
   private

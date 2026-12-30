@@ -2,7 +2,7 @@
 # be told apart into what is taxed as income, what is a gain and what is free.
 #
 # One pot, which draws on each kind in proportion to what it holds.
-# RetirementPlan::TaxedAccounts keeps one of these for each account.
+# RetirementPlan::AccountLedger keeps one of these for each account.
 class RetirementPlan::TaxedSavings
   # `taxable` was taxed before it went in and owes tax on its gains, `basis` is
   # what was paid for it, `deferred` is taxed as it comes out, and `free` never.
@@ -24,7 +24,7 @@ class RetirementPlan::TaxedSavings
   end
 
   # Takes the pot through a RetirementPlan::TaxedFlows::Year.
-  def pass(year, withdrawal:, contribution:)
+  def pass(year, withdrawal:, contribution:, bill: nil)
     withdraw(withdrawal)
     grow(year.growth)
     add(contribution, untaxed: year.untaxed)
