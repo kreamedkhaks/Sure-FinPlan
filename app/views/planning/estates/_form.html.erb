@@ -5,7 +5,7 @@
 <%= styled_form_with model: plan, scope: :retirement_plan, method: :patch, url: planning_estate_path(params_of_plan),
                      html: { novalidate: true, id: "plan-estate-form" }, data: plan_panel_form_data do |f| %>
   <%= render RetirementPlans::PanelComponent.new(icon: "landmark", color: "var(--color-planning)", errors: plan.errors.full_messages,
-                                                 back_text: t("planning.sections.assets.title"), back_href: planning_assets_path, save_text: t("planning.panel.add")) do |panel| %>
+                                                 back_text: t("planning.sections.assets.title"), back_href: planning_assets_path, save_text: t("planning.panel.add"), not_saved_text: t("#{scope}.not_saved")) do |panel| %>
     <% panel.with_title do %>
       <h2 class="text-lg font-semibold text-primary"><%= t("#{scope}.title") %></h2>
     <% end %>
