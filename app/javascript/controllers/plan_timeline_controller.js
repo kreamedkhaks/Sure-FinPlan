@@ -6,8 +6,9 @@ const OFFSET_LIMIT = 30;
 // The handles of an item's timeline, and the years said beside its fields. The
 // fields hold when it starts and ends; this only shows that and writes to them.
 //
-// Places are 1 January of a year, so an item that lasts through 2040 ends at
-// 2041, which is also where one that ends just before a milestone in 2041 does.
+// Places are 1 January of a year, and twelfths of one past it for the months, so
+// an item that lasts through 2040 ends at 2041, which is also where one that ends
+// just before a milestone in 2041 does.
 export default class extends Controller {
   static targets = ["line", "span", "handle", "kind", "every", "when"];
 
@@ -17,6 +18,7 @@ export default class extends Controller {
     birthYear: Number,
     marks: Array,
     text: String,
+    months: Array,
     never: String,
   };
 
@@ -34,10 +36,9 @@ export default class extends Controller {
       handle.hidden = place === null;
       if (place === null) continue;
 
-      const year = handle.dataset.side === "start" ? place : place - 1;
       handle.style.left = `${this.#percent(place)}%`;
-      handle.ariaValueNow = year;
-      handle.ariaValueText = this.#words(year);
+      handle.ariaValueNow = this.#date(handle.dataset.side, place).year;
+      handle.ariaValueText = this.#words(handle.dataset.side, place);
     }
     if (this.hasSpanTarget) {
       const from = start === null ? 0 : this.#percent(start);
@@ -48,10 +49,10 @@ export default class extends Controller {
           : `${Math.max(0, this.#percent(end) - from)}%`;
     }
     for (const text of this.whenTargets) {
-      const isStart = text.dataset.side === "start";
-      const place = isStart ? start : end;
-      if (place === null) text.textContent = isStart ? this.neverValue : "";
-      else text.textContent = this.#words(isStart ? place : place - 1);
+      const { side } = text.dataset;
+      const place = side === "start" ? start : end;
+      if (place !== null) text.textContent = this.#words(side, place);
+      else text.textContent = side === "start" ? this.neverValue : "";
     }
   }
 
@@ -127,21 +128,23 @@ export default class extends Controller {
     const other = this.#ends
       ? this.#place(side === "start" ? "end" : "start")
       : null;
+    // It keeps a year between its ends, or what it has when that is less.
+    const gap =
+      other === null ? 1 : Math.min(1, Math.abs(other - this.#place(side)));
     let place = mark ? mark.from : Math.min(Math.max(wanted, first), end);
-    if (side === "start") place = Math.min(place, (other ?? end) - 1);
-    else place = Math.max(place, (other ?? first) + 1);
+    if (side === "start") place = Math.min(place, (other ?? end) - gap);
+    else place = Math.max(place, (other ?? first) + gap);
 
     const tied = mark && place === mark.from;
-    const { anchor, edge, offset, year } = this.#fields(side);
-    const plain = {
-      start: place <= first ? "" : place,
-      end: place >= end ? "" : place - 1,
-    }[side];
+    const { anchor, edge, offset, year, month } = this.#fields(side);
+    const open = side === "start" ? place <= first : place >= end;
+    const date = open ? { year: "", month: "" } : this.#date(side, place);
     const wrote = [
       this.#write(anchor, tied ? mark.id : ""),
       tied
         ? this.#write(edge, side === "start" ? "from" : "until")
-        : this.#write(year, String(plain)),
+        : this.#write(year, String(date.year)),
+      !tied && this.#write(month, String(date.month)),
       tied && this.#write(offset, "0"),
     ];
     if (wrote.some(Boolean)) this.#changed();
@@ -155,10 +158,16 @@ export default class extends Controller {
   // The plan's own milestones, by the id the field holds. Null when it waits on
   // one the plan never reaches; an end that does runs on.
   #place(side) {
-    const { anchor, edge, offset, year } = this.#fields(side);
+    const { anchor, edge, offset, year, month } = this.#fields(side);
     if (!anchor.value) {
-      if (side === "start") return Number(year.value) || this.firstValue;
-      return (Number(year.value) || this.lastValue) + 1;
+      const isStart = side === "start";
+      if (!Number(year.value))
+        return isStart ? this.firstValue : this.lastValue + 1;
+
+      const months = isStart
+        ? (Number(month.value) || 1) - 1
+        : Number(month.value) || 12;
+      return Number(year.value) + months / 12;
     }
 
     const mark = this.marksValue.find(({ id }) => id === anchor.value);
@@ -173,9 +182,23 @@ export default class extends Controller {
     return Math.min(Math.max(share, 0), 100);
   }
 
-  #words(year) {
+  // The year it starts in at a place, or the last it is in for one that ends
+  // there. The month is blank for the first of a year to start in, and for the
+  // last to end in.
+  #date(side, place) {
+    const count = Math.round(place * 12) - (side === "start" ? 0 : 1);
+    const month = (count % 12) + 1;
+    return {
+      year: Math.floor(count / 12),
+      month: month === (side === "start" ? 1 : 12) ? "" : month,
+    };
+  }
+
+  #words(side, place) {
+    const { year, month } = this.#date(side, place);
+    const date = month ? this.monthsValue[month - 1] : "YEAR";
     return this.textValue
-      .replace("YEAR", year)
+      .replace("YEAR", date.replace("YEAR", year))
       .replace("AGE", year - this.birthYearValue);
   }
 
@@ -189,6 +212,7 @@ export default class extends Controller {
       edge: named("edge"),
       offset: named("offset_years"),
       year: named("year"),
+      month: named("month"),
     };
   }
 
