@@ -107,7 +107,7 @@ class RetirementPlans::FlowsSectionComponent < ViewComponent::Base
     end
 
     def item(id, name, summary, icon, amount: nil, href: nil)
-      RetirementPlans::SectionComponent::Item.new(id: id, name: name, summary: summary, icon: icon, amount: amount, href: href, frame: (:modal if href))
+      RetirementPlans::SectionComponent::Item.new(id: id, name: name, summary: summary, icon: icon, amount: amount, href: href, frame: (:_top if href))
     end
 
     def parts

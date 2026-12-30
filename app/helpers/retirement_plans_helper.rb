@@ -2,8 +2,8 @@ module RetirementPlansHelper
   # When a line of the plan is paid: once, every so many years, or each month
   # or year of its span.
   def retirement_stream_timing(stream)
-    from = retirement_stream_edge(stream, :start) || stream.start_year || t("retirement_plans.show.now")
-    to = retirement_stream_edge(stream, :end) || stream.end_year || t("retirement_plans.show.end_age")
+    from = retirement_stream_edge(stream, :start) || stream_month(stream.start_year, stream.start_month) || t("retirement_plans.show.now")
+    to = retirement_stream_edge(stream, :end) || stream_month(stream.end_year, stream.end_month) || t("retirement_plans.show.end_age")
 
     if stream.one_off? && stream.every_years.nil?
       t("retirement_plans.show.stream_once", year: from)
@@ -12,6 +12,11 @@ module RetirementPlansHelper
     else
       t("retirement_plans.show.stream_spans.#{stream.amount_period}", from: from, to: to)
     end
+  end
+
+  # A year, with its month where one is given.
+  def stream_month(year, month)
+    year && month ? l(Date.new(year, month, 1), format: :short_month_year) : year
   end
 
   # An income's type, and whose it is.
@@ -48,6 +53,46 @@ module RetirementPlansHelper
       stream = RetirementPlan::Stream.new(kind: "income", income_type: type).tap(&:default_span)
       { start: stream.start_anchor.to_s, end: stream.end_anchor.to_s }
     end
+  end
+
+  # For the form around a RetirementPlans::PanelComponent: each change goes to
+  # the controller that draws the chart again. `action` is what else follows one.
+  def plan_panel_form_data(action: nil, **data)
+    panel = "input->plan-panel#changed change->plan-panel#changed submit->plan-panel#wait turbo:submit-start->plan-panel#submitting turbo:submit-end->plan-panel#submitted"
+    { turbo_frame: "_top", plan_panel_target: "form", action: [ panel, action ].compact.join(" "), **data }
+  end
+
+  # What that controller sends the form with, to the chart's own frame.
+  def plan_panel_preview_button(url)
+    tag.button(type: "submit", hidden: true, formaction: url, data: { plan_panel_target: "previewButton", turbo_frame: RetirementPlans::SectionOutlookComponent::FRAME })
+  end
+
+  # A figure for a number field, without zeros it doesn't need. Text that is no
+  # number is given back as it was typed.
+  def plan_number(value)
+    value.is_a?(Numeric) ? number_with_precision(value, precision: 2, strip_insignificant_zeros: true, delimiter: "", locale: :en) : value
+  end
+
+  # What each step of a line's panel is set to, in words.
+  def retirement_stream_step_texts(stream)
+    percent = ->(rate) { number_to_percentage(rate, precision: 2, strip_insignificant_zeros: true) }
+    {
+      "time" => retirement_stream_timing(stream),
+      "change" => retirement_stream_change(stream),
+      "tax" => stream.taxed_by_bracket? ? t("planning.panel.by_bracket") : (percent.(stream.tax_rate_percent) if stream.tax_rate&.positive?),
+      "contributions" => (retirement_stream_contributions(stream) if stream.contribution_rate.to_d.positive?),
+      "part_time" => (t("retirement_plans.show.part_time", share: percent.(stream.part_time_share_percent), from: stream.part_time_from, to: stream.part_time_to) if stream.part_time?)
+    }.transform_values { |text| text&.upcase_first || t("planning.panel.none") }
+  end
+
+  # How a line's amount moves against prices.
+  def retirement_stream_change(stream)
+    return t("planning.panel.fixed") unless stream.indexed
+
+    rate = stream.growth_rate.to_d
+    return t("planning.panel.keeps_up") if rate.zero?
+
+    t("retirement_plans.show.growth.#{rate.positive? ? "faster" : "slower"}", rate: number_to_percentage(rate.abs * 100, precision: 2, strip_insignificant_zeros: true))
   end
 
   # Whether a line waits to start with something the plan never reaches.

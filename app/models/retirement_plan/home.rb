@@ -56,6 +56,11 @@ class RetirementPlan::Home
     @replaceable ||= plan.streams.select { |stream| stream.kind == "expense" && stream.source == "manual" && lasting?(stream) && cost_of(stream) }
   end
 
+  # The ones among them to take out.
+  def replaced
+    replaceable.select { |stream| stream.id.in?(Array(replaced_ids)) }
+  end
+
   # The mortgage repayments the plan counts beside these costs.
   def repayments
     plan.streams.select { |stream| stream.repayment? && stream.account&.accountable.try(:subtype).in?(%w[mortgage home_equity]) }
@@ -87,8 +92,21 @@ class RetirementPlan::Home
     percent?(cost) ? account.balance * amount / 1200 : amount
   end
 
+  # What all of them come to a year, in the home's currency.
+  def yearly_costs
+    COSTS.sum(BigDecimal("0")) { |cost| month_of(cost).to_d } * 12
+  end
+
   def percent?(cost)
     public_send(:"#{cost}_unit") == "percent"
+  end
+
+  # Puts it in the plan as it is held in memory, and saves nothing.
+  def apply
+    kept = plan.streams.to_a - costs.values - replaced
+    lines = COSTS.filter_map { |cost| line_for(cost) }.each(&:valid?)
+    plan.streams.target.replace(kept | lines)
+    plan.assume_home_growth(account.id, setting.growth_rate)
   end
 
   def save
@@ -97,7 +115,7 @@ class RetirementPlan::Home
     plan.transaction do
       save_growth
       # First, as a line taken out may be the one that is saved again.
-      plan.streams.where(id: replaceable.map(&:id) & Array(replaced_ids)).destroy_all
+      plan.streams.where(id: replaced.map(&:id)).destroy_all
       COSTS.each { |cost| save_cost(cost) }
     end
     true
@@ -157,15 +175,27 @@ class RetirementPlan::Home
     end
 
     def save_cost(cost)
-      stream = costs[cost]
-      amount = parsed(public_send(cost))
-      return stream&.destroy! unless amount&.positive?
-      # Saved as it was shown, it keeps its cents and the day it was entered.
-      return if stream && amount == starting_amount(cost) && percent?(cost) == stream.home_rate.present?
+      return if as_shown?(cost)
 
-      stream ||= plan.streams.new(kind: "expense", source: "seeded_home", home_cost: cost, account: account, currency: account.currency,
-                                  name: RetirementPlan::HomeCosts.name_of(cost))
-      stream.update!(home_rate: (amount / 100 if percent?(cost)), amount: month_of(cost).round(2).to_s, amount_period: "month")
+      line = line_for(cost)
+      line ? line.save! : costs[cost]&.destroy!
+    end
+
+    # The expense a cost is in the plan as, with what was entered; nil for none.
+    def line_for(cost)
+      amount = parsed(public_send(cost))
+      return unless amount&.positive?
+      return costs[cost] if as_shown?(cost)
+
+      stream = costs[cost] || plan.streams.new(kind: "expense", source: "seeded_home", home_cost: cost, account: account, currency: account.currency,
+                                               name: RetirementPlan::HomeCosts.name_of(cost))
+      stream.tap { |line| line.assign_attributes(home_rate: (amount / 100 if percent?(cost)), amount: month_of(cost).round(2).to_s, amount_period: "month") }
+    end
+
+    # Left as it was shown, it keeps its cents and the day it was entered.
+    def as_shown?(cost)
+      stream = costs[cost]
+      stream.present? && parsed(public_send(cost)) == starting_amount(cost) && percent?(cost) == stream.home_rate.present?
     end
 
     def parsed(amount)

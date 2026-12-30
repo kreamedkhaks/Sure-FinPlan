@@ -18,6 +18,7 @@ export default class extends Controller {
     );
     this.listTarget.insertAdjacentHTML("beforeend", html);
     this.update();
+    this.dispatch("changed");
   }
 
   // Kept in the form, hidden: a saved condition is deleted by its flag.
@@ -26,11 +27,21 @@ export default class extends Controller {
       "[data-milestone-form-target='criterion']",
     );
     criterion.querySelector("[data-field='destroy']").value = "1";
-    criterion.hidden = true;
     this.update();
+    this.dispatch("changed");
   }
 
   update() {
+    for (const criterion of this.criterionTargets) {
+      const gone =
+        criterion.querySelector("[data-field='destroy']").value === "1";
+      criterion.hidden = gone;
+      criterion.toggleAttribute(
+        "data-plan-panel-gone",
+        gone && criterion.dataset.added === "true",
+      );
+    }
+
     const shown = this.criterionTargets.filter(
       (criterion) => !criterion.hidden,
     );

@@ -1,21 +1,9 @@
 <%# locals: (plan:) %>
 <%# Which plan a planning page shows, and the way to another one. %>
 <% if plan.persisted? %>
-  <div id="plan-bar" data-plan="<%= plan.id %>" class="space-y-3">
-    <div class="flex flex-wrap items-center gap-2">
-      <%= render DS::Menu.new(variant: "button", placement: "bottom-start") do |menu| %>
-        <% menu.with_button(text: plan_name(plan), variant: "secondary", size: "sm", icon: "chevron-down", icon_position: :right) %>
-        <% plan.user.retirement_plans.kept.in_order.each do |other| %>
-          <% menu.with_item(variant: "button", text: plan_name(other), icon: other == plan ? "check" : "sunrise",
-                            href: planning_plan_selection_path(other), method: :patch) %>
-        <% end %>
-        <% menu.with_item(variant: "divider") %>
-        <% unless plan.what_if? %>
-          <% menu.with_item(variant: "button", text: t("planning.plans.bar.try_what_if"), icon: "flask-conical", href: planning_plan_what_if_path(plan)) %>
-        <% end %>
-        <% menu.with_item(variant: "link", text: t("planning.plans.bar.manage"), icon: "settings-2", href: planning_plans_path) %>
-      <% end %>
-    </div>
+  <%# On a wide screen the menu at the side has the plans. %>
+  <%= tag.div id: "plan-bar", class: class_names("space-y-3", "lg:hidden": !plan.what_if?), data: { plan: plan.id } do %>
+    <div class="lg:hidden"><%= render "planning/plans/menu", plan: plan %></div>
 
     <% if plan.what_if? %>
       <div id="what-if" class="space-y-3">
@@ -34,5 +22,5 @@
         </div>
       </div>
     <% end %>
-  </div>
+  <% end %>
 <% end %>

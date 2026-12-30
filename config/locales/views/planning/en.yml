@@ -21,8 +21,35 @@ en:
       form:
         savings_account: Money left over each year goes to
         first_cash_account: Your first cash account
+    panel:
+      add: Add to plan
+      unnamed: New line
+      not_saved: Not saved yet. The dashes on the chart are your saved plan.
+      not_added: Not in your plan yet. The dashes on the chart are your plan without it.
+      none: None
+      mark: "%{name}, %{year}"
+      amount_hint:
+        income: Before tax, in today's money
+        spending: In today's money
+      offset_hint: A negative number is years before.
+      growth_rate: On top of inflation
+      tax_rate: Estimated tax
+      contribution_rate: You put in
+      match_rate: Employer matches
+      match_up_to: On the first
+      match_up_to_hint: Share of pay
+      part_time_share: Part-time pay
+      by_bracket: From your plan's tax brackets
+      fixed: Stays the same amount
+      keeps_up: Keeps up with inflation
+      steps:
+        time: When it happens
+        change: Change over time
+        tax: Tax
     sections:
       open: See it by year
+      was: "Was %{amount}"
+      saved_plan: Your saved plan
       none_yet: Nothing here yet.
       usual_growth: "Growing %{rate} a year"
       chart_hint: By your age, in today's money
@@ -50,6 +77,11 @@ en:
         one_time: Add a one-time amount
         property: Add a property
         vehicles: Add a vehicle
+      milestones:
+        title: Milestones
+        subtitle: Moments in your plan. Income and spending can start or end with them.
+        chart: Your savings, by year
+        happens: Happens
       income:
         title: Income
         subtitle: What your plan brings in, before tax.
@@ -66,6 +98,13 @@ en:
         this_year: Spending this year
         retired_year: A year in retirement
         whole_plan: Over the whole plan
+      accounts:
+        title: Accounts
+        subtitle: What each account earns, and when your plan can use it.
+        chart: Your savings by account, by year
+        measure: Savings
+        at_retirement: Held when you retire
+        at_end: "Held at %{age}"
       assets:
         title: Assets
         subtitle: What you own beside the savings that fund your plan, and what you owe.
@@ -75,6 +114,15 @@ en:
         at_retirement: At retirement
         at_end: "At %{age}"
         owed: Owed today
+      chance:
+        title: Chance of success
+        subtitle: How your plan holds up when markets don't move in a straight line.
+      taxes:
+        title: Taxes
+        subtitle: What your plan pays each year, and where you live and file.
+      growth:
+        title: Growth and inflation
+        subtitle: What your plan expects from each kind of account, and from prices.
       flows:
         title: Flows
         subtitle: Where the money you save goes, and which accounts you live on later.
@@ -175,14 +223,8 @@ en:
           exceeds: "when %{metric} goes above %{target}"
           falls_to: "when %{metric} falls to %{target}"
           falls_below: "when %{metric} falls below %{target}"
-      index:
-        title: Milestones
-        subtitle: Moments in your plan. Income and spending can start or end with them.
-        add: Add milestone
-        empty_title: Set up your plan first
-        empty_body: Milestones belong to a plan.
-        set_up: Set up
       list:
+        add: Add milestone
         sections:
           reached: Reached
           ahead: Ahead of you
@@ -199,11 +241,15 @@ en:
         switch_on: Switch on
         delete: Delete
         settings: Plan settings
-      new:
-        heading: Add milestone
-      edit:
-        heading: Edit milestone
       form:
+        steps:
+          settings: In your plan
+          look: Notes and icon
+        settings:
+          on_chart: Used, and shown on your charts
+          off_chart: Used, and not shown on your charts
+          "off": Switched off
+          no_notes: No notes
         name: Name
         name_placeholder: Reach $1M
         when: When it happens
@@ -255,8 +301,6 @@ en:
         show_on_chart: Show on the chart
         warn_if_never: Warn me if it's never reached
         notes: Notes
-        icon: Icon
-        save: Save
       create:
         success: "%{name} added"
       update:
@@ -576,26 +620,28 @@ en:
       destroy:
         success: "%{account} is back on your plan's rate."
       edit:
-        subtitle: How your plan treats this account
-        growth_rate: Growth a year (%)
+        view: "Open %{account}"
+        growth_rate: Growth a year
         growth_rate_hint: "Before inflation, dividends included. Leave blank for your plan's %{rate}."
-        fee_rate: Yearly fee (%)
+        fee_rate: Yearly fee
         fee_rate_hint: Taken a little at a time, as each month ends.
-        dividend_rate: Dividends a year (%)
+        dividend_rate: Dividends a year
         dividend_rate_hint: "The part of the growth that's paid out and taxed each year. Leave blank for %{rate}."
         access: When your plan can use it
+        access_rule: Available
         accesses:
           open: Any time
-          penalty: Any time, with a penalty before an age
+          usual: The usual rules
+          penalty: Penalty before an age
           locked: Only from an age
           never: Never
         access_age: Your age
         access_age_hint: Counts from the start of the month you reach it.
-        penalty_rate: Early withdrawal penalty (%)
+        penalty_rate: Early withdrawal penalty
         penalty_rate_hint: Usually 10% for U.S. retirement accounts and 20% for an HSA.
         usual_access:
-          open: The usual rules (any time)
-          penalty: "The usual rules (%{rate} penalty before %{age})"
+          open: Usually any time
+          penalty: "Usually a %{rate} penalty before %{age}"
         owner: Whose account it is
         owner_hint: Early withdrawal rules go by this person's age.
         owners:
@@ -606,8 +652,12 @@ en:
         paid_in_hint:
           roth: What you've put in and not taken out. You can take this part out at any age, without tax or a penalty. Leave blank to count half the balance.
           taxable: What you paid for the investments in it. Only the growth above this is taxed. Leave blank to use the cost Sure has for your holdings, or half the balance if it has none.
-        save: Save
+        paid_in_text: "Cost basis of %{amount}"
+        usual_tax: Estimated for you
+        steps:
+          tax: Dividends and cost basis
         reset: Go back to your plan's rate
+        confirm_reset: "Put %{account} back on your plan's rate and the usual rules?"
     homes:
       cost:
         units:
@@ -621,9 +671,10 @@ en:
         success: "%{home} saved in your plan."
       edit:
         subtitle: "Worth %{value} today"
-        growth_rate: Growth a year (%)
+        growth_rate: Growth a year
         growth_rate_hint: "Before inflation. Leave it blank to grow at %{rate}, or go below zero for a home that loses value."
         costs: What it costs
+        not_added: These costs aren't in your plan yet.
         costs_hint:
           own: These become expenses in your plan. A percent of your home's value changes with it, and an amount in %{currency} keeps up with inflation. The starting amounts are estimates, so put in your own. Leave out anything another expense already covers.
           tracked: These become expenses in your plan. A percent of your home's value changes with it, and an amount in %{currency} keeps up with inflation. Your living costs already include what you pay directly, so only add what goes through your mortgage payment.
@@ -632,7 +683,11 @@ en:
         replaces: Expenses this replaces
         replaces_hint: These look like the same costs. Checked ones are removed when you save, so nothing counts twice.
         a_month: "%{amount} a month"
-        save: Save
+        a_year: "%{amount} a year"
+        replaced:
+          zero: None
+          one: 1 expense comes out of your plan
+          other: "%{count} expenses come out of your plan"
     accounts:
       index:
         title: Accounts in your plan

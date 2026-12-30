@@ -1,7 +1,7 @@
 <%# locals: (nav_items:, home_path:) %>
 <%# Planning's own menu. It takes the place of the everyday icon rail and account
     list, so the two modes are told apart at a glance. %>
-<nav class="hidden lg:flex flex-col shrink-0 w-60 h-full px-3 py-5 bg-container-inset overflow-y-auto">
+<nav class="hidden lg:flex flex-col shrink-0 w-60 h-full px-3 py-5 bg-container-inset overflow-y-auto no-scrollbar">
   <div class="flex items-center gap-2.5 px-2.5 mb-6">
     <%= link_to home_path, class: "flex items-center gap-2.5 focus-ring rounded-lg" do %>
       <%= image_tag "logomark-color.svg", class: "w-8 h-8", alt: "" %>
@@ -15,7 +15,7 @@
       <li>
         <% if item[:children] %>
           <%= render DS::Disclosure.new(variant: :inline, open: true, body_class: "mt-1", id: "planning-steps", data: { controller: "persisted-disclosure", persisted_disclosure_key_value: "planning-steps" },
-                                        summary_class: "flex items-center gap-3.5 px-3.5 py-2.5 rounded-lg text-sm text-primary font-semibold list-none cursor-pointer focus-ring transition-colors hover:bg-container-inset-hover") do |plan| %>
+                                        summary_class: "flex items-center gap-3.5 px-3.5 py-2 rounded-lg text-sm text-primary font-semibold list-none cursor-pointer focus-ring transition-colors hover:bg-container-inset-hover") do |plan| %>
             <% plan.with_summary_content do %>
               <span class="flex items-center gap-3.5">
                 <%= icon(item[:icon], color: "current", custom: item[:icon_custom]) %>
@@ -27,7 +27,7 @@
               <% item[:children].each do |step| %>
                 <li>
                   <%= link_to step[:name], step[:path],
-                        class: class_names("block -ml-px pl-6 pr-3.5 py-2 border-l-2 rounded-r-lg text-sm focus-ring transition-colors",
+                        class: class_names("block -ml-px pl-6 pr-3.5 py-1.5 border-l-2 rounded-r-lg text-sm focus-ring transition-colors",
                                            step[:active] ? "border-planning text-planning font-semibold" : "border-transparent text-secondary font-medium hover:text-primary hover:bg-container-inset-hover"),
                         aria: { current: ("page" if step[:active]) } %>
                 </li>
@@ -36,7 +36,7 @@
           <% end %>
         <% else %>
           <%= link_to item[:path],
-                class: class_names("flex items-center gap-3.5 px-3.5 py-2.5 rounded-lg text-sm focus-ring transition-colors",
+                class: class_names("flex items-center gap-3.5 px-3.5 py-2 rounded-lg text-sm focus-ring transition-colors",
                                    item[:active] ? "bg-planning/10 text-planning font-semibold" : "text-secondary font-medium hover:text-primary hover:bg-container-inset-hover"),
                 aria: { current: ("page" if item[:active]) } do %>
             <%= icon(item[:icon], color: "current", custom: item[:icon_custom]) %>
@@ -47,7 +47,14 @@
     <% end %>
   </ul>
 
-  <div class="mt-auto pt-4 px-2.5 border-t border-tertiary flex items-center gap-3">
+  <div class="mt-auto pt-6 pb-4">
+    <% plan = shown_retirement_plan %>
+    <% if plan.persisted? %>
+      <div id="plan-switcher"><%= render "planning/plans/menu", plan: plan, placement: "top-start", full_width: true %></div>
+    <% end %>
+  </div>
+
+  <div class="pt-4 px-2.5 border-t border-tertiary flex items-center gap-3">
     <%= render "users/user_menu", user: Current.user %>
     <p class="min-w-0 text-sm font-medium text-primary truncate"><%= Current.user.display_name %></p>
   </div>

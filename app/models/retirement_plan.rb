@@ -357,7 +357,7 @@ class RetirementPlan < ApplicationRecord
   end
 
   # Each loan's repayment as a line of a plan, at the payment in force on the
-  # reference date, until the year its projection pays it off. A loan its
+  # reference date, until the month its projection pays it off. A loan its
   # repayment no longer clears has no payoff date, but the contract still asks
   # for that repayment until maturity, so its line ends there. A loan whose
   # projection does not apply (nothing left to pay, or no payments left) has
@@ -377,7 +377,7 @@ class RetirementPlan < ApplicationRecord
       end_date = projection.payoff_date || schedule.payoff_date
       # Twelve: AmortizationSchedule#payment_schedule is monthly.
       { kind: "expense", source: "seeded_loan", indexed: false, valued_on: as_of, account: account, name: account.name,
-        annual_amount: payment.amount * 12, currency: payment.currency.iso_code, end_year: end_date.year }
+        annual_amount: payment.amount * 12, currency: payment.currency.iso_code, end_year: end_date.year, end_month: end_date.month }
     end
   end
 
@@ -542,7 +542,9 @@ class RetirementPlan < ApplicationRecord
     end
 
     def timeline_milestones
-      @timeline_milestones ||= custom_milestones.includes(:criteria).select(&:active?).map(&:to_timeline)
+      # Once loaded, they may have changes to try out that aren't saved.
+      milestones = custom_milestones.loaded? ? custom_milestones : custom_milestones.includes(:criteria)
+      @timeline_milestones ||= milestones.select(&:active?).map(&:to_timeline)
     end
 
     # Everything beside the savings, from a simulation of the bare balances:
@@ -597,7 +599,7 @@ class RetirementPlan < ApplicationRecord
           end
         rescue Money::ConversionError
           left_out << RetirementPlan::Simulation::Stream.new(kind: stream.kind, annual_amount: stream.annual_amount,
-                                                             start_year: stream.start_year, end_year: stream.end_year,
+                                                             start_year: stream.start_year, end_year: stream.end_year, start_month: stream.start_month, end_month: stream.end_month,
                                                              every_years: stream.every_years, start_link: stream.start_link, end_link: stream.end_link)
           nil
         end
@@ -614,8 +616,8 @@ class RetirementPlan < ApplicationRecord
       moments = RetirementPlan::Timeline::Calendar.new(milestones: timeline_milestones, retirement_year: retirement_year, first_year: year,
                                                        last_year: [ year, *(birth_year + end_age if birth_year) ].max).moments
       lines = RetirementPlan::Timeline.settle(streams_as_of(as_of).streams, moments, splits_retirement: retirement_day_in(year).present?)
-      lines = RetirementPlan::Simulation.value_streams_on(lines, as_of: as_of, inflation_rate: inflation_rate).select { |line| line.active_in?(year, year) }
-      total = ->(kept) { kept.sum(BigDecimal("0")) { |line| line.annual_amount * (line.part_time ? line.part_time.share_in(year) : 1) } }
+      lines = RetirementPlan::Simulation.value_streams_on(lines, as_of: as_of, inflation_rate: inflation_rate).select { |line| line.active_in?(year, year) && (line.one_off? || line.covers?(year, as_of.month)) }
+      total = ->(kept) { kept.sum(BigDecimal("0")) { |line| line.annual_amount * (line.part_time ? line.part_time.share_in(year, as_of.month) : 1) } }
 
       expenses = lines.select { |line| line.kind == "expense" }
       income = lines.select { |line| line.kind == "income" }

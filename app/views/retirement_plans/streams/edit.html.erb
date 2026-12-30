@@ -1,10 +1,1 @@
-<%= render DS::Dialog.new do |dialog| %>
-  <% dialog.with_header(title: t(".heading")) %>
-  <% dialog.with_body do %>
-    <%= render "retirement_plans/streams/form", stream: @stream %>
-    <div class="mt-3">
-      <%= render DS::Link.new(text: t("retirement_plans.show.delete"), variant: "outline_destructive", icon: "trash-2", full_width: true, frame: :_top,
-                              href: retirement_plan_stream_path(@stream, plan_id: @retirement_plan.id), method: :delete, data: { turbo_confirm: t("retirement_plans.show.confirm_delete", name: @stream.name) }) %>
-    </div>
-  <% end %>
-<% end %>
+<%= render "retirement_plans/streams/page", stream: @stream, outlook: @outlook %>

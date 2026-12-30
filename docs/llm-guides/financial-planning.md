@@ -13,7 +13,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 
 | Area | Built | Not built |
 | --- | --- | --- |
-| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading | One shared panel for editing an expense, income, asset or account |
+| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading, pages for Chance of success, Taxes, and Growth and inflation beside them, and the plans at the bottom; an expense, income, account, property or milestone opens beside its chart in a shared panel | |
 | Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
@@ -67,12 +67,18 @@ only takes a month on its own when an account runs out in it.
 Some things stay yearly: the tax bill (worked out for the year, paid evenly over
 it), the size of a required withdrawal, inflation and raises (each January), and
 the return a simulated market draws, which is spread over the year's months.
-Lines and milestones still go by whole years. So do the ages a page shows (the
+A line of income or spending runs from the start of one month to the end of
+another, blank for January and December, and a one-off is paid as its month
+starts. `Simulation#spans_of` splits a year wherever one of them changes, so each
+span's months are alike. A bill paid once a year is a one-off that repeats every
+year.
+
+Milestones still go by whole years, and so does what is tied to one. So do the ages a page shows (the
 one someone turns that year) and the ages tax and required withdrawals go by.
 
 A month of birth, blank for January, sets the month an account opens in and the
 month a new plan retires in. The pool says which months accounts open in
-(`AccountPool#openings_in`), and `Simulation#parts_of` ends a stretch before each.
+(`AccountPool#openings_in`), and a stretch ends before each.
 
 A traditional plan (`mode: "traditional"`) retires on its date. A FIRE plan
 (`mode: "fire"`) asks `RetirementPlan::Solver` for the earliest year the money
@@ -104,7 +110,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 Controllers and routes:
 
 - `app/controllers/planning/`: overview, income, expenses, assets, flows, accounts, account settings, milestones, plans, What If, comparison and setup.
-- `app/controllers/retirement_plans_controller.rb`, `retirement_plans/streams_controller.rb`: the planner page and its lines.
+- `app/controllers/retirement_plans_controller.rb`, `retirement_plans/streams_controller.rb`: the planner page and its lines. With a `topic`, the planner is the page for its chance of success, taxes or growth.
 - `app/controllers/concerns/planning_modeable.rb`: which mode a page shows in.
 - `app/controllers/concerns/retirement_plan_scoped.rb`: which plan a page works on.
 - `app/controllers/concerns/planning_section.rb`: a step with a list beside a chart.
@@ -112,7 +118,7 @@ Controllers and routes:
 
 Views and JavaScript:
 
-- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart.
+- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart. `PanelComponent` is one of its items opened in place of the list: rows, and steps that open in place of them. `TimelineComponent` is when an item starts and ends, as handles that snap to milestones.
 - `app/views/planning/`, `app/views/retirement_plans/`, with the planner's panel in `inputs/` and its fields in `PlanInputsHelper`.
 - `app/views/layouts/shared/_mode_switch.html.erb`, `_planning_sidebar.html.erb`; `_planning_steps.html.erb` for the steps on a phone; `ApplicationHelper#planning_nav_items` for the menu.
 - `app/javascript/controllers/`: `plan_setup*`, `plan_inputs`, `projection_chart`, `milestone_form`, `account_setting_form`, `retirement_stream_form` and `tax_home` controllers.
@@ -221,7 +227,7 @@ Know these before comparing a plan with another tool:
 - Simulated markets replay the yearly flows and tax of the expected path, so tax
   does not change with the market.
 - Tax is paid evenly over the year, without early or late instalments.
-- One-off amounts, paid or received, come whole as the year starts. What a year
+- One-off amounts without a month come as the year starts. What a year
   brings in pays for the rest of that year before any of it is saved.
 - An account opens at the start of the month its owner reaches the age.
 
@@ -276,6 +282,10 @@ tables: brackets grow with inflation from those years.
    `planning_nav_items` if it belongs in the menu beside them.
 5. For a list beside a chart, include `PlanningSection` and render a
    `RetirementPlans::SectionComponent` inside `planning/sections/_page`.
+   An item that can be changed opens on a page of its own that renders the same
+   section with a `RetirementPlans::PanelComponent` in it, and a `preview` action
+   that draws only its outlook. See `RetirementPlans::StreamsController` and
+   `Planning::AccountSettingsController`.
 
 ### Changing the simulated markets
 

@@ -213,7 +213,7 @@ end %>
       <%= yield :system_alerts %>
 
       <% if planning_page? && !intro_mode %>
-        <%= render "layouts/shared/planning_steps", steps: planning_step_items %>
+        <%= render "layouts/shared/planning_steps", steps: planning_step_items + planning_assumption_items %>
       <% end %>
 
       <% if content_for?(:page_header) %>
