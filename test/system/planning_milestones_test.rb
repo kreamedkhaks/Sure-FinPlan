@@ -36,16 +36,17 @@ class PlanningMilestonesTest < ApplicationSystemTestCase
 
     visit retirement_plan_path(tab: "spending")
     click_link I18n.t("retirement_plans.show.add_spending"), match: :first
-    within("dialog") do
+    within("#plan-line-form") do
       fill_in "retirement_plan_stream[name]", with: "Upkeep"
       fill_in "retirement_plan_stream[amount]", with: "5000"
+      find("[data-plan-panel-target=row][data-step=time]").click
       assert_field "retirement_plan_stream[start_year]"
       select house.name, from: "retirement_plan_stream[start_anchor]"
       assert_no_field "retirement_plan_stream[start_year]"
-      click_button I18n.t("retirement_plans.streams.form.save")
+      click_button I18n.t("planning.panel.add")
     end
 
-    assert_selector "#retirement-plan-spending", text: house.name
+    assert_selector "#plan-spending", text: house.name
     assert_equal [ house.id, "from", 0 ], @plan.streams.find_by!(name: "Upkeep").start_link
   end
 end

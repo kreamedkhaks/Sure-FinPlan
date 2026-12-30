@@ -1,6 +1,8 @@
 require "test_helper"
 
 class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
+  PLANNED = { birth_year: 1985, retirement_date: Date.new(2050, 1, 1), own_income: true, streams_seeded_on: Date.new(2026, 1, 1) }.freeze
+
   setup do
     @user = users(:family_admin)
     @other = users(:family_member)
@@ -20,6 +22,8 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
       post retirement_plan_streams_url, params: { retirement_plan_stream: { kind: "expense", name: "x", annual_amount: 1 } }
     end
     assert_redirected_to root_path
+    post preview_retirement_plan_streams_url, params: { retirement_plan_stream: { kind: "expense", name: "x", annual_amount: 1 } }
+    assert_redirected_to root_path
   end
 
   test "a stream is added to the signed-in user's own plan, and listed on the planner" do
@@ -28,7 +32,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
         kind: "income", name: "State pension", annual_amount: "11000", start_year: "2047", indexed: "1"
       } }
     end
-    assert_redirected_to retirement_plan_path(tab: "income")
+    assert_redirected_to planning_income_path
 
     stream = RetirementPlan.find_by!(user: @user).streams.sole
     assert_equal [ "income", BigDecimal("11000"), 2047, "manual" ], [ stream.kind, stream.annual_amount, stream.start_year, stream.source ]
@@ -37,18 +41,80 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#retirement-plan-income [data-stream-id='#{stream.id}']", text: /State pension/
   end
 
-  test "a line opened from a step of the plan goes back to the step it is now on" do
-    stream = RetirementPlan.create!(user: @user).streams.create!(kind: "expense", name: "Rent", annual_amount: 1000)
-    change = { retirement_plan_stream: { name: "Rent" } }
+  test "a line opens on its step's page, and saving it goes back to the step it is now on" do
+    stream = RetirementPlan.create!(user: @user, **PLANNED).streams.create!(kind: "expense", name: "Rent", annual_amount: 1000)
 
-    patch retirement_plan_stream_url(stream), params: change, headers: { "Referer" => planning_expenses_url }
+    get edit_retirement_plan_stream_url(stream)
+    assert_select "turbo-frame#plan-section form#plan-line-form input[value=Rent]"
+    assert_select "turbo-frame#plan-section-outlook [data-planner-chart]"
+    assert_select "#planning-steps a[aria-current=page][href='#{planning_expenses_path}']", count: 1
+    assert_select "#plan-spending [data-section-item]", count: 0
+
+    patch retirement_plan_stream_url(stream), params: { retirement_plan_stream: { name: "Rent" } }
     assert_redirected_to planning_expenses_path
-
-    patch retirement_plan_stream_url(stream), params: { retirement_plan_stream: { kind: "one_off_income", start_year: 2040 } }, headers: { "Referer" => planning_expenses_url }
+    patch retirement_plan_stream_url(stream), params: { retirement_plan_stream: { kind: "one_off_income", start_year: 2040 } }
     assert_redirected_to planning_income_path
+    delete retirement_plan_stream_url(stream)
+    assert_redirected_to planning_income_path
+  end
 
-    delete retirement_plan_stream_url(stream), headers: { "Referer" => "https://elsewhere.example#{planning_income_path}" }
-    assert_redirected_to retirement_plan_path(tab: "income")
+  test "a line of a plan that can't be drawn yet opens without a timeline or a chart" do
+    stream = RetirementPlan.create!(user: @user).streams.create!(kind: "expense", name: "Rent", annual_amount: 1000)
+
+    get edit_retirement_plan_stream_url(stream)
+
+    assert_response :success
+    assert_select "form#plan-line-form select[name='retirement_plan_stream[start_anchor]']"
+    assert_select "[data-plan-timeline-years], [data-planner-chart]", count: 0
+  end
+
+  test "an amount sent back as it was shown keeps its value and its day" do
+    stream = RetirementPlan.create!(user: @user).streams.create!(kind: "expense", name: "Rent", annual_amount: 10_000, amount_period: "month", valued_on: Date.new(2024, 1, 1))
+    get edit_retirement_plan_stream_url(stream)
+    assert_select "input[name='retirement_plan_stream[amount]'][value='833.33']"
+
+    patch retirement_plan_stream_url(stream), params: { retirement_plan_stream: { name: "Flat", amount: "833.33", amount_period: "month" } }
+    assert_equal [ "Flat", BigDecimal("10000"), Date.new(2024, 1, 1) ], stream.reload.then { [ _1.name, _1.annual_amount, _1.valued_on ] }
+
+    patch retirement_plan_stream_url(stream), params: { retirement_plan_stream: { amount: "900", amount_period: "month" } }
+    assert_equal [ BigDecimal("10800"), Date.current ], stream.reload.then { [ _1.annual_amount, _1.valued_on ] }
+  end
+
+  test "a change is drawn against the saved plan, and saved nowhere" do
+    plan = RetirementPlan.create!(user: @user, **PLANNED)
+    stream = plan.streams.create!(kind: "expense", name: "Rent", annual_amount: 12_000)
+    plan.streams.create!(kind: "expense", name: "Food", annual_amount: 6_000)
+
+    assert_no_changes -> { stream.reload.attributes } do
+      patch preview_retirement_plan_stream_url(stream), params: { retirement_plan_stream: { amount: "2000", amount_period: "month", growth_rate_percent: "1" } }
+    end
+
+    assert_response :success
+    assert_select "turbo-frame#plan-section-outlook", text: /#{I18n.t("planning.sections.spending.this_year")}\s+\$30K\s+Was \$18K/
+    assert_select "[data-chart-compared]"
+    assert_select "template[data-step=change]", text: "Inflation + 1%"
+    assert_select "[data-section-item]", count: 0
+  end
+
+  test "a line still to be added is drawn before it is, name or not" do
+    RetirementPlan.create!(user: @user, **PLANNED).streams.create!(kind: "expense", name: "Rent", annual_amount: 12_000)
+
+    assert_no_difference "RetirementPlan::Stream.count" do
+      post preview_retirement_plan_streams_url, params: { retirement_plan_stream: { kind: "expense", name: "", amount: "5000", amount_period: "year" } }
+    end
+
+    assert_select "turbo-frame#plan-section-outlook", text: /\$17K\s+Was \$12K/
+  end
+
+  test "a change that can't be drawn says why beside the saved plan" do
+    stream = RetirementPlan.create!(user: @user, **PLANNED).streams.create!(kind: "expense", name: "Rent", annual_amount: 12_000, start_year: 2040)
+
+    patch preview_retirement_plan_stream_url(stream), params: { retirement_plan_stream: { end_year: "2035" } }
+
+    assert_response :success
+    assert_select "turbo-frame#plan-section-outlook [data-planner-chart]"
+    assert_select "turbo-frame#plan-section-outlook", text: /End year must be greater/
+    assert_select "[data-chart-compared]", count: 0
   end
 
   test "new income starts as the type asked for" do
@@ -67,7 +133,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
       post retirement_plan_streams_url, params: { retirement_plan_stream: { kind: "expense", name: "Rent", annual_amount: "1000" } }
     end
 
-    assert_redirected_to retirement_plan_path(tab: "spending")
+    assert_redirected_to planning_expenses_path
     assert_equal [ "Rent" ], winner.streams.pluck(:name)
   end
 
@@ -89,7 +155,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
   test "an amount is not called yearly for a one-off" do
     get new_retirement_plan_stream_url
     assert_select "label", text: /a year/i, count: 0
-    assert_select "p", text: I18n.t("retirement_plans.streams.form.amount_hint")
+    assert_select "p", text: I18n.t("planning.panel.amount_hint.spending")
 
     plan = RetirementPlan.create!(user: @user)
     one_off = plan.streams.create!(kind: "one_off", name: "New roof", annual_amount: 20_000, start_year: 2030, source: "manual")
@@ -140,7 +206,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
       { kind: "income", amount: "9000", growth_rate_percent: "-1.5" } => [ 9_000, "$9,000", "Other income · each year, now to end of plan", "inflation − 1.5%" ]
     }.each_with_index do |(entry, (yearly, shown, timing, growth)), index|
       post retirement_plan_streams_url, params: { retirement_plan_stream: entry.merge(name: "Line #{index}", indexed: "1") }
-      assert_redirected_to retirement_plan_path(tab: entry[:kind].end_with?("income") ? "income" : "spending")
+      assert_redirected_to entry[:kind].end_with?("income") ? planning_income_path : planning_expenses_path
       stream = RetirementPlan.find_by!(user: @user).streams.find_by!(name: "Line #{index}")
       assert_equal yearly, stream.annual_amount
 
@@ -180,6 +246,8 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     delete retirement_plan_stream_url(others)
     assert_response :not_found
+    patch preview_retirement_plan_stream_url(others), params: { retirement_plan_stream: { annual_amount: "1" } }
+    assert_response :not_found
 
     assert_equal BigDecimal("5"), others.reload.annual_amount
   end
@@ -198,7 +266,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
 
     patch retirement_plan_stream_url(stream), params: { retirement_plan_stream: { kind: "income", annual_amount: "12000", start_year: next_year.to_s } }
 
-    assert_redirected_to retirement_plan_path(tab: "income")
+    assert_redirected_to planning_income_path
     assert_equal [ "income", "seeded_living_costs" ], [ stream.reload.kind, stream.source ]
     paid_in = ->(sim) { sim.rows.find { |row| row.year == next_year }.contribution }
     with_pension = paid_in.call(RetirementPlan.find(plan.id).simulation(as_of: Date.current))
@@ -251,7 +319,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     assert_select "select[name='retirement_plan_stream[income_type]'] option[selected][value=salary]"
     assert_select "select[name='retirement_plan_stream[end_anchor]'] option[selected][value=retirement]"
     assert_select "input[name='retirement_plan_stream[tax_rate_percent]']:not([value])"
-    assert_select "input[name='retirement_plan_stream[growth_rate_percent]'][value='2.0']"
+    assert_select "input[name='retirement_plan_stream[growth_rate_percent]'][value='2']"
     assert_select "input[name='retirement_plan_stream[part_time_from]'][value='2035']"
     assert_select "select[name='retirement_plan_stream[kind]'] option", 2
     assert_select "p,div", text: /#{Regexp.escape(I18n.t("retirement_plans.streams.form.salary_switches_plan"))}/

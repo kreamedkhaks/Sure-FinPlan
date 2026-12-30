@@ -1,0 +1,127 @@
+require "application_system_test_case"
+
+# An item of the plan opened beside its chart: changed, drawn again, undone and
+# kept.
+class PlanPanelTest < ApplicationSystemTestCase
+  setup do
+    @user = users(:family_admin)
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true), show_ai_sidebar: false)
+    RetirementPlan.where(user: @user).delete_all
+    @year = Date.current.year
+    @plan = RetirementPlan.create!(user: @user, birth_year: @year - 41, end_age: 90, retirement_date: Date.new(@year + 19, 1, 1), streams_seeded_on: Date.current, own_income: true)
+    @living = @plan.streams.create!(kind: "expense", name: "Everyday living", amount: "3000", amount_period: "month")
+    @travel = @plan.streams.create!(kind: "expense", name: "Travel", amount: "5000", amount_period: "year")
+    sign_in @user
+  end
+
+  test "an expense is changed beside its chart, undone and kept" do
+    open_travel
+    assert_no_button I18n.t("retirement_plans.inputs.keep")
+
+    fill_in "retirement_plan_stream[amount]", with: "9000"
+    assert_selector "#plan-section-outlook", text: "Was $41K"
+    assert_selector "[data-chart-compared]", visible: :all
+
+    click_button I18n.t("retirement_plans.inputs.undo"), exact: true
+    assert_field "retirement_plan_stream[amount]", with: "5000"
+    assert_no_selector "[data-chart-compared]", visible: :all
+    assert_no_button I18n.t("retirement_plans.inputs.keep")
+
+    fill_in "retirement_plan_stream[amount]", with: "8000"
+    open_step "change"
+    fill_in "retirement_plan_stream[growth_rate_percent]", with: "2"
+    close_step
+    assert_selector "[data-step-text=change]", text: "Inflation + 2%"
+    click_button I18n.t("retirement_plans.inputs.keep")
+
+    assert_current_path planning_expenses_path
+    assert_selector "[data-section-item='#{@travel.id}']", text: "$8,000"
+    assert_equal [ 8_000, BigDecimal("0.02") ], [ @travel.reload.annual_amount, @travel.growth_rate ]
+  end
+
+  test "the timeline ties an end to retirement, and its arrows move it by years" do
+    open_travel
+    open_step "time"
+    assert_selector handle(:start) + "[aria-valuenow='#{@year}']"
+
+    drag handle(:start), to: @year + 19
+    assert_field "retirement_plan_stream[start_anchor]", with: "retirement"
+    assert_no_field "retirement_plan_stream[start_year]"
+    drag handle(:end), to: @year + 34
+    assert_field "retirement_plan_stream[end_year]", with: (@year + 33).to_s
+    assert_selector "[data-chart-compared]", visible: :all
+
+    find(handle(:start)).send_keys(:arrow_right, :arrow_right)
+    assert_field "retirement_plan_stream[start_offset_years]", with: "2"
+    assert_selector handle(:start) + "[aria-valuenow='#{@year + 21}']"
+    click_button I18n.t("retirement_plans.inputs.keep")
+
+    assert_current_path planning_expenses_path
+    assert_equal [ [ "retirement", "from", 2 ], @year + 33 ], [ @travel.reload.start_link, @travel.end_year ]
+  end
+
+  test "a refused change stays open with what was entered" do
+    open_travel
+    fill_in "retirement_plan_stream[amount]", with: "0"
+    click_button I18n.t("retirement_plans.inputs.keep")
+
+    assert_field "retirement_plan_stream[amount]", with: "0"
+    assert_selector "#plan-line-form", text: "greater than 0"
+    assert_button I18n.t("retirement_plans.inputs.keep")
+    assert_equal 5_000, @travel.reload.annual_amount
+  end
+
+  test "work income asks for its contributions, and a pension does not" do
+    visit planning_income_path
+    click_link I18n.t("planning.sections.add.work")
+    assert_selector "[data-plan-panel-target=row][data-step=contributions]"
+
+    select I18n.t("retirement_plans.income_types.pension"), from: "retirement_plan_stream[income_type]"
+    assert_no_selector "[data-plan-panel-target=row][data-step=contributions]"
+    fill_in "retirement_plan_stream[name]", with: "Pension"
+    fill_in "retirement_plan_stream[amount]", with: "12000"
+    assert_selector "#plan-section-outlook [data-chart-legend]", text: "Pension"
+    click_button I18n.t("planning.panel.add")
+
+    assert_selector "#plan-income [data-section-item]", text: "Pension"
+    assert_equal "retirement", @plan.streams.find_by!(name: "Pension").start_anchor
+  end
+
+  test "on a phone the opened item is in view below its chart" do
+    page.current_window.resize_to(390, 844)
+    open_travel
+
+    assert_operator page.evaluate_script("document.querySelector('#plan-line-form').getBoundingClientRect().top"), :<, 422
+  end
+
+  private
+    def open_travel
+      visit planning_expenses_path
+      click_link "Travel"
+      assert_selector "#plan-line-form"
+    end
+
+    def open_step(key)
+      find("[data-plan-panel-target=row][data-step=#{key}]").click
+      assert_selector "[data-plan-panel-target=step][data-step=#{key}]"
+    end
+
+    def close_step
+      find("[data-action='plan-panel#closeStep']").click
+    end
+
+    def handle(side)
+      "[data-plan-timeline-target=handle][data-side=#{side}]"
+    end
+
+    # By pointer, to a year's place along the line.
+    def drag(selector, to:)
+      line = find("[data-plan-timeline-target=line]")
+      years = 91 - 41
+      from = find(selector).native
+      box = page.evaluate_script("(() => { const l = document.querySelector('[data-plan-timeline-target=line]').getBoundingClientRect(); const h = document.querySelector(\"#{selector.tr('"', "'")}\").getBoundingClientRect(); return [l.left, l.width, h.left + h.width / 2] })()")
+      target = box[0] + box[1] * (to - @year) / years.to_f
+      line.scroll_to(:center)
+      page.driver.browser.action.click_and_hold(from).move_by((target - box[2]).round, 0).release.perform
+    end
+end

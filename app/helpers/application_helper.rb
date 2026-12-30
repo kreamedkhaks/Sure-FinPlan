@@ -197,19 +197,20 @@ module ApplicationHelper
     [
       { name: t("layouts.application.nav.planning_plan"), path: planning_root_path, icon: "map", icon_custom: false, active: steps.any? { |step| step[:active] }, accent: true, children: steps },
       { name: t("layouts.application.nav.planning_accounts"), path: planning_accounts_path, icon: "landmark", icon_custom: false, active: page_active?(planning_accounts_path), accent: true },
-      { name: t("layouts.application.nav.planning_retirement"), path: retirement_plan_path, icon: "sunrise", icon_custom: false, active: page_active?(retirement_plan_path), accent: true },
+      { name: t("layouts.application.nav.planning_retirement"), path: retirement_plan_path, icon: "sunrise", icon_custom: false, active: page_active?(retirement_plan_path) && @planning_step.nil?, accent: true },
       { name: t("layouts.application.nav.planning_plans"), path: planning_plans_path, icon: "copy", icon_custom: false, active: page_active?(planning_plans_path), accent: true }
     ]
   end
 
-  # The steps of a plan, in the order they are gone through.
+  # The steps of a plan, in the order they are gone through. A page about one
+  # item of a step sets @planning_step to that step's path.
   def planning_step_items
     {
       overview: [ planning_root_path, "telescope" ], milestones: [ planning_milestones_path, "flag" ], income: [ planning_income_path, "banknote" ],
       expenses: [ planning_expenses_path, "shopping-bag" ], assets: [ planning_assets_path, "house" ], flows: [ planning_flows_path, "arrow-left-right" ],
       compare: [ planning_comparison_path, "scale" ]
     }.map do |step, (path, icon)|
-      { name: t("layouts.application.nav.planning_#{step}"), path: path, icon: icon, active: step == :overview ? current_page?(path) : page_active?(path) }
+      { name: t("layouts.application.nav.planning_#{step}"), path: path, icon: icon, active: step == :overview ? current_page?(path) : page_active?(path) || path == @planning_step }
     end
   end
 

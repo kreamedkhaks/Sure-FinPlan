@@ -1,95 +1,169 @@
-<%# locals: (stream:) %>
-
+<%# locals: (stream:, outlook:) %>
+<%# A line of the plan, as the panel beside its step's chart. Everything the form
+    could ask is in it; the retirement-stream-form controller shows what this
+    kind of line uses. %>
+<% color = RetirementPlans::LinesSectionComponent.color_of(stream)
+   added = stream.new_record?
+   params_of_plan = { plan_id: stream.retirement_plan_id }.compact
+   scope = "retirement_plans.streams.form"
+   simulation = outlook.simulation
+   marks = simulation ? RetirementPlans::TimelineComponent.marks(outlook.plan, simulation: simulation, name: t("planning.milestones.retirement")) : []
+   row = ->(field, form, **options, &block) { render(RetirementPlans::PanelRowComponent.new(field: form.field_id(field), **options), &block) }
+   number = ->(form, field, **options) { form.number_field(field, label: false, class: "form-field__input text-right", value: plan_number(stream.public_send(field)), **options) } %>
 <%= styled_form_with model: stream, scope: :retirement_plan_stream,
-                     url: stream.persisted? ? retirement_plan_stream_path(stream, plan_id: stream.retirement_plan_id) : retirement_plan_streams_path(plan_id: stream.retirement_plan_id),
-                     method: stream.persisted? ? :patch : :post, class: "space-y-4",
-                     data: { controller: "retirement-stream-form", retirement_stream_form_spans_value: (retirement_stream_spans.to_json if stream.new_record?),
-                             retirement_stream_form_work_value: RetirementPlan::Stream::WORK_TYPES.to_json } do |f| %>
-  <% if stream.errors.any? %>
-    <%= render "shared/form_errors", model: stream %>
-  <% end %>
-
-  <%= f.select :kind, retirement_stream_kinds(stream).map { |kind| [ t(".kinds.#{kind}"), kind ] }, { label: t(".kind") },
-               { data: { retirement_stream_form_target: "kind", action: "retirement-stream-form#update" } } %>
-  <%= tag.div class: "space-y-4", hidden: !stream.income?, data: { retirement_stream_form_target: "income" } do %>
-    <% unless stream.retirement_plan.own_income? %>
-      <%= render DS::Alert.new(message: t(".salary_switches_plan")) %>
+                     url: added ? retirement_plan_streams_path(params_of_plan) : retirement_plan_stream_path(stream, params_of_plan),
+                     method: added ? :post : :patch, html: { novalidate: true, id: "plan-line-form" },
+                     data: { turbo_frame: "_top", plan_panel_target: "form", controller: "retirement-stream-form plan-timeline",
+                             retirement_stream_form_spans_value: (retirement_stream_spans.to_json if added),
+                             retirement_stream_form_work_value: RetirementPlan::Stream::WORK_TYPES.to_json,
+                             plan_timeline_first_value: simulation&.first_year || Date.current.year, plan_timeline_last_value: simulation&.last_year || Date.current.year,
+                             plan_timeline_birth_year_value: outlook.plan.birth_year, plan_timeline_marks_value: marks.map(&:to_h).to_json,
+                             plan_timeline_text_value: outlook.plan.birth_year ? t("retirement_plans.planner.milestones.in_year", year: "YEAR", age: "AGE") : "YEAR",
+                             plan_timeline_never_value: t("retirement_plans.show.never_starts"),
+                             action: "input->plan-panel#changed change->plan-panel#changed plan-timeline:changed->plan-panel#changed plan-timeline:settled->plan-panel#settled " \
+                                     "input->plan-timeline#show change->plan-timeline#show pointermove@window->plan-timeline#drag pointerup@window->plan-timeline#drop pointercancel@window->plan-timeline#drop " \
+                                     "turbo:submit-start->plan-panel#submitting turbo:submit-end->plan-panel#submitted" } do |f| %>
+  <%= render RetirementPlans::PanelComponent.new(icon: RetirementPlans::LinesSectionComponent.icon_of(stream), color: color, added: added, errors: stream.errors.full_messages,
+                                                 back_text: t("planning.sections.#{stream.taxed? ? :income : :spending}.title"), back_href: stream.taxed? ? planning_income_path : planning_expenses_path,
+                                                 save_text: t("planning.panel.add")) do |panel| %>
+    <% panel.with_title do %>
+      <%= f.text_field :name, label: false, required: true, "aria-label": t("#{scope}.name"), placeholder: t("#{scope}.name"),
+                       class: "form-field__input px-2 py-1.5 bg-transparent text-lg font-semibold rounded-md hover:bg-container-inset focus:bg-container-inset" %>
     <% end %>
-    <%= f.select :income_type, RetirementPlan::Stream::INCOME_TYPES.map { |type| [ t("retirement_plans.income_types.#{type}"), type ] },
-                 { label: t(".income_type"), selected: stream.income_type || "other" },
-                 { data: { retirement_stream_form_target: "incomeType", action: "retirement-stream-form#place" } } %>
-    <%= f.select :earner, RetirementPlan::Stream::EARNERS.map { |earner| [ t(".earners.#{earner}"), earner ] }, { label: t(".earner") } %>
-  <% end %>
-  <%= f.text_field :name, label: t(".name"), required: true %>
-  <%= f.number_field :amount, label: t(".amount"), help_text: t(".amount_hint"), step: "0.01", min: "0.01", required: true %>
-  <%= tag.div hidden: stream.one_off?, data: { retirement_stream_form_target: "recurring" } do %>
-    <%= f.select :amount_period, RetirementPlan::Stream::AMOUNT_PERIODS.map { |period| [ t(".amount_periods.#{period}"), period ] }, label: t(".amount_period") %>
-  <% end %>
-  <%= tag.div hidden: !stream.taxed?, data: { retirement_stream_form_target: "taxed" } do %>
-    <% if stream.retirement_plan.bracket_taxes? %>
-      <%= f.number_field :chosen_tax_rate_percent, label: t(".tax_rate"), help_text: t(".chosen_tax_rate_hint"), step: "0.01", min: "0", max: "99.99", placeholder: t(".chosen_tax_rate_placeholder") %>
-    <% else %>
-      <%= f.number_field :tax_rate_percent, label: t(".tax_rate"), help_text: t(".tax_rate_hint"), step: "0.01", min: "0", max: "99.99" %>
-    <% end %>
-  <% end %>
-  <%= f.select :start_anchor, [ [ t(".in_a_year"), "" ], *milestone_anchor_options(stream.retirement_plan) ], { label: t(".starts") },
-               { data: { retirement_stream_form_target: "startAnchor", action: "retirement-stream-form#update" } } %>
-  <%= tag.div hidden: stream.start_anchor.present?, data: { retirement_stream_form_target: "startYear" } do %>
-    <%= f.number_field :start_year, label: t(".start_year"), step: "1", placeholder: t(".start_year_placeholder") %>
-  <% end %>
-  <%= tag.div class: "grid grid-cols-2 gap-3", hidden: stream.start_anchor.blank?, data: { retirement_stream_form_target: "startLink" } do %>
-    <%= f.select :start_edge, RetirementPlan::Stream::START_EDGES.map { |edge| [ t(".edges.#{edge}"), edge ] }, { label: t(".start_edge") } %>
-    <%= f.number_field :start_offset_years, label: t(".offset"), step: "1", min: -RetirementPlan::Stream::OFFSET_LIMIT, max: RetirementPlan::Stream::OFFSET_LIMIT %>
-  <% end %>
-  <%= tag.div hidden: !stream.one_off?, data: { retirement_stream_form_target: "oneOff" } do %>
-    <%= f.number_field :every_years, label: t(".every_years"), help_text: t(".every_years_hint"), step: "1", min: "1", max: "100",
-                       placeholder: t(".every_years_placeholder"),
-                       data: { retirement_stream_form_target: "everyYears", action: "retirement-stream-form#update" } %>
-  <% end %>
-  <%= tag.div hidden: stream.one_off? && stream.every_years.nil?, data: { retirement_stream_form_target: "endYear" } do %>
-    <div class="space-y-4">
-      <%= f.select :end_anchor, [ [ t(".in_a_year"), "" ], *milestone_anchor_options(stream.retirement_plan) ], { label: t(".ends") },
-                   { data: { retirement_stream_form_target: "endAnchor", action: "retirement-stream-form#update" } } %>
-      <%= tag.div hidden: stream.end_anchor.present?, data: { retirement_stream_form_target: "endYearField" } do %>
-        <%= f.number_field :end_year, label: t(".end_year"), step: "1", placeholder: t(".end_year_placeholder") %>
+    <% unless added %>
+      <% panel.with_actions do %>
+        <%= render DS::Link.new(variant: "icon", icon: "trash-2", frame: :_top, "aria-label": t("retirement_plans.show.delete"),
+                                href: retirement_plan_stream_path(stream, params_of_plan), method: :delete, data: { turbo_confirm: t("retirement_plans.show.confirm_delete", name: stream.name) }) %>
       <% end %>
-      <%= tag.div class: "grid grid-cols-2 gap-3", hidden: stream.end_anchor.blank?, data: { retirement_stream_form_target: "endLink" } do %>
-        <%= f.select :end_edge, RetirementPlan::Stream::END_EDGES.map { |edge| [ t(".edges.#{edge}"), edge ] }, { label: t(".end_edge") } %>
-        <%= f.number_field :end_offset_years, label: t(".offset"), step: "1", min: -RetirementPlan::Stream::OFFSET_LIMIT, max: RetirementPlan::Stream::OFFSET_LIMIT %>
-      <% end %>
-    </div>
-  <% end %>
-  <div class="flex items-center justify-between gap-3">
-    <%= f.label :indexed, t(".indexed"), class: "text-sm text-primary" %>
-    <%= f.toggle :indexed, { data: { retirement_stream_form_target: "indexed", action: "retirement-stream-form#update" } } %>
-  </div>
-  <p class="text-xs text-secondary -mt-2"><%= t(".indexed_hint") %></p>
-  <%= tag.div hidden: !stream.indexed, data: { retirement_stream_form_target: "growth" } do %>
-    <%= f.number_field :growth_rate_percent, label: t(".growth_rate"), help_text: t(".growth_rate_hint"), step: "0.01", min: "-20", max: "20" %>
-  <% end %>
-  <%= tag.div hidden: !stream.work?, data: { retirement_stream_form_target: "work" } do %>
-    <%= render DS::Disclosure.new(title: t(".contributions"), open: stream.contribution_rate.to_d.positive? || stream.errors.include?(:match_up_to_percent)) do %>
-      <div class="space-y-4">
-        <%= f.number_field :contribution_rate_percent, label: t(".contribution_rate"), help_text: t(".contribution_rate_hint"), step: "0.01", min: "0", max: "100" %>
-        <div class="grid grid-cols-2 gap-3">
-          <%= f.number_field :match_rate_percent, label: t(".match_rate"), step: "0.01", min: "0" %>
-          <%= f.number_field :match_up_to_percent, label: t(".match_up_to"), step: "0.01", min: "0", max: "100" %>
-        </div>
-        <p class="text-xs text-secondary"><%= t(".match_hint") %></p>
-      </div>
     <% end %>
-  <% end %>
-  <%= tag.div hidden: !stream.income?, data: { retirement_stream_form_target: "income" } do %>
-    <%= render DS::Disclosure.new(title: t(".part_time"), open: stream.part_time?) do %>
-      <div class="space-y-4">
-        <%= f.number_field :part_time_share_percent, label: t(".part_time_share"), help_text: t(".part_time_share_hint"), step: "0.01", min: "0", max: "99.99" %>
-        <div class="grid grid-cols-2 gap-3">
-          <%= f.number_field :part_time_from, label: t(".part_time_from"), step: "1" %>
-          <%= f.number_field :part_time_to, label: t(".part_time_to"), step: "1" %>
-        </div>
-      </div>
-    <% end %>
-  <% end %>
 
-  <%= f.submit t(".save") %>
+    <%= row.(:amount, f, label: t("#{scope}.amount"), hint: t("planning.panel.amount_hint.#{stream.taxed? ? :income : :spending}")) do %>
+      <%= number.(f, :amount, step: "0.01", min: "0.01", required: true) %>
+    <% end %>
+    <%= tag.div hidden: stream.one_off?, data: { retirement_stream_form_target: "recurring" } do %>
+      <%= row.(:amount_period, f, label: t("#{scope}.amount_period"), width: :wide) do %>
+        <%= f.select :amount_period, RetirementPlan::Stream::AMOUNT_PERIODS.map { |period| [ t("#{scope}.amount_periods.#{period}"), period ] }, label: false %>
+      <% end %>
+    <% end %>
+    <%= row.(:kind, f, label: t("#{scope}.kind"), width: :wide) do %>
+      <%= f.select :kind, retirement_stream_kinds(stream).map { |kind| [ t("#{scope}.kinds.#{kind}"), kind ] }, { label: false },
+                   { data: { retirement_stream_form_target: "kind", plan_timeline_target: "kind", action: "retirement-stream-form#update" } } %>
+    <% end %>
+    <%= tag.div hidden: !stream.income?, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "income" } do %>
+      <%= row.(:income_type, f, label: t("#{scope}.income_type"), width: :wide) do %>
+        <%= f.select :income_type, RetirementPlan::Stream::INCOME_TYPES.map { |type| [ t("retirement_plans.income_types.#{type}"), type ] },
+                     { label: false, selected: stream.income_type || "other" }, { data: { retirement_stream_form_target: "incomeType", action: "retirement-stream-form#place" } } %>
+      <% end %>
+      <%= row.(:earner, f, label: t("#{scope}.earner"), width: :wide) do %>
+        <%= f.select :earner, RetirementPlan::Stream::EARNERS.map { |earner| [ t("#{scope}.earners.#{earner}"), earner ] }, label: false %>
+      <% end %>
+      <% unless stream.retirement_plan.own_income? %>
+        <div class="py-3"><%= render DS::Alert.new(message: t("#{scope}.salary_switches_plan")) %></div>
+      <% end %>
+    <% end %>
+
+    <% texts = retirement_stream_step_texts(stream) %>
+    <% panel.with_step(key: "time", icon: "calendar-range", label: t("planning.panel.steps.time"), summary: texts["time"]) do %>
+      <% if simulation %>
+        <%= render RetirementPlans::TimelineComponent.new(first_year: simulation.first_year, last_year: simulation.last_year, birth_year: outlook.plan.birth_year, marks: marks, color: color) %>
+      <% end %>
+      <%= row.(:start_anchor, f, label: t("#{scope}.starts"), width: :wide, hint_data: { plan_timeline_target: "when", side: "start" }) do %>
+        <%= f.select :start_anchor, [ [ t("#{scope}.in_a_year"), "" ], *milestone_anchor_options(stream.retirement_plan) ], { label: false },
+                     { data: { retirement_stream_form_target: "startAnchor", action: "retirement-stream-form#update" } } %>
+      <% end %>
+      <%= tag.div hidden: stream.start_anchor.present?, data: { retirement_stream_form_target: "startYear" } do %>
+        <%= row.(:start_year, f, label: t("#{scope}.start_year")) do %>
+          <%= number.(f, :start_year, step: "1", placeholder: t("#{scope}.start_year_placeholder")) %>
+        <% end %>
+      <% end %>
+      <%= tag.div hidden: stream.start_anchor.blank?, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "startLink" } do %>
+        <%= row.(:start_edge, f, label: t("#{scope}.start_edge"), width: :wide) do %>
+          <%= f.select :start_edge, RetirementPlan::Stream::START_EDGES.map { |edge| [ t("#{scope}.edges.#{edge}"), edge ] }, label: false %>
+        <% end %>
+        <%= row.(:start_offset_years, f, label: t("#{scope}.offset"), hint: t("planning.panel.offset_hint")) do %>
+          <%= number.(f, :start_offset_years, step: "1", min: -RetirementPlan::Stream::OFFSET_LIMIT, max: RetirementPlan::Stream::OFFSET_LIMIT) %>
+        <% end %>
+      <% end %>
+      <%= tag.div hidden: !stream.one_off?, data: { retirement_stream_form_target: "oneOff" } do %>
+        <%= row.(:every_years, f, label: t("#{scope}.every_years"), hint: t("#{scope}.every_years_hint")) do %>
+          <%= number.(f, :every_years, step: "1", min: "1", max: "100", placeholder: t("#{scope}.every_years_placeholder"),
+                             data: { retirement_stream_form_target: "everyYears", plan_timeline_target: "every", action: "retirement-stream-form#update" }) %>
+        <% end %>
+      <% end %>
+      <%= tag.div hidden: stream.one_off? && stream.every_years.nil?, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "endYear" } do %>
+        <%= row.(:end_anchor, f, label: t("#{scope}.ends"), width: :wide, hint_data: { plan_timeline_target: "when", side: "end" }) do %>
+          <%= f.select :end_anchor, [ [ t("#{scope}.in_a_year"), "" ], *milestone_anchor_options(stream.retirement_plan) ], { label: false },
+                       { data: { retirement_stream_form_target: "endAnchor", action: "retirement-stream-form#update" } } %>
+        <% end %>
+        <%= tag.div hidden: stream.end_anchor.present?, data: { retirement_stream_form_target: "endYearField" } do %>
+          <%= row.(:end_year, f, label: t("#{scope}.end_year")) do %>
+            <%= number.(f, :end_year, step: "1", placeholder: t("#{scope}.end_year_placeholder")) %>
+          <% end %>
+        <% end %>
+        <%= tag.div hidden: stream.end_anchor.blank?, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "endLink" } do %>
+          <%= row.(:end_edge, f, label: t("#{scope}.end_edge"), width: :wide) do %>
+            <%= f.select :end_edge, RetirementPlan::Stream::END_EDGES.map { |edge| [ t("#{scope}.edges.#{edge}"), edge ] }, label: false %>
+          <% end %>
+          <%= row.(:end_offset_years, f, label: t("#{scope}.offset"), hint: t("planning.panel.offset_hint")) do %>
+            <%= number.(f, :end_offset_years, step: "1", min: -RetirementPlan::Stream::OFFSET_LIMIT, max: RetirementPlan::Stream::OFFSET_LIMIT) %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+
+    <% panel.with_step(key: "change", icon: "trending-up", label: t("planning.panel.steps.change"), summary: texts["change"]) do %>
+      <%= row.(:indexed, f, label: t("#{scope}.indexed"), hint: t("#{scope}.indexed_hint"), width: :none) do %>
+        <%= f.toggle :indexed, { data: { retirement_stream_form_target: "indexed", action: "retirement-stream-form#update" } } %>
+      <% end %>
+      <%= tag.div hidden: !stream.indexed, data: { retirement_stream_form_target: "growth" } do %>
+        <%= row.(:growth_rate_percent, f, label: t("planning.panel.growth_rate"), hint: t("#{scope}.growth_rate_hint"), unit: "%") do %>
+          <%= number.(f, :growth_rate_percent, step: "0.01", min: "-20", max: "20") %>
+        <% end %>
+      <% end %>
+    <% end %>
+
+    <% panel.with_step(key: "tax", icon: "receipt", label: t("planning.panel.steps.tax"), summary: texts["tax"], hidden: !stream.taxed?, data: { retirement_stream_form_target: "taxed" }) do %>
+      <%= tag.div hidden: !stream.taxed?, data: { retirement_stream_form_target: "taxed" } do %>
+        <% if stream.retirement_plan.bracket_taxes? %>
+          <%= row.(:chosen_tax_rate_percent, f, label: t("planning.panel.tax_rate"), hint: t("#{scope}.chosen_tax_rate_hint"), unit: "%") do %>
+            <%= number.(f, :chosen_tax_rate_percent, step: "0.01", min: "0", max: "99.99") %>
+          <% end %>
+        <% else %>
+          <%= row.(:tax_rate_percent, f, label: t("planning.panel.tax_rate"), hint: t("#{scope}.tax_rate_hint"), unit: "%") do %>
+            <%= number.(f, :tax_rate_percent, step: "0.01", min: "0", max: "99.99") %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+
+    <% panel.with_step(key: "contributions", icon: "piggy-bank", label: t("#{scope}.contributions"), summary: texts["contributions"], hidden: !stream.work?, data: { retirement_stream_form_target: "work" }) do %>
+      <%= tag.div hidden: !stream.work?, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "work" } do %>
+        <%= row.(:contribution_rate_percent, f, label: t("planning.panel.contribution_rate"), hint: t("#{scope}.contribution_rate_hint"), unit: "%") do %>
+          <%= number.(f, :contribution_rate_percent, step: "0.01", min: "0", max: "100") %>
+        <% end %>
+        <%= row.(:match_rate_percent, f, label: t("planning.panel.match_rate"), hint: t("#{scope}.match_hint"), unit: "%") do %>
+          <%= number.(f, :match_rate_percent, step: "0.01", min: "0") %>
+        <% end %>
+        <%= row.(:match_up_to_percent, f, label: t("planning.panel.match_up_to"), hint: t("planning.panel.match_up_to_hint"), unit: "%") do %>
+          <%= number.(f, :match_up_to_percent, step: "0.01", min: "0", max: "100") %>
+        <% end %>
+      <% end %>
+    <% end %>
+
+    <% panel.with_step(key: "part_time", icon: "clock", label: t("#{scope}.part_time"), summary: texts["part_time"], hidden: !stream.income?, data: { retirement_stream_form_target: "income" }) do %>
+      <%= tag.div hidden: !stream.income?, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "income" } do %>
+        <%= row.(:part_time_share_percent, f, label: t("planning.panel.part_time_share"), hint: t("#{scope}.part_time_share_hint"), unit: "%") do %>
+          <%= number.(f, :part_time_share_percent, step: "0.01", min: "0", max: "99.99") %>
+        <% end %>
+        <%= row.(:part_time_from, f, label: t("#{scope}.part_time_from")) do %>
+          <%= number.(f, :part_time_from, step: "1") %>
+        <% end %>
+        <%= row.(:part_time_to, f, label: t("#{scope}.part_time_to")) do %>
+          <%= number.(f, :part_time_to, step: "1") %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+  <%= tag.button type: "submit", hidden: true, formaction: added ? preview_retirement_plan_streams_path(params_of_plan) : preview_retirement_plan_stream_path(stream, params_of_plan),
+                 data: { plan_panel_target: "previewButton", turbo_frame: RetirementPlans::SectionOutlookComponent::FRAME } %>
 <% end %>

@@ -12,7 +12,7 @@
       <% end %>
       <%= render layout: "box" do %>
         <% @plan.streams.order(:created_at).partition(&:income?).flatten.each do |stream| %>
-          <%= link_to edit_retirement_plan_stream_path(stream, plan_id: @plan.id), data: { turbo_frame: :modal }, "aria-label": t(".edit", name: stream.name),
+          <%= link_to edit_retirement_plan_stream_path(stream, plan_id: @plan.id), "aria-label": t(".edit", name: stream.name),
                       class: "flex items-center justify-between gap-3 hover:bg-container-inset-hover first:rounded-t-2xl last:rounded-b-2xl" do %>
             <span class="min-w-0">
               <span class="block text-sm font-medium text-primary truncate"><%= stream.name %></span>

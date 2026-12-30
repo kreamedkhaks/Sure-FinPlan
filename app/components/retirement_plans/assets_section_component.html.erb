@@ -1,6 +1,7 @@
-<%= render RetirementPlans::SectionComponent.new(id: "plan-assets", groups: groups, figures: figures, chart_title: t("planning.sections.assets.chart"), chart_hint: t("planning.sections.chart_hint"),
-                                                 cards: cards?, href: helpers.planning_assets_path) do |section| %>
-  <% if !cards? && chart? %>
-    <% section.with_chart { render chart } %>
+<%= render RetirementPlans::SectionComponent.new(id: "plan-assets", groups: groups, cards: cards?, href: helpers.planning_assets_path) do |section| %>
+  <% unless cards? %>
+    <% section.with_outlook(figures: figures, chart_title: t("planning.sections.assets.chart"), chart_hint: t("planning.sections.chart_hint")) do |outlook_part| %>
+      <% outlook_part.with_chart { render chart } if chart? %>
+    <% end %>
   <% end %>
 <% end %>

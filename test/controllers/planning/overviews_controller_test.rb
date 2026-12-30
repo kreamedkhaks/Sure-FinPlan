@@ -58,12 +58,8 @@ class Planning::OverviewsControllerTest < ActionDispatch::IntegrationTest
     assert_operator response.body.index("net-worth-chart"), :<, response.body.index("planning-net-worth")
   end
 
-  test "an item changed from a card goes back to its tab" do
-    stream = RetirementPlan.create!(user: @user).streams.create!(kind: "expense", name: "Living", annual_amount: 10_000)
-    page = planning_root_url(tab: "expenses")
-
-    patch retirement_plan_stream_url(stream), params: { retirement_plan_stream: { name: "Rent" } }, headers: { "Referer" => page }
-    assert_redirected_to page
+  test "an account changed from a card goes back to its tab" do
+    page = planning_root_url(tab: "accounts")
 
     patch planning_account_setting_url(accounts(:depository)), params: { retirement_plan_account_setting: { growth_rate_percent: "2" } }, headers: { "Referer" => page }
     assert_redirected_to page

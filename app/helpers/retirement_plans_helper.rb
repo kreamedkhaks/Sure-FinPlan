@@ -50,6 +50,34 @@ module RetirementPlansHelper
     end
   end
 
+  # A figure for a number field, without zeros it doesn't need. Text that is no
+  # number is given back as it was typed.
+  def plan_number(value)
+    value.is_a?(Numeric) ? number_with_precision(value, precision: 2, strip_insignificant_zeros: true) : value
+  end
+
+  # What each step of a line's panel is set to, in words.
+  def retirement_stream_step_texts(stream)
+    percent = ->(rate) { number_to_percentage(rate, precision: 2, strip_insignificant_zeros: true) }
+    {
+      "time" => retirement_stream_timing(stream),
+      "change" => retirement_stream_change(stream),
+      "tax" => stream.taxed_by_bracket? ? t("planning.panel.by_bracket") : (percent.(stream.tax_rate_percent) if stream.tax_rate&.positive?),
+      "contributions" => (retirement_stream_contributions(stream) if stream.contribution_rate.to_d.positive?),
+      "part_time" => (t("retirement_plans.show.part_time", share: percent.(stream.part_time_share_percent), from: stream.part_time_from, to: stream.part_time_to) if stream.part_time?)
+    }.transform_values { |text| text&.upcase_first || t("planning.panel.none") }
+  end
+
+  # How a line's amount moves against prices.
+  def retirement_stream_change(stream)
+    return t("planning.panel.fixed") unless stream.indexed
+
+    rate = stream.growth_rate.to_d
+    return t("planning.panel.keeps_up") if rate.zero?
+
+    t("retirement_plans.show.growth.#{rate.positive? ? "faster" : "slower"}", rate: number_to_percentage(rate.abs * 100, precision: 2, strip_insignificant_zeros: true))
+  end
+
   # Whether a line waits to start with something the plan never reaches.
   def retirement_stream_never_starts?(stream, moments)
     stream.start_link.present? && RetirementPlan::Timeline.start_of(stream.start_link, moments).nil?

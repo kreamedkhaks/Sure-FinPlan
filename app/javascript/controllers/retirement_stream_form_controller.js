@@ -46,11 +46,12 @@ export default class extends Controller {
     for (const section of this.incomeTargets) {
       this.#show(section, kind === "income");
     }
-    this.#show(
-      this.workTarget,
-      kind === "income" && this.workValue.includes(this.incomeTypeTarget.value),
-    );
-    this.#show(this.taxedTarget, kind === "income" || kind === "one_off_income");
+    const work =
+      kind === "income" && this.workValue.includes(this.incomeTypeTarget.value);
+    for (const section of this.workTargets) this.#show(section, work);
+    for (const section of this.taxedTargets) {
+      this.#show(section, kind === "income" || kind === "one_off_income");
+    }
 
     const oneOff = kind.startsWith("one_off");
 

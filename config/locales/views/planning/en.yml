@@ -21,8 +21,35 @@ en:
       form:
         savings_account: Money left over each year goes to
         first_cash_account: Your first cash account
+    panel:
+      add: Add to plan
+      unnamed: New line
+      not_saved: Not saved yet. The dashes on the chart are your saved plan.
+      not_added: Not in your plan yet. The dashes on the chart are your plan without it.
+      none: None
+      mark: "%{name}, %{year}"
+      amount_hint:
+        income: Before tax, in today's money
+        spending: In today's money
+      offset_hint: A negative number is years before.
+      growth_rate: On top of inflation
+      tax_rate: Estimated tax
+      contribution_rate: You put in
+      match_rate: Employer matches
+      match_up_to: On the first
+      match_up_to_hint: Share of pay
+      part_time_share: Part-time pay
+      by_bracket: From your plan's tax brackets
+      fixed: Stays the same amount
+      keeps_up: Keeps up with inflation
+      steps:
+        time: When it happens
+        change: Change over time
+        tax: Tax
     sections:
       open: See it by year
+      was: "Was %{amount}"
+      saved_plan: Your saved plan
       none_yet: Nothing here yet.
       usual_growth: "Growing %{rate} a year"
       chart_hint: By your age, in today's money

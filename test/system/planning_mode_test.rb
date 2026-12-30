@@ -58,9 +58,9 @@ class PlanningModeTest < ApplicationSystemTestCase
     within("#planning-steps") { click_link I18n.t("layouts.application.nav.planning_expenses") }
     assert_selector "#planning-steps a[aria-current=page]", text: I18n.t("layouts.application.nav.planning_expenses")
     click_link I18n.t("planning.sections.add.living")
-    fill_in I18n.t("retirement_plans.streams.form.name"), with: "Travel"
+    fill_in "retirement_plan_stream[name]", with: "Travel"
     fill_in "retirement_plan_stream[amount]", with: "5000"
-    click_button I18n.t("retirement_plans.streams.form.save")
+    click_button I18n.t("planning.panel.add")
 
     assert_selector "#plan-spending [data-section-item]", text: "Travel"
     assert_current_path planning_expenses_path

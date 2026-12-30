@@ -508,7 +508,11 @@ Rails.application.routes.draw do
     patch :preview
     get :chart
     get :monte_carlo
-    resources :streams, only: %i[new create edit update destroy], controller: "retirement_plans/streams"
+    resources :streams, only: %i[new create edit update destroy], controller: "retirement_plans/streams" do
+      # The form's own method for each: a line still to be added has no id.
+      patch :preview, on: :member
+      post :preview, on: :collection
+    end
   end
 
   # Planning mode's own pages, and the switch between it and everyday mode.

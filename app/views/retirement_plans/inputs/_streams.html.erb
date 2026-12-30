@@ -22,7 +22,7 @@
                                       href: edit_planning_home_path(stream.account, plan_id: plan.id), frame: :modal) %>
             <% end %>
             <%= render DS::Link.new(text: t("retirement_plans.inputs.all_details"), variant: "secondary", size: "sm", icon: "pencil-line",
-                                    href: edit_retirement_plan_stream_path(stream, plan_id: plan.id), frame: :modal) %>
+                                    href: edit_retirement_plan_stream_path(stream, plan_id: plan.id), frame: :_top) %>
             <%= render DS::Link.new(text: t("retirement_plans.show.delete"), variant: "outline_destructive", size: "sm", icon: "trash-2",
                                     href: retirement_plan_stream_path(stream, plan_id: plan.id), method: :delete, data: { turbo_confirm: t("retirement_plans.show.confirm_delete", name: stream.name) }) %>
           </div>
@@ -43,6 +43,6 @@
   <% end %>
   <div class="py-3">
     <%= render DS::Link.new(text: t("retirement_plans.show.add_#{side}"), variant: "secondary", icon: "plus", full_width: true,
-                            href: new_retirement_plan_stream_path(plan_id: plan.id, kind: side == :income ? "income" : "expense"), frame: :modal) %>
+                            href: new_retirement_plan_stream_path(plan_id: plan.id, kind: side == :income ? "income" : "expense"), frame: :_top) %>
   </div>
 </div>

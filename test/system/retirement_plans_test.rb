@@ -1,7 +1,7 @@
 require "application_system_test_case"
 
 # The planner's critical paths in a browser: the panel of inputs, a stream added
-# from its own modal, and setting up a new plan.
+# beside its chart, and setting up a new plan.
 class RetirementPlansTest < ApplicationSystemTestCase
   setup do
     @user = users(:family_admin)
@@ -159,25 +159,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_nil plan.reload.part_time_share
   end
 
-  test "a refused stream is shown in the modal, over the planner" do
-    RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
-    visit retirement_plan_path
-    click_button I18n.t("retirement_plans.inputs.tabs.spending")
-    click_link I18n.t("retirement_plans.show.add_spending"), match: :first
-
-    within("dialog") do
-      page.execute_script("document.querySelector('dialog form').noValidate = true")
-      fill_in "retirement_plan_stream[name]", with: "Nothing"
-      fill_in "retirement_plan_stream[amount]", with: "0"
-      click_button I18n.t("retirement_plans.streams.form.save")
-    end
-
-    assert_selector "dialog input[name='retirement_plan_stream[name]'][value='Nothing']"
-    assert_selector "h1", text: I18n.t("retirement_plans.show.title")
-    assert_equal 0, RetirementPlan.find_by!(user: @user).streams.count
-  end
-
-  test "a user adds a pension from its own modal" do
+  test "a user adds a pension beside its chart" do
     plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
     # Spending to fund, without which the plan has no Monte Carlo run.
     plan.streams.create!(kind: "expense", name: "Living costs", annual_amount: 30_000)
@@ -188,18 +170,19 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
     click_button I18n.t("retirement_plans.inputs.tabs.income")
     click_link I18n.t("retirement_plans.show.add_income")
-    within("dialog") do
+    within("#plan-line-form") do
       select I18n.t("retirement_plans.income_types.pension"), from: "retirement_plan_stream[income_type]"
+      fill_in "retirement_plan_stream[name]", with: "Pension"
+      fill_in "retirement_plan_stream[amount]", with: "12000"
+      find("[data-plan-panel-target=row][data-step=time]").click
       # A pension usually starts at retirement, so that is what it offers.
       assert_field "retirement_plan_stream[start_anchor]", with: "retirement"
       select I18n.t("retirement_plans.streams.form.in_a_year"), from: "retirement_plan_stream[start_anchor]"
-      fill_in "retirement_plan_stream[name]", with: "Pension"
-      fill_in "retirement_plan_stream[amount]", with: "12000"
       fill_in "retirement_plan_stream[start_year]", with: "2052"
-      click_button I18n.t("retirement_plans.streams.form.save")
+      click_button I18n.t("planning.panel.add")
     end
 
-    assert_selector "#retirement-plan-income", text: "Pension"
+    assert_selector "#plan-income [data-section-item]", text: "Pension"
     assert_equal 2052, RetirementPlan.find_by!(user: @user).streams.find_by!(name: "Pension").start_year
   end
 
@@ -210,20 +193,23 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
     click_button I18n.t("retirement_plans.inputs.tabs.income")
     click_link I18n.t("retirement_plans.show.add_income")
-    within("dialog") do
+    within("#plan-line-form") do
       assert_text I18n.t("retirement_plans.streams.form.salary_switches_plan")
       fill_in "retirement_plan_stream[name]", with: "Main job"
       fill_in "retirement_plan_stream[amount]", with: "4000"
       select I18n.t("retirement_plans.streams.form.amount_periods.two_weeks"), from: "retirement_plan_stream[amount_period]"
+      find("[data-plan-panel-target=row][data-step=tax]").click
       fill_in "retirement_plan_stream[tax_rate_percent]", with: "25"
-      find("summary", text: /#{Regexp.escape(I18n.t("retirement_plans.streams.form.contributions"))}/i).click
+      # The dots go from one step to the next.
+      find("button[aria-label='#{I18n.t("retirement_plans.streams.form.contributions")}']").click
       fill_in "retirement_plan_stream[contribution_rate_percent]", with: "6"
       fill_in "retirement_plan_stream[match_rate_percent]", with: "50"
       fill_in "retirement_plan_stream[match_up_to_percent]", with: "6"
-      click_button I18n.t("retirement_plans.streams.form.save")
+      click_button I18n.t("planning.panel.add")
     end
 
-    assert_selector "#retirement-plan-income", text: "Main job"
+    assert_selector "#plan-income [data-section-item]", text: "Main job"
+    visit retirement_plan_path(tab: "income")
     assert_text I18n.t("retirement_plans.show.income_explainer.own")
     salary = plan.streams.find_by!(name: "Main job")
     assert_equal [ 104_000, true, "salary" ], [ salary.annual_amount, salary.end_at_retirement, salary.income_type ]

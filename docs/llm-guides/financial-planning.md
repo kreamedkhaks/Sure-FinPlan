@@ -13,7 +13,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 
 | Area | Built | Not built |
 | --- | --- | --- |
-| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading | One shared panel for editing an expense, income, asset or account |
+| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading; an expense or income opens beside its chart in a shared panel | The same panel for an asset, an account and a milestone |
 | Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
@@ -104,7 +104,7 @@ Controllers and routes:
 
 Views and JavaScript:
 
-- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart.
+- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart. `PanelComponent` is one of its items opened in place of the list: rows, and steps that open in place of them. `TimelineComponent` is when an item starts and ends, as handles that snap to milestones.
 - `app/views/planning/`, `app/views/retirement_plans/`, with the planner's panel in `inputs/` and its fields in `PlanInputsHelper`.
 - `app/views/layouts/shared/_mode_switch.html.erb`, `_planning_sidebar.html.erb`; `_planning_steps.html.erb` for the steps on a phone; `ApplicationHelper#planning_nav_items` for the menu.
 - `app/javascript/controllers/`: `plan_setup*`, `plan_inputs`, `projection_chart`, `milestone_form`, `account_setting_form`, `retirement_stream_form` and `tax_home` controllers.
@@ -265,6 +265,9 @@ tables: brackets grow with inflation from those years.
    `planning_nav_items` if it belongs in the menu beside them.
 5. For a list beside a chart, include `PlanningSection` and render a
    `RetirementPlans::SectionComponent` inside `planning/sections/_page`.
+   An item that can be changed opens on a page of its own that renders the same
+   section with a `RetirementPlans::PanelComponent` in it, and a `preview` action
+   that draws only its outlook. See `RetirementPlans::StreamsController`.
 
 ### Changing the simulated markets
 

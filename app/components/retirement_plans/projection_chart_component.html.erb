@@ -94,7 +94,9 @@
 
       <% if range? || compared? %>
         <ul class="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-xs text-secondary" data-chart-legend>
-          <li class="flex items-center gap-2"><span class="w-3 h-3 rounded-xs bg-planning"></span><%= name %></li>
+          <% if parts.empty? %>
+            <li class="flex items-center gap-2"><span class="w-3 h-3 rounded-xs bg-planning"></span><%= name %></li>
+          <% end %>
           <% if range? %>
             <li class="flex items-center gap-2"><span class="w-3 h-3 rounded-xs bg-inverse opacity-20"></span><%= t("retirement_plans.planner.legend.range_hint") %></li>
           <% end %>
