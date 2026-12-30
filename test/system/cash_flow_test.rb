@@ -17,10 +17,14 @@ class CashFlowTest < ApplicationSystemTestCase
 
   test "loads the dashboard graph, expands, zooms, and preserves transaction date filters" do
     sign_in @user
+    # Asked of the server, as the browser's list of requests stops at 250 and
+    # the page's modules come close to filling it.
+    requested = Concurrent::Array.new
+    watch = ActiveSupport::Notifications.subscribe("start_processing.action_controller") { |event| requested << event.payload[:path] }
     visit root_path(start_date: @month.iso8601, end_date: Date.current.iso8601)
     chart = find("#cashflow-preview [data-preview-sankey-chart-target='chart']", match: :first)
     assert_selector "#cashflow-preview svg .sankey-link"
-    assert page.evaluate_script("performance.getEntriesByType('resource').some(e => e.name.includes('/dashboard/cash_flow?'))")
+    assert requested.any? { |path| path.start_with?("/dashboard/cash_flow?") }, requested.to_a.inspect
     # A label hidden to avoid a collision can sit over another node; it must
     # not catch that node's clicks.
     assert page.evaluate_script(<<~JS)
@@ -56,6 +60,8 @@ class CashFlowTest < ApplicationSystemTestCase
     assert_equal [ "Sankey Groceries" ], query.dig("q", "categories")
     assert_equal @month.iso8601, query.dig("q", "start_date")
     assert_equal Date.current.iso8601, query.dig("q", "end_date")
+  ensure
+    ActiveSupport::Notifications.unsubscribe(watch)
   end
 
   test "a category without subcategories stays in the category column" do
