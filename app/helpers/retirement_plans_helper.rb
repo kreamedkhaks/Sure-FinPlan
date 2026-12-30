@@ -2,8 +2,8 @@ module RetirementPlansHelper
   # When a line of the plan is paid: once, every so many years, or each month
   # or year of its span.
   def retirement_stream_timing(stream)
-    from = retirement_stream_edge(stream, :start) || stream.start_year || t("retirement_plans.show.now")
-    to = retirement_stream_edge(stream, :end) || stream.end_year || t("retirement_plans.show.end_age")
+    from = retirement_stream_edge(stream, :start) || stream_month(stream.start_year, stream.start_month) || t("retirement_plans.show.now")
+    to = retirement_stream_edge(stream, :end) || stream_month(stream.end_year, stream.end_month) || t("retirement_plans.show.end_age")
 
     if stream.one_off? && stream.every_years.nil?
       t("retirement_plans.show.stream_once", year: from)
@@ -12,6 +12,11 @@ module RetirementPlansHelper
     else
       t("retirement_plans.show.stream_spans.#{stream.amount_period}", from: from, to: to)
     end
+  end
+
+  # A year, with its month where one is given.
+  def stream_month(year, month)
+    year && month ? l(Date.new(year, month, 1), format: :short_month_year) : year
   end
 
   # An income's type, and whose it is.

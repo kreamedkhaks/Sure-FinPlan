@@ -69,6 +69,10 @@ en:
         part_time_share_percent: Part-time pay
         part_time_from: Part-time from year
         part_time_to: Part-time to year
+        part_time_from_month: Part-time from month
+        part_time_to_month: Part-time to month
+        start_month: From month
+        end_month: To month
         start_milestone: Start
         end_milestone: End
         start_offset_years: Years after the start
@@ -88,6 +92,10 @@ en:
               before_an_amount: "can't be negative for a milestone that depends on money, because its date isn't known ahead"
         retirement_plan/stream:
           attributes:
+            end_month:
+              before_start: can't be before the month it starts in
+            part_time_to_month:
+              before_start: can't be before the month it starts in
             start_offset_years:
               before_an_amount: "can't be negative for a milestone that depends on money, because its date isn't known ahead"
             end_offset_years:

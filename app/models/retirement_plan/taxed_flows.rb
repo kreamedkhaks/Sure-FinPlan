@@ -5,14 +5,19 @@
 # brings as well, so it is raised until it does.
 class RetirementPlan::TaxedFlows
   # A year before tax: `parts`, the RetirementPlan::Stretch::Parts of the
-  # `share` of the year it covers, `one_offs` what one-off payments bring in or
-  # cost, and `income` its RetirementPlan::Taxes::Income. `untaxed` is what of
+  # `share` of the year it covers, and `income` its RetirementPlan::Taxes::Income. `untaxed` is what of
   # the pay put into workplace plans no tax was paid on, and `growth` what the
   # year grows by.
-  Year = Data.define(:year, :parts, :one_offs, :income, :share, :untaxed, :growth) do
-    # Its months with a tax paid over them, and `extra` with its one-offs.
+  Year = Data.define(:year, :parts, :income, :share, :untaxed, :growth) do
+    # Its months with a tax paid over them, and `extra` with its first one-off
+    # cost.
     def stretches(bill = 0, extra: 0)
-      RetirementPlan::Stretch.year(parts, one_offs: one_offs - extra, bill: bill)
+      paying = parts.index { |part| part.one_offs.negative? } unless extra.zero?
+      RetirementPlan::Stretch.year(parts.each_with_index.map { |part, n| n == paying ? part.with(one_offs: part.one_offs - extra) : part }, bill: bill)
+    end
+
+    def one_off_cost?
+      parts.any? { |part| part.one_offs.negative? }
     end
   end
 
@@ -77,7 +82,7 @@ class RetirementPlan::TaxedFlows
       drawn = @savings.taxed_part(stretches.map { |stretch| stretch.with(one_off: 0) }, year)
       income = whole_year(year).drawing(drawn * (1 / year.share.to_f))
       bill = @taxes.bill(year.year, income)
-      return [ bill * year.share, RetirementPlan::Taxes::Bill.zero ] unless year.one_offs.negative?
+      return [ bill * year.share, RetirementPlan::Taxes::Bill.zero ] unless year.one_off_cost?
 
       with_one_off = @savings.taxed_part(stretches, year)
       [ bill * year.share, @taxes.bill(year.year, income.drawing(with_one_off - drawn)) - bill ]
