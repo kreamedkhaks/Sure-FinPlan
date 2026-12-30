@@ -79,7 +79,7 @@ module RetirementPlan::AccountGrowth
                                            steady: suggestion.steady? && (setting.growth_rate || type_growth_rate(account)).present?,
                                            fee_rate: setting.fee_rate, penalty_rate: access.penalty_rate, locked: access.kind.in?(%w[locked never]),
                                            access_year: access_year_of(access, owner), layered: suggestion.layered?, owner: owner,
-                                           **(bracket_taxes? ? tax_terms(setting) : {}))
+                                           **(bracket_taxes? ? tax_terms(setting, owner) : {}))
     end
 
     # One that never opens would only do so after the plan's last year.
@@ -87,7 +87,11 @@ module RetirementPlan::AccountGrowth
       return if access.kind == "open" || birth_year.nil?
       return birth_year + end_age + 1 if access.kind == "never"
 
-      ((partner_birth_year if owner == :partner) || birth_year) + access.age
+      birth_year_of(owner) + access.age
+    end
+
+    def birth_year_of(owner)
+      (partner_birth_year if owner == :partner) || birth_year
     end
 
     # The part of an account's balance that was paid in, as the user or Sure's

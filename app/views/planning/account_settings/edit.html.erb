@@ -13,6 +13,12 @@
                          help_text: t(".growth_rate_hint", rate: plan_percentage(@retirement_plan.usual_growth_rate(@account))) %>
       <%= f.number_field :fee_rate_percent, label: t(".fee_rate"), step: "0.01", min: "0", max: "20",
                          value: plain_percent(@setting.fee_rate_percent), help_text: t(".fee_rate_hint") %>
+      <% usual_dividends = @setting.suggestion.dividend_rate %>
+      <% if usual_dividends.positive? && @retirement_plan.bracket_taxes? %>
+        <%= f.number_field :dividend_rate_percent, label: t(".dividend_rate"), step: "0.01", min: "0", max: "20",
+                           value: plain_percent(@setting.dividend_rate_percent), placeholder: plain_percent(usual_dividends * 100),
+                           help_text: t(".dividend_rate_hint", rate: plan_percentage(usual_dividends)) %>
+      <% end %>
       <%= f.select :access, RetirementPlan::AccountSetting::ACCESSES.map { |access| [ access == "usual" ? usual_access_text(@setting) : t(".accesses.#{access}"), access ] }, { label: t(".access") },
                    { data: { account_setting_form_target: "access", action: "account-setting-form#update" } } %>
       <%= tag.div hidden: !@setting.aged?, data: { account_setting_form_target: "aged" } do %>

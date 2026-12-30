@@ -22,6 +22,14 @@ class RetirementPlan::AccountReplay
     @paid_in = pool.pots.map { |pot| accounts.paid_in.fetch(pot.id, 0).to_f }
     @savings_to = index.fetch(pool.savings_to)
     @workplace_to = index.fetch(pool.retirement_savings_to)
+    @reinvested_to = index.fetch(pool.reinvested_to)
+    # The share of each account that has to come out in a year, for those with one.
+    @required = @needs.each_index.map do |n|
+      pool.pots.each_with_index.filter_map do |pot, i|
+        divisor = pot.divisor_in(simulation.first_year + n)
+        [ i, (n.zero? ? fraction : 1) / divisor.to_f ] if divisor
+      end
+    end
     @steady = pool.pots.map(&:steady)
     # A year's growth and fee together, for a whole year and for the first.
     @whole = pool.pots.map { |pot| [ 1 + pot.growth_rate.to_f, 0.0 ].max * (1 - pot.fee_rate.to_f) }
@@ -46,6 +54,12 @@ class RetirementPlan::AccountReplay
 
     while n < @needs.size
       need = @needs[n]
+      @required[n].each do |i, share|
+        taken = balances[i] * share
+        balances[i] -= taken
+        need -= taken
+      end
+      reinvested = need < 0 ? -need : 0.0
       if need > 0
         @orders[n].each do |i, kept, from_paid_in|
           available = balances[i]
@@ -74,6 +88,7 @@ class RetirementPlan::AccountReplay
       end
       balances[@savings_to] += @savings[n]
       balances[@workplace_to] += @workplace[n]
+      balances[@reinvested_to] += reinvested
       paid_in[@savings_to] += @savings[n]
       paid_in[@workplace_to] += @workplace[n]
       values << balances.sum if keep_values

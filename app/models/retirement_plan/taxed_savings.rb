@@ -72,6 +72,11 @@ class RetirementPlan::TaxedSavings
     @basis += taxable
   end
 
+  # Growth that was taxed as it came in.
+  def add_basis(amount)
+    @basis += amount.to_f
+  end
+
   # Money that will be taxed as an account of a kind is, whatever is in it.
   def add_as(kind, amount)
     case kind

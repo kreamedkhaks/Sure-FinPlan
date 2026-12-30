@@ -79,9 +79,17 @@ class RetirementPlan::BracketTaxesTest < ActiveSupport::TestCase
     plan.account_setting_for(invested).update!(paid_in: invested.balance / 4)
     assert_equal 0.25.to_d, pot.call.basis_share
 
+    assert_equal 0.015.to_d, pot.call.dividend_rate
+    plan.account_setting_for(invested).update!(dividend_rate_percent: "3")
+    assert_equal 0.03.to_d, pot.call.dividend_rate
+    cash = RetirementPlan.find(plan.id).account_pool(as_of: as_of).pool.pots.find { |one| one.id == accounts(:depository).id }
+    assert_equal cash.growth_rate, cash.interest_rate if cash
+
     { "401k" => :deferred, "roth_ira" => :free, "hsa" => :deferred }.each do |subtype, tax|
       invested.accountable.update!(subtype: subtype)
       assert_equal tax, pot.call.tax, subtype
+      assert_equal [ (1987 if subtype == "401k") ], [ pot.call.required_born ]
+      assert_equal 0, pot.call.dividend_rate
     end
 
     accounts = RetirementPlan.find(plan.id).simulated_accounts(as_of: as_of)

@@ -20,9 +20,9 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
 | Income and spending | Raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
 | Milestones | By date, age, another milestone, or an amount, including one account's balance | |
-| Accounts | Growth rates by account type, then growth, fee, access rules, owner and amount paid in for each account, and its balance over time | Dividends and bonds |
+| Accounts | Growth rates by account type, then growth, fee, access rules, owner, amount paid in and dividends for each account, and its balance over time | Bonds |
 | Withdrawals | One fixed order, and a chosen account for savings | An order the user can change, savings priorities, a cash reserve |
-| Taxes | U.S. federal, payroll, state and local brackets, for plans in dollars | Roth conversions, required withdrawals, other countries' brackets |
+| Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, for plans in dollars | Roth conversions, other countries' brackets |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
 
 There is no API endpoint or assistant function for plans.
@@ -51,9 +51,10 @@ RetirementPlan::MonteCarlo                replays the simulation's flows under r
   └─ MonteCarloCache                      keeps the result under a digest of every input
 ```
 
-Within a year, withdrawals come out first, what is left grows, fees come off,
-and savings go in last. The first year counts only the part of it left from the
-reference date.
+Within a year, required withdrawals come out first, then what else the year
+needs. What is left grows, fees come off, and savings go in last, with what the
+year didn't need of a required withdrawal. The first year counts only the part of
+it left from the reference date.
 
 A traditional plan (`mode: "traditional"`) retires on its date. A FIRE plan
 (`mode: "fire"`) asks `RetirementPlan::Solver` for the earliest year the money
@@ -68,6 +69,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `account_roles.rb`, `net_worth.rb`, `account_projection.rb`: the part each account plays, and the path by account.
 - `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
 - `account_cost.rb`: how much of an investment account is cost, from its holdings.
+- `required_withdrawals.rb`: what has to come out of pre-tax accounts, by age.
 - `account_ledger.rb`: one record a year of what each account gave, how it was taxed and what was left.
 - `taxed_flows.rb`, `taxed_savings.rb`: tax on what leaves the accounts.
 - `stream.rb`: a line of income or spending.
@@ -107,7 +109,7 @@ Locales are in `config/locales/views/planning/`, `views/retirement_plans/` and
 | `retirement_plan_streams` | Its income and spending lines |
 | `retirement_plan_milestones`, `retirement_plan_milestone_criteria` | Milestones and the conditions that make them happen |
 | `retirement_plan_accounts` | The accounts chosen to fund it. No rows means every eligible one. |
-| `retirement_plan_account_settings` | An account's growth, fee, access, owner and what was paid in. No row means its type's rate, no fee and the usual access rules of its kind. |
+| `retirement_plan_account_settings` | An account's growth, fee, dividends, access, owner and what was paid in. No row means its type's rate, no fee and the usual access rules of its kind. |
 
 Plans belong to a user, not a family, because they are built from the accounts
 that user counts in their finances. Balances and the user's year of birth are
@@ -148,6 +150,15 @@ shared by all their plans.
 - **A Roth has two layers.** What was paid in comes out first, free of tax and
   penalty. Its growth is income with a penalty until the account opens. The pool
   takes and returns what is left of the first as `paid_in`, beside the balances.
+- **Required withdrawals pay for the year first.** A pre-tax U.S. retirement
+  account gives up its share from 73 or 75, by its owner's age, for plans with
+  brackets. `AccountPool` works it out from the balances, so simulated markets
+  have their own. `withdrawal` is still what the year needed: the rest is the
+  year's `reinvested`, which goes to an account that isn't for retirement.
+- **Interest and dividends are taxed each year.** All a cash account grows by is
+  interest. A brokerage account pays `AccountSuggestion::DIVIDEND_RATE` unless
+  its setting says otherwise. Both go by the balance as the year starts, and
+  count as cost once taxed.
 - **Tax goes by owner.** Partners who file apart are each taxed on what comes out
   of their own accounts (`Taxes::Drawn`), and half each of a shared one.
 - **Withdrawals follow `AccountPool#order_in`.** Money free of penalty comes
@@ -164,8 +175,10 @@ shared by all their plans.
 
 Know these before comparing a plan with another tool:
 
-- Taxes leave out credits, itemized deductions, required withdrawals, Medicare
-  surcharges, and the yearly tax on interest and dividends.
+- Taxes leave out credits, itemized deductions and Medicare surcharges.
+- All dividends are taken to be qualified, and states tax them as they do gains.
+- Required withdrawals use the Uniform Lifetime Table, and start by age even for
+  someone still working. In the first year they are the part of the year left.
 - Where neither the user nor a holding's cost basis says what was paid in, half
   of the balance is taken to be (`ASSUMED_PAID_IN`), for a Roth as well.
 - A Roth has no conversion layer, as a plan can't convert yet. A Roth 401(k) is
@@ -194,6 +207,7 @@ Review these every year. Each file names its sources.
 | `config/us_local_tax.yml` | City, county and school district taxes | December 2026 |
 | `config/us_household_spending.yml` | Typical spending | 2025 |
 | `config/us_home_costs.yml` | Property tax by state, home insurance and upkeep | 2024 by state, 2025 average |
+| `required_withdrawals.rb` | Starting ages and the IRS table | Table from 2022 |
 | `social_security.rb` | Benefit formula, pay limit and average benefit | 2027 |
 | `setup/person.rb` | Typical pay and workplace contributions | 2026 |
 

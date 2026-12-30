@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2416,10 +2416,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
     t.datetime "updated_at", null: false
     t.string "owner"
     t.decimal "paid_in", precision: 19, scale: 4
+    t.decimal "dividend_rate", precision: 5, scale: 4
     t.index ["account_id"], name: "index_retirement_plan_account_settings_on_account_id"
     t.index ["retirement_plan_id", "account_id"], name: "idx_retirement_plan_account_settings_unique", unique: true
     t.check_constraint "(access::text <> ALL (ARRAY['penalty'::character varying, 'locked'::character varying]::text[])) OR access_age IS NOT NULL", name: "chk_retirement_plan_account_settings_access_age"
     t.check_constraint "access::text = ANY (ARRAY['usual'::character varying, 'open'::character varying, 'penalty'::character varying, 'locked'::character varying, 'never'::character varying]::text[])", name: "chk_retirement_plan_account_settings_access"
+    t.check_constraint "dividend_rate IS NULL OR dividend_rate >= 0::numeric AND dividend_rate <= 0.2", name: "chk_retirement_plan_account_settings_dividend_rate"
     t.check_constraint "fee_rate >= 0::numeric AND fee_rate <= 0.2", name: "chk_retirement_plan_account_settings_fee_rate"
     t.check_constraint "growth_rate IS NULL OR growth_rate > '-1'::integer::numeric AND growth_rate <= 1::numeric", name: "chk_retirement_plan_account_settings_growth_rate"
     t.check_constraint "owner IS NULL OR (owner::text = ANY (ARRAY['you'::character varying, 'partner'::character varying, 'both'::character varying]::text[]))", name: "chk_retirement_plan_account_settings_owner"

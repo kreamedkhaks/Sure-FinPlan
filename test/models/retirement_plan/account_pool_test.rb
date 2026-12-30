@@ -86,6 +86,29 @@ class RetirementPlan::AccountPoolTest < ActiveSupport::TestCase
     assert_equal [ 1_000, 0, 1_000 ], [ result.withdrawals[:roth], result.penalty, result.shortfall ]
   end
 
+  test "what has to come out pays for the year first, and the rest is reinvested" do
+    pool = pool_of(pot(:cash, :cash, growth_rate: 0.to_d), pot(:ira, :retirement, growth_rate: 0.to_d, required_born: 1955))
+    balances = { cash: 1_000.to_d, ira: 26_500.to_d }
+
+    # 1,000 of the IRA's 26,500 at 73.
+    covered = pool.advance(balances, year: 2028, withdrawal: 400.to_d)
+    assert_equal [ { ira: 1_000 }, 600 ], [ covered.withdrawals, covered.reinvested ]
+    assert_equal({ cash: 1_600, ira: 25_500 }, covered.balances)
+
+    short = pool.advance(balances, year: 2028, withdrawal: 1_500.to_d)
+    assert_equal [ { ira: 1_000, cash: 500 }, 0 ], [ short.withdrawals, short.reinvested ]
+
+    assert_empty pool.advance(balances, year: 2027).withdrawals
+    assert_equal 500, pool.advance(balances, year: 2028, fraction: 0.5.to_d).reinvested
+  end
+
+  test "what has to come out never goes back into a retirement account" do
+    pots = [ pot(:roth, :retirement), pot(:fund, :taxable) ]
+    pool = RetirementPlan::AccountPool.new(pots, savings_to: :roth)
+
+    assert_equal [ :roth, :fund ], [ pool.savings_to, pool.reinvested_to ]
+  end
+
   test "a locked account never pays for a shortfall, which says what it holds" do
     pool = pool_of(pot(:cash, :cash), pot(:ira, :retirement, access_year: 2045, locked: true))
     balances = { cash: 1_000.to_d, ira: 80_000.to_d }

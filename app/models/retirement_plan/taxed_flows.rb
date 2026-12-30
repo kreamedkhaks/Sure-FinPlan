@@ -48,7 +48,9 @@ class RetirementPlan::TaxedFlows
     end
 
     def settle_year(year)
-      bill = bill_on_income(year)
+      # On what comes in whatever the year needs: its income, what the accounts
+      # earn and what has to come out of them.
+      bill = bill_with(year, 0, 0)
       contribution, recurring, one_off = RetirementPlan::Simulation.split(year.net - bill.total, year.one_offs)
       withdrawal, bill = cover(year, bill, recurring, one_off) if recurring + one_off > 0
       withdrawal ||= BigDecimal("0")
@@ -57,14 +59,14 @@ class RetirementPlan::TaxedFlows
       [ [ contribution, withdrawal ], bill ]
     end
 
-    def cover(year, on_income, recurring, one_off)
+    def cover(year, unavoidable, recurring, one_off)
       needed = recurring + one_off
       withdrawal = needed
-      bill = on_income
+      bill = unavoidable
       ROUNDS.times do
         raised = withdrawal / needed
         bill = bill_with(year, recurring * raised, one_off * raised)
-        covering = needed + bill.total - on_income.total
+        covering = needed + bill.total - unavoidable.total
         settled = (covering - withdrawal).abs < BigDecimal("0.01")
         withdrawal = covering
         break if settled
@@ -75,12 +77,12 @@ class RetirementPlan::TaxedFlows
     # Part of a year is taxed as its share of a whole one. A one-off comes
     # whole, so its tax is what it adds.
     def bill_with(year, recurring, one_off)
-      drawn = @savings.taxed_part(recurring, year.year)
+      drawn = @savings.taxed_part(recurring, year)
       regular = whole_year(year).drawing(drawn * (1 / year.share.to_f))
       bill = @taxes.bill(year.year, regular)
       return bill * year.share if one_off.zero?
 
-      with_one_off = @savings.taxed_part(recurring + one_off, year.year)
+      with_one_off = @savings.taxed_part(recurring + one_off, year)
       bill * year.share + (@taxes.bill(year.year, regular.drawing(with_one_off - drawn)) - bill)
     end
 

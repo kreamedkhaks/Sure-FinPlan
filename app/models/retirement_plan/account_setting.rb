@@ -14,6 +14,7 @@ class RetirementPlan::AccountSetting < ApplicationRecord
   AGED_ACCESSES = %w[penalty locked].freeze
   ACCESS_AGES = 18..100
   FEE_LIMIT = BigDecimal("0.2")
+  DIVIDEND_LIMIT = BigDecimal("0.2")
   # Nil goes by who has the account in Sure.
   OWNERS = %w[you partner both].freeze
 
@@ -26,6 +27,8 @@ class RetirementPlan::AccountSetting < ApplicationRecord
   validates :account_id, uniqueness: { scope: :retirement_plan_id }
   validates :growth_rate, numericality: { greater_than: -1, less_than_or_equal_to: 1 }, allow_nil: true
   validates :fee_rate, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: FEE_LIMIT }
+  # The part of the growth paid out each year. Nil is the usual one.
+  validates :dividend_rate, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: DIVIDEND_LIMIT }, allow_nil: true
   validates :access, inclusion: { in: ACCESSES }
   validates :access_age, numericality: { only_integer: true, in: ACCESS_AGES }, if: :aged?
   validates :penalty_rate, numericality: { greater_than_or_equal_to: 0, less_than: 1 }
@@ -36,9 +39,9 @@ class RetirementPlan::AccountSetting < ApplicationRecord
   validate :percent_inputs_are_numbers
   validate :account_is_in_the_plan, if: :will_save_change_to_account_id?
 
-  # Entered in percent. A blank growth rate is the plan's; a blank fee or
-  # penalty is none. Input that is no number is refused, not read as zero.
-  %i[growth_rate fee_rate penalty_rate].each do |attribute|
+  # Entered in percent. A blank growth rate is the plan's, and a blank dividend
+  # rate the usual one; a blank fee or penalty is none. Input that is no number is refused, not read as zero.
+  %i[growth_rate fee_rate penalty_rate dividend_rate].each do |attribute|
     define_method(:"#{attribute}_percent") do
       percent_inputs.fetch(attribute) { public_send(attribute)&.*(100) }
     end
@@ -46,7 +49,7 @@ class RetirementPlan::AccountSetting < ApplicationRecord
     define_method(:"#{attribute}_percent=") do |percent|
       parsed = BigDecimal(percent.to_s.strip, exception: false)
       parsed || percent.blank? ? percent_inputs.delete(attribute) : percent_inputs[attribute] = percent
-      public_send(:"#{attribute}=", parsed ? parsed / 100 : (0 unless attribute == :growth_rate))
+      public_send(:"#{attribute}=", parsed ? parsed / 100 : (0 unless attribute.in?(%i[growth_rate dividend_rate])))
     end
   end
 
@@ -56,7 +59,7 @@ class RetirementPlan::AccountSetting < ApplicationRecord
 
   # Whether it says nothing an account without one would not.
   def default?
-    growth_rate.nil? && fee_rate.zero? && access == "usual" && owner.nil? && paid_in.nil?
+    growth_rate.nil? && fee_rate.zero? && access == "usual" && owner.nil? && paid_in.nil? && dividend_rate.nil?
   end
 
   # Takes the growth suggested for its account, going by what that is.

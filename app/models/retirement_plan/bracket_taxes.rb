@@ -65,13 +65,24 @@ module RetirementPlan::BracketTaxes
     # RetirementPlan::AccountPool::Pot. Cash has no gain. A plan's spending
     # isn't told apart into medical costs, so health savings are taxed as when
     # they pay for something else.
-    def tax_terms(setting)
-      return { tax: :deferred } if setting.suggestion.hsa?
+    def tax_terms(setting, owner)
+      suggestion = setting.suggestion
+      return { tax: :deferred } if suggestion.hsa?
 
       case setting.account.tax_treatment
-      when :tax_deferred then { tax: :deferred }
+      when :tax_deferred then { tax: :deferred, required_born: (birth_year_of(owner) if suggestion.required_withdrawals?) }
       when :tax_exempt, :tax_advantaged then { tax: :free }
-      else { tax: :taxable, basis_share: setting.account.accountable_type == "Depository" ? 1 : paid_in_share(setting) }
+      else { tax: :taxable, **yearly_income(setting) }
+      end
+    end
+
+    # All cash grows by is interest. Of an investment's growth, only dividends are
+    # taxed before it is sold.
+    def yearly_income(setting)
+      if setting.account.accountable_type == "Depository"
+        { basis_share: 1, interest_rate: [ setting.growth_rate || usual_growth_rate(setting.account), BigDecimal("0") ].max }
+      else
+        { basis_share: paid_in_share(setting), dividend_rate: setting.dividend_rate || setting.suggestion.dividend_rate }
       end
     end
 end

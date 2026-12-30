@@ -14,6 +14,11 @@
 # What was paid into a `layered` account, a Roth, comes out before its growth
 # and without a penalty. How much of that is left is handed in and out as
 # `paid_in`, beside the balances.
+#
+# An account with a `required_born` has to give up a share each year from an
+# age: see RetirementPlan::RequiredWithdrawals. That comes out before anything
+# else and pays for what the year needs. What is left of it goes back in with
+# the year's savings, to an account that isn't for retirement.
 class RetirementPlan::AccountPool
   # What a withdrawal draws on first. Accounts of one kind go in the order
   # given.
@@ -27,20 +32,24 @@ class RetirementPlan::AccountPool
   # `tax` is how a withdrawal is taxed: :taxable on its gains, :deferred as
   # income, :free not at all, or nil when the plan does not work tax out.
   # `basis_share` is the part of a taxable balance that is not a gain, and
-  # `owner` whose it is: :you, :partner or :both.
-  Pot = Data.define(:id, :kind, :growth_rate, :fee_rate, :access_year, :penalty_rate, :locked, :steady, :tax, :basis_share, :layered, :owner) do
-    def initialize(id:, kind:, growth_rate:, fee_rate: 0, access_year: nil, penalty_rate: 0, locked: false, steady: false, tax: nil, basis_share: 1, layered: false, owner: :both)
+  # `owner` whose it is: :you, :partner or :both. `required_born` is the year of
+  # birth its required withdrawals go by, nil without any. `interest_rate` and
+  # `dividend_rate` are the parts of its growth that are taxed each year.
+  Pot = Data.define(:id, :kind, :growth_rate, :fee_rate, :access_year, :penalty_rate, :locked, :steady, :tax, :basis_share, :layered, :owner,
+                    :required_born, :interest_rate, :dividend_rate) do
+    def initialize(id:, kind:, growth_rate:, fee_rate: 0, access_year: nil, penalty_rate: 0, locked: false, steady: false, tax: nil, basis_share: 1, layered: false, owner: :both,
+                   required_born: nil, interest_rate: 0, dividend_rate: 0)
       raise ArgumentError, "unknown kind of account #{kind}" unless KINDS.include?(kind)
       raise ArgumentError, "a penalty takes less than everything" unless penalty_rate >= 0 && penalty_rate < 1
 
       super
     end
 
-    # Everything but which account it is and whose: pots alike in this can be
+    # Everything that moves its balance but which account it is and whose: pots alike in this can be
     # one. Not layered ones, as one can fall below what was paid into it while
     # another doesn't.
     def settings
-      [ kind, growth_rate, fee_rate, access_year, penalty_rate, locked, steady, tax, basis_share, (id if layered) ]
+      [ kind, growth_rate, fee_rate, access_year, penalty_rate, locked, steady, tax, basis_share, required_born, (id if layered) ]
     end
 
     def free_in?(year)
@@ -53,6 +62,12 @@ class RetirementPlan::AccountPool
 
     def penalty_in(year)
       free_in?(year) ? 0 : penalty_rate
+    end
+
+    # What its balance is divided by to give what has to come out in a year, or
+    # nil when nothing does.
+    def divisor_in(year)
+      RetirementPlan::RequiredWithdrawals.divisor(required_born, year) if required_born
     end
 
     # Whether what was paid in comes out on other terms than the rest.
@@ -75,7 +90,9 @@ class RetirementPlan::AccountPool
   # `penalty` included, and `shortfall` is what was needed and could not be
   # taken out, with `locked` still in accounts out of reach. `paid_in` is what
   # is left of it at the year's end, `penalties` the penalty of each account.
-  Year = Data.define(:balances, :withdrawals, :penalties, :growth, :fees, :shortfall, :locked, :paid_in) do
+  # `required` is what of the withdrawals had to come out, and `reinvested` what
+  # the year didn't need of that.
+  Year = Data.define(:balances, :withdrawals, :penalties, :growth, :fees, :shortfall, :locked, :paid_in, :required, :reinvested) do
     def penalty
       penalties.values.sum
     end
@@ -85,7 +102,7 @@ class RetirementPlan::AccountPool
     end
   end
 
-  attr_reader :pots, :savings_to, :retirement_savings_to
+  attr_reader :pots, :savings_to, :retirement_savings_to, :reinvested_to
 
   # `savings_to` is the account that takes what a year saves: the first in
   # cash unless told otherwise. `retirement_savings_to` takes what is paid
@@ -98,6 +115,9 @@ class RetirementPlan::AccountPool
     @pots = pots.group_by(&:settings).values.flatten
     @savings_to = known(savings_to) || pots.min_by.with_index { |pot, index| [ KINDS.index(pot.kind), index ] }.id
     @retirement_savings_to = known(retirement_savings_to) || (pots.select { |pot| pot.kind == :retirement }.min_by.with_index { |pot, index| [ pot.tax == :free ? 1 : 0, index ] })&.id || @savings_to
+    # Money that had to come out can't go back into a retirement account.
+    open = pots.reject { |pot| pot.kind == :retirement }
+    @reinvested_to = open.any? { |pot| pot.id == @savings_to } ? @savings_to : open.min_by.with_index { |pot, index| [ KINDS.index(pot.kind), index ] }&.id || @savings_to
   end
 
   # The same pool with alike accounts as one, and their balances added up: the
@@ -130,15 +150,18 @@ class RetirementPlan::AccountPool
     draws_in(year).map(&:pot).uniq
   end
 
-  # What comes out of each account, by id, to hand over `amount` in a year.
-  def drawn(balances, amount, year:, paid_in: {})
-    withdraw(balances, amount, year, paid_in).first
+  # What comes out of each account, by id, to hand over `amount` in a year,
+  # what has to come out included.
+  def drawn(balances, amount, year:, fraction: 1, paid_in: {})
+    withdraw(balances, amount, year, paid_in, required_from(balances, year, fraction)).first
   end
 
   # `fraction` is the part of the year that counts, and `market` what
   # the markets did to a year's growth on top of the expected rate.
   def advance(balances, year:, withdrawal: 0, savings: 0, retirement_savings: 0, fraction: 1, market: 1, paid_in: {})
-    withdrawals, penalties, shortfall = withdraw(balances, withdrawal, year, paid_in)
+    required = required_from(balances, year, fraction)
+    withdrawals, penalties, shortfall = withdraw(balances, withdrawal, year, paid_in, required)
+    reinvested = [ required.values.sum - withdrawal, 0 ].max
     growth = {}
     fees = {}
 
@@ -151,10 +174,11 @@ class RetirementPlan::AccountPool
     end
     closing[@savings_to] += savings
     closing[@retirement_savings_to] += retirement_savings
+    closing[@reinvested_to] += reinvested
 
     locked = shortfall.positive? ? pots.select { |pot| pot.locked_in?(year) }.sum { |pot| balances.fetch(pot.id) } : 0
     Year.new(balances: closing, withdrawals: withdrawals, penalties: penalties, growth: growth, fees: fees, shortfall: shortfall, locked: locked,
-             paid_in: paid_in_after(paid_in, withdrawals, savings, retirement_savings))
+             paid_in: paid_in_after(paid_in, withdrawals, savings, retirement_savings), required: required, reinvested: reinvested)
   end
 
   private
@@ -178,11 +202,22 @@ class RetirementPlan::AccountPool
       end
     end
 
-    # Takes what is needed from each account in turn. One with a penalty gives
-    # up more than it hands over.
-    def withdraw(balances, needed, year, paid_in)
-      withdrawals = {}
+    # By account, as `fraction` of a whole year's.
+    def required_from(balances, year, fraction)
+      @required_pots ||= pots.select(&:required_born)
+      @required_pots.each_with_object({}) do |pot, required|
+        divisor = pot.divisor_in(year) or next
+        amount = balances.fetch(pot.id) * fraction / divisor
+        required[pot.id] = amount if amount.positive?
+      end
+    end
+
+    # Takes what is needed from each account in turn, after what has to come
+    # out. One with a penalty gives up more than it hands over.
+    def withdraw(balances, needed, year, paid_in, required)
+      withdrawals = required.dup
       penalties = {}
+      needed = [ needed - required.values.sum, 0 ].max if required.any?
       return [ withdrawals, penalties, needed ] unless needed.positive?
 
       draws_in(year).each do |draw|
