@@ -1,0 +1,64 @@
+# What owning a home costs a year, in percent of its value, for a plan to start
+# from until the user enters their own.
+#
+# `property_tax` is the effective rate by state for 2024, from ATTOM Data
+# Solutions as published by Bankrate, and `us` the national average from the
+# National Association of Home Builders' analysis of the 2025 American
+# Community Survey. `insurance` and `upkeep` are rules of thumb: both vary a
+# good deal by place and by the age of the home.
+shared:
+  insurance: 0.5
+  upkeep: 1.0
+  property_tax:
+    us: 0.89
+    AL: 0.41
+    AK: 0.94
+    AZ: 0.41
+    AR: 0.6
+    CA: 0.69
+    CO: 0.5
+    CT: 1.41
+    DE: 0.4
+    DC: 0.71
+    FL: 0.9
+    GA: 0.82
+    HI: 0.42
+    ID: 0.42
+    IL: 1.84
+    IN: 0.84
+    IA: 1.27
+    KS: 1.26
+    KY: 0.77
+    LA: 0.77
+    ME: 0.89
+    MD: 0.85
+    MA: 0.96
+    MI: 1.08
+    MN: 1.01
+    MS: 0.64
+    MO: 0.85
+    MT: 0.67
+    NE: 1.29
+    NV: 0.48
+    NH: 1.24
+    NJ: 1.52
+    NM: 0.64
+    NY: 0.82
+    NC: 0.62
+    ND: 0.96
+    OH: 1.35
+    OK: 0.88
+    OR: 0.84
+    PA: 1.26
+    RI: 0.94
+    SC: 0.55
+    SD: 1.11
+    TN: 0.46
+    TX: 1.38
+    UT: 0.46
+    VT: 1.22
+    VA: 0.81
+    WA: 0.78
+    WV: 0.5
+    WI: 1.29
+    WY: 0.52

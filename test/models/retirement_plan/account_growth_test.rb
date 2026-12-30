@@ -172,7 +172,8 @@ class RetirementPlan::AccountGrowthTest < ActiveSupport::TestCase
 
     assert_not setting.tap { |s| s.assign_attributes(growth_rate_percent: "lots", access: "locked", access_age: nil) }.valid?
     assert_equal %i[access_age growth_rate_percent], setting.errors.attribute_names.sort
-    assert_not RetirementPlan::AccountSetting.new(retirement_plan: @plan, account: accounts(:property)).valid?
+    assert_not RetirementPlan::AccountSetting.new(retirement_plan: @plan, account: accounts(:vehicle)).valid?
+    assert_not RetirementPlan::AccountSetting.new(retirement_plan: @plan, account: accounts(:property), access: "never").valid?
 
     setting.update!(growth_rate_percent: "", fee_rate_percent: "0.5", access: "open", access_age: 60, penalty_rate_percent: "10")
     assert_equal [ nil, BigDecimal("0.005"), nil, 0 ], [ setting.growth_rate, setting.fee_rate, setting.access_age, setting.penalty_rate ]

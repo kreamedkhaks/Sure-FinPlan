@@ -41,7 +41,11 @@ class RetirementPlans::NetWorthComponent < ViewComponent::Base
 
   def assumptions
     rate = net_worth.property_rate
-    property = rate ? t("retirement_plans.net_worth.property_growing", rate: helpers.plan_percentage(rate)) : t("retirement_plans.net_worth.property_level")
+    property = if net_worth.own_rates.any?
+      t("retirement_plans.net_worth.property_own_rates")
+    else
+      rate ? t("retirement_plans.net_worth.property_growing", rate: helpers.plan_percentage(rate)) : t("retirement_plans.net_worth.property_level")
+    end
     t("retirement_plans.net_worth.assumptions",
       property: property, rate: helpers.number_to_percentage(RetirementPlan::NetWorth::VEHICLE_DEPRECIATION * 100, precision: 0))
   end

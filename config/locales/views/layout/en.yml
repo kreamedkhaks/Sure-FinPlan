@@ -39,6 +39,7 @@ en:
     shared:
       footer:
         privacy_policy: Privacy Policy
+        source_code: Source code
         terms_of_service: Terms of Service
       confirm_dialog:
         are_you_sure: Are you sure?

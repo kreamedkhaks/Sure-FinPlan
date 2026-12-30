@@ -62,6 +62,48 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_no_button keep
   end
 
+  test "a home's growth and costs are set over the planner, which lists them" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), own_income: true, streams_seeded_on: Date.current)
+    home = accounts(:property)
+
+    visit retirement_plan_path(tab: "spending")
+    click_link I18n.t("retirement_plans.show.add_home_costs")
+    within("dialog") do
+      fill_in "retirement_plan_home[growth_rate_percent]", with: "4"
+      within("[data-home-cost='property_tax']") do
+        fill_in "retirement_plan_home[property_tax]", with: "1.2"
+        assert_text "$550 a month"
+        find("[data-unit='money']").click
+        assert_field "retirement_plan_home[property_tax]", with: "550"
+        assert_text "1.2% of its value a year"
+        find("[data-unit='percent']").click
+        assert_field "retirement_plan_home[property_tax]", with: "1.2"
+        find("[data-unit='money']").click
+        fill_in "retirement_plan_home[property_tax]", with: "500"
+      end
+      click_button I18n.t("planning.homes.edit.save")
+    end
+
+    assert_no_selector "dialog[open]"
+    assert_selector "[data-follows-home]", count: 2
+    assert_equal [ 6_000, BigDecimal("0.04") ], [ plan.streams.find_by(home_cost: "property_tax").annual_amount, plan.home_growth_rate(home.id) ]
+
+    # A new amount takes the place of the share of its value.
+    upkeep = plan.streams.find_by!(home_cost: "upkeep")
+    line = find("[data-stream-id='#{upkeep.id}']")
+    line.find("summary").click
+    assert_no_field "stream_#{upkeep.id}_growth_rate_percent"
+    fill_in_number "stream_#{upkeep.id}_amount", "700"
+    assert_selector "[data-follows-home]", count: 1
+    click_button keep
+    assert_text I18n.t("retirement_plans.update.success")
+    assert_equal [ 8_400, nil ], upkeep.reload.values_at(:annual_amount, :home_rate)
+
+    find("[data-stream-id='#{upkeep.id}'] summary").click unless page.has_link?(I18n.t("retirement_plans.show.edit_home"), wait: 1)
+    click_link I18n.t("retirement_plans.show.edit_home"), match: :first
+    assert_selector "dialog [name='retirement_plan_home[upkeep]']"
+  end
+
   test "the retirement marker is moved by dragging it and by the arrow keys" do
     plan_with_spending
     visit retirement_plan_path

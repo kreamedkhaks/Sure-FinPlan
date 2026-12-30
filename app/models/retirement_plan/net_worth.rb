@@ -6,8 +6,9 @@
 # RetirementPlan::AccountRoles groups, already converted.
 #
 # What the plan does not fund from follows one rule for each type:
-#   property               grows at `property_rate` before inflation, or
-#                          keeps up with inflation without one
+#   property               grows at its own rate in `own_rates`, by account id,
+#                          else at `property_rate`, both before inflation, or
+#                          keeps up with inflation without either
 #   vehicles               lose VEHICLE_DEPRECIATION of it a year
 #   loans the plan repays  follow their projected payoff
 #   everything else        stays at today's amount after inflation, cards the
@@ -25,12 +26,13 @@ class RetirementPlan::NetWorth
     end
   end
 
-  attr_reader :property_rate
+  attr_reader :property_rate, :own_rates
 
-  def initialize(simulation:, groups:, property_rate: nil)
+  def initialize(simulation:, groups:, property_rate: nil, own_rates: {})
     @simulation = simulation
     @property_rate = property_rate
     @accounts = groups.flat_map(&:rows)
+    @own_rates = own_rates.slice(*properties.map { |row| row.account.id })
   end
 
   # Where the plan starts: the reference date's balances, which add up to the
@@ -50,7 +52,7 @@ class RetirementPlan::NetWorth
 
       Row.new(
         year: row.year, age: row.age, savings: row.end_value_real,
-        property: today.property * property_growth(years), vehicles: today.vehicles * compound(1 - VEHICLE_DEPRECIATION, years),
+        property: property_after(years), vehicles: today.vehicles * compound(1 - VEHICLE_DEPRECIATION, years),
         other: today.other, debts: total_of(steady_debts) + repaid_debts_in(row.year, years)
       )
     end
@@ -90,8 +92,14 @@ class RetirementPlan::NetWorth
     end
 
     # In today's money.
-    def property_growth(years)
-      property_rate ? compound((1 + property_rate) / (1 + simulation.inflation_rate), years) : 1
+    def property_after(years)
+      value_by_rate.sum(BigDecimal("0")) do |rate, value|
+        value * (rate ? compound((1 + rate) / (1 + simulation.inflation_rate), years) : 1)
+      end
+    end
+
+    def value_by_rate
+      @value_by_rate ||= properties.group_by { |row| own_rates.fetch(row.account.id, property_rate) }.transform_values { |rows| total_of(rows) }
     end
 
     def properties

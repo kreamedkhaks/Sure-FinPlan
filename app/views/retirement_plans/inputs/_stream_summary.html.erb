@@ -10,4 +10,5 @@
    ].compact %>
 <%= retirement_stream_line(stream) %>
 <% if retirement_stream_never_starts?(stream, moments) %>· <span class="text-warning" data-never-starts><%= t("retirement_plans.show.never_starts") %></span><% end %>
+<% if stream.follows_home? %>· <span class="text-subdued" data-follows-home><%= t("retirement_plans.show.follows_home", rate: plan_percentage(stream.home_rate), home: stream.account.name) %></span><% end %>
 <% extras.each do |extra| %>· <span class="text-subdued"><%= extra %></span><% end %>

@@ -1,6 +1,6 @@
 # How a plan treats one of the accounts it draws on: what it grows by, what it
 # costs, and when its money can be used. An account without one grows at the
-# plan's rate, costs nothing and is always open.
+# plan's rate, costs nothing and is always open. A property has only a growth rate.
 #
 # Mirrors the database checks.
 class RetirementPlan::AccountSetting < ApplicationRecord
@@ -25,7 +25,7 @@ class RetirementPlan::AccountSetting < ApplicationRecord
   validates :access_age, numericality: { only_integer: true, in: ACCESS_AGES }, if: :aged?
   validates :penalty_rate, numericality: { greater_than_or_equal_to: 0, less_than: 1 }
   validate :percent_inputs_are_numbers
-  validate :account_can_fund_the_plan, if: :will_save_change_to_account_id?
+  validate :account_is_in_the_plan, if: :will_save_change_to_account_id?
 
   # Entered in percent. A blank growth rate is the plan's; a blank fee or
   # penalty is none. Input that is no number is refused, not read as zero.
@@ -77,9 +77,10 @@ class RetirementPlan::AccountSetting < ApplicationRecord
       percent_inputs.delete(:penalty_rate)
     end
 
-    def account_can_fund_the_plan
+    def account_is_in_the_plan
       return if account.nil? || retirement_plan.nil?
       return if retirement_plan.eligible_funding_accounts.exists?(id: account.id)
+      return if retirement_plan.homes.exists?(id: account.id) && fee_rate.zero? && access == "open"
 
       errors.add(:account, :invalid)
     end

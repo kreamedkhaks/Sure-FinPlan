@@ -27,6 +27,13 @@ class RetirementPlan::NetWorthTest < ActiveSupport::TestCase
     assert_equal [ 300_000, 2_000 ], [ second.property, second.debts ]
   end
 
+  test "a property grows at its own rate, and the others at the one for all" do
+    lake, town = account("Property", 100_000), account("Property", 300_000)
+    row = build(lake, town, property_rate: BigDecimal("0.04"), own_rates: { lake.account.id => BigDecimal("-0.01"), "gone" => BigDecimal("0.5") }).rows.second
+
+    assert_in_delta 100_000 * (0.99 / 1.02)**2 + 300_000 * (1.04 / 1.02)**2, row.property, 0.001
+  end
+
   # On 1 July 184 of 2026's 365 days are left.
   test "the first year depreciates only the part of it left" do
     net_worth = build(account("Vehicle", 20_000), simulation: simulation_with(as_of: Date.new(2026, 7, 1)))
@@ -78,9 +85,9 @@ class RetirementPlan::NetWorthTest < ActiveSupport::TestCase
       )
     end
 
-    def build(*rows, simulation: simulation_with)
+    def build(*rows, simulation: simulation_with, **rates)
       group = RetirementPlan::AccountRoles::Group.new(key: "all", name: "All", color: nil, total_money: nil, rows: rows)
-      RetirementPlan::NetWorth.new(simulation: simulation, groups: [ group ])
+      RetirementPlan::NetWorth.new(simulation: simulation, groups: [ group ], **rates)
     end
 
     def simulation_with(as_of: AS_OF)

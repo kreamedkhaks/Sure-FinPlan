@@ -69,10 +69,10 @@ module PlanInputsHelper
   end
 
   # The percentages of a line that are worth a slider: what it is not set up
-  # with is under its details.
+  # with is under its details. A share of a home's value grows with the home.
   def plan_stream_percents(stream)
     [
-      (:growth_rate_percent if stream.indexed && !stream.one_off?),
+      (:growth_rate_percent if stream.indexed && !stream.one_off? && !stream.follows_home?),
       (:tax_rate_percent if stream.taxed? && !stream.taxed_by_bracket?),
       (:contribution_rate_percent if stream.work?),
       *(%i[match_rate_percent match_up_to_percent] if stream.match_rate.positive?)
@@ -143,7 +143,7 @@ module PlanInputsHelper
     # One payment of a line, as a number: until a line is saved, its amount is
     # what was typed.
     def paid_amount(stream)
-      stream.annual_amount / RetirementPlan::Stream::PERIODS_PER_YEAR.fetch(stream.amount_period)
+      stream.current_annual_amount / RetirementPlan::Stream::PERIODS_PER_YEAR.fetch(stream.amount_period)
     end
 
     def plan_input_slider(name:, id:, label:, value:, scale:, unit:, hint: nil, estimate: nil, currency: nil)

@@ -519,6 +519,8 @@ Rails.application.routes.draw do
     resources :accounts, only: %i[index update]
     # By the account's id.
     resources :account_settings, only: %i[create edit update destroy]
+    # By the property account's id.
+    resources :homes, only: %i[edit update]
     resource :savings_account, only: :update
     resources :plans, only: %i[index new create edit update destroy] do
       resource :selection, only: :update, controller: "plan_selections"

@@ -25,6 +25,9 @@
     <% if row.role == :funds %>
       <%= render DS::Link.new(variant: "icon", icon: "settings-2", href: edit_planning_account_setting_path(account, plan_id: plan.id), frame: :modal,
                               "aria-label": t("planning.accounts.index.edit_terms", account: account.name)) %>
+    <% elsif account.property? %>
+      <%= render DS::Link.new(variant: "icon", icon: "settings-2", href: edit_planning_home_path(account, plan_id: plan.id), frame: :modal,
+                              "aria-label": t("planning.accounts.index.edit_home", account: account.name)) %>
     <% end %>
   </div>
 
