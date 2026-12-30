@@ -26,7 +26,11 @@
     <%= f.select :amount_period, RetirementPlan::Stream::AMOUNT_PERIODS.map { |period| [ t(".amount_periods.#{period}"), period ] }, label: t(".amount_period") %>
   <% end %>
   <%= tag.div hidden: !stream.taxed?, data: { retirement_stream_form_target: "taxed" } do %>
-    <%= f.number_field :tax_rate_percent, label: t(".tax_rate"), help_text: t(".tax_rate_hint"), step: "0.01", min: "0", max: "99.99" %>
+    <% if stream.retirement_plan.bracket_taxes? %>
+      <%= f.number_field :chosen_tax_rate_percent, label: t(".tax_rate"), help_text: t(".chosen_tax_rate_hint"), step: "0.01", min: "0", max: "99.99", placeholder: t(".chosen_tax_rate_placeholder") %>
+    <% else %>
+      <%= f.number_field :tax_rate_percent, label: t(".tax_rate"), help_text: t(".tax_rate_hint"), step: "0.01", min: "0", max: "99.99" %>
+    <% end %>
   <% end %>
   <%= f.select :start_anchor, [ [ t(".in_a_year"), "" ], *milestone_anchor_options(stream.retirement_plan) ], { label: t(".starts") },
                { data: { retirement_stream_form_target: "startAnchor", action: "retirement-stream-form#update" } } %>

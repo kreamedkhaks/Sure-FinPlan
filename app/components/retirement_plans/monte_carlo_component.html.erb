@@ -25,6 +25,6 @@
       <% end %>
     </div>
 
-    <p class="text-xs text-subdued"><%= t("retirement_plans.monte_carlo.assumptions", volatility: percent(plan.return_volatility)) %></p>
+    <p class="text-xs text-subdued"><%= t("retirement_plans.monte_carlo.assumptions#{"_taxed" if plan.bracket_taxes?}", volatility: percent(plan.return_volatility)) %></p>
   <% end %>
 </div>

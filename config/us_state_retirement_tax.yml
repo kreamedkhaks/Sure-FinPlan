@@ -1,0 +1,55 @@
+# How each U.S. state's income tax treats money in retirement, where it departs
+# from taxing it like pay. Goes with the brackets in us_income_tax.yml. A state
+# not here taxes pensions, retirement accounts and gains in full, and leaves
+# Social Security alone.
+#
+# `retirement`: what a person can leave out of pensions and retirement accounts
+# from an age, "all" or dollars a year; the oldest that applies counts. With
+# `pensions_only`, accounts get none. `limit` is the income, for one and for a
+# couple, above which there is none.
+# `social_security`: taxed on the federal taxable part above an income `over`,
+# or the `share` of it, until someone is `exempt_from` an age.
+# `gains`: the `share` of long-term gains that counts, the most they are taxed
+# (`cap`), brackets of their own on top (`brackets`), or a `surtax` once income
+# is `over` an amount.
+#
+# Kiplinger's state-by-state guide to taxes on retirees (December 2026), the
+# Tax Foundation's state capital gains tax rates (2026) and the Connecticut
+# Office of Legislative Research's report 2026-R-0106. Kentucky's and South
+# Carolina's are from TaxSlayer's state guides, Michigan's from Revenue
+# Administrative Bulletin 2026-1 (the 2025 maximum) and Washington's from its
+# Department of Revenue (2025). Amounts that phase out by income stop at the
+# limit here instead.
+shared:
+  AL: { retirement: [{ from: 65, amount: 6000 }] }
+  AZ: { gains: { share: 0.75 } }
+  AR: { retirement: [{ from: 60, amount: 6000 }], gains: { share: 0.5 } }
+  CO: { retirement: [{ from: 55, amount: 20000 }, { from: 65, amount: 24000 }], social_security: { over: [75000, 95000], exempt_from: 65 } }
+  CT: { retirement: [{ from: 0, amount: all }], limit: [75000, 100000], social_security: { over: [75000, 100000], share: 0.25 } }
+  DE: { retirement: [{ from: 60, amount: 12500 }] }
+  GA: { retirement: [{ from: 62, amount: 35000 }, { from: 65, amount: 65000 }] }
+  HI: { retirement: [{ from: 0, amount: all }], pensions_only: true, gains: { cap: 7.25 } }
+  IL: { retirement: [{ from: 0, amount: all }] }
+  IA: { retirement: [{ from: 55, amount: all }] }
+  KY: { retirement: [{ from: 0, amount: 31110 }] }
+  LA: { retirement: [{ from: 65, amount: 12000 }] }
+  ME: { retirement: [{ from: 0, amount: 48216 }], pensions_only: true }
+  MD: { retirement: [{ from: 65, amount: 40600 }], pensions_only: true, gains: { surtax: 2, over: [350000, 350000] } }
+  MI: { retirement: [{ from: 0, amount: 65897 }] }
+  MN: { social_security: { over: [84490, 108320] }, gains: { brackets: [[1, 1000000]] } }
+  MS: { retirement: [{ from: 60, amount: all }] }
+  MO: { gains: { share: 0 } }
+  MT: { retirement: [{ from: 65, amount: 5500 }], social_security: { over: [0, 0] }, gains: { cap: 4.1 } }
+  NJ: { retirement: [{ from: 62, amount: 75000, joint: 50000 }], limit: [150000, 150000] }
+  NM: { social_security: { over: [100000, 150000] } }
+  NY: { retirement: [{ from: 60, amount: 20000 }] }
+  ND: { gains: { share: 0.6 } }
+  OK: { retirement: [{ from: 65, amount: 10000 }] }
+  PA: { retirement: [{ from: 60, amount: all }], taxes_contributions: true }
+  RI: { retirement: [{ from: 67, amount: 50000 }], limit: [107000, 133750], pensions_only: true, social_security: { over: [107000, 133750] } }
+  SC: { retirement: [{ from: 0, amount: 3000 }, { from: 65, amount: 10000 }], gains: { share: 0.56 } }
+  UT: { social_security: { over: [54000, 90000] } }
+  VT: { social_security: { over: [55000, 70000] } }
+  VA: { retirement: [{ from: 65, amount: 12000 }], limit: [50000, 75000] }
+  WA: { gains: { brackets: [[7, 278000], [9.9, 1278000]] } }
+  WI: { retirement: [{ from: 67, amount: 24000 }], gains: { share: 0.7 } }

@@ -5,6 +5,7 @@
 # project a different set of accounts for each member who opened it.
 class RetirementPlan < ApplicationRecord
   include Variants
+  include BracketTaxes
 
   belongs_to :user
   has_many :streams, class_name: "RetirementPlan::Stream", dependent: :destroy
@@ -503,6 +504,8 @@ class RetirementPlan < ApplicationRecord
         streams: RetirementPlan::Simulation.value_streams_on(streams_as_of(as_of).streams, as_of: as_of, inflation_rate: inflation_rate),
         birth_year: birth_year,
         end_age: end_age,
+        taxes: taxes(as_of: as_of),
+        savings_mix: (savings_mix(as_of: as_of) if bracket_taxes?),
         **milestone_inputs(as_of: as_of)
       }
     end
@@ -589,7 +592,8 @@ class RetirementPlan < ApplicationRecord
       total = ->(kept) { kept.sum(BigDecimal("0")) { |line| line.annual_amount * (line.part_time ? line.part_time.share_in(year) : 1) } }
 
       expenses = lines.select { |line| line.kind == "expense" }
-      { annual_income: total.(lines.select { |line| line.kind == "income" }), annual_expenses: total.(expenses),
+      income = lines.select { |line| line.kind == "income" }
+      { annual_income: total.(income) - tax_on(income.filter_map { |line| [ line.treatment, total.([ line ]) ] if line.treatment }, as_of: as_of), annual_expenses: total.(expenses),
         annual_living_costs: total.(expenses.reject(&:repayment)) }
     end
 

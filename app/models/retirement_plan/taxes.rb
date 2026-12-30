@@ -1,0 +1,300 @@
+# What a U.S. household owes in tax on a year's income: federal income tax and
+# the tax on investment gains, payroll tax, state income tax, and the city or
+# county tax where they live.
+#
+# Pure, like RetirementPlan::Simulation: every input is handed in. Knows nothing
+# of accounts or of the order they are drawn on. What comes out of them arrives
+# as the part that is taxed like income and the part that is a gain, so whatever
+# decides on withdrawals can ask what they would cost.
+#
+# In Float, as a projection asks thousands of times, and rounded to the cent.
+#
+# Amounts are in the money of the year. Brackets grow with the plan's inflation
+# from their tables' year. The amounts the law keeps fixed do not: where Social
+# Security starts being taxed, the 3.8% on investment income and the 0.9% extra
+# for Medicare. Nor do the amounts states leave out of retirement income.
+#
+# Left out: credits, itemized deductions, required withdrawals, Medicare's
+# surcharges, penalties, and the yearly tax on interest and dividends.
+class RetirementPlan::Taxes
+  # Of one person. `untaxed_pay` is the part of their pay put into a workplace
+  # plan before tax, and `other` is taxed as income without payroll tax.
+  Person = Data.define(:pay, :self_employment, :untaxed_pay, :pension, :other, :social_security) do
+    def initialize(pay: 0, self_employment: 0, untaxed_pay: 0, pension: 0, other: 0, social_security: 0)
+      super(pay: pay.to_f, self_employment: self_employment.to_f, untaxed_pay: untaxed_pay.to_f, pension: pension.to_f, other: other.to_f,
+            social_security: social_security.to_f)
+    end
+
+    def total
+      pay + self_employment + pension + other + social_security
+    end
+
+    def scaled(factor)
+      self.class.new(**to_h.transform_values { |amount| amount * factor })
+    end
+  end
+
+  # A household's year. Of what it takes out of its accounts, `withdrawals` is
+  # the part taxed as income, as from a 401(k) or an IRA, and `gains` the
+  # long-term gain on investments sold.
+  Income = Data.define(:people, :withdrawals, :gains) do
+    def initialize(people: [], withdrawals: 0, gains: 0)
+      super(people:, withdrawals: withdrawals.to_f, gains: gains.to_f)
+    end
+
+    def total
+      people.sum(&:total) + withdrawals + gains
+    end
+
+    def scaled(factor)
+      self.class.new(people: people.map { |person| person.scaled(factor) }, withdrawals: withdrawals * factor, gains: gains * factor)
+    end
+  end
+
+  # How an income stream is taxed: which of a Person's amounts it is, whose, and
+  # the shares of what it brings in that are taxed and that went into a workplace
+  # plan before tax. The employer's part is neither.
+  Treatment = Data.define(:kind, :earner, :counted_share, :untaxed_share) do
+    def self.for(stream)
+      whole = 1 + stream.employer_rate
+      new(kind: KINDS.fetch(stream.income_type), earner: RetirementPlan::Stream::EARNERS.index(stream.earner),
+          counted_share: 1 / whole, untaxed_share: stream.contribution_rate / whole)
+    end
+  end
+  KINDS = {
+    "salary" => :pay, "bonus" => :pay, "side_work" => :self_employment, "pension" => :pension, "social_security" => :social_security, "other" => :other
+  }.freeze
+
+  # The income of what each stream brings in, as [ Treatment, amount ] pairs.
+  def self.income(received)
+    people = received.group_by { |treatment, _| treatment.earner }.transform_values do |theirs|
+      amounts = Hash.new(0)
+      theirs.each do |treatment, amount|
+        amounts[treatment.kind] += amount * treatment.counted_share
+        amounts[:untaxed_pay] += amount * treatment.untaxed_share
+      end
+      Person.new(**amounts)
+    end
+    Income.new(people: Array.new(RetirementPlan::Stream::EARNERS.size) { |earner| people[earner] || Person.new })
+  end
+
+  # `federal` is income tax with the tax on gains in it.
+  Bill = Data.define(:federal, :payroll, :state, :local) do
+    def self.zero
+      new(federal: BigDecimal("0"), payroll: BigDecimal("0"), state: BigDecimal("0"), local: BigDecimal("0"))
+    end
+
+    def +(other)
+      self.class.new(**to_h.merge(other.to_h) { |_, mine, theirs| mine + theirs })
+    end
+
+    def -(other)
+      self + other * -1
+    end
+
+    def *(factor)
+      self.class.new(**to_h.transform_values { |amount| amount * factor })
+    end
+
+    def total
+      federal + payroll + state + local
+    end
+  end
+
+  # The employee's part of Social Security, up to the most pay it counts, and
+  # of Medicare. The self-employed pay both parts, on 92.35% of their profit.
+  SOCIAL_SECURITY_RATE = 0.062
+  MEDICARE_RATE = 0.0145
+  SELF_EMPLOYED_SHARE = 0.9235
+  # Fixed in law since they were set, for one person and for a couple.
+  EXTRA_MEDICARE = { rate: 0.009, over: [ 200_000, 250_000 ] }.freeze
+  INVESTMENT_INCOME = { rate: 0.038, over: [ 200_000, 250_000 ] }.freeze
+  BENEFITS_HALF_TAXED = [ 25_000, 32_000 ].freeze
+  BENEFITS_MOSTLY_TAXED = [ 34_000, 44_000 ].freeze
+  # A further deduction for each person of 65 or over, until 2028, less 6% of
+  # income over the limit.
+  SENIOR_DEDUCTION = { amount: 6_000, until: 2028, over: [ 75_000, 150_000 ], less: 0.06 }.freeze
+  SENIOR_AGE = 65
+
+  # `birth_years` has everyone's whose income is counted, one or two. A couple
+  # who file jointly are taxed on the two together, others each on their own. A
+  # nil state leaves state and local tax out. `place` is a key of
+  # Tables.places, and `local_rate` the fraction charged somewhere not in them.
+  def initialize(birth_years:, inflation_rate: 0, state: nil, joint: false, place: nil, local_rate: nil)
+    @birth_years = birth_years
+    @inflation = 1 + inflation_rate.to_f
+    @couple = joint && birth_years.size > 1
+    @state = state.presence&.to_sym
+    @filing = @couple ? :joint : :single
+    @column = @couple ? 1 : 0
+    @state_table = Tables::INCOME[:states].dig(@state, @filing) if @state
+    @state_rules = (Tables::RETIREMENT[@state] if @state) || {}
+    @local = Tables.local_rule(state, place, rate: local_rate, joint: @couple)
+    @bills = {}
+  end
+
+  # Kept, as the search for a retirement year asks about the same years again.
+  def bill(year, income)
+    @bills[[ year, income ]] ||= returns(income).map { |people, share| owed_on(year, people, income.withdrawals * share, income.gains * share) }.sum(Bill.zero)
+  end
+
+  private
+    # Who files together, with their share of what comes out of the accounts.
+    def returns(income)
+      people = @birth_years.each_with_index.map { |birth_year, index| [ income.people[index] || Person.new, birth_year ] }
+      @couple ? [ [ people, 1.0 ] ] : people.map { |person| [ [ person ], 1.0 / people.size ] }
+    end
+
+    def owed_on(year, people, withdrawals, gains)
+      self_employment_tax = people.sum { |person, _| self_employment_tax(year, person) }
+      earned = people.sum { |person, _| person.pay + person.self_employment - person.untaxed_pay } - self_employment_tax / 2
+      ordinary = earned + people.sum { |person, _| person.pension + person.other } + withdrawals
+      benefits = taxed_benefits(people.sum { |person, _| person.social_security }, ordinary + gains)
+      gross = ordinary + gains + benefits
+      ages = people.map { |_, birth_year| year - birth_year }
+
+      state, state_taxable = state_tax(year, people, ages, ordinary:, withdrawals:, gains:, benefits:, gross:)
+      amounts = {
+        federal: federal_tax(year, ages, gross, gains), payroll: self_employment_tax + payroll_tax(year, people),
+        state: state, local: local_tax(year, people, gains, state, state_taxable)
+      }
+      Bill.new(**amounts.transform_values { |amount| amount.round(2).to_d })
+    end
+
+    def federal_tax(year, ages, gross, gains)
+      table = Tables::FEDERAL.fetch(@filing)
+      level = level(year, Tables::FEDERAL_YEAR)
+      seniors = ages.count { |age| age >= SENIOR_AGE }
+      deduction = (table[:deduction] + table[:aged] * seniors) * level + senior_deduction(year, gross) * seniors
+
+      taxable = [ gross - deduction, 0 ].max
+      taxed_gains = [ gains, taxable ].min
+      on_investments = [ gains, gross - INVESTMENT_INCOME[:over][@column] ].min.clamp(0..) * INVESTMENT_INCOME[:rate]
+
+      # Gains sit on top of other income, which decides the rate they start at.
+      brackets(table[:brackets], taxable - taxed_gains, level) + on_investments +
+        brackets(table[:gains], taxable, level) - brackets(table[:gains], taxable - taxed_gains, level)
+    end
+
+    def senior_deduction(year, gross)
+      return 0 if year > SENIOR_DEDUCTION[:until]
+
+      (SENIOR_DEDUCTION[:amount] - (gross - SENIOR_DEDUCTION[:over][@column]).clamp(0..) * SENIOR_DEDUCTION[:less]).clamp(0..)
+    end
+
+    # The part of Social Security that is income: none, up to half and up to
+    # 85%, by the other income with half the benefits.
+    def taxed_benefits(benefits, other)
+      return 0.0 if benefits.zero?
+
+      combined = other + benefits / 2
+      half, most = BENEFITS_HALF_TAXED[@column], BENEFITS_MOSTLY_TAXED[@column]
+      up_to_most = [ [ combined - half, 0 ].max / 2, benefits / 2, (most - half) / 2.0 ].min
+
+      [ (combined - most).clamp(0..) * 0.85 + up_to_most, benefits * 0.85 ].min
+    end
+
+    def payroll_tax(year, people)
+      on_pay = people.sum { |person, _| [ person.pay, benefit_limit(year) ].min * SOCIAL_SECURITY_RATE + person.pay * MEDICARE_RATE }
+      earned = people.sum { |person, _| person.pay + person.self_employment * SELF_EMPLOYED_SHARE }
+      on_pay + (earned - EXTRA_MEDICARE[:over][@column]).clamp(0..) * EXTRA_MEDICARE[:rate]
+    end
+
+    def self_employment_tax(year, person)
+      profit = person.self_employment * SELF_EMPLOYED_SHARE
+      counted = [ profit, (benefit_limit(year) - person.pay).clamp(0..) ].min
+      (counted * SOCIAL_SECURITY_RATE + profit * MEDICARE_RATE) * 2
+    end
+
+    def benefit_limit(year)
+      RetirementPlan::SocialSecurity::PAY_LIMIT * level(year, RetirementPlan::SocialSecurity::YEAR)
+    end
+
+    # The tax and the income it is on, which some local taxes go by too.
+    def state_tax(year, people, ages, ordinary:, withdrawals:, gains:, benefits:, gross:)
+      return [ 0.0, 0.0 ] if @state.nil?
+
+      level = level(year, Tables::STATES_YEAR)
+      rules = @state_rules[:gains] || {}
+      own = own_gains_tax(rules, gains, gross, level)
+      return [ own, 0.0 ] if @state_table.nil?
+
+      income = ordinary - left_out(people, ages, withdrawals, gross) + state_benefits(benefits, ages, gross)
+      income += people.sum { |person, _| person.untaxed_pay } if @state_rules[:taxes_contributions]
+      counted = gains * rules.fetch(:share, 1)
+      taxable = state_taxable(income + counted, level)
+      tax = state_brackets(taxable, level)
+      if rules[:cap]
+        without = state_taxable(income, level)
+        tax = [ tax, state_brackets(without, level) + (taxable - without) * rules[:cap] / 100 ].min
+      end
+
+      [ [ tax - @state_table.fetch(:credit, 0) * level, 0 ].max + own, taxable ]
+    end
+
+    def state_taxable(income, level)
+      [ income - @state_table.fetch(:deduction, 0) * level, 0 ].max
+    end
+
+    def state_brackets(taxable, level)
+      brackets(@state_table.fetch(:brackets), taxable, level)
+    end
+
+    def own_gains_tax(rules, gains, gross, level)
+      tax = rules[:brackets] ? brackets(rules[:brackets], gains, level) : 0.0
+      rules[:surtax] && gross > rules[:over][@column] ? tax + gains * rules[:surtax] / 100 : tax
+    end
+
+    # What the state leaves out of pensions and withdrawals, by each person's
+    # age, with withdrawals split between them.
+    def left_out(people, ages, withdrawals, gross)
+      rules = @state_rules[:retirement]
+      return 0 if rules.nil? || (@state_rules[:limit] && gross > @state_rules[:limit][@column])
+
+      people.each_with_index.sum do |(person, _), index|
+        rule = rules.select { |one| ages[index] >= one[:from] }.last or next 0
+        received = person.pension + (@state_rules[:pensions_only] ? 0 : withdrawals / people.size)
+        rule[:amount] == "all" ? received : [ received, (@couple && rule[:joint]) || rule[:amount] ].min
+      end
+    end
+
+    def state_benefits(benefits, ages, gross)
+      rule = @state_rules[:social_security]
+      return 0 if rule.nil? || gross <= rule[:over][@column]
+
+      taxed_for = rule[:exempt_from] ? ages.count { |age| age < rule[:exempt_from] }.fdiv(ages.size) : 1
+      benefits * rule.fetch(:share, 1) * taxed_for
+    end
+
+    def local_tax(year, people, gains, state_tax, state_taxable)
+      return 0.0 if @local.nil?
+
+      earned = people.sum { |person, _| person.pay + person.self_employment }
+      return (@local[:yearly] * people.count { |person, _| (person.pay + person.self_employment).positive? }).to_f * level(year, Tables::STATES_YEAR) if @local[:yearly]
+
+      base = case @local[:base]
+      when "pay" then earned
+      when "state" then state_taxable
+      when "state_tax" then state_tax
+      when "income" then [ earned - people.sum { |person, _| person.untaxed_pay } + gains - @local[:exemption] * people.size, 0 ].max
+      end
+      @local[:brackets] ? brackets(@local[:brackets], base, level(year, Tables::STATES_YEAR)) : base * @local[:rate] / 100
+    end
+
+    def brackets(table, taxable, level)
+      tax = 0.0
+      table.each_with_index do |(rate, from), index|
+        from *= level
+        break if taxable <= from
+
+        upto = table[index + 1] ? table[index + 1][1] * level : taxable
+        tax += ((taxable < upto ? taxable : upto) - from) * rate / 100
+      end
+      tax
+    end
+
+    # Prices against a table's year; a year before it uses the table as it is.
+    def level(year, table_year)
+      year > table_year ? @inflation**(year - table_year) : 1.0
+    end
+end
