@@ -1,0 +1,79 @@
+require "test_helper"
+
+class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
+  setup do
+    @user = users(:family_admin)
+    RetirementPlan.where(user: @user).delete_all
+    @as_of = Date.new(Date.current.year, 1, 1)
+    @year = @as_of.year
+    @plan = RetirementPlan.create!(user: @user, birth_year: @year - 62, end_age: 90, retirement_date: @as_of, streams_seeded_on: @as_of, tax_by_bracket: true, expected_annual_return: 0.06)
+    @plan.streams.create!(kind: "expense", name: "Living", annual_amount: 60_000)
+    accounts(:investment).accountable.update!(subtype: "ira")
+    hold accounts(:depository) => 400_000, accounts(:investment) => 1_500_000
+  end
+
+  test "ranks by the goal, against the plan as it is" do
+    estate, taxes, worth = %w[estate taxes net_worth].map { |goal| optimizer(goal: goal) }
+
+    assert_operator estate.ranked.first.net_estate, :>, estate.current.net_estate
+    assert_operator taxes.ranked.first.taxes, :<=, estate.ranked.first.taxes
+    assert_operator worth.ranked.first.net_worth, :>=, estate.ranked.first.net_worth
+    assert estate.ranked.each_cons(2).all? { |better, worse| better.net_estate >= worse.net_estate }
+  end
+
+  test "the plan as it is and a try come to what the plan does with those settings" do
+    best = optimizer.ranked.find(&:strategy?)
+    assert_in_delta outlook(@plan).estate(balance_sheet: balance_sheet).net, optimizer.current.net_estate, 1
+
+    @plan.update!(best.settings)
+    saved = outlook(RetirementPlan.find(@plan.id))
+    assert_in_delta best.net_estate, saved.estate(balance_sheet: balance_sheet).net, 1
+    assert_in_delta best.taxes, saved.simulation.lifetime_taxes, 1
+  end
+
+  test "searching saves nothing" do
+    assert_no_changes -> { @plan.reload.attributes } do
+      optimizer.ranked
+    end
+  end
+
+  test "a plan that lasts comes before any that doesn't, and running out later before sooner" do
+    @plan.streams.first.update!(annual_amount: 130_000)
+    ranked = optimizer.ranked
+
+    lasting = ranked.map(&:lasts)
+    assert_equal lasting.sort_by { |lasts| lasts ? 0 : 1 }, lasting
+    short = ranked.reject(&:lasts).map(&:depletion_year)
+    assert_equal short.sort.reverse, short
+  end
+
+  test "needs tax by the brackets and something to project" do
+    assert optimizer.possible?
+
+    @plan.update!(tax_by_bracket: false)
+    assert_not optimizer.possible?
+    @plan.update!(tax_by_bracket: true, retirement_date: nil)
+    assert_not optimizer.possible?
+  end
+
+  private
+    def optimizer(**options)
+      RetirementPlan::Optimizer.new(RetirementPlan.find(@plan.id), balance_sheet: balance_sheet, as_of: @as_of, **options)
+    end
+
+    def outlook(plan)
+      RetirementPlan::Outlook.new(plan, as_of: @as_of)
+    end
+
+    def balance_sheet
+      @user.family.balance_sheet(user: @user)
+    end
+
+    def hold(amounts)
+      amounts.each do |account, amount|
+        account.balances.delete_all
+        account.balances.create!(date: @as_of, currency: account.currency, balance: amount, start_cash_balance: amount, start_non_cash_balance: 0,
+                                 cash_inflows: 0, cash_outflows: 0, flows_factor: 1)
+      end
+    end
+end

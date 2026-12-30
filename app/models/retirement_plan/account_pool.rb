@@ -150,6 +150,10 @@ class RetirementPlan::AccountPool
     self.class.new(moved, savings_to: savings_to, retirement_savings_to: retirement_savings_to, sources: sources)
   end
 
+  def with_sources(sources)
+    self.class.new(pots, savings_to: savings_to, retirement_savings_to: retirement_savings_to, sources: sources)
+  end
+
   # The accounts money comes out of in a month, in turn: what is free to take
   # first, by source, then what has a penalty, the smallest penalty first. Of
   # one source, what comes out free of tax is kept longest. A layered account

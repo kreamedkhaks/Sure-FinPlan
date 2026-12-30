@@ -1,0 +1,58 @@
+# The RetirementPlan::TaxStrategy a plan follows, and what it would come to
+# with another.
+module RetirementPlan::TaxStrategies
+  extend ActiveSupport::Concern
+
+  STRATEGY_ATTRIBUTES = %w[strategy_bracket strategy_converts strategy_shields conversions_from_age conversions_until_age conversions_yearly_cap].freeze
+  # Those with a top to stay under.
+  STRATEGY_BRACKETS = RetirementPlan::Taxes::Tables::FEDERAL[:single][:brackets].map(&:first)[..-2].freeze
+  # Whose converted money goes to a Roth they don't have yet.
+  NEW_ROTH = "new-roth-".freeze
+
+  included do
+    validates :strategy_bracket, inclusion: { in: STRATEGY_BRACKETS }, allow_nil: true
+    validates :conversions_from_age, :conversions_until_age, numericality: { only_integer: true, in: 0..120 }, allow_nil: true
+    validates :conversions_until_age, comparison: { greater_than_or_equal_to: :conversions_from_age }, if: -> { conversions_from_age && conversions_until_age }
+    validates :conversions_yearly_cap, numericality: { greater_than: 0 }, allow_nil: true
+  end
+
+  # Nil for a plan that follows none, or doesn't work tax out by the brackets.
+  def tax_strategy(as_of:)
+    strategy_from(attributes.slice(*STRATEGY_ATTRIBUTES), as_of: as_of)
+  end
+
+  # The plan's simulation with other STRATEGY_ATTRIBUTES and withdrawal order,
+  # without saving them. The rest is worked out once for all that are tried.
+  def simulation_trying(strategy_attributes, sources:, as_of:, retirement_year:)
+    @inputs_to_try ||= {}
+    inputs = @inputs_to_try[as_of] ||= simulation_inputs(as_of: as_of).merge(accounts: build_account_pool(as_of, converts: true))
+    accounts = inputs.fetch(:accounts)
+    accounts = accounts.with(pool: accounts.pool.with_sources(sources), strategy: strategy_from(strategy_attributes, as_of: as_of))
+    detail = { account_detail: accounts } if inputs[:account_detail]
+
+    RetirementPlan::Timeline.simulate(**inputs, accounts: accounts, **detail.to_h, retirement_year: retirement_year, retirement_on: retirement_day_in(retirement_year))
+  end
+
+  private
+    def strategy_from(attributes, as_of:)
+      bracket, converts, shields, from_age, until_age, cap = attributes.values_at(*STRATEGY_ATTRIBUTES)
+      return if bracket.nil? || !(converts || shields) || birth_year.nil? || !bracket_taxes?
+
+      RetirementPlan::TaxStrategy.new(bracket: bracket, convert: converts || false, shield: shields || false, from_year: from_age && birth_year + from_age,
+                                      until_year: until_age && birth_year + until_age, yearly_cap: cap, base_year: as_of.year, inflation_rate: inflation_rate)
+    end
+
+    # An empty Roth for everyone with money to convert and none of their own to
+    # put it in, growing as that money does.
+    def roths_to_open(pots)
+      pots.select { |pot| pot.source == :pretax && pot.tax == :deferred }.uniq(&:owner)
+          .reject { |pot| pots.any? { |one| one.kind == :retirement && one.tax == :free && one.owner == pot.owner } }
+          .map do |pot|
+        access = RetirementPlan::AccountSuggestion::Access.new(kind: "penalty", age: RetirementPlan::AccountSuggestion::RETIREMENT_ACCESS_AGE,
+                                                               penalty_rate: RetirementPlan::AccountSuggestion::RETIREMENT_PENALTY)
+        RetirementPlan::AccountPool::Pot.new(id: "#{NEW_ROTH}#{pot.owner}", kind: :retirement, source: :tax_free, tax: :free, layered: true, owner: pot.owner,
+                                             growth_rate: pot.growth_rate, fee_rate: pot.fee_rate, steady: pot.steady, penalty_rate: access.penalty_rate,
+                                             **opening_of(access, pot.owner))
+      end
+    end
+end
