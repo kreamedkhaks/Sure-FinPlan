@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # A point on the plan's path as the chart and the milestone list both show it:
-# a FI milestone, one of the user's own, retirement, or the year the money runs
-# out. One of the user's own brings its `name` and `symbol`.
+# a FI milestone, one of the user's own, or retirement. One of the user's own
+# brings its `name` and `symbol`.
 #
 # `year` is nil when it is already behind the user or not reached in the plan.
 # `progress` is how much of a FI milestone today's savings make up, in percent.
@@ -11,14 +11,13 @@ RetirementPlans::Marker = Data.define(:key, :kind, :year, :age, :reached_already
     super
   end
 
-  # A plan's milestones, its user's own among them, with retirement and the
-  # year the money runs out.
+  # A plan's milestones, its user's own among them, with retirement.
   def self.all(simulation:, milestones:, fi_number:, own: [])
-    dated = { retirement: simulation.retirement_year, depletion: simulation.depletion_year }.compact
+    retirement = simulation.retirement_year
 
     milestones.map { |milestone| self.for(milestone, current_assets: simulation.current_assets, fi_number: fi_number) } +
       own.select(&:active?).map { |milestone| own_marker(milestone, simulation) } +
-      dated.map { |kind, year| new(key: kind.to_s, kind: kind, year: year, age: year - simulation.birth_year) }
+      [ new(key: "retirement", kind: :retirement, year: retirement, age: retirement - simulation.birth_year) ]
   end
 
   def self.for(milestone, current_assets:, fi_number:)
@@ -42,12 +41,12 @@ RetirementPlans::Marker = Data.define(:key, :kind, :year, :age, :reached_already
   end
 
   def icon
-    symbol || { milestone: "flag", retirement: "tree-palm", depletion: "triangle-alert" }.fetch(kind)
+    symbol || { milestone: "flag", retirement: "tree-palm" }.fetch(kind)
   end
 
   def tone
     return :neutral unless reached?
 
-    { milestone: :planning, own: :planning, retirement: :success, depletion: :warning }.fetch(kind)
+    { milestone: :planning, own: :planning, retirement: :success }.fetch(kind)
   end
 end

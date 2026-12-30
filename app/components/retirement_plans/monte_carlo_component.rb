@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
-# The Monte Carlo result on the planner page: the chance the money lasts, the
-# stress test, the confident year in FIRE mode, and the grid over return and
-# savings rate. Formatting only: the figures come from
+# The Monte Carlo result on the planner page: the confident year in FIRE mode
+# and the grid over return and savings rate. Formatting only: the figures come from
 # RetirementPlan#monte_carlo_result, through RetirementPlan::MonteCarloCache.
 class RetirementPlans::MonteCarloComponent < ViewComponent::Base
   attr_reader :plan, :result
@@ -18,10 +17,6 @@ class RetirementPlans::MonteCarloComponent < ViewComponent::Base
 
   def percent(rate)
     helpers.number_to_percentage(rate.to_f * 100, precision: 0)
-  end
-
-  def target_met?
-    result[:success_rate] >= plan.success_target.to_f
   end
 
   def confident_age

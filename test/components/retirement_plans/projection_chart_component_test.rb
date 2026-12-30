@@ -19,18 +19,15 @@ class RetirementPlans::ProjectionChartComponentTest < ViewComponent::TestCase
     assert_operator heights.max, :>, RetirementPlans::ProjectionChartComponent::PLOT_HEIGHT / 2
   end
 
-  test "the years after the money runs out are hatched" do
+  test "says nothing about the money running out" do
     simulation = simulate(spending: 200_000)
-    render_chart(simulation)
-
     assert simulation.depletion_year, "the fixture must run out of money"
-    assert_selector "[data-chart-depleted]", text: I18n.t("retirement_plans.planner.runs_out_at", age: simulation.depletion_age)
-  end
 
-  test "nothing is hatched while the money lasts" do
-    render_chart(simulate(spending: 1))
+    render_chart(simulation, markers: RetirementPlans::Marker.all(simulation: simulation, milestones: [], fi_number: nil))
 
-    assert_no_selector "[data-chart-depleted]"
+    assert_selector "[data-chart-marker]", count: 1
+    assert_selector "[data-chart-marker='retirement']"
+    assert_no_text(/runs? out/i)
   end
 
   test "badges in the same year stand clear of each other" do

@@ -25,7 +25,7 @@ class Planning::OverviewsControllerTest < ActionDispatch::IntegrationTest
 
     get planning_root_url
 
-    assert_select "#planning-retirement [data-planner-outcome]"
+    assert_select "h1.sr-only", text: I18n.t("planning.overviews.show.title")
     assert_select "#planning-retirement [data-planner-chart]"
     assert_select "#retirement-planner-table", count: 0
   end
@@ -57,6 +57,6 @@ class Planning::OverviewsControllerTest < ActionDispatch::IntegrationTest
 
     get planning_root_url
 
-    assert_select "#planning-retirement [data-planner-outcome='fire']"
+    assert_select "#planning-retirement [data-marker='retirement']"
   end
 end

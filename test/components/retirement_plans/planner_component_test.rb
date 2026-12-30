@@ -108,10 +108,9 @@ class RetirementPlans::PlannerComponentTest < ViewComponent::TestCase
     end
   end
 
-  test "the headline answers with the age, and the list adds retirement" do
+  test "the list adds retirement" do
     render_rows(solution: solved(2036), milestones: [ Milestone.new(key: "fi_25", year: nil, age: nil, reached_already: true) ])
 
-    assert_selector "[data-planner-outcome='fire'][data-retirement-year='2036'] h2", text: "You could retire at 51."
     assert_selector "[data-milestone='fi_25'][data-milestone-reached]", text: I18n.t("retirement_plans.planner.milestones.reached")
     assert_selector "[data-marker='retirement']", text: I18n.t("retirement_plans.planner.milestones.in_years", count: 10)
   end

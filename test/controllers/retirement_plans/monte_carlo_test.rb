@@ -44,7 +44,7 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
     get retirement_plan_url
 
     assert_select "turbo-frame#retirement-plan-monte-carlo-frame[loading='lazy'][src='#{monte_carlo_retirement_plan_path(as_of: Date.current.iso8601, plan_id: @plan.id)}']"
-    assert_select "[data-success-rate]", count: 0
+    assert_select "#retirement-plan-heatmap", count: 0
   end
 
   test "the chart waits for its range in a lazy frame" do
@@ -79,7 +79,7 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
     get monte_carlo_retirement_plan_url
 
     assert_response :success
-    assert_select "turbo-frame#retirement-plan-monte-carlo-frame #retirement-plan-monte-carlo [data-success-rate]"
+    assert_select "turbo-frame#retirement-plan-monte-carlo-frame #retirement-plan-monte-carlo #retirement-plan-heatmap"
     assert_select "#retirement-plan-heatmap tbody tr", count: 5
   end
 
@@ -88,7 +88,7 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
 
     2.times { get monte_carlo_retirement_plan_url }
 
-    assert_select "[data-success-rate='0.93']"
+    assert_select "#retirement-plan-heatmap", text: /50%/
   end
 
   # The frame runs on the page's date, so a page opened before midnight
@@ -132,7 +132,7 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
 
     get monte_carlo_retirement_plan_url
     assert_select "[data-monte-carlo-unavailable]"
-    assert_select "[data-success-rate]", count: 0
+    assert_select "#retirement-plan-heatmap", count: 0
   end
 
   # A retirement date already past retires the plan this year. Rent that
@@ -150,7 +150,7 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
 
     get monte_carlo_retirement_plan_url
     assert_select "[data-monte-carlo-unavailable]"
-    assert_select "[data-success-rate]", count: 0
+    assert_select "#retirement-plan-heatmap", count: 0
   end
 
   test "savings steps that clamp to the same rate show as one heatmap column" do

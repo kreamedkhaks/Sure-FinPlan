@@ -11,14 +11,6 @@ class Planning::ComparisonsController < ApplicationController
     @comparison = RetirementPlan::Comparison.new(@first, @second, balance_sheet: Current.family.balance_sheet, as_of: Date.current)
   end
 
-  # The chance of success is a simulation per plan, so it loads in a frame of
-  # its own.
-  def success
-    raise ActiveRecord::RecordNotFound if @second.nil?
-
-    @rates = [ @first, @second ].map { |plan| plan.monte_carlo(as_of: Date.current)&.success_rate }
-  end
-
   private
     # The plans the URL names. Without them, a What If against its own plan,
     # or the main plan against the chosen one or the next.

@@ -21,14 +21,6 @@
     <% end %>
   <% end %>
 
-  <%= render DS::Card.new do %>
-    <h2 class="text-sm font-medium text-primary mb-3"><%= t("retirement_plans.comparison.success") %></h2>
-    <%= helpers.turbo_frame_tag "comparison-success", loading: :lazy,
-          src: helpers.success_planning_comparison_path(first: comparison.first.plan.id, second: comparison.second.plan.id) do %>
-      <p class="text-sm text-secondary"><%= t("retirement_plans.comparison.success_loading") %></p>
-    <% end %>
-  <% end %>
-
   <% if comparison.rows.any? %>
     <%= render DS::Card.new do %>
       <h2 class="text-sm font-medium text-primary mb-3"><%= t("retirement_plans.comparison.by_year") %></h2>
