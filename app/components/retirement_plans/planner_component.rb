@@ -152,7 +152,7 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
     t("retirement_plans.planner.milestones.fire_before_fi_number",
       multiple: helpers.number_with_precision(1 / rate, precision: 1, strip_insignificant_zeros: true),
       rate: helpers.number_to_percentage(rate * 100, precision: 2, strip_insignificant_zeros: true),
-      year: solution.retirement_year, end_age: plan.end_age)
+      year: l(retirement_on, format: :month_year), end_age: plan.end_age)
   end
 
   def milestone_name(milestone)
