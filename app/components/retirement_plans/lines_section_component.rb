@@ -5,13 +5,10 @@
 # RetirementPlan::LineYears.
 class RetirementPlans::LinesSectionComponent < ViewComponent::Base
   COLORS = {
-    work: "var(--color-green-600)", benefits: "var(--color-blue-500)", other: "var(--color-indigo-500)",
-    living: "var(--color-yellow-500)", home: "var(--color-cyan-500)", loans: "var(--color-violet-500)", one_time: "var(--color-pink-500)"
+    work: "var(--color-green-600)", benefits: "var(--color-blue-500)", windfalls: "var(--color-pink-500)", other_income: "var(--color-indigo-500)",
+    living: "var(--color-yellow-500)", home: "var(--color-cyan-500)", family: "var(--color-violet-500)", health: "var(--color-fuchsia-500)",
+    lifestyle: "var(--color-teal-500)", loans: "var(--color-gray-500)"
   }.freeze
-  INCOME_ICONS = { "salary" => "briefcase", "bonus" => "gift", "side_work" => "wallet", "pension" => "landmark", "social_security" => "landmark", "other" => "banknote" }.freeze
-  ICONS = { living: "shopping-bag", home: "house", loans: "hand-coins", one_time: "calendar-clock" }.freeze
-  # Groups offered before they have a line.
-  ALWAYS = { income: %i[work benefits one_time], spending: %i[living one_time] }.freeze
 
   attr_reader :side, :plan, :outlook, :currency
 
@@ -20,7 +17,7 @@ class RetirementPlans::LinesSectionComponent < ViewComponent::Base
   end
 
   def self.icon_of(stream)
-    INCOME_ICONS.fetch(stream.income_type, ICONS.fetch(RetirementPlan::LineYears.group_of(stream), "banknote"))
+    RetirementPlan::Preset.for(stream).icon
   end
 
   # Given a block, that takes the list's place: the line being changed.
@@ -50,15 +47,16 @@ class RetirementPlans::LinesSectionComponent < ViewComponent::Base
   end
 
   def groups
-    RetirementPlan::LineYears::GROUPS.fetch(side).filter_map do |key|
-      lines = grouped.fetch(key, [])
-      next if lines.empty? && !key.in?(ALWAYS.fetch(side))
-
+    grouped.map do |key, lines|
       RetirementPlans::SectionComponent::Group.new(
         key: key, name: t("planning.sections.groups.#{key}"), color: COLORS.fetch(key), total: total_of(lines), weight: weight_of(lines),
-        items: lines.map { |stream| item(stream) }, add: add_to(key)
+        items: lines.map { |stream| item(stream) }
       )
     end
+  end
+
+  def add
+    RetirementPlans::SectionComponent::Link.new(text: text("add"), href: helpers.choose_retirement_plan_streams_path(plan_id: plan.id, side: side))
   end
 
   def outlook_options
@@ -174,18 +172,6 @@ class RetirementPlans::LinesSectionComponent < ViewComponent::Base
     # A line opens in place of the list, or on its step's page from another.
     def frame
       cards? ? :_top : RetirementPlans::SectionComponent::FRAME
-    end
-
-    def add_to(group)
-      kind, type = case group
-      when :work then %w[income salary]
-      when :benefits then %w[income pension]
-      when :other then %w[income other]
-      when :living then %w[expense]
-      when :one_time then [ side == :income ? "one_off_income" : "one_off" ]
-      else return
-      end
-      RetirementPlans::SectionComponent::Link.new(text: t("planning.sections.add.#{group}"), href: helpers.new_retirement_plan_stream_path({ plan_id: plan.id, kind: kind, income_type: type }.compact), frame: frame)
     end
 
     def parts

@@ -8,9 +8,17 @@ class RetirementPlans::StreamsController < ApplicationController
   before_action :set_retirement_plan
   before_action :set_stream, only: %i[edit update destroy]
 
+  # What to add, before anything is entered.
+  def choose
+    @side = params[:side] == "income" ? :income : :spending
+  end
+
   def new
     @stream = @retirement_plan.streams.new(kind: params[:kind].presence_in(RetirementPlan::Stream::KINDS) || "expense", indexed: true)
-    prefill_income(params[:income_type].presence_in(RetirementPlan::Stream::INCOME_TYPES) || "salary") if @stream.income?
+    preset = RetirementPlan::Preset.find(params[:preset])
+    preset&.apply(@stream, plan: @retirement_plan, as_of: Date.current)
+    prefill_income(params[:income_type].presence_in(RetirementPlan::Stream::INCOME_TYPES) || "salary") if @stream.income? && preset.nil?
+    prefill_pay if @stream.taxed?
     set_page
   end
 
@@ -93,12 +101,15 @@ class RetirementPlans::StreamsController < ApplicationController
       @stream.taxed? ? planning_income_path : planning_expenses_path
     end
 
-    # A plan reading income from transactions carries its raises and part-time
-    # years itself; its salary takes them over.
     def prefill_income(type)
       @stream.income_type = type
-      @stream.tax_rate_percent = nil
       @stream.default_span
+    end
+
+    # A plan reading income from transactions carries its raises and part-time
+    # years itself; its salary takes them over.
+    def prefill_pay
+      @stream.tax_rate_percent = nil
       return if @retirement_plan.own_income? || !@stream.salary?
 
       @stream.growth_rate = @retirement_plan.pay_growth_rate
@@ -109,7 +120,7 @@ class RetirementPlans::StreamsController < ApplicationController
     # with one the plan goes by its own income alone. The assets are converted
     # before the transaction, as in RetirementPlan::Inputs#save.
     def save_stream
-      @retirement_plan.convert_assets(as_of: Date.current) if !@retirement_plan.own_income? && stream_params[:income_type] == "salary"
+      @retirement_plan.convert_assets(as_of: Date.current) if !@retirement_plan.own_income? && "salary".in?(stream_params.values_at(:preset, :income_type))
 
       RetirementPlan.transaction do
         yield || raise(ActiveRecord::Rollback)
@@ -140,15 +151,21 @@ class RetirementPlans::StreamsController < ApplicationController
     end
 
     # An amount sent back as it was shown is not a new one, which would be in
-    # the money of today: a share of a yearly amount is shown to the cent.
+    # the money of today: a share of a yearly amount is shown to the cent. Nor is
+    # a preset that only goes by what the line already is, unless its name, which
+    # says so, changes.
     def stream_params
       entered = permitted_params
-      shown = @stream&.persisted? && helpers.plan_number(@stream.amount) == entered[:amount] && entered.fetch(:amount_period, @stream.amount_period) == @stream.amount_period
-      shown ? entered.except(:amount) : entered
+      return entered unless @stream&.persisted?
+
+      frequency = entered[:frequency] || entered.fetch(:amount_period, @stream.frequency)
+      entered = entered.except(:amount) if helpers.plan_number(@stream.amount) == entered[:amount] && frequency == @stream.frequency
+      entered = entered.except(:preset) if @stream.preset.nil? && entered[:preset] == RetirementPlan::Preset.for(@stream).key && entered[:name] == @stream.name
+      entered
     end
 
     def permitted_params
-      params.require(:retirement_plan_stream).permit(:kind, :name, :amount, :amount_period, :annual_amount, :start_year, :end_year, :start_month, :end_month,
+      params.require(:retirement_plan_stream).permit(:kind, :preset, :frequency, :name, :amount, :amount_period, :annual_amount, :start_year, :end_year, :start_month, :end_month,
                                                       :start_anchor, :start_edge, :start_offset_years, :end_anchor, :end_edge, :end_offset_years, :every_years, :indexed, :growth_rate_percent,
                                                       :income_type, :earner, :tax_rate_percent, :chosen_tax_rate_percent,
                                                       :contribution_rate_percent, :match_rate_percent, :match_up_to_percent, :part_time_share_percent, :part_time_from, :part_time_to,

@@ -35,7 +35,7 @@ class RetirementPlan::LineYearsTest < ActiveSupport::TestCase
 
   test "groups lines by what they are, in order, without empty groups" do
     groups = RetirementPlan::LineYears.grouped([ @gift, @pension, @pay ], side: :income)
-    assert_equal [ [ :work, [ @pay ] ], [ :benefits, [ @pension ] ], [ :one_time, [ @gift ] ] ], groups
+    assert_equal [ [ :work, [ @pay ] ], [ :benefits, [ @pension ] ], [ :windfalls, [ @gift ] ] ], groups
 
     loan = line("expense", "Loan", 1, source: "seeded_loan")
     tax = line("expense", "Property tax", 1, source: "seeded_home", home_cost: "property_tax")

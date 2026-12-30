@@ -18,6 +18,8 @@ class RetirementPlan::Stream < ApplicationRecord
   # How often an amount comes round, and how many times that is a year.
   PERIODS_PER_YEAR = { "year" => 1, "quarter" => 4, "month" => 12, "twice_month" => 24, "two_weeks" => 26, "week" => 52 }.freeze
   AMOUNT_PERIODS = PERIODS_PER_YEAR.keys.freeze
+  # The same as one choice, with a one-off and one that comes round.
+  FREQUENCIES = [ *AMOUNT_PERIODS, "once", "repeats" ].freeze
   # What recurring income is, and whose. Work stops at retirement and benefits
   # start there unless the user says otherwise.
   WORK_TYPES = %w[salary bonus side_work].freeze
@@ -42,17 +44,21 @@ class RetirementPlan::Stream < ApplicationRecord
   anchors :end, milestone: :end_milestone, retirement: :end_at_retirement
 
   before_validation :default_currency, on: :create
+  before_validation :follow_frequency, if: -> { @frequency }
+  before_validation :follow_preset, if: :will_save_change_to_preset?
   before_validation :drop_settings_of_other_kinds
   before_validation :annualize_amount, if: -> { @entered_amount }
   before_validation :leave_home_value, if: -> { home_rate && !will_save_change_to_home_rate? }
   before_validation :value_amount_today, if: -> { will_save_change_to_annual_amount? || will_save_change_to_indexed? || one_off_paid_now? }
   before_validation :date_one_off, if: :one_off_paid_now?
-  after_save { @entered_amount = nil }
+  after_save { @entered_amount = @frequency = nil }
 
   validates :name, presence: true
   validates :currency, presence: true
   validates :kind, inclusion: { in: KINDS }
   validates :source, inclusion: { in: SOURCES }
+  validates :preset, inclusion: { in: RetirementPlan::Preset::KEYS }, allow_nil: true
+  validates :every_years, presence: true, if: -> { @frequency == "repeats" }
   validates :home_cost, inclusion: { in: RetirementPlan::HomeCosts::KINDS }, allow_nil: true
   validates :home_rate, numericality: { greater_than: 0, less_than_or_equal_to: 1 }, allow_nil: true
   validates :annual_amount, numericality: { greater_than: 0 }
@@ -192,6 +198,18 @@ class RetirementPlan::Stream < ApplicationRecord
     @entered_amount = amount.to_s
   end
 
+  # How often it is paid: one of its periods, "once", or "repeats" every so many
+  # years. Decides the kind on validation, on the side of the plan the line is on.
+  def frequency
+    return @frequency if @frequency
+
+    one_off? ? (every_years ? "repeats" : "once") : amount_period
+  end
+
+  def frequency=(frequency)
+    @frequency = frequency.presence_in(FREQUENCIES)
+  end
+
   # Growth on top of inflation, in percent; blank is none.
   def growth_rate_percent
     @growth_input || growth_rate && growth_rate * 100
@@ -235,6 +253,21 @@ class RetirementPlan::Stream < ApplicationRecord
   end
 
   private
+    def follow_frequency
+      one_off = @frequency.in?(%w[once repeats])
+      self.kind = if taxed? then one_off ? "one_off_income" : "income"
+      else one_off ? "one_off" : "expense"
+      end
+      self.amount_period = @frequency unless one_off
+      self.every_years = nil unless @frequency == "repeats"
+    end
+
+    # What it is says what type of income it is.
+    def follow_preset
+      type = RetirementPlan::Preset.find(preset)&.income_type
+      self.income_type = type if type
+    end
+
     def simulated_growth_rate
       follows_home? && retirement_plan ? growth_rate + retirement_plan.home_growth_over_inflation(account_id) : growth_rate
     end

@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
 # One item of the plan opened for changes, in place of its step's list: the rows
-# asked for most, then a row for each further step, which opens in place of them.
+# asked for most, then a section for each further step, the first of them open.
 # Goes inside a form, with the `plan-panel` controller around both it and the
 # chart it draws again.
 class RetirementPlans::PanelComponent < ViewComponent::Base
-  # A step's fields. `shown_with` names what in the form decides whether the step
-  # applies, as `data` for its row, its dot and itself.
+  # A step's fields. `data` goes on its section, such as what decides in the form
+  # whether the step applies.
   class Step < ViewComponent::Base
     attr_reader :key, :icon, :label, :summary, :hidden, :data
 

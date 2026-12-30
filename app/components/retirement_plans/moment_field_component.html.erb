@@ -1,0 +1,60 @@
+<%= render DS::Popover.new(variant: :button, placement: "bottom-end", offset: 6, max_width: "22rem", mobile_fullwidth: false, no_padding: true) do |popover| %>
+  <% popover.with_button(id: form.field_id(field(:chosen)), class: "flex items-center gap-2 min-h-10 max-w-52 px-3 py-1.5 rounded-md border border-secondary bg-container shadow-xs text-sm text-primary text-left hover:bg-container-inset-hover focus-ring") do %>
+    <span class="text-secondary shrink-0" data-plan-timeline-target="chosenIcon" data-side="<%= side %>"><%= helpers.icon(chosen_icon, size: "xs", color: "current") %></span>
+    <span class="min-w-0" data-plan-timeline-target="chosen" data-side="<%= side %>"><%= text %></span>
+    <%= helpers.icon("chevron-down", size: "xs") %>
+  <% end %>
+  <% popover.with_custom_content do %>
+    <%= form.hidden_field field(:anchor), value: form.object.public_send(field(:anchor)), id: form.field_id(field(:anchor)),
+                          data: { plan_panel_chosen: true, retirement_stream_form_target: "#{side}Anchor", action: "change->retirement-stream-form#update" } %>
+    <div class="w-80 max-w-full max-h-96 overflow-y-auto p-2 space-y-3">
+      <%= option_tag { option_content(icon: open_icon, name: open_text) } %>
+
+      <section>
+        <h3 class="px-2 pb-1 text-xs font-medium text-secondary"><%= t("planning.panel.at_a_milestone") %></h3>
+        <div data-plan-timeline-target="options">
+          <% marks.each do |mark| %>
+            <%= option_tag(anchor: mark.id) { option_content(icon: mark.icon, name: mark.name, date: when_text(mark), badge: RetirementPlans::TimelineComponent.color_of(mark)) } %>
+          <% end %>
+        </div>
+        <%= tag.div hidden: form.object.public_send(field(:anchor)).nil?, class: "flex gap-2 px-2 pt-2", data: { retirement_stream_form_target: "#{side}Link" } do %>
+          <div class="grow"><%= form.select field(:edge), edges, { label: text_of("#{side}_edge") } %></div>
+          <div class="w-28"><%= form.number_field field(:offset_years), label: text_of("offset"), title: t("planning.panel.offset_hint"), step: "1", min: -RetirementPlan::Stream::OFFSET_LIMIT, max: RetirementPlan::Stream::OFFSET_LIMIT %></div>
+        <% end %>
+        <% if new_milestones? %>
+          <%= render DS::Disclosure.new(variant: :inline, body_class: "px-2 pt-2 space-y-2", data: { new_milestone: side }) do |more| %>
+            <% more.with_summary_content do %>
+              <span class="flex items-center gap-3 min-h-11 px-2 text-sm text-primary">
+                <span class="w-6 flex justify-center"><%= helpers.icon("plus", size: "sm") %></span><%= t("planning.panel.new_milestone") %>
+              </span>
+            <% end %>
+            <div class="form-field"><input type="text" autocomplete="off" class="form-field__input" maxlength="<%= RetirementPlan::Milestone::NAME_LIMIT %>" aria-label="<%= t("planning.milestones.form.name") %>" placeholder="<%= t("planning.panel.new_milestone_name") %>" data-new="name" data-action="keydown.enter->plan-timeline#addMilestone:prevent"></div>
+            <div class="flex gap-2">
+              <div class="form-field grow"><%= select_tag nil, options_for_select(helpers.retirement_stream_months, 1), id: nil, class: "form-field__input", "aria-label": text_of("month"), data: { new: "month" } %></div>
+              <div class="form-field w-24"><input type="number" autocomplete="off" class="form-field__input" min="<%= YEARS.min %>" max="<%= YEARS.max %>" aria-label="<%= t("planning.milestones.form.year") %>" placeholder="<%= t("planning.milestones.form.year") %>" data-new="year" data-action="keydown.enter->plan-timeline#addMilestone:prevent"></div>
+              <%= render DS::Button.new(text: t("planning.panel.add_milestone"), variant: "secondary", type: "button", data: { action: "plan-timeline#addMilestone", side: side }) %>
+            </div>
+            <p class="text-xs text-destructive" role="alert" data-new="error"></p>
+          <% end %>
+        <% end %>
+      </section>
+
+      <section class="px-2 pb-1 space-y-2">
+        <h3 class="text-xs font-medium text-secondary flex items-center gap-2">
+          <span data-plan-timeline-target="dateIcon" hidden><%= helpers.icon("calendar", size: "xs", color: "current") %></span><%= t("planning.panel.on_a_date") %>
+        </h3>
+        <div class="flex gap-2">
+          <div class="w-20 form-field">
+            <label class="form-field__label" for="<%= form.field_id(field(:age)) %>"><%= t("planning.panel.age") %></label>
+            <input type="number" autocomplete="off" id="<%= form.field_id(field(:age)) %>" class="form-field__input" min="0" max="120" data-plan-timeline-target="age" data-side="<%= side %>" data-action="change->plan-timeline#aged">
+          </div>
+          <div class="grow"><%= form.number_field field(:year), label: text_of("year"), step: "1", min: YEARS.min, max: YEARS.max,
+                                                  data: { side: side, action: "input->plan-timeline#dated change->plan-timeline#dated input->retirement-stream-form#update change->retirement-stream-form#update" } %></div>
+          <%= tag.div class: "grow", hidden: form.object.public_send(field(:year)).blank?, data: { retirement_stream_form_target: "month", year: form.field_id(field(:year)) } do %>
+            <%= form.select field(:month), helpers.retirement_stream_months, label: text_of("month"), include_blank: text_of(side == :start ? "start_of_year" : "end_of_year") %>
+          <% end %>
+        </div>
+      </section>
+    </div>
+  <% end %>
+<% end %>

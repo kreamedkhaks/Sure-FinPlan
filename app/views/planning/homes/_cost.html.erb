@@ -13,8 +13,8 @@
         home_cost_percent_limit_value: RetirementPlan::Home::LIMITS["percent"], home_cost_money_limit_value: RetirementPlan::Home::LIMITS["money"]
       }) do %>
   <div class="form-field w-24">
-    <%= f.number_field cost, label: false, class: "form-field__input text-right", step: "any", min: "0", max: RetirementPlan::Home::LIMITS.fetch(unit), placeholder: "0", value: plan_number(home.public_send(cost)),
-                       data: { home_cost_target: "amount", action: ("input->home-cost#typed change->home-cost#typed" if home.percentable?) } %>
+    <%= render RetirementPlans::NumberFieldComponent.new(form: f, field: cost, value: home.public_send(cost), step: unit == "percent" ? 0.1 : 10, min: 0, max: RetirementPlan::Home::LIMITS.fetch(unit), placeholder: "0",
+                                                         data: ({ home_cost_target: "amount", action: "input->home-cost#typed change->home-cost#typed" } if home.percentable?) || {}) %>
   </div>
   <% if home.percentable? %>
     <%= f.hidden_field "#{cost}_unit", value: unit, data: { home_cost_target: "unit", plan_panel_chosen: true, action: "change->home-cost#show" } %>

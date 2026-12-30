@@ -3,19 +3,9 @@ import { Controller } from "@hotwired/stimulus";
 const TYPING_PAUSE = 300;
 
 // Changes one item of the plan beside its chart. Every change draws the chart
-// again, unsaved, until it is kept or undone. The item's further settings open
-// a step at a time in place of its rows.
+// again, unsaved, until it is kept or undone.
 export default class extends Controller {
-  static targets = [
-    "form",
-    "previewButton",
-    "main",
-    "row",
-    "step",
-    "unsaved",
-    "undo",
-    "text",
-  ];
+  static targets = ["form", "previewButton", "unsaved", "undo", "text"];
 
   connect() {
     if (!this.hasFormTarget) return;
@@ -42,22 +32,6 @@ export default class extends Controller {
       `[data-step-text="${template.dataset.step}"]`,
     );
     text?.replaceChildren(template.content.cloneNode(true));
-  }
-
-  openStep({ currentTarget }) {
-    const { step } = currentTarget.dataset;
-    this.opened = step;
-    this.mainTarget.hidden = true;
-    for (const section of this.stepTargets) {
-      section.hidden = section.dataset.step !== step;
-      if (!section.hidden) section.querySelector("button").focus();
-    }
-  }
-
-  closeStep() {
-    for (const section of this.stepTargets) section.hidden = true;
-    this.mainTarget.hidden = false;
-    this.rowTargets.find((row) => row.dataset.step === this.opened)?.focus();
   }
 
   // Typing in one field, or dragging one handle, is one step to undo.
@@ -150,7 +124,8 @@ export default class extends Controller {
     return (
       document.getElementById(frame) !== null &&
       this.#fields().every(
-        (field) => field.type !== "number" || field.validity.valid,
+        (field) =>
+          field.disabled || !this.#numeric(field) || field.validity.valid,
       )
     );
   }
@@ -201,7 +176,12 @@ export default class extends Controller {
 
   #valueOf(field) {
     if (this.#checkable(field)) return field.checked ? "1" : "0";
-    return field.value;
+    return this.#numeric(field) ? field.value.replace(/,/g, "") : field.value;
+  }
+
+  // An amount is text, for its digits to be grouped as it is typed.
+  #numeric(field) {
+    return field.type === "number" || field.inputMode === "decimal";
   }
 
   #checkable(field) {

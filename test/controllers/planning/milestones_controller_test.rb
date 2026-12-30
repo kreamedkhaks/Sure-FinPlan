@@ -101,6 +101,21 @@ class Planning::MilestonesControllerTest < ActionDispatch::IntegrationTest
     assert_equal @year + 10, house.criteria.reload.sole.year
   end
 
+  test "one added from a line's own menu comes back for it to follow" do
+    year = Date.current.year + 9
+    criterion = { subject: "year", operator: "in", year: year, month: 9 }
+    post planning_milestones_url, params: { milestone: { name: "College", criteria_attributes: [ criterion ] } }, as: :json
+
+    assert_response :created
+    milestone = RetirementPlan.find_by!(user: users(:family_admin), main: true).custom_milestones.find_by!(name: "College")
+    assert_equal 9, milestone.criteria.sole.month
+    assert_equal [ milestone.id, year, 9, year + 8 / 12.0 ], response.parsed_body["mark"].values_at("id", "year", "month", "from")
+
+    post planning_milestones_url, params: { milestone: { name: "", criteria_attributes: [ criterion ] } }, as: :json
+    assert_response :unprocessable_entity
+    assert_match(/Name/, response.parsed_body["error"])
+  end
+
   test "a refused form says why" do
     post planning_milestones_url, params: { milestone: { name: "", preset: "custom", criteria_attributes: { "0" => { subject: "year", operator: "in", year: "" } } } }
 

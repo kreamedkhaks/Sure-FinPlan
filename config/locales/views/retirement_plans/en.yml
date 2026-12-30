@@ -316,28 +316,131 @@ en:
         other: Other
         debts: Debts
         total: Net worth
+    presets:
+      living:
+        name: Everyday living
+        hint: Groceries, bills, eating out
+      transport:
+        name: Getting around
+        hint: Fuel, transit, parking
+      insurance:
+        name: Insurance
+        hint: Life, disability, umbrella
+      pets:
+        name: Pets
+        hint: Food and vet visits
+      new_car:
+        name: New car
+        hint: Repeats every 10 years
+      other_living:
+        name: Something else
+        hint: Name it, then pick its type
+      rent:
+        name: Rent
+        hint: For the home you live in
+      upkeep:
+        name: Upkeep
+        hint: Repairs and maintenance
+      home_project:
+        name: Home project
+        hint: A renovation, paid once
+      property_tax:
+        name: Property tax
+      home_insurance:
+        name: Home insurance
+      association:
+        name: Association fees
+      other_home:
+        name: Something else
+      childcare:
+        name: Childcare
+        hint: Until they start school
+      education:
+        name: Education
+        hint: School or college
+      family_support:
+        name: Supporting family
+        hint: Parents or other relatives
+      other_family:
+        name: Something else
+      healthcare:
+        name: Healthcare
+        hint: Premiums and out of pocket
+      medicare:
+        name: Medicare
+        hint: From 65
+      long_term_care:
+        name: Long-term care
+        hint: From 85
+      other_health:
+        name: Something else
+      travel:
+        name: Travel
+        hint: Trips each year
+      giving:
+        name: Giving
+        hint: Charity and gifts
+      hobbies:
+        name: Hobbies
+        hint: Clubs, sport, classes
+      wedding:
+        name: Wedding
+        hint: Paid once
+      other_lifestyle:
+        name: Something else
+      loan:
+        name: Loan repayment
+        hint: A car or student loan
+      salary:
+        name: Salary
+        hint: Until you retire
+      bonus:
+        name: Bonus
+        hint: Until you retire
+      side_work:
+        name: Side work
+        hint: Freelance or a small business
+      social_security:
+        name: Social Security
+        hint: From 67
+      pension:
+        name: Pension
+        hint: From retirement
+      annuity:
+        name: Annuity
+        hint: From retirement
+      inheritance:
+        name: Inheritance
+        hint: Received once
+      gift:
+        name: Sale or gift
+        hint: Received once
+      rental:
+        name: Rental income
+        hint: From a property you let
+      other_income:
+        name: Other income
+        hint: Anything else
     streams:
+      choose:
+        income: Add income
+        spending: Add an expense
       seeded:
         living_costs: Living costs
       form:
         kind: Type
-        kinds:
-          expense: Spending
-          income: Regular income
-          one_off: One-off cost, such as a car
-          one_off_income: One-off income, such as an inheritance
         name: Name
         amount: Amount
-        amount_hint: In today's money. A one-off is paid or received in the From year.
-        amount_period: Paid
-        amount_periods:
+        frequency: How often
+        frequencies:
           year: Each year
           quarter: Each quarter
           month: Each month
           twice_month: Twice a month
           two_weeks: Every two weeks
           week: Each week
-        income_type: Type of income
+          once: Once
+          repeats: Every few years
         earner: Whose income
         earners:
           you: Yours
@@ -360,7 +463,8 @@ en:
         part_time_to: To year
         starts: Starts
         ends: Ends
-        in_a_year: In a year you choose
+        happens: Happens
+        year: Year
         start_edge: Starting
         end_edge: Ending
         edges:
@@ -369,20 +473,16 @@ en:
           until: Just before it
           through: At the end of that year
         offset: Years later
-        start_year: From year
         start_year_placeholder: Now
-        end_year: To year
         end_year_placeholder: End of plan
         month: Month
         start_of_year: Start of the year
         end_of_year: End of the year
-        every_years: Repeat every (years)
-        every_years_placeholder: Just once
-        every_years_hint: 8 for a new car every 8 years, starting in the From year.
+        every_years: Years between
         indexed: Rises with inflation
         indexed_hint: Turn off for fixed amounts, such as a loan repayment.
         growth_rate: Growth on top of inflation (%)
-        growth_rate_hint: 2 rises 2% a year faster than inflation, and -1 rises 1% slower. It starts from today, not from the From year.
+        growth_rate_hint: 2 rises 2% a year faster than inflation, and -1 rises 1% slower. It counts from today, not from when it starts.
         save: Save
       new:
         heading_income: Add income

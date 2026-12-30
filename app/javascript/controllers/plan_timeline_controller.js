@@ -3,23 +3,39 @@ import { Controller } from "@hotwired/stimulus";
 const SNAP_PIXELS = 10;
 const OFFSET_LIMIT = 30;
 
-// The handles of an item's timeline, and the years said beside its fields. The
-// fields hold when it starts and ends; this only shows that and writes to them.
+// When an item starts and ends: the handles of its timeline, and a menu for each
+// end. The fields in the menus hold both; this shows that and writes to them.
 //
 // Places are 1 January of a year, and twelfths of one past it for the months, so
 // an item that lasts through 2040 ends at 2041, which is also where one that ends
 // just before a milestone in 2041 does.
 export default class extends Controller {
-  static targets = ["line", "span", "handle", "kind", "every", "when"];
+  static targets = [
+    "line",
+    "span",
+    "handle",
+    "pin",
+    "frequency",
+    "when",
+    "chosen",
+    "chosenIcon",
+    "dateIcon",
+    "options",
+    "option",
+    "age",
+  ];
 
   static values = {
     first: Number,
     last: Number,
     birthYear: Number,
+    birthMonth: Number,
     marks: Array,
     text: String,
     months: Array,
     never: String,
+    words: Object,
+    milestonesUrl: String,
   };
 
   connect() {
@@ -54,6 +70,84 @@ export default class extends Controller {
       if (place !== null) text.textContent = this.#words(side, place);
       else text.textContent = side === "start" ? this.neverValue : "";
     }
+    this.#showChosen("start", start);
+    this.#showChosen("end", end);
+  }
+
+  // From an end's menu: a milestone, or without one now or the end of the plan.
+  choose({ currentTarget }) {
+    this.#follow(currentTarget.dataset.side, currentTarget.dataset.anchor);
+  }
+
+  // A year typed in takes the milestone's place.
+  dated({ currentTarget }) {
+    if (!currentTarget.value) return;
+
+    this.#write(this.#fields(currentTarget.dataset.side).anchor, "");
+  }
+
+  aged({ currentTarget }) {
+    if (!currentTarget.value || !currentTarget.validity.valid) return;
+
+    const { anchor, year, month } = this.#fields(currentTarget.dataset.side);
+    this.#write(anchor, "");
+    this.#write(
+      year,
+      String(this.birthYearValue + Number(currentTarget.value)),
+    );
+    const born = this.birthMonthValue;
+    this.#write(month, born > 1 ? String(born) : "");
+    this.#changed();
+    this.dispatch("settled");
+  }
+
+  // Saved at once, as the plan's own, and then followed.
+  async addMilestone({ currentTarget }) {
+    const form = currentTarget.closest("[data-new-milestone]");
+    const field = (name) => form.querySelector(`[data-new="${name}"]`);
+    if (this.adding) return;
+
+    this.adding = true;
+    try {
+      const response = await fetch(this.milestonesUrlValue, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "X-CSRF-Token": document.querySelector("[name='csrf-token']")
+            ?.content,
+        },
+        body: JSON.stringify({
+          milestone: {
+            name: field("name").value,
+            criteria_attributes: [
+              {
+                subject: "year",
+                operator: "in",
+                year: field("year").value,
+                month: field("month").value,
+              },
+            ],
+          },
+        }),
+      });
+      const { mark, icon, error } = await response.json();
+      field("error").textContent = error ?? "";
+      if (!mark) return;
+
+      this.#include(mark, icon);
+      field("name").value = field("year").value = "";
+      form.open = false;
+      this.#follow(form.dataset.newMilestone, mark.id);
+      this.application
+        .getControllerForElementAndIdentifier(
+          form.closest("[data-controller~='DS--popover']"),
+          "DS--popover",
+        )
+        .close({});
+    } finally {
+      this.adding = false;
+    }
   }
 
   grab(event) {
@@ -68,7 +162,7 @@ export default class extends Controller {
 
     const box = this.lineTarget.getBoundingClientRect();
     const pixels = event.clientX - box.left;
-    const near = this.marksValue
+    const near = this.#reached
       .map((mark) => ({
         mark,
         away: Math.abs((this.#percent(mark.from) / 100) * box.width - pixels),
@@ -110,16 +204,17 @@ export default class extends Controller {
     }
   }
 
+  get #reached() {
+    return this.marksValue.filter((mark) => mark.from !== null);
+  }
+
   get #years() {
     return this.lastValue + 1 - this.firstValue;
   }
 
   // Whether it ends at all: a one-off is over at once, unless it comes round.
   get #ends() {
-    return (
-      !this.kindTarget.value.startsWith("one_off") ||
-      this.everyTarget.value !== ""
-    );
+    return this.frequencyTarget.value !== "once";
   }
 
   #move(side, wanted, mark = null) {
@@ -144,7 +239,8 @@ export default class extends Controller {
       tied
         ? this.#write(edge, side === "start" ? "from" : "until")
         : this.#write(year, String(date.year)),
-      !tied && this.#write(month, String(date.month)),
+      this.#write(month, tied ? "" : String(date.month)),
+      tied && this.#write(year, ""),
       tied && this.#write(offset, "0"),
     ];
     if (wrote.some(Boolean)) this.#changed();
@@ -170,11 +266,106 @@ export default class extends Controller {
       return Number(year.value) + months / 12;
     }
 
-    const mark = this.marksValue.find(({ id }) => id === anchor.value);
+    const mark = this.#reached.find(({ id }) => id === anchor.value);
     if (!mark) return side === "start" ? null : this.lastValue + 1;
 
-    const late = edge.value === "after" || edge.value === "through";
-    return (late ? mark.year + 1 : mark.from) + Number(offset.value);
+    const from = { after: mark.from + 1, through: mark.year + 1 }[edge.value];
+    return (from ?? mark.from) + Number(offset.value);
+  }
+
+  // What an end's button says, and which of its menu's choices that is.
+  #showChosen(side, place) {
+    const { anchor, edge, offset, year, month } = this.#fields(side);
+    const mark = this.marksValue.find(({ id }) => id === anchor.value);
+    const dated = !mark && year.value !== "";
+    const option = this.optionTargets.find(
+      ({ dataset }) => dataset.side === side && dataset.anchor === anchor.value,
+    );
+    for (const one of this.optionTargets) {
+      if (one.dataset.side === side) {
+        one.ariaPressed = String(one === option && !dated);
+      }
+    }
+
+    const button = this.chosenTargets.find((one) => one.dataset.side === side);
+    const words = this.wordsValue;
+    if (mark) {
+      const years = Number(offset.value) + (edge.value === "after" ? 1 : 0);
+      const [one, other] = years < 0 ? words.before : words.after;
+      const count = Math.abs(years);
+      const moment = count
+        ? (count === 1 ? one : other).replace("COUNT", count)
+        : "NAME";
+      button.textContent = (edge.value === "through" ? words.through : "MOMENT")
+        .replace("MOMENT", moment)
+        .replace("NAME", mark.name);
+    } else if (dated) {
+      button.textContent = month.value
+        ? this.monthsValue[month.value - 1].replace("YEAR", year.value)
+        : year.value;
+    } else {
+      button.textContent = words[side];
+    }
+
+    const icon = this.chosenIconTargets.find(
+      (one) => one.dataset.side === side,
+    );
+    const from = dated
+      ? this.dateIconTargets[0]
+      : option?.querySelector("[data-slot=icon]");
+    if (from) icon.replaceChildren(...from.cloneNode(true).childNodes);
+
+    for (const field of this.ageTargets) {
+      if (field.dataset.side !== side || field === document.activeElement) {
+        continue;
+      }
+      field.value =
+        place === null
+          ? ""
+          : this.#date(side, place).year - this.birthYearValue;
+    }
+  }
+
+  #follow(side, milestone) {
+    const { anchor, edge, offset, year, month } = this.#fields(side);
+    this.#write(anchor, milestone);
+    this.#write(edge, side === "start" ? "from" : "until");
+    this.#write(offset, "0");
+    this.#write(year, "");
+    this.#write(month, "");
+    this.#changed();
+    this.dispatch("settled");
+  }
+
+  // A milestone added just now, in both menus and on the line. Its icon is the
+  // server's own markup.
+  #include(mark, icon) {
+    this.marksValue = [...this.marksValue, mark];
+    for (const list of this.optionsTargets) {
+      const option = list.lastElementChild.cloneNode(true);
+      option.dataset.anchor = mark.id;
+      const slot = (name) => option.querySelector(`[data-slot=${name}]`);
+      slot("icon").innerHTML = icon;
+      slot("icon").classList.replace("bg-success", "bg-planning");
+      slot("name").textContent = mark.name;
+      slot("date").textContent = this.#monthOf(mark);
+      list.append(option);
+    }
+    if (!this.hasPinTarget || mark.from === null) return;
+
+    const pin = this.pinTarget.content.firstElementChild.cloneNode(true);
+    pin.style.left = `${this.#percent(mark.from)}%`;
+    pin.title = `${mark.name}, ${this.#monthOf(mark)}`;
+    pin.querySelector("[data-slot=icon]").innerHTML = icon;
+    this.lineTarget.insertBefore(pin, this.pinTarget);
+  }
+
+  #monthOf({ year, month }) {
+    if (!year) return this.wordsValue.never;
+
+    return month > 1
+      ? this.monthsValue[month - 1].replace("YEAR", year)
+      : String(year);
   }
 
   #percent(place) {

@@ -52,18 +52,31 @@ module RetirementPlansHelper
     t("retirement_plans.show.#{key}", rate: percent.(stream.contribution_rate), match: percent.(stream.employer_rate))
   end
 
-  # The kinds a line can be given: a new one keeps to the side it was added on.
-  def retirement_stream_kinds(stream)
-    kinds = RetirementPlan::Stream::KINDS
-    stream.new_record? ? kinds.select { |kind| kind.in?(%w[income one_off_income]) == stream.taxed? } : kinds
+  # What a line can be, by group.
+  def retirement_stream_preset_options(side)
+    RetirementPlan::Preset.grouped(side).map do |group, presets|
+      [ t("planning.sections.groups.#{group}"), presets.map { |preset| [ preset.name, preset.key ] } ]
+    end
   end
 
-  # Where each type of income starts and ends when it is added.
-  def retirement_stream_spans
-    RetirementPlan::Stream::INCOME_TYPES.index_with do |type|
-      stream = RetirementPlan::Stream.new(kind: "income", income_type: type).tap(&:default_span)
-      { start: stream.start_anchor.to_s, end: stream.end_anchor.to_s }
+  # The fields each preset fills in on a new line.
+  def retirement_stream_presets(side, plan:, as_of:)
+    RetirementPlan::Preset.grouped(side).values.flatten.to_h do |preset|
+      line = preset.apply(RetirementPlan::Stream.new, plan: plan, as_of: as_of)
+      [ preset.key, line.then { |one| %i[name frequency every_years start_anchor start_year start_month end_anchor end_year end_month].index_with { |field| one.public_send(field).to_s } } ]
     end
+  end
+
+  # When a line starts or ends, as its button says it.
+  def retirement_stream_moment(stream, side)
+    retirement_stream_edge(stream, side) || stream_month(stream.public_send(:"#{side}_year"), stream.public_send(:"#{side}_month")) || plan_timeline_words[side]
+  end
+
+  # The same words for the plan-timeline controller, which fills in the capitals.
+  def plan_timeline_words
+    offsets = %i[after before].index_with { |way| [ 1, 2 ].map { |count| t("planning.milestones.offset.#{way}", count: count, name: "NAME").sub(count.to_s, "COUNT") } }
+    { start: t("retirement_plans.streams.form.start_year_placeholder"), end: t("retirement_plans.streams.form.end_year_placeholder"),
+      through: t("retirement_plans.show.through", moment: "MOMENT"), never: t("planning.panel.not_reached"), **offsets }
   end
 
   # For the form around a RetirementPlans::PanelComponent: each change goes to
@@ -87,13 +100,15 @@ module RetirementPlansHelper
   # What each step of a line's panel is set to, in words.
   def retirement_stream_step_texts(stream)
     percent = ->(rate) { number_to_percentage(rate, precision: 2, strip_insignificant_zeros: true) }
-    {
+    texts = {
       "time" => retirement_stream_timing(stream),
       "change" => retirement_stream_change(stream),
       "tax" => stream.taxed_by_bracket? ? t("planning.panel.by_bracket") : (percent.(stream.tax_rate_percent) if stream.tax_rate&.positive?),
       "contributions" => (retirement_stream_contributions(stream) if stream.contribution_rate.to_d.positive?),
       "part_time" => (retirement_stream_part_time(stream) if stream.part_time?)
     }.transform_values { |text| text&.upcase_first || t("planning.panel.none") }
+    icon = DS::FilledIcon.new(icon: RetirementPlans::LinesSectionComponent.icon_of(stream), hex_color: RetirementPlans::LinesSectionComponent.color_of(stream), size: "lg", rounded: true)
+    texts.merge("icon" => render(icon))
   end
 
   # How a line's amount moves against prices.

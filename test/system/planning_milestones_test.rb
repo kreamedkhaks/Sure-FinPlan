@@ -36,13 +36,11 @@ class PlanningMilestonesTest < ApplicationSystemTestCase
 
     visit retirement_plan_path(tab: "spending")
     click_link I18n.t("retirement_plans.show.add_spending"), match: :first
+    find("[data-preset=upkeep]").click
     within("#plan-line-form") do
-      fill_in "retirement_plan_stream[name]", with: "Upkeep"
       fill_in "retirement_plan_stream[amount]", with: "5000"
-      find("[data-plan-panel-target=row][data-step=time]").click
-      assert_field "retirement_plan_stream[start_year]"
-      select house.name, from: "retirement_plan_stream[start_anchor]"
-      assert_no_field "retirement_plan_stream[start_year]"
+      find("#retirement_plan_stream_start_chosen").click
+      find("[data-plan-timeline-target=option][data-side=start]", text: house.name).click
       click_button I18n.t("planning.panel.add")
     end
 
