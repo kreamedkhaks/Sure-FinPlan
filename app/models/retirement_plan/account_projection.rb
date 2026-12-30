@@ -1,8 +1,9 @@
-# A plan's years, account by account: the yearly savings and withdrawals of a
-# RetirementPlan::Simulation, run through a RetirementPlan::AccountPool.
+# A plan's years, account by account. A RetirementPlan::Simulation that works on
+# these accounts has them on record. One that works on a single pot says only
+# what goes in and comes out each year, and a RetirementPlan::AccountPool then
+# says where from and what is left.
 #
-# Pure, as both are. The simulation says what goes in and comes out each year,
-# which does not depend on balances; the pool says where from and what is left.
+# Pure, as both are.
 class RetirementPlan::AccountProjection
   # `accounts` is the year as the pool worked it out, by account id.
   # `growth` is what the year's growth adds up to before `fees`.
@@ -51,6 +52,8 @@ class RetirementPlan::AccountProjection
     end
 
     def build_rows
+      return recorded_rows if simulation.accounts&.pool.equal?(pool)
+
       balances = @opening
       first_year = simulation.first_year
 
@@ -60,12 +63,21 @@ class RetirementPlan::AccountProjection
         accounts = pool.advance(balances, year: year, withdrawal: withdrawal, savings: contribution - simulation.workplace_savings.fetch(n),
                                         retirement_savings: simulation.workplace_savings.fetch(n), fraction: n.zero? ? simulation.first_year_fraction : 1)
         balances = accounts.balances
-
-        Row.new(
-          year: year, age: year - simulation.birth_year, start_value: start_value, contribution: contribution, withdrawal: withdrawal,
-          growth: accounts.growth.values.sum, fees: accounts.fees.values.sum, penalty: accounts.penalty,
-          end_value: accounts.total, end_value_real: accounts.total / simulation.inflation_to_end_of(year), accounts: accounts
-        )
+        row(year, start_value: start_value, contribution: contribution, withdrawal: withdrawal, accounts: accounts)
       end
+    end
+
+    def recorded_rows
+      simulation.records.map do |record|
+        row(record.year, start_value: record.opening.values.sum, contribution: record.contribution, withdrawal: record.withdrawal, accounts: record.accounts)
+      end
+    end
+
+    def row(year, start_value:, contribution:, withdrawal:, accounts:)
+      Row.new(
+        year: year, age: year - simulation.birth_year, start_value: start_value, contribution: contribution, withdrawal: withdrawal,
+        growth: accounts.growth.values.sum, fees: accounts.fees.values.sum, penalty: accounts.penalty,
+        end_value: accounts.total, end_value_real: accounts.total / simulation.inflation_to_end_of(year), accounts: accounts
+      )
     end
 end

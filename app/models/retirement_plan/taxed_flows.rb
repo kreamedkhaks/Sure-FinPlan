@@ -7,14 +7,15 @@ class RetirementPlan::TaxedFlows
   # A year before tax: `net` is what recurring income leaves after recurring
   # spending, `one_offs` what one-off payments bring in or cost, and `income`
   # the RetirementPlan::Taxes::Income of the `share` of the year it covers.
-  # `untaxed` goes into workplace plans, the employer's part included.
-  Year = Data.define(:year, :net, :one_offs, :income, :share, :untaxed, :growth)
+  # `workplace` goes into workplace plans, the employer's part included, and
+  # `untaxed` is what of it no tax was paid on.
+  Year = Data.define(:year, :net, :one_offs, :income, :share, :workplace, :untaxed, :growth)
 
   # Withdrawals settle to the cent within a few rounds: each adds only the tax
   # on the last one's increase.
   ROUNDS = 60
 
-  # `savings` is what the plan draws on: a RetirementPlan::TaxedAccounts, or a
+  # `savings` is what the plan draws on: a RetirementPlan::AccountLedger, or a
   # RetirementPlan::TaxedSavings for a plan with one pot.
   def initialize(years, taxes:, savings:)
     @years = years
@@ -52,7 +53,7 @@ class RetirementPlan::TaxedFlows
       withdrawal, bill = cover(year, bill, recurring, one_off) if recurring + one_off > 0
       withdrawal ||= BigDecimal("0")
 
-      @savings.pass(year, withdrawal: withdrawal, contribution: contribution)
+      @savings.pass(year, withdrawal: withdrawal, contribution: contribution, bill: bill)
       [ [ contribution, withdrawal ], bill ]
     end
 
