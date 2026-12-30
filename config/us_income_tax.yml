@@ -1,0 +1,198 @@
+# U.S. income tax on wages in 2026, for a rough share of someone's pay. Each
+# bracket is its rate in percent and the taxable income it starts at.
+#
+# Federal figures are the Internal Revenue Service's. State ones are the Tax
+# Foundation's table of rates and brackets as of January 2026; a deduction there
+# is the standard deduction and personal exemption together. Left out: local
+# taxes, credits other than personal ones, and anything that phases out.
+shared:
+  federal:
+    single: { deduction: 16100, brackets: [[10, 0], [12, 12400], [22, 50400], [24, 105700], [32, 201775], [35, 256225], [37, 640600]] }
+    joint: { deduction: 32200, brackets: [[10, 0], [12, 24800], [22, 100800], [24, 211400], [32, 403550], [35, 512450], [37, 768700]] }
+  states:
+    AL:
+      name: Alabama
+      single: { deduction: 4500, brackets: [[2, 0], [4, 500], [5, 3000]] }
+      joint: { deduction: 11500, brackets: [[2, 0], [4, 1000], [5, 6000]] }
+    AK:
+      name: Alaska
+    AZ:
+      name: Arizona
+      single: { deduction: 8350, brackets: [[2.5, 0]] }
+      joint: { deduction: 16700, brackets: [[2.5, 0]] }
+    AR:
+      name: Arkansas
+      single: { deduction: 2470, credit: 29, brackets: [[2, 0], [3.9, 4600]] }
+      joint: { deduction: 4940, credit: 58, brackets: [[2, 0], [3.9, 4600]] }
+    CA:
+      name: California
+      single: { deduction: 5540, credit: 153, brackets: [[1, 0], [2, 11079], [4, 26264], [6, 41452], [8, 57542], [9.3, 72724], [10.3, 371479], [11.3, 445771], [12.3, 742953], [13.3, 1000000]] }
+      joint: { deduction: 11080, credit: 306, brackets: [[1, 0], [2, 22158], [4, 52528], [6, 82904], [8, 115084], [9.3, 145448], [10.3, 742958], [11.3, 891542], [12.3, 1000000], [13.3, 1485906]] }
+    CO:
+      name: Colorado
+      single: { deduction: 16100, brackets: [[4.4, 0]] }
+      joint: { deduction: 32200, brackets: [[4.4, 0]] }
+    CT:
+      name: Connecticut
+      single: { deduction: 15000, brackets: [[2, 0], [4.5, 10000], [5.5, 50000], [6, 100000], [6.5, 200000], [6.9, 250000], [6.99, 500000]] }
+      joint: { deduction: 24000, brackets: [[2, 0], [4.5, 20000], [5.5, 100000], [6, 200000], [6.5, 400000], [6.9, 500000], [6.99, 1000000]] }
+    DE:
+      name: Delaware
+      single: { deduction: 3250, credit: 110, brackets: [[2.2, 2000], [3.9, 5000], [4.8, 10000], [5.2, 20000], [5.55, 25000], [6.6, 60000]] }
+      joint: { deduction: 6500, credit: 220, brackets: [[2.2, 2000], [3.9, 5000], [4.8, 10000], [5.2, 20000], [5.55, 25000], [6.6, 60000]] }
+    DC:
+      name: District of Columbia
+      single: { deduction: 16100, brackets: [[4, 0], [6, 10000], [6.5, 40000], [8.5, 60000], [9.25, 250000], [9.75, 500000], [10.75, 1000000]] }
+      joint: { deduction: 32200, brackets: [[4, 0], [6, 10000], [6.5, 40000], [8.5, 60000], [9.25, 250000], [9.75, 500000], [10.75, 1000000]] }
+    FL:
+      name: Florida
+    GA:
+      name: Georgia
+      single: { deduction: 12000, brackets: [[5.19, 0]] }
+      joint: { deduction: 24000, brackets: [[5.19, 0]] }
+    HI:
+      name: Hawaii
+      single: { deduction: 5544, brackets: [[1.4, 0], [3.2, 9600], [5.5, 14400], [6.4, 19200], [6.8, 24000], [7.2, 36000], [7.6, 48000], [7.9, 125000], [8.25, 175000], [9, 225000], [10, 275000], [11, 325000]] }
+      joint: { deduction: 11088, brackets: [[1.4, 0], [3.2, 19200], [5.5, 28800], [6.4, 38400], [6.8, 48000], [7.2, 72000], [7.6, 96000], [7.9, 250000], [8.25, 350000], [9, 450000], [10, 550000], [11, 650000]] }
+    ID:
+      name: Idaho
+      single: { deduction: 16100, brackets: [[5.3, 4811]] }
+      joint: { deduction: 32200, brackets: [[5.3, 9622]] }
+    IL:
+      name: Illinois
+      single: { deduction: 2925, brackets: [[4.95, 0]] }
+      joint: { deduction: 5850, brackets: [[4.95, 0]] }
+    IN:
+      name: Indiana
+      single: { deduction: 1000, brackets: [[2.95, 0]] }
+      joint: { deduction: 2000, brackets: [[2.95, 0]] }
+    IA:
+      name: Iowa
+      single: { deduction: 16100, credit: 40, brackets: [[3.8, 0]] }
+      joint: { deduction: 32200, credit: 80, brackets: [[3.8, 0]] }
+    KS:
+      name: Kansas
+      single: { deduction: 12765, brackets: [[5.2, 0], [5.58, 23000]] }
+      joint: { deduction: 26560, brackets: [[5.2, 0], [5.58, 46000]] }
+    KY:
+      name: Kentucky
+      single: { deduction: 3360, brackets: [[3.5, 0]] }
+      joint: { deduction: 3360, brackets: [[3.5, 0]] }
+    LA:
+      name: Louisiana
+      single: { deduction: 12875, brackets: [[3, 0]] }
+      joint: { deduction: 25750, brackets: [[3, 0]] }
+    ME:
+      name: Maine
+      single: { deduction: 13650, brackets: [[5.8, 0], [6.75, 27399], [7.15, 64849]] }
+      joint: { deduction: 27300, brackets: [[5.8, 0], [6.75, 54849], [7.15, 129749]] }
+    MD:
+      name: Maryland
+      single: { deduction: 6550, brackets: [[2, 0], [3, 1000], [4, 2000], [4.75, 3000], [5, 100000], [5.25, 125000], [5.5, 150000], [5.75, 250000], [6.25, 500000], [6.5, 1000000]] }
+      joint: { deduction: 13100, brackets: [[2, 0], [3, 1000], [4, 2000], [4.75, 3000], [5, 150000], [5.25, 175000], [5.5, 225000], [5.75, 300000], [6.25, 600000], [6.5, 1200000]] }
+    MA:
+      name: Massachusetts
+      single: { deduction: 4400, brackets: [[5, 0], [9, 1083150]] }
+      joint: { deduction: 8800, brackets: [[5, 0], [9, 1083150]] }
+    MI:
+      name: Michigan
+      single: { deduction: 5900, brackets: [[4.25, 0]] }
+      joint: { deduction: 11800, brackets: [[4.25, 0]] }
+    MN:
+      name: Minnesota
+      single: { deduction: 15300, brackets: [[5.35, 0], [6.8, 33310], [7.85, 109430], [9.85, 203150]] }
+      joint: { deduction: 30600, brackets: [[5.35, 0], [6.8, 48700], [7.85, 193480], [9.85, 337930]] }
+    MS:
+      name: Mississippi
+      single: { deduction: 8300, brackets: [[4, 10000]] }
+      joint: { deduction: 16600, brackets: [[4, 10000]] }
+    MO:
+      name: Missouri
+      single: { deduction: 16100, brackets: [[2, 1348], [2.5, 2696], [3, 4044], [3.5, 5392], [4, 6740], [4.5, 8088], [4.7, 9436]] }
+      joint: { deduction: 32200, brackets: [[2, 1348], [2.5, 2696], [3, 4044], [3.5, 5392], [4, 6740], [4.5, 8088], [4.7, 9436]] }
+    MT:
+      name: Montana
+      single: { deduction: 16100, brackets: [[4.7, 0], [5.65, 47500]] }
+      joint: { deduction: 32200, brackets: [[4.7, 0], [5.65, 95000]] }
+    NE:
+      name: Nebraska
+      single: { deduction: 8850, credit: 176, brackets: [[2.46, 0], [3.51, 4130], [4.55, 24760]] }
+      joint: { deduction: 17700, credit: 352, brackets: [[2.46, 0], [3.51, 8250], [4.55, 49530]] }
+    NV:
+      name: Nevada
+    NH:
+      name: New Hampshire
+    NJ:
+      name: New Jersey
+      single: { deduction: 1000, brackets: [[1.4, 0], [1.75, 20000], [3.5, 35000], [5.53, 40000], [6.37, 75000], [8.97, 500000], [10.75, 1000000]] }
+      joint: { deduction: 2000, brackets: [[1.4, 0], [1.75, 20000], [2.45, 50000], [3.5, 70000], [5.53, 80000], [6.37, 150000], [8.97, 500000], [10.75, 1000000]] }
+    NM:
+      name: New Mexico
+      single: { deduction: 16100, brackets: [[1.5, 0], [3.2, 5500], [4.3, 16500], [4.7, 33500], [4.9, 66500], [5.9, 210000]] }
+      joint: { deduction: 32200, brackets: [[1.5, 0], [3.2, 8000], [4.3, 25000], [4.7, 50000], [4.9, 100000], [5.9, 315000]] }
+    NY:
+      name: New York
+      single: { deduction: 8000, brackets: [[3.9, 0], [4.4, 8500], [5.15, 11700], [5.4, 13900], [5.9, 80650], [6.85, 215400], [9.65, 1077550], [10.3, 5000000], [10.9, 25000000]] }
+      joint: { deduction: 16050, brackets: [[3.9, 0], [4.4, 17150], [5.15, 23600], [5.4, 27900], [5.9, 161550], [6.85, 323200], [9.65, 2155350], [10.3, 5000000], [10.9, 25000000]] }
+    NC:
+      name: North Carolina
+      single: { deduction: 12750, brackets: [[3.99, 0]] }
+      joint: { deduction: 25500, brackets: [[3.99, 0]] }
+    ND:
+      name: North Dakota
+      single: { deduction: 16100, brackets: [[1.95, 48475], [2.5, 244825]] }
+      joint: { deduction: 32200, brackets: [[1.95, 80975], [2.5, 298075]] }
+    OH:
+      name: Ohio
+      single: { deduction: 2400, brackets: [[2.75, 26050]] }
+      joint: { deduction: 4800, brackets: [[2.75, 26050]] }
+    OK:
+      name: Oklahoma
+      single: { deduction: 7350, brackets: [[2.5, 3750], [3.5, 4900], [4.5, 7200]] }
+      joint: { deduction: 14700, brackets: [[2.5, 7500], [3.5, 9800], [4.5, 14400]] }
+    OR:
+      name: Oregon
+      single: { deduction: 2910, credit: 256, brackets: [[4.75, 0], [6.75, 4550], [8.75, 11400], [9.9, 125000]] }
+      joint: { deduction: 5820, credit: 512, brackets: [[4.75, 0], [6.75, 9100], [8.75, 22800], [9.9, 250000]] }
+    PA:
+      name: Pennsylvania
+      single: { brackets: [[3.07, 0]] }
+      joint: { brackets: [[3.07, 0]] }
+    RI:
+      name: Rhode Island
+      single: { deduction: 16450, brackets: [[3.75, 0], [4.75, 82050], [5.99, 186450]] }
+      joint: { deduction: 32900, brackets: [[3.75, 0], [4.75, 82050], [5.99, 186450]] }
+    SC:
+      name: South Carolina
+      single: { deduction: 8350, brackets: [[3, 3640], [6, 18230]] }
+      joint: { deduction: 16700, brackets: [[3, 3640], [6, 18230]] }
+    SD:
+      name: South Dakota
+    TN:
+      name: Tennessee
+    TX:
+      name: Texas
+    UT:
+      name: Utah
+      single: { credit: 966, brackets: [[4.5, 0]] }
+      joint: { credit: 1932, brackets: [[4.5, 0]] }
+    VT:
+      name: Vermont
+      single: { deduction: 12950, brackets: [[3.35, 0], [6.6, 49400], [7.6, 119700], [8.75, 249700]] }
+      joint: { deduction: 25900, brackets: [[3.35, 0], [6.6, 82500], [7.6, 199450], [8.75, 304000]] }
+    VA:
+      name: Virginia
+      single: { deduction: 9680, brackets: [[2, 0], [3, 3000], [5, 5000], [5.75, 17000]] }
+      joint: { deduction: 19360, brackets: [[2, 0], [3, 3000], [5, 5000], [5.75, 17000]] }
+    WA:
+      name: Washington
+    WV:
+      name: West Virginia
+      single: { deduction: 2000, brackets: [[2.22, 0], [2.96, 10000], [3.33, 25000], [4.44, 40000], [4.82, 60000]] }
+      joint: { deduction: 4000, brackets: [[2.22, 0], [2.96, 10000], [3.33, 25000], [4.44, 40000], [4.82, 60000]] }
+    WI:
+      name: Wisconsin
+      single: { deduction: 14660, brackets: [[3.5, 0], [4.4, 15110], [5.3, 51950], [7.65, 332720]] }
+      joint: { deduction: 27240, brackets: [[3.5, 0], [4.4, 20150], [5.3, 69260], [7.65, 443630]] }
+    WY:
+      name: Wyoming

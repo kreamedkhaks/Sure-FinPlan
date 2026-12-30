@@ -3,7 +3,7 @@
 <%= styled_form_with model: @setup, scope: :setup, url: planning_setup_path, method: :post, class: "h-full flex flex-col", novalidate: true,
                      data: { controller: "plan-setup", plan_setup_steps_value: @setup.steps.to_json, plan_setup_draft_value: "plan-setup:#{Current.user.id}:#{@setup.first_plan? ? "first" : "later"}",
                              plan_setup_birth_year_value: @setup.birth_year, plan_setup_work_value: @setup.work_status,
-                             action: "input->plan-setup#changed keydown.enter->plan-setup#enter turbo:submit-end->plan-setup#submitted" } do |f| %>
+                             action: "input->plan-setup#changed change->plan-setup#changed keydown.enter->plan-setup#enter turbo:submit-end->plan-setup#submitted" } do |f| %>
   <header class="grid grid-cols-[1fr_auto_1fr] items-center gap-3 h-16 px-4 lg:px-6 shrink-0">
     <div>
       <%= render DS::Button.new(text: t(".back"), variant: "ghost", icon: "arrow-left", type: "button", data: { plan_setup_target: "back", action: "plan-setup#back" }) %>

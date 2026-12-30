@@ -1,6 +1,14 @@
 <%# locals: (f:, setup:) %>
 <%= render "planning/setups/heading", title: t("planning.setups.steps.taxes.title"), body: t("planning.setups.steps.taxes.body"), centered: true %>
 <div class="max-w-lg mx-auto mt-8 space-y-4">
+  <% if setup.in_dollars? %>
+    <div data-plan-setup-target="forWork" data-work="working break">
+      <%= f.select :state, RetirementPlan::IncomeTax.states, { label: t("planning.setups.steps.taxes.state"), include_blank: t("planning.setups.steps.taxes.choose_state") } %>
+    </div>
+  <% end %>
   <%= render layout: "planning/setups/box" do %><%= setup_slider(setup, :tax_rate_percent) %><% end %>
+  <% if setup.in_dollars? %>
+    <p class="text-sm text-secondary" data-plan-setup-target="forWork" data-work="working break"><%= t("planning.setups.steps.taxes.estimated") %></p>
+  <% end %>
   <p class="text-sm text-secondary"><%= t("planning.setups.steps.taxes.note") %></p>
 </div>
