@@ -8,7 +8,7 @@
 class RetirementPlan::MonteCarloCache
   # Part of the key: raise it when the result's shape or the engine changes,
   # so a result cached by older code is not read back.
-  VERSION = 12
+  VERSION = 13
   EXPIRES_IN = 1.day
 
   class << self
@@ -58,7 +58,7 @@ class RetirementPlan::MonteCarloCache
                                             tax_by_bracket tax_joint tax_state tax_place tax_local_rate partner_birth_year birth_month partner_birth_month]),
         income: projection.annual_income, expenses: projection.annual_expenses, living_costs: projection.annual_living_costs,
         milestones: plan.milestone_inputs(as_of: as_of).then { |inputs|
-          [ inputs[:milestones].map { |m| [ m.id, m.criteria.map(&:to_h) ] }, inputs[:wealth].to_h, accounts_read(inputs[:account_detail]) ]
+          [ inputs[:milestones].map { |m| [ m.id, m.criteria.map(&:to_h) ] }, wealth_read(inputs[:wealth], plan, as_of), accounts_read(inputs[:account_detail]) ]
         },
         repayments: plan.loan_repayments(as_of: as_of).map(&:to_h).sort_by(&:to_json),
         funding: projection.current_assets,
@@ -69,6 +69,14 @@ class RetirementPlan::MonteCarloCache
     end
 
     private
+      # At each year's end, as every setting and balance behind it moves those.
+      def wealth_read(wealth, plan, as_of)
+        return if wealth.nil?
+
+        ends = (as_of.year..plan.birth_year + plan.end_age).map { |year| RetirementPlan::Timeline.month_at(year, 12) }
+        [ :today, *ends ].map { |month| [ wealth.other[month], wealth.debts[month] ] }
+      end
+
       def accounts_read(accounts)
         [ accounts.pool.pots.map(&:to_h), accounts.balances, accounts.paid_in, accounts.pool.savings_to, accounts.pool.retirement_savings_to ] if accounts
       end

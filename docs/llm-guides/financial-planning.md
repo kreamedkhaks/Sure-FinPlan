@@ -80,8 +80,9 @@ month. `RetirementPlan::Timeline` counts months from the year 0 to compare and
 move them (`.month_at`, `.date_of`). Offsets are in years, and "the year after"
 is twelve months later.
 
-Whole years remain for the built-in FI milestones and Coast FI, the year a FIRE
-plan can retire in, the ages a page shows (the one someone turns that year) and
+The built-in FI milestones and Coast FI are checked at each month's end too
+(`Simulation#real_values`). Whole years remain for the year simulated markets
+reach the success target (`MonteCarlo#confident_year`), the ages a page shows (the one someone turns that year) and
 the ages tax and required withdrawals go by.
 
 A month of birth, blank for January, sets the month an account opens in and the
@@ -89,8 +90,9 @@ month a new plan retires in. The pool says which months accounts open in
 (`AccountPool#openings_in`), and a stretch ends before each.
 
 A traditional plan (`mode: "traditional"`) retires on its date. A FIRE plan
-(`mode: "fire"`) asks `RetirementPlan::Solver` for the earliest year the money
-lasts to the end age.
+(`mode: "fire"`) asks `RetirementPlan::Solver` for the earliest month the money
+lasts from to the end age: it tries each whole year, then the months of the year
+before the first that lasts.
 
 ## Key files
 

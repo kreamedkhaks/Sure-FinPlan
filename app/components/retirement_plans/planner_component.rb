@@ -87,8 +87,7 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
     nil
   end
 
-  # FIRE retires on 1 January of the year it finds, as does a plan whose date
-  # is past.
+  # Retiring now is on 1 January of this year, as is a date that is past.
   def retirement_on
     simulation.retirement_on || Date.new(simulation.retirement_year, 1, 1)
   end

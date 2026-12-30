@@ -335,6 +335,13 @@ class RetirementPlan::Simulation
     (ends.fetch(month) / inflation_to_end_of(year, month)).round(10)
   end
 
+  # Each month of the plan, counted as RetirementPlan::Timeline.month_at does,
+  # with #real_value_in, worked out as they are read.
+  def real_values
+    from = RetirementPlan::Timeline.month_at(first_year, as_of.month)
+    (from..RetirementPlan::Timeline.month_at(last_year, 12)).lazy.map { |at| [ at, real_value_in(*RetirementPlan::Timeline.date_of(at).values) ] }
+  end
+
   # Takes something through a year's stretches month by month. The block is
   # given them, and a list to add what it has after each to. Returns that by
   # month, from the first the plan has. A retirement date inside a month can leave the parts
