@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_020000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2481,6 +2481,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_010000) do
     t.decimal "part_time_share", precision: 5, scale: 4
     t.integer "part_time_from"
     t.integer "part_time_to"
+    t.decimal "contribution_rate", precision: 5, scale: 4, default: "0.0", null: false
+    t.decimal "match_rate", precision: 5, scale: 4, default: "0.0", null: false
+    t.decimal "match_up_to", precision: 5, scale: 4, default: "0.0", null: false
     t.index ["account_id"], name: "index_retirement_plan_streams_on_account_id"
     t.index ["end_milestone_id"], name: "index_retirement_plan_streams_on_end_milestone_id"
     t.index ["retirement_plan_id"], name: "index_retirement_plan_streams_on_retirement_plan_id"
@@ -2494,6 +2497,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_010000) do
     t.check_constraint "source::text = ANY (ARRAY['seeded_living_costs'::character varying::text, 'seeded_loan'::character varying::text, 'manual'::character varying::text])", name: "chk_retirement_plan_streams_source"
     t.check_constraint "part_time_share IS NULL OR part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plan_streams_part_time_share"
     t.check_constraint "tax_rate >= 0::numeric AND tax_rate < 1::numeric", name: "chk_retirement_plan_streams_tax_rate"
+    t.check_constraint "contribution_rate >= 0::numeric AND contribution_rate <= 1::numeric AND match_up_to >= 0::numeric AND match_up_to <= 1::numeric AND match_rate >= 0::numeric", name: "chk_retirement_plan_streams_contributions"
   end
 
   create_table "retirement_plans", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

@@ -9,6 +9,7 @@ export default class extends Controller {
     "income",
     "incomeType",
     "taxed",
+    "work",
     "recurring",
     "oneOff",
     "everyYears",
@@ -25,7 +26,7 @@ export default class extends Controller {
 
   // Where each type of income usually starts and ends. Only a new line has
   // them: changing the type of a saved one leaves its years alone.
-  static values = { spans: Object };
+  static values = { spans: Object, work: Array };
 
   connect() {
     this.update();
@@ -45,6 +46,10 @@ export default class extends Controller {
     for (const section of this.incomeTargets) {
       this.#show(section, kind === "income");
     }
+    this.#show(
+      this.workTarget,
+      kind === "income" && this.workValue.includes(this.incomeTypeTarget.value),
+    );
     this.#show(this.taxedTarget, kind === "income" || kind === "one_off_income");
 
     const oneOff = kind.startsWith("one_off");

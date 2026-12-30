@@ -120,6 +120,10 @@ class RetirementPlansTest < ApplicationSystemTestCase
       fill_in "retirement_plan_stream[amount]", with: "4000"
       select I18n.t("retirement_plans.streams.form.amount_periods.two_weeks"), from: "retirement_plan_stream[amount_period]"
       fill_in "retirement_plan_stream[tax_rate_percent]", with: "25"
+      find("summary", text: /#{Regexp.escape(I18n.t("retirement_plans.streams.form.contributions"))}/i).click
+      fill_in "retirement_plan_stream[contribution_rate_percent]", with: "6"
+      fill_in "retirement_plan_stream[match_rate_percent]", with: "50"
+      fill_in "retirement_plan_stream[match_up_to_percent]", with: "6"
       click_button I18n.t("retirement_plans.streams.form.save")
     end
 
@@ -127,6 +131,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_text I18n.t("retirement_plans.show.income_explainer.own")
     salary = plan.streams.find_by!(name: "Main job")
     assert_equal [ 104_000, true, "salary" ], [ salary.annual_amount, salary.end_at_retirement, salary.income_type ]
+    assert_equal BigDecimal("0.03"), salary.employer_rate
     assert plan.reload.own_income?
   end
 end

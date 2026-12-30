@@ -63,6 +63,9 @@
                   <% if stream.tax_rate.positive? %>
                     · <span class="text-subdued"><%= t(".taxed", rate: number_to_percentage(stream.tax_rate_percent, precision: 2, strip_insignificant_zeros: true)) %></span>
                   <% end %>
+                  <% if stream.contribution_rate.positive? %>
+                    · <span class="text-subdued"><%= retirement_stream_contributions(stream) %></span>
+                  <% end %>
                   <% if stream.part_time? %>
                     · <span class="text-subdued"><%= t(".part_time", share: number_to_percentage(stream.part_time_share_percent, precision: 2, strip_insignificant_zeros: true), from: stream.part_time_from, to: stream.part_time_to) %></span>
                   <% end %>

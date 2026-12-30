@@ -5,6 +5,7 @@ require Rails.root.join("db/migrate/20261008150200_add_planner_to_retirement_pla
 require Rails.root.join("db/migrate/20261229210000_add_amount_options_to_retirement_plan_streams")
 require Rails.root.join("db/migrate/20261229230000_create_retirement_plan_milestones")
 require Rails.root.join("db/migrate/20261230010000_add_income_to_retirement_plans")
+require Rails.root.join("db/migrate/20261230020000_add_workplace_contributions_to_retirement_plan_streams")
 
 # The migration owns five columns and four check constraints on
 # retirement_plans, and the retirement_plan_streams and retirement_plan_accounts
@@ -25,7 +26,7 @@ class AddPlannerToRetirementPlansMigrationTest < ActiveSupport::TestCase
   # off first, as in a rollback.
   setup do
     ActiveRecord::Migration.suppress_messages do
-      [ AddIncomeToRetirementPlans, CreateRetirementPlanMilestones, AddAmountOptionsToRetirementPlanStreams ].each { |migration| migration.new.migrate(:down) }
+      [ AddWorkplaceContributionsToRetirementPlanStreams, AddIncomeToRetirementPlans, CreateRetirementPlanMilestones, AddAmountOptionsToRetirementPlanStreams ].each { |migration| migration.new.migrate(:down) }
     end
   end
 
