@@ -39,6 +39,7 @@ export default class extends Controller {
     "lastAccount",
     "year",
     "estimates",
+    "beforeSpending",
     "compact",
     "previewButton",
   ];
@@ -396,6 +397,9 @@ export default class extends Controller {
     if (this.drawing || this.creating) return;
 
     this.drawing = true;
+    // Expenses stay out of the plan until its screen for them was reached.
+    this.beforeSpendingTarget.value =
+      this.reached < this.stepsValue.indexOf("spending") ? "1" : "0";
     this.compactTarget.value = this.phone.matches ? "1" : "0";
     this.element.requestSubmit(this.previewButtonTarget);
   };

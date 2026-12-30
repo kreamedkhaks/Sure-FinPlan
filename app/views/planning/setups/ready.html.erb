@@ -1,7 +1,7 @@
 <% content_for :title, t(".title") %>
 <div class="h-full overflow-y-auto">
   <div class="max-w-6xl mx-auto px-4 sm:px-8 py-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(22rem,1fr)] gap-10 items-start">
-    <section class="min-w-0"><%= render "outlook", plan: @plan, outlook: @outlook %></section>
+    <section class="min-w-0"><%= render "outlook", plan: @plan, simulation: @simulation %></section>
 
     <section class="space-y-5 order-first lg:order-none">
       <%= render "heading", title: t(".title"), body: t(".body") %>

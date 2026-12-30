@@ -47,6 +47,10 @@ class RetirementPlan::Setup
   # Spending given by category rather than as one number.
   attribute :split_spending, :boolean, default: false
 
+  # Leaves every expense out of the plan, for the screens before the one that
+  # asks about them. Never set on a plan that is saved.
+  attr_accessor :before_spending
+
   # Which accounts fund the plan, as switches send them: "0" or "1" by id.
   attr_accessor :accounts
 
@@ -142,6 +146,19 @@ class RetirementPlan::Setup
     @loans ||= base.loan_lines(as_of: as_of)
   end
 
+  # The plan so far, year by year; nil when there is nothing to project.
+  def simulation
+    @simulation ||= plan.simulation(as_of: as_of, without_spending: before_spending)
+  end
+
+  # What a blank spending answer is based on; nil when there is nothing.
+  def spending_basis
+    return :main_plan if filled_in? && monthly_spending
+    return :current if usual_spending
+
+    :average if typical_spending
+  end
+
   # What the plan's income and spending come to this year.
   def projection
     plan.projection(as_of: as_of)
@@ -226,7 +243,7 @@ class RetirementPlan::Setup
         **base.attributes.slice(*ASSUMPTIONS), birth_year: you.birth_year, **household, **span
       )
       funding_ids.each { |id| plan.funding_links.build(account_id: id) }
-      [ *people.flat_map(&:income_lines), *spending_lines, *loans ].each { |line| plan.streams.build(**line, valued_on: as_of) }
+      [ *people.flat_map(&:income_lines), *(before_spending ? [] : [ *spending_lines, *loans ]) ].each { |line| plan.streams.build(**line, valued_on: as_of) }
       plan.streams.each(&:valid?)
       plan
     end

@@ -149,11 +149,12 @@ class RetirementPlan < ApplicationRecord
   # since there is then no retirement inside the plan to fund, and while the
   # plan has no spending from that year on (see #retirement_spending?). A FIRE
   # plan retires on 1 January of the year the solver answers, so its date's day
-  # is never read.
-  def simulation(as_of:, retirement_year: planned_retirement_year(as_of: as_of))
-    return nil if retirement_year.nil? || !plannable?(as_of)
+  # is never read. `without_spending` projects a plan still being set up,
+  # before its spending is known.
+  def simulation(as_of:, retirement_year: planned_retirement_year(as_of: as_of), without_spending: false)
+    return nil if retirement_year.nil? || !years_to_plan?(as_of: as_of)
     return nil if retirement_year > birth_year + end_age
-    return nil unless retirement_spending?(as_of: as_of, retirement_year: retirement_year)
+    return nil unless without_spending || (plannable?(as_of) && retirement_spending?(as_of: as_of, retirement_year: retirement_year))
 
     RetirementPlan::Timeline.simulate(**simulation_inputs(as_of:), retirement_year: retirement_year,
                                       retirement_on: retirement_day_in(retirement_year))

@@ -104,6 +104,19 @@ class Planning::SetupsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#plan-setup-figures", count: 0
   end
 
+  test "the preview leaves out expenses until their screen is reached" do
+    post preview_planning_setup_url, params: { setup: fields, before_spending: "1" }
+
+    assert_response :success
+    assert_select "[data-setup-outcome=income]"
+    assert_select "#plan-setup-figures dt", 2
+    assert_select "[data-chart-depleted]", 0
+
+    # It is only about what is shown: the plan made has them.
+    post planning_setup_url, params: { setup: fields, before_spending: "1" }
+    assert @user.retirement_plans.sole.streams.exists?(kind: "expense", source: "manual")
+  end
+
   test "the preview says when it needs spending" do
     accounts(:loan).destroy!
     post preview_planning_setup_url, params: { setup: { **fields, monthly_spending: "0" } }

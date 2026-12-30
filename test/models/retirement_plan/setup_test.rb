@@ -87,6 +87,20 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     assert_equal 3000, build(rent: "1000").figure(:monthly_spending)
   end
 
+  test "says what blank spending is based on" do
+    IncomeStatement.any_instance.stubs(:median_expense).returns(2_000)
+    assert_equal :current, build.spending_basis
+
+    IncomeStatement.any_instance.stubs(:median_expense).returns(0)
+    assert_equal :average, build.spending_basis
+
+    assert build.save
+    assert_equal :main_plan, RetirementPlan::Setup.start(user: @user, as_of: @as_of).spending_basis
+
+    @user.family.update!(currency: "EUR")
+    assert_nil build(monthly_spending: nil).spending_basis
+  end
+
   test "a later plan starts from the spending of the main one" do
     accounts(:property).update!(subtype: "investment_property")
     assert build(rent: "1200").save

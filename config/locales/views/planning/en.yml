@@ -296,6 +296,11 @@ en:
         spending:
           title: What goes out?
           body: Leave out loan repayments, money you invest and tax.
+          basis:
+            current: Grey numbers are based on your current expenses, from a typical month over your last 12 in Everyday.
+            average: Grey numbers are based on average U.S. spending, because Sure has no recent expenses of yours to go by.
+            main_plan: These numbers start from your main plan.
+            rent: They include rent, so any you enter above comes out of them.
           split: Split it by category
           one_number: Use one number
           total: Total
@@ -380,6 +385,7 @@ en:
         lasts_html: Your money lasts to %{age}.
         runs_out_html: Your money runs out at %{age}.
         no_plan: Add your spending to see how long your money lasts.
+        before_spending: What you'd have before any expenses
       ready:
         title: Your plan is ready
         body: Made from your answers. Open any line to change it.

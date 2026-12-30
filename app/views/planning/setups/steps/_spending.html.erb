@@ -7,6 +7,12 @@
       <%= setup_slider(setup, :rent, suffix: month) %>
     <% end %>
   <% end %>
+  <% if setup.spending_basis %>
+    <p class="text-sm text-secondary" data-spending-basis="<%= setup.spending_basis %>">
+      <%= t("planning.setups.steps.spending.basis.#{setup.spending_basis}") %>
+      <% unless setup.owns_home? || setup.spending_basis == :main_plan %><%= t("planning.setups.steps.spending.basis.rent") %><% end %>
+    </p>
+  <% end %>
   <%= f.hidden_field :split_spending, value: ("1" if setup.split_spending), id: nil, data: { plan_setup_target: "splitSpending" } %>
   <div class="space-y-2" data-plan-setup-target="spending" data-split="">
     <%= render layout: "planning/setups/box" do %>

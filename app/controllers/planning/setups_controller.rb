@@ -27,7 +27,8 @@ class Planning::SetupsController < ApplicationController
   # someone earns is not in a URL.
   def preview
     @setup = submitted_setup
-    @outlook = RetirementPlan::Outlook.new(@setup.plan, as_of: @setup.as_of) if @setup.valid?
+    @setup.before_spending = params[:before_spending] == "1"
+    @valid = @setup.valid?
   end
 
   # What the setup made, and the plan's name.
@@ -62,6 +63,6 @@ class Planning::SetupsController < ApplicationController
     end
 
     def set_outlook
-      @outlook = RetirementPlan::Outlook.new(@plan, as_of: Date.current)
+      @simulation = RetirementPlan::Outlook.new(@plan, as_of: Date.current).simulation
     end
 end

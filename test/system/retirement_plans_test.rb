@@ -218,7 +218,9 @@ class RetirementPlansTest < ApplicationSystemTestCase
     click_button I18n.t("planning.setups.show.continue")
 
     assert_text I18n.t("planning.setups.steps.have.title")
-    assert_selector "#plan-setup-preview [data-setup-outcome]"
+    # No expenses anywhere until the screen that asks about them.
+    assert_selector "#plan-setup-preview [data-setup-outcome='income']"
+    assert_no_text I18n.t("planning.setups.figures.spending")
     click_button I18n.t("planning.setups.show.continue")
 
     fill_in_slider :you_salary, "80,000"
@@ -227,6 +229,8 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_selector "[data-estimate-of='you_social_security']", text: "$2,911/mo"
     click_button I18n.t("planning.setups.show.continue")
 
+    assert_selector "[data-spending-basis]"
+    assert_text I18n.t("planning.setups.figures.spending")
     fill_in_slider :monthly_spending, "3000"
     assert_selector "#plan-setup-figures"
 
