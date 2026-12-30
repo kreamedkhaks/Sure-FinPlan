@@ -29,6 +29,24 @@ class RetirementPlan::AccountProjection
     row.accounts.balances.fetch(account_id) / simulation.inflation_to_end_of(row.year)
   end
 
+  # What each year took from each type of money, by year, in money of the
+  # reference date: see RetirementPlan::AccountPool::SOURCES. What has to come
+  # out is in it, and the penalties are.
+  def drawn_by_source
+    paid_in = simulation.accounts&.paid_in || {}
+    rows.to_h do |row|
+      drawn = Hash.new(0)
+      row.accounts.withdrawals.each do |id, amount|
+        pot = pots_by_id.fetch(id)
+        first = pot.layered_in?(row.year) ? [ amount, paid_in.fetch(id, 0) ].min : 0
+        drawn[:roth_paid_in] += first
+        drawn[pot.source] += amount - first
+      end
+      paid_in = row.accounts.paid_in
+      [ row.year, drawn.select { |_, amount| amount.positive? }.transform_values { |amount| amount / simulation.inflation_to_end_of(row.year) } ]
+    end
+  end
+
   # What an account holds at the end of a month, in money of the reference date.
   def real_balance_in(year, month, account_id)
     balances = (@month_ends ||= {})[year] ||= begin
@@ -54,6 +72,10 @@ class RetirementPlan::AccountProjection
   end
 
   private
+    def pots_by_id
+      @pots_by_id ||= pool.pots.index_by(&:id)
+    end
+
     def depletion_row
       return @depletion_row if defined?(@depletion_row)
 

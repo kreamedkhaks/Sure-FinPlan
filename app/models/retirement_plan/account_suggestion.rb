@@ -31,6 +31,14 @@ class RetirementPlan::AccountSuggestion
     { "Depository" => :cash, "Crypto" => :crypto }.fetch(@account.accountable_type, :taxable)
   end
 
+  # Which of RetirementPlan::AccountPool::SOURCES its money is.
+  def source
+    return kind unless kind == :retirement
+    return :health if hsa?
+
+    @account.tax_treatment == :tax_exempt ? :tax_free : :pretax
+  end
+
   # Cash holds steady while the markets move.
   def steady?
     @account.accountable_type == "Depository"

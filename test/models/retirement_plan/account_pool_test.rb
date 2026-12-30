@@ -44,6 +44,19 @@ class RetirementPlan::AccountPoolTest < ActiveSupport::TestCase
     assert_equal 0, result.shortfall
   end
 
+  test "draws on types of money in the order given, with a penalty still last" do
+    sources = %i[roth_paid_in tax_free taxable pretax cash crypto health]
+    roth = pot(:roth, :retirement, tax: :free, layered: true, access_year: 2045, penalty_rate: "0.1".to_d)
+    pots = [ pot(:cash, :cash), pot(:ira, :retirement, access_year: 2045, penalty_rate: "0.1".to_d), pot(:fund, :taxable), roth ]
+    pool = RetirementPlan::AccountPool.new(pots, sources: sources)
+
+    assert_equal %i[roth_paid_in taxable cash tax_free pretax], pool.draws_in(2044).map(&:source)
+    assert_equal %i[roth fund ira cash], pool.order_in(2045).map(&:id)
+    assert_equal pool.sources, pool.merged(pots.to_h { |each| [ each.id, 1.to_d ] }).first.sources
+    assert_equal pool.sources, pool.with_return_step("0.01".to_d).sources
+    assert_raises(ArgumentError) { RetirementPlan::AccountPool.new(pots, sources: %i[cash]) }
+  end
+
   test "money taken before its year costs the penalty on top, and only once nothing else is left" do
     pool = pool_of(pot(:ira, :retirement, growth_rate: 0, access_year: 2045, penalty_rate: "0.1".to_d),
                    pot(:hsa, :retirement, growth_rate: 0, access_year: 2050, penalty_rate: "0.2".to_d), pot(:cash, :cash, growth_rate: 0))

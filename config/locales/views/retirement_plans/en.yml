@@ -215,6 +215,23 @@ en:
       body: What each account holds at the end of every year, in today's money.
       by_year: Every account by year
       total: Total
+    withdrawal_order:
+      title: Withdrawal order
+      body: When a year costs more than it brings in, the money comes from these, top to bottom. Drag them to change the order. Amounts are in today's money.
+      reset: Use the usual order
+      move: "Move %{name}"
+      used: "Ages %{first} to %{last}, %{amount} in total"
+      used_once: "Age %{first}, %{amount}"
+      unused: Not used
+      note: Money with an early withdrawal penalty is always used last. Required withdrawals come out whatever the order.
+      sources:
+        cash: Cash
+        crypto: Crypto
+        taxable: Taxable investments
+        pretax: Pre-tax retirement accounts
+        health: Health savings
+        roth_paid_in: Roth contributions
+        tax_free: Roth and other tax-free accounts
     taxes:
       title: Taxes
       caption: Tax by year, in today's money
