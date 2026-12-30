@@ -13,11 +13,17 @@ class RetirementPlan::Setup::CarriedOver
     {
       you: person("you", @plan.birth_year), partner: person("partner", @plan.partner_birth_year).merge(name: @plan.partner_name),
       with_partner: @plan.partner_birth_year.present?, children: @plan.children,
-      tax_rate_percent: (salary("you") || salary("partner") || lines.find(&:income?))&.tax_rate_percent
+      state: @plan.tax_state, place: @plan.tax_place, local_rate_percent: @plan.tax_local_rate&.*(100), **married,
+      tax_rate_percent: ((salary("you") || salary("partner") || lines.find(&:income?))&.tax_rate_percent unless @plan.tax_by_bracket?)
     }
   end
 
   private
+    # A plan from before these were asked doesn't say.
+    def married
+      @plan.tax_by_bracket? ? { married: @plan.tax_joint? } : {}
+    end
+
     def person(earner, born)
       return {} if born.nil?
 

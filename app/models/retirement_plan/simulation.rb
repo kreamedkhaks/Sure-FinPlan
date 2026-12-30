@@ -36,6 +36,11 @@
 # Those marked `indexed` grow with `inflation_rate` from that date, a stream
 # with a `growth_rate` by that much more, or less, a year.
 # `end_value_real` is the end value in money of the reference date.
+#
+# With `taxes`, a RetirementPlan::Taxes, income that carries a `treatment` is
+# before tax, and each year pays the tax on it and on what it withdraws from
+# savings split as `savings_mix`: see RetirementPlan::TaxedFlows. W and C are
+# then what is left to move once it is paid.
 class RetirementPlan::Simulation
   # A calendar-year span of spending or income. `start_year` nil runs from the
   # reference year; `end_year` nil runs to the end age. A one-off, paid or
@@ -50,12 +55,13 @@ class RetirementPlan::Simulation
   #
   # `part_time` is a stretch of years on a share of the amount, and `working`
   # marks income that stops the day its owner retires: of a retirement year
-  # split at a date, it is paid for the days before it.
-  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working) do
+  # split at a date, it is paid for the days before it. `treatment` says how
+  # income is taxed when its amount is before tax.
+  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working, :treatment) do
     def initialize(kind:, annual_amount:, start_year: nil, end_year: nil, indexed: true, valued_on: nil, seeded: false, growth_rate: 0, every_years: nil,
-                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false)
+                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false, treatment: nil)
       super(kind: kind.to_s, annual_amount: annual_amount.to_d, start_year:, end_year:, indexed:, valued_on:, seeded:, growth_rate: growth_rate.to_d, every_years:,
-            repayment:, start_link:, end_link:, part_time:, working:)
+            repayment:, start_link:, end_link:, part_time:, working:, treatment:)
     end
 
     def linked?
@@ -144,12 +150,14 @@ class RetirementPlan::Simulation
   # that never does is not in it.
   attr_reader :moments
 
-  def initialize(as_of:, current_assets:, annual_contribution:, expected_annual_return:, inflation_rate:, streams:, retirement_year:, birth_year:, end_age:, retirement_on: nil, savings: nil, moments: {})
+  def initialize(as_of:, current_assets:, annual_contribution:, expected_annual_return:, inflation_rate:, streams:, retirement_year:, birth_year:, end_age:, retirement_on: nil, savings: nil, moments: {}, taxes: nil, savings_mix: nil)
     @as_of = as_of.to_date
     @current_assets = current_assets.to_d
     @annual_contribution = annual_contribution.to_d
     @savings = savings
     @moments = moments
+    @taxes = taxes
+    @savings_mix = savings_mix
     @return_rate = expected_annual_return.to_d
     @inflation_rate = inflation_rate.to_d
     @streams = streams
@@ -190,7 +198,22 @@ class RetirementPlan::Simulation
   # Each year's [contribution, withdrawal], which do not depend on returns.
   # RetirementPlan::MonteCarlo replays them under varying returns.
   def yearly_flows
-    @yearly_flows ||= (first_year..last_year).map { |year| flows_for(year, year - first_year) }
+    @yearly_flows ||= @taxes ? taxed_flows.flows : years_before_tax.map { |_, net, one_offs| self.class.split(net, one_offs).then { |saved, recurring, one_off| [ saved, recurring + one_off ] } }
+  end
+
+  # The tax paid in a year, in today's money: nil when the plan's income is
+  # already after tax.
+  def taxes_in(year)
+    taxed_flows.bills.fetch(year - first_year) * (1 / growth_to_year(year - first_year)) if @taxes
+  end
+
+  # What a year puts away and takes out: [ contribution, withdrawal for
+  # recurring spending, withdrawal for one-offs ]. One-off income pays for the
+  # year's one-offs first and then its spending; a one-off it does not cover
+  # comes out of the portfolio, not out of the year's saving.
+  def self.split(net, one_offs)
+    net += [ one_offs, 0 ].max
+    [ [ net, 0 ].max, [ -net, 0 ].max, [ -one_offs, 0 ].max ]
   end
 
   def inflation_rate
@@ -241,7 +264,7 @@ class RetirementPlan::Simulation
     return if retirement_on.nil? || (share = retirement_shares.first).zero?
 
     n = retirement_year - first_year
-    net = saving_net(retirement_year, n, share)
+    net = saving_net(retirement_year, n, share) - tax_before_retirement(share)
     spent = [ -net, 0 ].max + [ -net_one_offs(retirement_year), 0 ].max
     value = [ rows.fetch(n).start_value - spent, 0 ].max * (1 + @return_rate).power(share, 20) + [ net, 0 ].max
     (value / ((n.zero? ? 1 : inflation_factor(years_elapsed(n - 1))) * (1 + @inflation_rate).power(share, 20))).round(10)
@@ -254,7 +277,7 @@ class RetirementPlan::Simulation
 
       (first_year..last_year).map do |year|
         n = year - first_year
-        contribution, withdrawal = flows_for(year, n)
+        contribution, withdrawal = yearly_flows[n]
         start_value = value
 
         if @depletion_year.nil? && withdrawal > value
@@ -277,25 +300,47 @@ class RetirementPlan::Simulation
     # manual income, goes in; what it cannot cover comes out, with one-offs.
     # From the retirement year: spending less income comes out, and income
     # beyond spending goes back in. A retirement year split at a date nets
-    # its saving and retired parts. One-off income pays for the year's one-offs
-    # first and then its spending; a one-off it does not cover comes out of the
-    # portfolio, not out of the year's saving.
-    def flows_for(year, n)
-      one_offs = net_one_offs(year)
-
-      net = if year == retirement_year && @retirement_on
-        # A manual stream runs through both parts, so it is counted once over
-        # the year: its two shares can add up to a hair over the whole.
-        saving_share, retired_share = retirement_shares
-        contribution_for(n, saving_share) + net_income(year, part_of_year(n), seeded: false) + net_income(year, retired_share, seeded: true)
-      elsif year < retirement_year
-        saving_net(year, n, part_of_year(n))
-      else
-        net_income(year, part_of_year(n))
+    # its saving and retired parts.
+    def years_before_tax
+      (first_year..last_year).map do |year|
+        n = year - first_year
+        net = if year == retirement_year && @retirement_on
+          # A manual stream runs through both parts, so it is counted once over
+          # the year: its two shares can add up to a hair over the whole.
+          saving_share, retired_share = retirement_shares
+          contribution_for(n, saving_share) + net_income(year, part_of_year(n), seeded: false) + net_income(year, retired_share, seeded: true)
+        elsif year < retirement_year
+          saving_net(year, n, part_of_year(n))
+        else
+          net_income(year, part_of_year(n))
+        end
+        [ year, net, net_one_offs(year) ]
       end
+    end
 
-      net += [ one_offs, 0 ].max
-      [ [ net, 0 ].max, [ -net, 0 ].max + [ -one_offs, 0 ].max ]
+    # Income from transactions doesn't say where savings go, so a contribution
+    # from it is split as the savings are.
+    def taxed_flows
+      @taxed_flows ||= begin
+        years = years_before_tax.map { |year, net, one_offs| taxed_year(year, net, one_offs, part_of_year(year - first_year)) }
+        RetirementPlan::TaxedFlows.new(years, taxes: @taxes, mix: @savings_mix || RetirementPlan::TaxedSavings::Mix.new(taxable: @current_assets), alike: !@annual_contribution.zero? || @savings.present?)
+      end
+    end
+
+    def taxed_year(year, net, one_offs, share)
+      received = amounts(year, "income", share).select { |stream, _| stream.treatment }.map { |stream, amount| [ stream.treatment, amount ] }
+      untaxed = received.sum(BigDecimal("0")) { |treatment, amount| amount * (1 - treatment.counted_share + treatment.untaxed_share) }
+      RetirementPlan::TaxedFlows::Year.new(year:, net:, one_offs:, share:, untaxed:, income: RetirementPlan::Taxes.income(received), growth: growth_factor(year - first_year))
+    end
+
+    # The tax on the part of the retirement year's income that comes before the
+    # date.
+    def tax_before_retirement(share)
+      return 0 unless @taxes
+
+      whole, before = [ part_of_year(retirement_year - first_year), share ].map { |part| taxed_year(retirement_year, 0, 0, part) }
+      total = whole.income.total
+      total.zero? ? 0 : taxed_flows.bill_on_income(whole).total * (before.income.total / total).to_d(10)
     end
 
     def net_one_offs(year)
@@ -336,9 +381,13 @@ class RetirementPlan::Simulation
     # year: the part of the first year left, or a part of a split retirement
     # year. `seeded` keeps the seeded streams or the manual ones only.
     def total(year, kind, share, seeded: nil)
+      amounts(year, kind, share, seeded: seeded).sum(BigDecimal("0")) { |_, amount| amount }
+    end
+
+    def amounts(year, kind, share, seeded: nil)
       @streams
         .select { |stream| stream.kind == kind && stream.active_in?(year, first_year) && (seeded.nil? || stream.seeded == seeded) }
-        .sum(BigDecimal("0")) { |stream| amount_in(stream, year) * (stream.working ? working_share(year, share) : share) }
+        .map { |stream| [ stream, amount_in(stream, year) * (stream.working ? working_share(year, share) : share) ] }
     end
 
     def working_share(year, share)

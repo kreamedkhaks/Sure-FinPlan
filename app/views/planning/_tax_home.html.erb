@@ -1,0 +1,17 @@
+<%# locals: (f:, state:, place:, local_rate:) %>
+<%# Where someone lives, down to the city or county wherever one can tax them. %>
+<% tables = RetirementPlan::Taxes::Tables %>
+<div class="space-y-4" data-controller="tax-home">
+  <%= f.select state, tables.states, { label: t("planning.tax_home.state"), include_blank: t("planning.tax_home.choose_state") },
+               { data: { tax_home_target: "state", action: "tax-home#update" } } %>
+  <div class="space-y-2" data-tax-home-target="local" hidden>
+    <%= f.select place, tax_place_options(f.object.public_send(place)), { label: t("planning.tax_home.place"), include_blank: t("planning.tax_home.no_place") },
+                 { data: { tax_home_target: "place", action: "tax-home#update" } } %>
+    <% tables.local_states.each do |code| %>
+      <p class="text-sm text-secondary" data-tax-home-target="note" data-state="<%= code %>" hidden><%= tax_place_note(code) %></p>
+    <% end %>
+  </div>
+  <div data-tax-home-target="rate" hidden>
+    <%= f.number_field local_rate, label: t("planning.tax_home.local_rate"), help_text: t("planning.tax_home.local_rate_hint"), step: "0.001", min: "0", max: RetirementPlan::Setup::LOCAL_RATE_LIMIT %>
+  </div>
+</div>

@@ -1,6 +1,22 @@
 ---
 en:
   planning:
+    tax_home:
+      state: Where you live
+      choose_state: Choose your state
+      place: Your city or county
+      no_place: Not chosen
+      elsewhere: Somewhere else
+      local_rate: Local income tax (%)
+      local_rate_hint: Your city or county's rate for residents, as its tax office gives it. Add the school district's if it has one.
+      kinds:
+        city: city
+        county: county
+        district: school district
+      notes:
+        everywhere: "Every %{kind} in %{state} can tax income, so %{rate} is counted until you choose yours."
+        city: "Some places in %{state} tax what you earn on top of the state, so check for yours. If you pay tax where you work instead, choose that place. If neither has one, choose Somewhere else and enter 0."
+        district: "Many school districts in %{state} add a share of your state tax. Choose Somewhere else and enter that share, or 0 if yours has none."
     short_units:
       thousand: K
       million: M
@@ -274,9 +290,8 @@ en:
         taxes:
           title: How much tax do you pay?
           body: A rough share is enough to start with.
-          state: Where you live
-          choose_state: Choose your state
-          estimated: The estimate follows your salary, so it moves when you enter that. City and county taxes are left out.
+          body_in_dollars: Say where you live, and your plan works it out each year.
+          estimated: This follows your salary, so it moves when you enter that. Your plan works out each year's tax from federal, state and local tax brackets, and taxes money you take from retirement accounts and gains on investments. Enter a rate only to use one flat rate instead.
           married: Are you married?
           married_hint: If so, your tax is estimated together
           note: One rate for all your pay, so treat it as a rough guide. Each income can have its own later.

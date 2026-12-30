@@ -14,6 +14,7 @@ class RetirementPlan::Setup
   # that comparing the two compares their choices.
   ASSUMPTIONS = %w[expected_annual_return inflation_rate safe_withdrawal_rate return_volatility success_target].freeze
   LIMITS = { tax_rate_percent: 0..50, monthly_spending: 0..10_000_000 }.freeze
+  LOCAL_RATE_LIMIT = 10
 
   # Average U.S. spending a month for one person and for two (Bureau of Labor
   # Statistics, Consumer Expenditure Survey, 2024), rounded.
@@ -35,15 +36,18 @@ class RetirementPlan::Setup
   attr_reader :user, :as_of, :you, :partner, :children
 
   LIMITS.each_key { |name| attribute name, :decimal }
-  # Two letters, for the tax estimate only; the plan keeps the rate.
+  # Where they live, for tax: a state's two letters, and a key of
+  # RetirementPlan::Taxes::Tables.places with the rate of one not among them.
   attribute :state, :string
+  attribute :place, :string
+  attribute :local_rate_percent, :decimal
   attribute :with_partner, :boolean, default: false
   attribute :married, :boolean, default: true
 
   # Which accounts fund the plan, as switches send them: "0" or "1" by id.
   attr_accessor :accounts
 
-  validates :state, inclusion: { in: ->(_) { RetirementPlan::IncomeTax.states.map(&:last) } }, allow_blank: true
+  validates :state, inclusion: { in: ->(_) { RetirementPlan::Taxes::Tables.states.map(&:last) } }, allow_blank: true
   validate :people_are_valid
   validate :plan_is_valid
 
@@ -90,6 +94,12 @@ class RetirementPlan::Setup
     user.family.currency == "USD"
   end
 
+  # Whether the plan works its tax out from the brackets: unless they gave a
+  # rate of their own.
+  def tax_by_bracket?
+    in_dollars? && tax_rate_percent.nil?
+  end
+
   # The answer, or what stands in for it.
   def figure(name)
     (public_send(name) || estimate(name) || 0).clamp(LIMITS.fetch(name))
@@ -98,7 +108,7 @@ class RetirementPlan::Setup
   # What a blank answer counts as; nil when there is nothing to go by.
   def estimate(name)
     case name
-    when :tax_rate_percent then anyone_works? ? tax_on_pay : TYPICAL_TAX_IN_RETIREMENT
+    when :tax_rate_percent then usual_tax
     when :monthly_spending then usual_spending || typical_spending
     end
   end
@@ -162,21 +172,36 @@ class RetirementPlan::Setup
       @usual_spending = (monthly if monthly.positive?)
     end
 
-    # One rate for everyone's pay: together for a married couple, otherwise
-    # each on their own.
-    def tax_on_pay
-      earners = people.select { |person| person.pay.positive? }
-      return TYPICAL_TAX_ON_PAY if earners.empty? || !in_dollars?
+    # What the brackets come to this year as one rate: on everyone's pay, or on
+    # what else comes in when nobody works.
+    def usual_tax
+      return anyone_works? ? TYPICAL_TAX_ON_PAY : TYPICAL_TAX_IN_RETIREMENT unless in_dollars?
 
-      pays = earners.map { |person| [ person.pay, person.untaxed_pay ] }
-      joint = with_partner && married
-      RetirementPlan::IncomeTax.new(pays, state: state, joint: joint).percent.clamp(LIMITS[:tax_rate_percent])
+      incomes = people.map(&:taxed_income)
+      taxed = incomes.sum { |one| one.total - one.untaxed_pay }
+      return anyone_works? && incomes.sum(&:total).zero? ? TYPICAL_TAX_ON_PAY : 0 unless taxed.positive?
+
+      taxes = RetirementPlan::Taxes.new(birth_years: people.map { |person| person.birth_year || as_of.year - RetirementPlan::BracketTaxes::ASSUMED_AGE },
+                                        state: state, joint: joint?, place: place, local_rate: local_rate)
+      (taxes.bill(as_of.year, RetirementPlan::Taxes::Income.new(people: incomes)).total / taxed.to_d * 100).round(1).clamp(LIMITS[:tax_rate_percent])
+    end
+
+    def joint?
+      (with_partner && married) || false
+    end
+
+    def local_rate
+      local_rate_percent&.clamp(0, LOCAL_RATE_LIMIT)&./(100)
+    end
+
+    def tax_home
+      { tax_by_bracket: tax_by_bracket?, tax_joint: joint?, tax_state: state, tax_place: place, tax_local_rate: local_rate }
     end
 
     def build_plan
       plan = RetirementPlan.new(
         user: user, name: (free_name unless first_plan?), main: first_plan?, own_income: true, streams_seeded_on: as_of,
-        **base.attributes.slice(*ASSUMPTIONS), birth_year: you.birth_year, **household, **span
+        **base.attributes.slice(*ASSUMPTIONS), birth_year: you.birth_year, **household, **span, **tax_home
       )
       funding_ids.each { |id| plan.funding_links.build(account_id: id) }
       [ *people.flat_map(&:income_lines), spending_line, *loans ].compact.each { |line| plan.streams.build(**line, valued_on: as_of) }

@@ -101,6 +101,34 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
     assert_select "p", text: I18n.t("retirement_plans.form.retirement_date_hint"), count: 1
   end
 
+  test "saving where the household lives has the planner show each tax" do
+    patch retirement_plan_url, params: { retirement_plan: {
+      birth_year: "1985", end_age: "95", retirement_date: "2045-06-30", tax_by_bracket: "1", tax_joint: "0", tax_state: "OH", tax_place: "OH/elsewhere", tax_local_rate_percent: "1.5"
+    } }
+    plan = RetirementPlan.find_by!(user: @user)
+    assert_equal [ true, false, "OH", "OH/elsewhere", BigDecimal("0.015") ], [ plan.tax_by_bracket, plan.tax_joint, plan.tax_state, plan.tax_place, plan.tax_local_rate ]
+
+    get retirement_plan_url
+    assert_select "#retirement-plan-taxes [data-tax=local]"
+    assert_select "[data-local-tax-missing]", count: 0
+
+    plan.update!(tax_local_rate: nil)
+    get retirement_plan_url
+    assert_select "[data-local-tax-missing]", text: /Ohio/
+
+    plan.update!(tax_place: nil)
+    get retirement_plan_url
+    assert_select "[data-local-tax-missing]", text: /Ohio/
+  end
+
+  test "a plan with its own rates shows no table of taxes, and is offered one" do
+    get retirement_plan_url
+    assert_select "#retirement-plan-taxes", count: 0
+
+    get edit_retirement_plan_url
+    assert_select "select[name='retirement_plan[tax_place]'] option[data-state=OH]", text: "Columbus"
+  end
+
   test "saving writes the signed-in user's plan, in fractions, and nobody else's" do
     others = RetirementPlan.create!(user: @other, safe_withdrawal_rate: BigDecimal("0.03"))
 

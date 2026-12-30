@@ -190,6 +190,54 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_text I18n.t("planning.setups.skip.title")
   end
 
+  test "a home in a state whose cities tax pay asks for the city" do
+    visit planning_setup_path
+    select "1985", from: "setup[you][birth_year]"
+    click_button I18n.t("planning.setups.show.continue")
+    click_button I18n.t("planning.setups.steps.work.working_html")
+    assert_no_field "setup[place]"
+
+    select "Texas", from: "setup[state]"
+    assert_no_field "setup[place]"
+    select "Ohio", from: "setup[state]"
+    assert_text "Some places in Ohio tax what you earn"
+    assert_no_selector "select[name='setup[place]'] option", text: "Baltimore City"
+    assert_no_field "setup[local_rate_percent]"
+    select I18n.t("planning.tax_home.elsewhere"), from: "setup[place]"
+    assert_field "setup[local_rate_percent]"
+    before = find_field("setup_tax_rate_percent")[:placeholder]
+    select "Columbus", from: "setup[place]"
+    assert_no_field "setup[local_rate_percent]"
+    assert_no_selector "#setup_tax_rate_percent[placeholder='#{before}']"
+
+    # The place is among the answers that outlast a reload.
+    click_button I18n.t("planning.setups.show.continue")
+    assert_text I18n.t("planning.setups.steps.have.title")
+    visit planning_setup_path
+    assert_text I18n.t("planning.setups.steps.have.title")
+    click_button I18n.t("planning.setups.show.continue")
+    click_button I18n.t("planning.setups.show.skip")
+    click_button I18n.t("planning.setups.skip.finish")
+    assert_text I18n.t("planning.setups.ready.title")
+    click_button I18n.t("planning.setups.ready.open")
+
+    assert_selector "#planning-retirement [data-planner-outcome]"
+    assert_equal "OH/Columbus", @user.retirement_plans.sole.tax_place
+
+    visit retirement_plan_path
+    within("#retirement-plan-taxes") do
+      assert_text "Columbus"
+      click_link I18n.t("retirement_plans.taxes.settings")
+    end
+    within("dialog") do
+      assert_select "retirement_plan[tax_place]", selected: "Columbus"
+      select "Maryland", from: "retirement_plan[tax_state]"
+      select "Baltimore City", from: "retirement_plan[tax_place]"
+      click_button I18n.t("retirement_plans.form.save")
+    end
+    within("#retirement-plan-taxes") { assert_text "Baltimore City" }
+  end
+
   test "a plan is set up for a couple with a child" do
     visit planning_setup_path
     select "1985", from: "setup[you][birth_year]"
