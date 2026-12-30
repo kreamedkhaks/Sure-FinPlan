@@ -495,10 +495,21 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
     line = find("[data-stream-id='#{plan.streams.find_by!(name: "Line 7").id}']")
     line.find("summary").click
+    assert_selector "[data-stream-id][open] input[type=range]"
 
-    panel = evaluate_script("document.querySelector('[data-plan-inputs-target=scroller]').getBoundingClientRect().toJSON()")
-    assert_operator line.find("[role=group], input[type=range]", match: :first).evaluate_script("this.getBoundingClientRect().bottom"), :<=, panel["bottom"]
-    assert_equal panel["top"].round, find("[role=tablist]", match: :first).evaluate_script("this.getBoundingClientRect().top").round
+    # It scrolls after it opens, so both are read at one moment until they hold.
+    page.document.synchronize do
+      in_view, tabs_on_top = line.evaluate_script(<<~JS)
+        (() => {
+          const scroller = this.closest("[data-plan-inputs-target=scroller]");
+          const panel = scroller.getBoundingClientRect();
+          const slider = this.querySelector("input[type=range]").getBoundingClientRect();
+          const tabs = scroller.querySelector("[role=tablist]").getBoundingClientRect();
+          return [slider.height > 0 && slider.bottom <= Math.min(panel.bottom, innerHeight), Math.abs(tabs.top - panel.top) < 1];
+        })()
+      JS
+      raise Capybara::ExpectationNotMet, "slider in view: #{in_view}, tabs on top: #{tabs_on_top}" unless in_view && tabs_on_top
+    end
   end
 
   private
