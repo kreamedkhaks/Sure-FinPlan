@@ -83,11 +83,24 @@ class RetirementPlan::Outlook
     }.select { |_, count| count.positive? }
   end
 
-  private
-    def projection
-      @projection ||= plan.projection(as_of: as_of)
-    end
+  # What the plan's income and spending come to this year.
+  def projection
+    @projection ||= plan.projection(as_of: as_of)
+  end
 
+  # What is saved when they retire, in today's money: at the end of the year
+  # before, or now when that is this year or behind them.
+  def savings_at_retirement
+    row = simulation.rows.find { |one| one.year == simulation.retirement_year - 1 }
+    row ? [ row.end_value_real, 0 ].max : simulation.current_assets
+  end
+
+  # What is left when the plan ends, in today's money.
+  def savings_at_end
+    [ simulation.rows.last.end_value_real, 0 ].max
+  end
+
+  private
     def fire?
       plan.mode == "fire"
     end

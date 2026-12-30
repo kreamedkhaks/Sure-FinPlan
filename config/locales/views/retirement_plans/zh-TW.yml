@@ -1,36 +1,47 @@
 ---
 zh-TW:
   retirement_plans:
-    edit:
-      heading: 財務自由設定
-    form:
-      safe_withdrawal_rate: 安全提領率（%）
-      safe_withdrawal_rate_hint: 您計畫每年從投資組合中提領來支應生活的比例。一般常用的經驗法則是 4%。
-      expected_annual_return: 預期年報酬率（%）
-      savings_rate: 儲蓄率（%）
-      savings_rate_placeholder: 依您的收入與支出計算
-      savings_rate_hint: 留空則依您實際的儲蓄計算，以過去 12 個完整月份的每月收入與支出中位數為準。此比率會套用在您每年追蹤到的收入 %{income} 上。
-      savings_rate_zero: 您追蹤到的支出等於或高於追蹤到的收入，因此推算出的儲蓄率為 0%，計畫不會從您的收入中增加任何金額。如要讓計畫納入儲蓄，請設定儲蓄率。
-      no_tracked_income: 過去 12 個完整月份沒有追蹤到任何收入，因此無論儲蓄率為何，計畫都不會從您的收入中增加任何金額。系統只計算存入您帳戶的收入。
-      retirement_date: 退休日期
-      retirement_date_hint: 依退休日期退休時，計畫會從該日起停止儲蓄並開始提領。若以資金允許的最早時間退休，則會在計算出的年度的 1 月 1 日退休。
-      save: 儲存
-      planner_heading: 逐年規劃
-      mode: 規劃方式
+    inputs:
+      title: 計畫設定值
+      tabs:
+        main: 主要
+        income: 收入
+        spending: 支出
+        growth: 成長
+        taxes: 稅務
+      fields:
+        mode: 規劃方式
+        retirement_age: 退休年齡
+        retirement_month: 退休月份
+        end_age: 規劃至年齡
+        birth_year: 出生年份
+        living_costs: 生活費
+        amount: 金額
+        safe_withdrawal_rate_percent: 安全提領率
+        expected_annual_return_percent: 投資成長率
+        inflation_rate_percent: 通膨率
+        return_volatility_percent: 報酬波動度
+        success_target_percent: 信心水準目標
+        savings_rate_percent: 儲蓄率
       modes:
-        traditional: 在我的退休日期退休
+        traditional: 在我選擇的年齡退休
         fire: 在資金允許時盡早退休
-      birth_year: 出生年份
-      end_age: 規劃至年齡
-      inflation_rate: 通膨率（%）
-      returns_hint: 預期報酬率是您扣除通膨前的年複利報酬率。所有數字皆為稅前金額。
-      return_volatility: 報酬波動度（%）
-      return_volatility_hint: 單一年度的報酬通常會偏離預期報酬多少。12% 大約相當於平衡型投資組合；單純持有股票的波動會更大。
-      funding_accounts: 計畫資金來源
-      funding_accounts_hint: 勾選計畫要動用的帳戶。若未勾選任何帳戶，則會使用您所有的現金、投資與加密貨幣帳戶。
-      success_target: 信心水準目標（%）
+      savings_rate_income: 此比率會套用在您每年追蹤到的收入 %{income} 上。
+      no_tracked_income: 過去 12 個完整月份沒有追蹤到任何收入，因此無論儲蓄率為何，計畫都不會從您的收入中增加任何金額。系統只計算存入您帳戶的收入。
+      savings_rate_zero: 您追蹤到的支出等於或高於追蹤到的收入，因此計畫不會從您的收入中增加任何金額。如要讓計畫納入儲蓄，請設定儲蓄率。
+      retire_at: "%{age} 歲退休"
+      drag_hint: 拖曳綠色標記即可提早或延後退休。
+      saved_plan: 已儲存的計畫
+      with_changes: 套用變更後
+      was: 原為 %{value}
+      put_back: 原為 %{value}，還原
+      not_set: 未設定
+      not_saved: 尚未儲存：
+      undo: 復原
+      undo_all: 全部復原
+      keep: 保留變更
     update:
-      success: 財務自由設定已儲存
+      success: 變更已儲存
     summary:
       fi_number: 財務自由目標金額
       fi_number_explainer: 以 %{rate} 提領率支應每年 %{expenses} 的生活費
@@ -41,18 +52,17 @@ zh-TW:
       savings_rate: 儲蓄率
       of_income: 占每年收入 %{income}
       derived: 依您的收入與支出計算
-      savings_rate_zero: 您追蹤到的支出等於或高於追蹤到的收入，因此計畫不會從您的收入中增加任何金額。如要讓計畫納入儲蓄，請在設定中設定儲蓄率。
+      savings_rate_zero: 您追蹤到的支出等於或高於追蹤到的收入，因此計畫不會從您的收入中增加任何金額。如要讓計畫納入儲蓄，請設定儲蓄率。
       no_tracked_income: 過去 12 個完整月份沒有追蹤到任何收入，因此無論儲蓄率為何，計畫都不會從您的收入中增加任何金額。系統只計算存入您帳戶的收入。
       no_expenses: 請新增一些支出，以查看您的財務自由目標金額。此金額依過去 12 個完整月份的每月支出中位數計算，不含貸款還款與您投入投資的金額。
       unconverted:
         one: 有 1 個帳戶因缺少今日匯率而未計入。
         other: 有 %{count} 個帳戶因缺少今日匯率而未計入。
-      edit: 設定
+      edit: 變更計畫
       planner: 逐年規劃
     show:
       title: 退休規劃
       subtitle: 逐年檢視您的投資組合，直到您規劃的年齡。
-      settings: 設定
       unconverted_streams:
         one: 有 1 筆支出或收入項目因缺少今日匯率而未納入計畫。
         other: 有 %{count} 筆支出或收入項目因缺少今日匯率而未納入計畫。
@@ -79,11 +89,11 @@ zh-TW:
       confirm_delete: 確定要刪除 %{name} 嗎？
     planner:
       add_spending: 新增支出
-      settings: 設定
+      settings: 開啟計畫設定值
       needs:
         retirement_year: 沒有任何退休年份能支應您的支出至計畫結束。請檢查您的支出、儲蓄與規劃至年齡。
-        birth_year: 請在設定中新增您的出生年份，以逐年查看您的計畫。
-        retirement_date: 請在設定中新增退休日期，或改為在資金允許時盡早退休。
+        birth_year: 請新增您的出生年份，以逐年查看您的計畫。
+        retirement_date: 請選擇退休年齡，或改為在資金允許時盡早退休。
         retirement_spending: 請新增退休後需要支應的支出，以查看資金能撐多久。如果沒有任何支出，任何一年退休都可以。
         spending_unconverted: 您的退休支出正在等待換算成您幣別的匯率，因此目前還沒有可以規劃的內容。
         years: 依您的設定，沒有可規劃的年份。請檢查您的出生年份、規劃至年齡與退休日期。

@@ -1,0 +1,17 @@
+<%# locals: (title:, text:, text_key:, amount: nil, amount_key: nil, data: {}, open: false) %>
+<%# Inputs folded under what they come to, which follows them. %>
+<%= render DS::Disclosure.new(variant: :inline, body_class: "divide-y divide-subdued pl-3 pb-2", open: open, data: data) do |group| %>
+  <% group.with_summary_content do %>
+    <div class="flex items-center gap-3 min-h-11 py-3">
+      <div class="grow min-w-0">
+        <p class="text-sm font-medium text-primary"><%= title %></p>
+        <p class="text-sm text-secondary" data-text="<%= text_key %>"><%= text %></p>
+      </div>
+      <% if amount %>
+        <p class="text-sm font-medium text-primary tabular-nums privacy-sensitive" data-text="<%= amount_key %>"><%= amount %></p>
+      <% end %>
+      <%= icon "chevron-down", class: "[details[open]>summary_&]:rotate-180 motion-safe:transition-transform motion-safe:duration-150" %>
+    </div>
+  <% end %>
+  <%= yield %>
+<% end %>

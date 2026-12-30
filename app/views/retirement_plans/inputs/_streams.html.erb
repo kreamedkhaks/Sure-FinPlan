@@ -1,0 +1,34 @@
+<%# locals: (side:, plan:, outlook:, texts:) %>
+<%# The plan's lines on one side, each opening on the numbers behind it. %>
+<% streams = plan.streams.select { |stream| stream.taxed? == (side == :income) }.sort_by { |stream| [ stream.kind, stream.start_year || 0, stream.name ] } %>
+<div id="retirement-plan-<%= side %>">
+  <% if side == :income || streams.any? %>
+    <p class="text-sm text-secondary"><%= t("retirement_plans.show.#{side}_explainer.#{plan.own_income? ? "own" : "tracked"}") %></p>
+  <% end %>
+  <% if streams.any? %>
+    <div class="divide-y divide-subdued mt-2">
+      <% streams.each do |stream| %>
+        <%= render layout: "retirement_plans/inputs/group", locals: { title: stream.name, data: { stream_id: stream.id }, text_key: "stream-#{stream.id}", text: texts.fetch("stream-#{stream.id}"),
+                                                                      amount_key: "stream-#{stream.id}-amount", amount: texts.fetch("stream-#{stream.id}-amount") } do %>
+          <%= plan_amount_slider(stream) %>
+          <% plan_stream_percents(stream).each do |name| %><%= plan_stream_percent_slider(stream, name) %><% end %>
+          <% %i[start_year end_year].each do |name| %>
+            <% if stream.public_send(name) %><%= plan_stream_year_slider(stream, name, as_of: outlook.as_of) %><% end %>
+          <% end %>
+          <div class="flex flex-wrap gap-2 py-3">
+            <%= render DS::Link.new(text: t("retirement_plans.inputs.all_details"), variant: "secondary", size: "sm", icon: "pencil-line",
+                                    href: edit_retirement_plan_stream_path(stream, plan_id: plan.id), frame: :modal) %>
+            <%= render DS::Link.new(text: t("retirement_plans.show.delete"), variant: "outline_destructive", size: "sm", icon: "trash-2",
+                                    href: retirement_plan_stream_path(stream, plan_id: plan.id), method: :delete, data: { turbo_confirm: t("retirement_plans.show.confirm_delete", name: stream.name) }) %>
+          </div>
+        <% end %>
+      <% end %>
+    </div>
+  <% else %>
+    <p class="text-sm text-secondary mt-3"><%= t("retirement_plans.show.no_#{side}") %></p>
+  <% end %>
+  <div class="py-3">
+    <%= render DS::Link.new(text: t("retirement_plans.show.add_#{side}"), variant: "secondary", icon: "plus", full_width: true,
+                            href: new_retirement_plan_stream_path(plan_id: plan.id, kind: side == :income ? "income" : "expense"), frame: :modal) %>
+  </div>
+</div>

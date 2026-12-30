@@ -50,9 +50,9 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
   test "the chart waits for its range in a lazy frame" do
     RetirementPlan::MonteCarloCache.expects(:range).never
 
-    [ retirement_plan_url, planning_root_url ].each do |url|
+    { retirement_plan_url => { adjustable: 1 }, planning_root_url => {} }.each do |url, options|
       get url
-      assert_select "turbo-frame#retirement-planner-chart-frame[loading='lazy'][src='#{chart_retirement_plan_path(as_of: Date.current.iso8601, plan_id: @plan.id)}'] #retirement-planner-chart"
+      assert_select "turbo-frame#retirement-planner-chart-frame[loading='lazy'][src='#{chart_retirement_plan_path(as_of: Date.current.iso8601, plan_id: @plan.id, **options)}'] #retirement-planner-chart"
       assert_select "[data-chart-range]", count: 0
     end
   end

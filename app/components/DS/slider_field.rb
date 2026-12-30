@@ -64,7 +64,7 @@ class DS::SliderField < DesignSystemComponent
 
   def controller_data
     {
-      controller: "DS--slider-field", DS__slider_field_unit_value: unit, DS__slider_field_currency_value: currency,
+      controller: "DS--slider-field", action: "turbo:morph-element->DS--slider-field#redraw:self", DS__slider_field_unit_value: unit, DS__slider_field_currency_value: currency,
       DS__slider_field_locale_value: I18n.locale, DS__slider_field_estimate_value: plain(estimate), DS__slider_field_limit_value: limit
     }.compact
   end

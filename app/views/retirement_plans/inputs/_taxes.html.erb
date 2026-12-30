@@ -1,0 +1,18 @@
+<%# locals: (f:, plan:, outlook:, texts:) %>
+<% tables = RetirementPlan::Taxes::Tables %>
+<% place = plan.tax_place&.split("/", 2)&.last %>
+<% home = [ (tables.state_name(plan.tax_state) if plan.tax_state.present?), (place == tables::ELSEWHERE ? t("planning.tax_home.elsewhere") : place) ].compact_blank %>
+<div class="divide-y divide-subdued">
+  <% %i[tax_by_bracket tax_joint].each do |setting| %>
+    <% label = t("retirement_plans.inputs.fields.#{setting}") %>
+    <%= plan_input(name: "retirement_plan[#{setting}]", label: label, saved: t("retirement_plans.inputs.#{plan.public_send(setting) ? "on" : "off"}")) do %>
+      <%= render DS::SettingRow.new(label: label, hint: t("retirement_plans.inputs.hints.#{setting}", default: "").presence) do |row| %>
+        <%= f.toggle setting, "aria-labelledby": row.label_id, "aria-describedby": row.hint_id %>
+      <% end %>
+    <% end %>
+  <% end %>
+  <%= plan_input(names: %w[tax_state tax_place tax_local_rate_percent].map { |name| "retirement_plan[#{name}]" }, label: t("retirement_plans.inputs.fields.tax_home"),
+                 saved: home.join(", ").presence || t("retirement_plans.inputs.not_set")) do %>
+    <%= render "planning/tax_home", f: f, state: :tax_state, place: :tax_place, local_rate: :tax_local_rate_percent %>
+  <% end %>
+</div>

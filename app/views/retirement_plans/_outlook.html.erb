@@ -1,0 +1,41 @@
+<%# locals: (outlook:, saved: nil, errors: nil) %>
+<%# What a plan comes to: its figures, chart, milestones, table and taxes, each
+    a cell of the page's grid. Given the `saved` plan, against that one. %>
+<% plan = outlook.plan %>
+<% simulation = outlook.simulation %>
+<% planner = { plan: plan, simulation: simulation, solution: outlook.solution, currency: Current.family.currency, as_of: outlook.as_of, spending: outlook.spending,
+               milestones: outlook.milestones, fi_number: (outlook.fi_number if outlook.milestones.any?), adjustable: true } %>
+<div class="order-1 min-w-0 @4xl:col-start-1 space-y-4 empty:hidden">
+  <% if errors.present? %>
+    <div data-input-errors><%= render DS::Alert.new(variant: :error, message: errors.to_sentence, live: :status) %></div>
+  <% end %>
+  <% outlook.unconverted.each do |kind, count| %>
+    <%= tag.div data: { unconverted: kind } do %>
+      <%= render DS::Alert.new(variant: :warning, message: t("retirement_plans.show.unconverted_#{kind}", count: count)) %>
+    <% end %>
+  <% end %>
+  <% if simulation %>
+    <dl class="grid grid-cols-2 @2xl:flex @2xl:flex-wrap gap-x-8 gap-y-3" id="retirement-plan-figures">
+      <% plan_figures(outlook, saved: saved).each do |label, text, before| %>
+        <div>
+          <dt class="text-sm text-secondary"><%= label %></dt>
+          <dd class="privacy-sensitive tabular-nums">
+            <span class="text-xl font-semibold text-primary"><%= text %></span>
+            <% if before %><span class="text-sm text-secondary" data-figure-before><%= t("retirement_plans.inputs.was", value: before) %></span><% end %>
+          </dd>
+        </div>
+      <% end %>
+    </dl>
+  <% end %>
+</div>
+
+<div class="order-1 min-w-0 @4xl:col-start-1 sticky top-0 z-10 @4xl:static bg-container pb-2">
+  <%= render RetirementPlans::PlannerComponent.new(**planner, sections: %i[chart], compared: saved&.simulation) %>
+</div>
+
+<div class="order-3 min-w-0 @4xl:col-start-1 space-y-10">
+  <%= render RetirementPlans::PlannerComponent.new(**planner, sections: %i[milestones table]) %>
+  <% if plan.bracket_taxes? && simulation %>
+    <%= render RetirementPlans::TaxesComponent.new(plan: plan, simulation: simulation) %>
+  <% end %>
+</div>

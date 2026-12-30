@@ -505,7 +505,8 @@ Rails.application.routes.draw do
 
   # The signed-in user's retirement plan. Singular: a user edits only their
   # own plan, so no id ever reaches the route.
-  resource :retirement_plan, only: %i[show edit update] do
+  resource :retirement_plan, only: %i[show update] do
+    patch :preview
     get :chart
     get :monte_carlo
     resources :streams, only: %i[new create edit update destroy], controller: "retirement_plans/streams"

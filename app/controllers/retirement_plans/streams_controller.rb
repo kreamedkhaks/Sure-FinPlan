@@ -34,7 +34,7 @@ class RetirementPlans::StreamsController < ApplicationController
 
   def destroy
     @stream.destroy!
-    redirect_to retirement_plan_path, notice: t(".success")
+    redirect_to planner_path, notice: t(".success")
   end
 
   private
@@ -42,12 +42,17 @@ class RetirementPlans::StreamsController < ApplicationController
     # save sends the planner back to itself.
     def saved
       respond_to do |format|
-        format.html { redirect_to retirement_plan_path, notice: t(".success") }
+        format.html { redirect_to planner_path, notice: t(".success") }
         format.turbo_stream do
           flash[:notice] = t(".success")
-          render turbo_stream: turbo_stream.action(:redirect, retirement_plan_path)
+          render turbo_stream: turbo_stream.action(:redirect, planner_path)
         end
       end
+    end
+
+    # The planner, with its panel open on the side the line is on.
+    def planner_path
+      retirement_plan_path(tab: @stream.taxed? ? "income" : "spending")
     end
 
     # A plan reading income from transactions carries its raises and part-time
@@ -64,7 +69,7 @@ class RetirementPlans::StreamsController < ApplicationController
 
     # A salary is the user's pay, which their transactions already show, so
     # with one the plan goes by its own income alone. The assets are converted
-    # before the transaction, as in RetirementPlansController#save_settings.
+    # before the transaction, as in RetirementPlan::Inputs#save.
     def save_stream
       @retirement_plan.convert_assets(as_of: Date.current) if !@retirement_plan.own_income? && stream_params[:income_type] == "salary"
 

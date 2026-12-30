@@ -108,7 +108,7 @@ class Planning::PlansControllerTest < ActionDispatch::IntegrationTest
     end
 
     get plan_url
-    assert_select "#retirement-plan-summary a[href='#{edit_retirement_plan_path(plan_id: @plan.id)}']"
+    assert_select "#retirement-plan-summary a[href='#{retirement_plan_path(plan_id: @plan.id, tab: "main")}']"
   end
 
   # A page left open while another plan is chosen elsewhere.

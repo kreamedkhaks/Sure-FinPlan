@@ -1,0 +1,33 @@
+<%# locals: (plan:, outlook:, texts:) %>
+<%# Everything the plan is worked out from, a tab for each kind. Only what was
+    changed is sent, to draw the plan again or, with "Keep changes", to save. %>
+<% tabs = plan_input_tabs %>
+<%= styled_form_with model: plan, scope: :retirement_plan, url: retirement_plan_path(plan_id: plan.id), method: :patch, id: "retirement-plan-inputs", html: { novalidate: true },
+                     class: "@4xl:sticky @4xl:top-0 @4xl:max-h-[calc(var(--app-height,100dvh)-5rem)] flex flex-col bg-container-inset rounded-xl",
+                     data: { plan_inputs_target: "form",
+                             action: "input->plan-inputs#changed change->plan-inputs#settled keydown.enter->plan-inputs#enter formdata->plan-inputs#sendChanges turbo:submit-start->plan-inputs#submitting turbo:submit-end->plan-inputs#submitted" } do |f| %>
+  <div class="grow min-h-0 @4xl:overflow-y-auto px-4 pt-4 pb-2">
+    <%= render DS::Tabs.new(active_tab: params[:tab].presence_in(tabs) || "main", url_param_key: "tab") do |panel| %>
+      <% panel.with_nav do |nav| %>
+        <% tabs.each { |tab| nav.with_btn(id: tab, label: t("retirement_plans.inputs.tabs.#{tab}")) } %>
+      <% end %>
+      <% tabs.each do |tab| %>
+        <% panel.with_panel(tab_id: tab) do %>
+          <%= render "retirement_plans/inputs/#{tab}", f: f, plan: plan, outlook: outlook, texts: texts %>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+
+  <%= tag.div class: "sticky -bottom-4 lg:bottom-0 shrink-0 bg-container-inset border-t border-secondary rounded-b-xl px-4 py-3 lg:py-4 space-y-3", hidden: true, data: { plan_inputs_target: "unsaved" } do %>
+    <p class="max-lg:hidden text-sm text-secondary line-clamp-2" role="status">
+      <%= t("retirement_plans.inputs.not_saved") %> <span class="font-medium text-primary" data-plan-inputs-target="changes"></span>
+    </p>
+    <div class="flex gap-2">
+      <%= render DS::Button.new(text: t("retirement_plans.inputs.undo"), variant: "outline", data: { action: "plan-inputs#undo" }) %>
+      <%= render DS::Button.new(text: t("retirement_plans.inputs.undo_all"), variant: "outline", data: { action: "plan-inputs#undoAll" }) %>
+      <%= render DS::Button.new(text: t("retirement_plans.inputs.keep"), variant: "primary", type: "submit", full_width: true) %>
+    </div>
+  <% end %>
+  <%= tag.button type: "submit", hidden: true, formaction: preview_retirement_plan_path(plan_id: plan.id), data: { plan_inputs_target: "previewButton", turbo_frame: "retirement-plan-outlook" } %>
+<% end %>

@@ -15,11 +15,12 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
   test "a user without preview access is turned away from every planner page" do
     @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
 
-    [ retirement_plan_url, edit_retirement_plan_url ].each do |url|
-      get url
-      assert_redirected_to root_path
-      assert_match(/preview/i, flash[:alert])
-    end
+    get retirement_plan_url
+    assert_redirected_to root_path
+    assert_match(/preview/i, flash[:alert])
+
+    patch preview_retirement_plan_url, params: { retirement_plan: { end_age: "85" } }
+    assert_redirected_to root_path
 
     assert_no_difference "RetirementPlan.count" do
       patch retirement_plan_url, params: { retirement_plan: { end_age: "85" } }
@@ -34,71 +35,50 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
     assert_select "h1", text: I18n.t("retirement_plans.show.title")
   end
 
-  test "the form opens on the defaults when nothing is saved" do
-    get edit_retirement_plan_url
+  test "the panel opens on the defaults when nothing is saved" do
+    get retirement_plan_url
 
     assert_response :success
-    assert_select "input[name='retirement_plan[safe_withdrawal_rate_percent]'][value='4.0']"
-    assert_select "input[name='retirement_plan[expected_annual_return_percent]'][value='5.0']"
+    assert_select "input[name='retirement_plan[safe_withdrawal_rate_percent]'][value='4']"
+    assert_select "input[name='retirement_plan[expected_annual_return_percent]'][value='5']", count: 2
   end
 
-  # The rate is a share of tracked income, so the form names that income.
+  # The rate is a share of tracked income, so the panel names that income.
   # Spending of 47,999 against 48,000 leaves a derived rate above 0, so there
   # is no warning.
-  test "the settings show the yearly income the savings rate applies to" do
+  test "the panel shows the yearly income the savings rate applies to" do
     stub_income(annual_income: 48_000, annual_expenses: 47_999)
 
-    get edit_retirement_plan_url
+    get retirement_plan_url
 
     assert_select "p", text: /tracked income of \$48,000 a year/
-    assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.form.savings_rate_zero"))}/, count: 0
+    assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.inputs.savings_rate_zero"))}/, count: 0
   end
 
   # Spending that meets tracked income clamps the derived rate to 0, so the
   # plan adds nothing. A saved rate is used as given, so it needs no warning.
-  test "the settings warn when tracked spending leaves a derived savings rate of 0" do
+  test "the panel warns when tracked spending leaves a derived savings rate of 0" do
     stub_income(annual_income: 48_000, annual_expenses: 48_000)
-    get edit_retirement_plan_url
-    assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.form.savings_rate_zero"))}/, count: 1
+    get retirement_plan_url
+    assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.inputs.savings_rate_zero"))}/, count: 1
 
     RetirementPlan.create!(user: @user, savings_rate: BigDecimal("0.1"))
-    get edit_retirement_plan_url
-    assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.form.savings_rate_zero"))}/, count: 0
+    get retirement_plan_url
+    assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.inputs.savings_rate_zero"))}/, count: 0
   end
 
   # With no tracked income the plan adds nothing whatever the rate, which
   # the spending warning would misstate.
-  test "the settings say when no income is tracked" do
+  test "the panel says when no income is tracked" do
     stub_income(annual_income: 0, annual_expenses: 1_000)
-    get edit_retirement_plan_url
+    get retirement_plan_url
 
-    assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.form.no_tracked_income"))}/, count: 1
-    assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.form.savings_rate_zero"))}/, count: 0
+    assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.inputs.no_tracked_income"))}/, count: 1
+    assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.inputs.savings_rate_zero"))}/, count: 0
 
     stub_income(annual_income: 1, annual_expenses: 0)
-    get edit_retirement_plan_url
-    assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.form.no_tracked_income"))}/, count: 0
-  end
-
-  # The form needs only the income and spending medians, not the balances
-  # and living costs a full projection converts and queries, and a refused
-  # save shows them again.
-  test "the settings read only the income and spending behind the rate" do
-    stub_income(annual_income: 48_000, annual_expenses: 1_000)
-    RetirementPlan.any_instance.expects(:projection).never
-
-    get edit_retirement_plan_url
-    assert_select "p", text: /tracked income of \$48,000 a year/
-
-    patch retirement_plan_url, params: { retirement_plan: { end_age: "30" } }
-    assert_response :unprocessable_entity
-    assert_select "p", text: /tracked income of \$48,000 a year/
-  end
-
-  test "the retirement date says the plan runs in calendar years" do
-    get edit_retirement_plan_url
-
-    assert_select "p", text: I18n.t("retirement_plans.form.retirement_date_hint"), count: 1
+    get retirement_plan_url
+    assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.inputs.no_tracked_income"))}/, count: 0
   end
 
   test "saving where the household lives has the planner show each tax" do
@@ -125,7 +105,7 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
     get retirement_plan_url
     assert_select "#retirement-plan-taxes", count: 0
 
-    get edit_retirement_plan_url
+    get retirement_plan_url
     assert_select "select[name='retirement_plan[tax_place]'] option[data-state=OH]", text: "Columbus"
   end
 
@@ -245,7 +225,113 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ 90, nil ], RetirementPlan.find_by!(user: @user).values_at(:end_age, :birth_year)
   end
 
+  test "changes to the plan and its lines are drawn against the saved plan, and saved nowhere" do
+    plan, salary = plan_with_salary
+
+    patch preview_retirement_plan_url(plan_id: plan.id), params: { retirement_plan: { retirement_age: "57" }, streams: { salary.id => { amount: "90000" } } }
+
+    assert_response :success
+    assert_select "turbo-frame#retirement-plan-outlook" do
+      assert_select "[role=slider][data-chart-marker=retirement][aria-valuenow='57']"
+      assert_select "[data-chart-compared]"
+      assert_select "[data-figure-before]"
+      assert_select "#retirement-planner-table tr[data-year='2042']:not([data-retired]) + tr[data-year='2043'][data-retired]"
+      # The chart with its range is of the saved plan.
+      assert_select "#retirement-planner-chart-frame[src]", count: 0
+      assert_select "template[data-key='stream-#{salary.id}-amount']"
+    end
+    assert_includes response.body, "$90,000"
+    assert_equal [ Date.new(2045, 6, 30), 120_000 ], [ plan.reload.retirement_date, salary.reload.annual_amount ]
+  end
+
+  test "with no change the plan is drawn as it is saved" do
+    plan, = plan_with_salary
+
+    patch preview_retirement_plan_url(plan_id: plan.id)
+
+    assert_select "[data-chart-compared]", count: 0
+    assert_select "[data-figure-before]", count: 0
+    assert_select "#retirement-planner-chart-frame[src]"
+  end
+
+  test "a change that can't be says why, beside the plan as it is saved" do
+    plan, salary = plan_with_salary
+
+    patch preview_retirement_plan_url(plan_id: plan.id), params: { retirement_plan: { end_age: "30" }, streams: { salary.id => { amount: "0" } } }
+
+    assert_response :success
+    assert_select "[data-input-errors]", text: /Main job: /
+    assert_select "[role=slider][aria-valuenow='60']"
+  end
+
+  test "keeping changes saves the plan and its lines together" do
+    plan, salary = plan_with_salary
+
+    patch retirement_plan_url(plan_id: plan.id), params: { retirement_plan: { retirement_age: "57", end_age: "95" }, streams: { salary.id => { amount: "90000", growth_rate_percent: "-1" } } }
+
+    assert_redirected_to retirement_plan_path
+    assert_equal [ Date.new(2042, 6, 30), 95 ], [ plan.reload.retirement_date, plan.end_age ]
+    assert_equal [ 90_000, BigDecimal("-0.01") ], [ salary.reload.annual_amount, salary.growth_rate ]
+  end
+
+  test "one refused change keeps none of them, and says which" do
+    plan, salary = plan_with_salary
+
+    patch retirement_plan_url(plan_id: plan.id), params: { retirement_plan: { retirement_age: "57" }, streams: { salary.id => { amount: "0" } } }
+
+    assert_response :unprocessable_entity
+    assert_select "[data-input-errors]", text: /Main job: /
+    assert_equal [ Date.new(2045, 6, 30), 120_000 ], [ plan.reload.retirement_date, salary.reload.annual_amount ]
+  end
+
+  test "a line of someone else's plan is neither drawn nor changed" do
+    plan, = plan_with_salary
+    others = RetirementPlan.create!(user: @other)
+    theirs = others.streams.create!(kind: "expense", name: "Theirs", annual_amount: 5)
+
+    patch retirement_plan_url(plan_id: plan.id), params: { streams: { theirs.id => { amount: "500" } } }
+    assert_equal 5, theirs.reload.annual_amount
+
+    patch preview_retirement_plan_url(plan_id: others.id), params: { retirement_plan: { end_age: "95" } }
+    assert_response :not_found
+  end
+
+  test "a preview of a plan not saved yet saves none, and says what keeping it does" do
+    assert_no_difference "RetirementPlan.count" do
+      patch preview_retirement_plan_url, params: { retirement_plan: { birth_year: "1985", retirement_age: "60" } }
+    end
+
+    assert_select "[data-planner-needs='retirement_spending']", text: /#{Regexp.escape(I18n.t("retirement_plans.planner.needs.first_save"))}/
+  end
+
+  test "the panel opens on the tab its link names, and offers every line's numbers" do
+    plan, salary = plan_with_salary
+
+    get retirement_plan_url(plan_id: plan.id, tab: "income")
+
+    assert_select "[role=tab][aria-selected=true]", text: I18n.t("retirement_plans.inputs.tabs.income")
+    # The salary is on the first tab too.
+    assert_select "input[type=hidden][name='streams[#{salary.id}][amount]'][value='120000']", count: 2
+    assert_select "input[type=hidden][name='streams[#{salary.id}][tax_rate_percent]'][value='25']", count: 1
+  end
+
+  test "a FIRE plan works out when to retire, so there is nothing to drag" do
+    plan, = plan_with_salary
+    plan.update!(mode: "fire")
+
+    get retirement_plan_url
+
+    assert_select "[role=slider]", count: 0
+    assert_select "[data-plan-inputs-target=chosenAge][hidden]"
+  end
+
   private
+    def plan_with_salary
+      plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 6, 30), own_income: true, streams_seeded_on: Date.current)
+      plan.streams.create!(kind: "expense", name: "Living costs", annual_amount: 40_000)
+      [ plan, plan.streams.create!(kind: "income", income_type: "salary", name: "Main job", annual_amount: 120_000, tax_rate: BigDecimal("0.25"), end_at_retirement: true) ]
+    end
+
     def capture_sql(statements = [])
       callback = ->(*, payload) { statements << payload[:sql] }
       ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }

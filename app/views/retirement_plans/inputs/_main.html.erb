@@ -1,0 +1,33 @@
+<%# locals: (f:, plan:, outlook:, texts:) %>
+<% living_costs = plan_living_costs(plan) %>
+<div class="divide-y divide-subdued">
+  <% if plan.birth_year.nil? %><%= plan_birth_year_slider(plan, as_of: outlook.as_of) %><% end %>
+  <%= plan_input(name: "retirement_plan[mode]", label: t("retirement_plans.inputs.fields.mode"), saved: t("retirement_plans.inputs.modes.#{plan.mode}")) do %>
+    <%= f.select :mode, RetirementPlan::MODES.map { |mode| [ t("retirement_plans.inputs.modes.#{mode}"), mode ] }, label: t("retirement_plans.inputs.fields.mode") %>
+  <% end %>
+  <%= tag.div hidden: plan.mode == "fire", data: { plan_inputs_target: "chosenAge" } do %>
+    <%= plan_setting_slider(plan, :retirement_age) %>
+  <% end %>
+  <% if living_costs.one? %>
+    <%= plan_amount_slider(living_costs.first, label: living_costs.first.name, place: "main") %>
+  <% elsif living_costs.any? %>
+    <%= tag.button type: "button", class: "w-full flex items-center gap-3 py-4 text-left focus-ring rounded-sm", data: { action: "plan-inputs#openTab", tab: "spending" } do %>
+      <span class="grow">
+        <span class="block text-sm font-medium text-primary"><%= t("retirement_plans.inputs.fields.living_costs") %></span>
+        <span class="block text-sm text-secondary privacy-sensitive" data-text="living-costs"><%= texts.fetch("living-costs") %></span>
+      </span>
+      <%= icon "chevron-right" %>
+    <% end %>
+  <% end %>
+  <% plan.streams.select(&:salary?).each do |salary| %><%= plan_amount_slider(salary, label: salary.name, place: "main") %><% end %>
+  <%= plan_setting_slider(plan, :expected_annual_return_percent, place: "main") %>
+  <%= plan_setting_slider(plan, :end_age) %>
+  <%= render layout: "retirement_plans/inputs/group", locals: { title: t("retirement_plans.inputs.groups.less"), text_key: "less", text: texts.fetch("less") } do %>
+    <% if plan.birth_year %><%= plan_birth_year_slider(plan, as_of: outlook.as_of) %><% end %>
+    <% months = I18n.t("date.month_names").drop(1) %>
+    <%= plan_input(name: "retirement_plan[retirement_month]", label: t("retirement_plans.inputs.fields.retirement_month"), saved: months[(plan.retirement_month || 1) - 1]) do %>
+      <%= f.select :retirement_month, months.each_with_index.map { |month, index| [ month, index + 1 ] }, label: t("retirement_plans.inputs.fields.retirement_month") %>
+    <% end %>
+    <%= plan_setting_slider(plan, :safe_withdrawal_rate_percent) %>
+  <% end %>
+</div>

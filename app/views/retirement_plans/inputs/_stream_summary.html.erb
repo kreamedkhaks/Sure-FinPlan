@@ -1,0 +1,13 @@
+<%# locals: (stream:, moments:) %>
+<%# What a line is, when it is paid and what is done with it. %>
+<% percent = ->(rate) { number_to_percentage(rate, precision: 2, strip_insignificant_zeros: true) } %>
+<% extras = [
+     (t("retirement_plans.show.taxed", rate: percent.(stream.tax_rate_percent)) if stream.tax_rate.positive? && !stream.taxed_by_bracket?),
+     (retirement_stream_contributions(stream) if stream.contribution_rate.positive?),
+     (t("retirement_plans.show.part_time", share: percent.(stream.part_time_share_percent), from: stream.part_time_from, to: stream.part_time_to) if stream.part_time?),
+     (t("retirement_plans.show.fixed") if !stream.indexed),
+     (t("retirement_plans.show.growth.#{stream.growth_rate.positive? ? "faster" : "slower"}", rate: percent.(stream.growth_rate_percent.abs)) if stream.indexed && !stream.growth_rate.zero?)
+   ].compact %>
+<%= retirement_stream_kind(stream) %> · <%= retirement_stream_timing(stream) %>
+<% if retirement_stream_never_starts?(stream, moments) %>· <span class="text-warning" data-never-starts><%= t("retirement_plans.show.never_starts") %></span><% end %>
+<% extras.each do |extra| %>· <span class="text-subdued"><%= extra %></span><% end %>
