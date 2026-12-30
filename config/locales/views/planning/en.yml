@@ -77,6 +77,11 @@ en:
         one_time: Add a one-time amount
         property: Add a property
         vehicles: Add a vehicle
+      milestones:
+        title: Milestones
+        subtitle: Moments in your plan. Income and spending can start or end with them.
+        chart: Your savings, by year
+        happens: Happens
       income:
         title: Income
         subtitle: What your plan brings in, before tax.
@@ -192,14 +197,8 @@ en:
           exceeds: "when %{metric} goes above %{target}"
           falls_to: "when %{metric} falls to %{target}"
           falls_below: "when %{metric} falls below %{target}"
-      index:
-        title: Milestones
-        subtitle: Moments in your plan. Income and spending can start or end with them.
-        add: Add milestone
-        empty_title: Set up your plan first
-        empty_body: Milestones belong to a plan.
-        set_up: Set up
       list:
+        add: Add milestone
         sections:
           reached: Reached
           ahead: Ahead of you
@@ -216,11 +215,15 @@ en:
         switch_on: Switch on
         delete: Delete
         settings: Plan settings
-      new:
-        heading: Add milestone
-      edit:
-        heading: Edit milestone
       form:
+        steps:
+          settings: In your plan
+          look: Notes and icon
+        settings:
+          on_chart: Used, and shown on your charts
+          off_chart: Used, and not shown on your charts
+          "off": Switched off
+          no_notes: No notes
         name: Name
         name_placeholder: Reach $1M
         when: When it happens
@@ -272,8 +275,6 @@ en:
         show_on_chart: Show on the chart
         warn_if_never: Warn me if it's never reached
         notes: Notes
-        icon: Icon
-        save: Save
       create:
         success: "%{name} added"
       update:

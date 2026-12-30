@@ -13,7 +13,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 
 | Area | Built | Not built |
 | --- | --- | --- |
-| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading; an expense, income, account or property opens beside its chart in a shared panel | The same panel for a milestone |
+| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading; an expense, income, account, property or milestone opens beside its chart in a shared panel | |
 | Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |

@@ -1,0 +1,2 @@
+<%= render RetirementPlans::MilestonesSectionComponent.new(plan: @outlook.plan, outlook: @outlook, saved: @saved, currency: Current.family.currency, editing: @milestone,
+                                                           preview: true, errors: @errors, texts: milestone_step_texts(@milestone)) %>

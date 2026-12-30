@@ -144,10 +144,14 @@ export default class extends Controller {
   #putAll(values) {
     this.restoring = true;
     for (const field of this.#fields()) {
-      const value = values.get(this.#keyOf(field));
+      const key = this.#keyOf(field);
+      // Part of something added since, which its own flag takes out again.
+      if (!values.has(key) && !field.name.endsWith("[_destroy]")) continue;
+
+      const value = values.get(key) ?? "1";
       if (this.#valueOf(field) === value) continue;
 
-      if (field.type === "checkbox") field.checked = value === "1";
+      if (this.#checkable(field)) field.checked = value === "1";
       else field.value = value;
       field.dispatchEvent(new Event("change", { bubbles: true }));
     }
@@ -158,7 +162,9 @@ export default class extends Controller {
 
   #read() {
     return new Map(
-      this.#fields().map((field) => [this.#keyOf(field), this.#valueOf(field)]),
+      this.#fields()
+        .filter((field) => !field.closest("[data-plan-panel-gone]"))
+        .map((field) => [this.#keyOf(field), this.#valueOf(field)]),
     );
   }
 
@@ -179,11 +185,18 @@ export default class extends Controller {
   }
 
   #valueOf(field) {
-    if (field.type === "checkbox") return field.checked ? "1" : "0";
+    if (this.#checkable(field)) return field.checked ? "1" : "0";
     return field.value;
   }
 
+  #checkable(field) {
+    return field.type === "checkbox" || field.type === "radio";
+  }
+
   #same(one, other) {
-    return [...one].every(([name, value]) => other.get(name) === value);
+    return (
+      one.size === other.size &&
+      [...one].every(([name, value]) => other.get(name) === value)
+    );
   }
 }

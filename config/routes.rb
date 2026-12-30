@@ -540,6 +540,8 @@ Rails.application.routes.draw do
     resources :milestones, except: :show do
       get :delete, on: :member
       post :duplicate, on: :member
+      patch :preview, on: :member
+      post :preview, on: :collection
     end
     # The steps of a plan that are a list beside a chart.
     resource :income, :expenses, :assets, :flows, only: :show

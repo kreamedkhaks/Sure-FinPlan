@@ -15,19 +15,19 @@ class PlanningMilestonesTest < ApplicationSystemTestCase
 
   test "a user adds a milestone with two conditions, and starts spending with it" do
     visit planning_milestones_path
-    click_button I18n.t("planning.milestones.index.add")
+    click_button I18n.t("planning.milestones.list.add")
     click_on I18n.t("retirement_plans.milestones.presets.home")
 
-    within("dialog") do
+    within("#plan-milestone-form") do
       fill_in "milestone[criteria_attributes][0][year]", with: @year + 10
       assert_no_button I18n.t("planning.milestones.form.remove_condition")
       click_button I18n.t("planning.milestones.form.add_condition")
       within(all("[data-milestone-form-target='criterion']", count: 2).last) do
-        select I18n.t("planning.milestones.form.joiners.or"), from: I18n.t("planning.milestones.form.joiner")
-        select I18n.t("planning.milestones.form.subjects.age"), from: I18n.t("planning.milestones.form.subject")
+        select I18n.t("planning.milestones.form.joiners.or"), from: find("select[name$='[joiner]']")[:id]
+        select I18n.t("planning.milestones.form.subjects.age"), from: find("select[name$='[subject]']")[:id]
         find("input[name$='[age]']").set("45")
       end
-      click_button I18n.t("planning.milestones.form.save")
+      click_button I18n.t("planning.panel.add")
     end
 
     assert_selector "[data-milestone-row]", text: "#{@year + 5}, at 45"
@@ -48,5 +48,32 @@ class PlanningMilestonesTest < ApplicationSystemTestCase
 
     assert_selector "#plan-spending", text: house.name
     assert_equal [ house.id, "from", 0 ], @plan.streams.find_by!(name: "Upkeep").start_link
+  end
+
+  test "a change shows when the milestone would come, and undoing takes added conditions out" do
+    house = @plan.custom_milestones.new(name: "House")
+    house.criteria.build(subject: "year", operator: "in", year: @year + 10)
+    house.save!
+    @plan.streams.create!(kind: "expense", name: "Upkeep", annual_amount: 5_000, start_anchor: house.id)
+    visit planning_milestones_path
+    click_link "House"
+
+    fill_in "milestone[criteria_attributes][0][year]", with: @year + 5
+    assert_selector "#plan-section-outlook", text: "Was #{@year + 10}, at 50"
+    assert_selector "#plan-section-outlook", text: "#{@year + 5}, at 45"
+
+    click_button I18n.t("planning.milestones.form.add_condition")
+    assert_selector "[data-milestone-form-target='criterion']", count: 2
+    click_button I18n.t("retirement_plans.inputs.undo"), exact: true
+    assert_selector "[data-milestone-form-target='criterion']", count: 1
+    assert_field "milestone[criteria_attributes][0][year]", with: (@year + 5).to_s
+    click_button I18n.t("retirement_plans.inputs.undo"), exact: true
+    assert_field "milestone[criteria_attributes][0][year]", with: (@year + 10).to_s
+    assert_no_button I18n.t("retirement_plans.inputs.keep")
+
+    fill_in "milestone[criteria_attributes][0][year]", with: @year + 7
+    click_button I18n.t("retirement_plans.inputs.keep")
+    assert_selector "[data-milestone-row='#{house.id}']", text: "#{@year + 7}, at 47"
+    assert_equal @year + 7, house.criteria.reload.sole.year
   end
 end
