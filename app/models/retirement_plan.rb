@@ -4,7 +4,7 @@
 # accounts its user can see (see #projection), so a family-level plan would
 # project a different set of accounts for each member who opened it.
 class RetirementPlan < ApplicationRecord
-  include Variants, AccountGrowth, BracketTaxes
+  include Variants, AccountGrowth, TypeGrowth, BracketTaxes
 
   belongs_to :user
   has_many :streams, class_name: "RetirementPlan::Stream", dependent: :destroy
@@ -52,7 +52,7 @@ class RetirementPlan < ApplicationRecord
   end
 
   PERCENT_ATTRIBUTES = %i[safe_withdrawal_rate expected_annual_return savings_rate inflation_rate return_volatility success_target
-                          pay_growth_rate part_time_share].freeze
+                          pay_growth_rate part_time_share].concat(TypeGrowth::STORED.map { |type| :"#{type}_growth_rate" }).freeze
 
   # The form speaks in percent; the columns hold fractions. Blank stays blank,
   # which for the savings rate means "derive it". Input that is not a number
@@ -535,7 +535,7 @@ class RetirementPlan < ApplicationRecord
           streams: [], retirement_year: as_of.year, birth_year: birth_year, end_age: end_age
         )
         groups = RetirementPlan::AccountRoles.new(self, balance_sheet: user.family.balance_sheet(user: user), as_of: as_of).groups
-        net_worth = RetirementPlan::NetWorth.new(simulation: balances, groups: groups)
+        net_worth = RetirementPlan::NetWorth.new(simulation: balances, groups: groups, property_rate: property_growth_rate)
         years = { today: net_worth.today, **net_worth.rows.index_by(&:year) }
         RetirementPlan::Timeline::Wealth.new(other: years.transform_values { |row| row.total - row.savings }, debts: years.transform_values(&:debts))
       end

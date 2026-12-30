@@ -220,7 +220,7 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
   test "a later plan keeps the main one as it is and starts from what it says" do
     build(salary: "100000", contribution_percent: "10", match_percent: "5", tax_rate_percent: "25").save
     main = @user.retirement_plans.sole
-    main.update!(inflation_rate: 0.031)
+    main.update!(inflation_rate: 0.031, crypto_growth_rate_percent: "2")
     main.funding_links.create!(account: accounts(:depository))
 
     setup = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
@@ -231,7 +231,7 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     assert setup.save, setup.errors.full_messages.to_sentence
     plan = @user.retirement_plans.find_by!(name: "Plan 2")
     assert_not plan.main?
-    assert_equal 0.031.to_d, plan.inflation_rate
+    assert_equal [ 0.031.to_d, 0.02.to_d ], [ plan.inflation_rate, plan.crypto_growth_rate ]
     assert_equal [ accounts(:depository).id ], plan.funding_links.map(&:account_id)
 
     third = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
@@ -346,6 +346,24 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     assert_operator build(salary: "200000", state: "TX").estimate(:tax_rate_percent), :>, texas.estimate(:tax_rate_percent)
     assert_equal 30, build(salary: "90000", state: "CA", tax_rate_percent: "30").figure(:tax_rate_percent)
     assert_not build(state: "ZZ").valid?
+  end
+
+  test "each type of account starts from a usual rate, shown after inflation" do
+    setup = build
+    assert_equal [ 3.9, -2.8, -2.9, 0 ], %i[brokerage cash crypto savings].map { |type| setup.real_growth(:"#{type}_growth_percent").round(1) }
+
+    plan = setup.plan
+    assert_equal [ 0.07.to_d, 0.03.to_d ], [ plan.expected_annual_return, plan.inflation_rate ]
+    assert_equal({ cash: 0.001, savings: 0.03, retirement: 0.07, crypto: 0, property: 0.03 }, plan.growth_rates.symbolize_keys.transform_values(&:to_f))
+
+    setup.brokerage_growth_percent = 5
+    assert_equal 1.9, setup.real_growth(:brokerage_growth_percent).round(1)
+  end
+
+  test "a main plan from before growth was asked for leaves the usual rates" do
+    RetirementPlan.create!(user: @user, birth_year: 1986, expected_annual_return: "0.05", inflation_rate: "0.02")
+
+    assert_equal [ 0.07.to_d, 0.03.to_d ], RetirementPlan::Setup.start(user: @user, as_of: @as_of).plan.values_at(:expected_annual_return, :inflation_rate)
   end
 
   test "building the plan to show it saves nothing" do

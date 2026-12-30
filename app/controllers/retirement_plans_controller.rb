@@ -136,7 +136,8 @@ class RetirementPlansController < ApplicationController
         :birth_year, :end_age, :inflation_rate_percent, :mode,
         :return_volatility_percent, :success_target_percent,
         :pay_growth_rate_percent, :part_time_share_percent, :part_time_from, :part_time_to,
-        :tax_by_bracket, :tax_joint, :tax_state, :tax_place, :tax_local_rate_percent
+        :tax_by_bracket, :tax_joint, :tax_state, :tax_place, :tax_local_rate_percent,
+        *RetirementPlan::TypeGrowth::STORED.map { |type| :"#{type}_growth_rate_percent" }
       )
     end
 end

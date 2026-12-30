@@ -9,8 +9,8 @@
       <% end %>
 
       <%= f.number_field :growth_rate_percent, label: t(".growth_rate"), step: "0.01", min: "-99.99", max: "100",
-                         value: plain_percent(@setting.growth_rate_percent), placeholder: plain_percent(@retirement_plan.expected_annual_return_percent),
-                         help_text: t(".growth_rate_hint", rate: plan_percentage(@retirement_plan.expected_annual_return)) %>
+                         value: plain_percent(@setting.growth_rate_percent), placeholder: plain_percent(@retirement_plan.usual_growth_rate(@account) * 100),
+                         help_text: t(".growth_rate_hint", rate: plan_percentage(@retirement_plan.usual_growth_rate(@account))) %>
       <%= f.number_field :fee_rate_percent, label: t(".fee_rate"), step: "0.01", min: "0", max: "20",
                          value: plain_percent(@setting.fee_rate_percent), help_text: t(".fee_rate_hint") %>
       <%= f.select :access, RetirementPlan::AccountSetting::ACCESSES.map { |access| [ t(".accesses.#{access}"), access ] }, { label: t(".access") },

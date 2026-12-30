@@ -36,6 +36,7 @@ export default class extends Controller {
     "account",
     "lastAccount",
     "year",
+    "realGrowth",
     "estimates",
     "beforeSpending",
     "compact",
@@ -342,6 +343,23 @@ export default class extends Controller {
       const born = Number(this.#birthYearOf(person).value);
       const age = this.#figure(`setup[${person}][${field}]`);
       year.textContent = text.replace("YEAR", born + Number(age));
+    }
+    this.#showRealGrowth();
+  }
+
+  // What each growth rate leaves once prices have risen.
+  #showRealGrowth() {
+    const prices = 1 + Number(this.#figure("setup[inflation_percent]")) / 100;
+    const percent = new Intl.NumberFormat(document.documentElement.lang || [], {
+      style: "percent",
+      maximumFractionDigits: 1,
+    });
+    for (const note of this.realGrowthTargets) {
+      const { field, gain, loss, level } = note.dataset;
+      const growth = 1 + Number(this.#figure(`setup[${field}]`)) / 100;
+      const real = Math.round((growth / prices - 1) * 1000) / 1000;
+      const text = real === 0 ? level : real > 0 ? gain : loss;
+      note.textContent = text.replace("RATE", percent.format(Math.abs(real)));
     }
   }
 

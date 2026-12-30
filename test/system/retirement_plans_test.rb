@@ -142,7 +142,11 @@ class RetirementPlansTest < ApplicationSystemTestCase
     select "1985", from: "setup[you][birth_year]"
     click_button I18n.t("planning.setups.show.continue")
     click_button I18n.t("planning.setups.steps.work.working_html")
-    3.times { click_button I18n.t("planning.setups.show.continue") }
+    2.times { click_button I18n.t("planning.setups.show.continue") }
+    assert_text I18n.t("planning.setups.steps.growth.real.gain", rate: "3.9%")
+    fill_in "setup_inflation_percent", with: "2"
+    assert_text I18n.t("planning.setups.steps.growth.real.gain", rate: "4.9%")
+    2.times { click_button I18n.t("planning.setups.show.continue") }
 
     assert_selector "[data-spending-basis='typical']"
     typical = RetirementPlan::Setup::Expenses::TYPICAL.except(:home_upkeep).transform_values(&:first)
@@ -221,6 +225,8 @@ class RetirementPlansTest < ApplicationSystemTestCase
     # No expenses anywhere until the screen that asks about them.
     assert_selector "#plan-setup-preview [data-setup-outcome='income']"
     assert_no_text I18n.t("planning.setups.figures.spending")
+    click_button I18n.t("planning.setups.show.continue")
+    assert_text I18n.t("planning.setups.steps.growth.title")
     click_button I18n.t("planning.setups.show.continue")
 
     fill_in_slider :you_salary, "80,000"
@@ -327,8 +333,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_text I18n.t("planning.setups.steps.work.title.two")
     click_button "Only Sam works"
     find("label[for=setup_married].peer, label[for=setup_married]", match: :first).click
-    click_button I18n.t("planning.setups.show.continue")
-    click_button I18n.t("planning.setups.show.continue")
+    3.times { click_button I18n.t("planning.setups.show.continue") }
 
     assert_no_field "setup_you_salary"
     assert_field "setup_you_social_security"
