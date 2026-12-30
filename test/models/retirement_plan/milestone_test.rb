@@ -118,6 +118,38 @@ class RetirementPlan::MilestoneTest < ActiveSupport::TestCase
     assert_equal kept.id, @plan.streams.first.end_milestone_id
   end
 
+  test "part-time years follow milestones, and keep their dates when one is deleted" do
+    baby = create_milestone("Baby", subject: "year", operator: "in", year: 2030, month: 4)
+    school = create_milestone("School", subject: "year", operator: "in", year: 2035, month: 9)
+    @plan.update!(own_income: true)
+    pay = @plan.streams.create!(kind: "income", income_type: "salary", name: "Pay", annual_amount: 120_000, end_anchor: "retirement",
+                                part_time_share: "0.5", part_time_from_anchor: baby.id, part_time_to_anchor: school.id)
+    share = lambda do |year|
+      moments = @plan.reload.milestone_moments(as_of: AS_OF)
+      RetirementPlan::Timeline.settle([ pay.reload.to_simulation_stream(currency: "USD", date: AS_OF) ], moments).first.part_time.share_in(year).round(3).to_f
+    end
+
+    assert_equal [ 1, 0.625, 0.5, 0.667, 1 ], [ 2029, 2030, 2031, 2035, 2036 ].map(&share)
+
+    copy = @plan.copy!(name: "Other")
+    assert_equal copy.custom_milestones.find_by!(name: "School").id, copy.streams.find_by!(name: "Pay").part_time_to_milestone_id
+
+    [ baby, school ].each { |milestone| assert milestone.remove(@plan.reload.milestone_moments(as_of: AS_OF)) }
+    assert_equal [ nil, nil, 2030, 4, 2035, 8 ],
+                 pay.reload.values_at(:part_time_from_milestone_id, :part_time_to_milestone_id, :part_time_from, :part_time_from_month, :part_time_to, :part_time_to_month)
+    assert_equal [ 0.625, 0.667 ], [ 2030, 2035 ].map(&share)
+  end
+
+  test "part-time years that wait on a milestone never reached never come, and hold on to it" do
+    never = create_milestone("Never", subject: "metric", metric: "net_worth", operator: "reaches", target: "future", amount: 900_000_000_000)
+    pay = @plan.streams.create!(kind: "income", income_type: "salary", name: "Pay", annual_amount: 120_000, part_time_share: "0.5", part_time_from_anchor: never.id, part_time_to_anchor: "retirement")
+
+    settled = RetirementPlan::Timeline.settle([ pay.to_simulation_stream(currency: "USD", date: AS_OF) ], @plan.milestone_moments(as_of: AS_OF))
+    assert_nil settled.first.part_time
+    assert_not never.remove(@plan.milestone_moments(as_of: AS_OF))
+    assert_includes never.errors.full_messages.to_sentence, "Pay"
+  end
+
   test "a plan goes with its milestones, whatever is tied to them" do
     house = create_milestone("House", subject: "year", operator: "in", year: 2030)
     create_milestone("Sell", subject: "milestone", operator: "at", other_anchor: house.id)

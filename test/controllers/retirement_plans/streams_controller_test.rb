@@ -410,6 +410,23 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+
+  test "part-time years are set to start with a milestone" do
+    plan = RetirementPlan.create!(user: users(:family_admin), birth_year: 1985, retirement_date: Date.new(2050, 1, 1), own_income: true, streams_seeded_on: Date.current)
+    milestone = plan.custom_milestones.new(name: "Baby", icon: "baby")
+    milestone.criteria.build(subject: "year", operator: "in", year: Date.current.year + 4)
+    milestone.save!
+    pay = plan.streams.create!(kind: "income", income_type: "salary", name: "Pay", annual_amount: 90_000)
+
+    patch retirement_plan_stream_url(pay), params: { retirement_plan_stream: { part_time_share_percent: "60", part_time_from_anchor: milestone.id, part_time_to_anchor: "", part_time_to: Date.current.year + 9 } }
+    assert_redirected_to planning_income_path
+    assert_equal [ milestone.id, nil, Date.current.year + 9 ], pay.reload.values_at(:part_time_from_milestone_id, :part_time_from, :part_time_to)
+
+    get edit_retirement_plan_stream_url(pay)
+    assert_select "[data-step-text=part_time]", text: "60% pay Baby to #{Date.current.year + 9}"
+    assert_select "select[name='retirement_plan_stream[part_time_from_anchor]'] option[selected]", text: "Baby"
+  end
+
   private
 
     def post_salary(**attributes)

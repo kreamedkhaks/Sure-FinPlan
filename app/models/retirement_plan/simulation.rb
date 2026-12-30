@@ -78,7 +78,7 @@ class RetirementPlan::Simulation
     end
 
     def linked?
-      start_link.present? || end_link.present?
+      start_link.present? || end_link.present? || part_time&.linked?
     end
 
     def one_off?

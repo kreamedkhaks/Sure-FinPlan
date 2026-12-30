@@ -141,6 +141,27 @@ class PlanPanelTest < ApplicationSystemTestCase
     assert @plan.custom_milestones.exists?(name: "Move abroad")
   end
 
+  test "part-time years start and end with milestones" do
+    pay = @plan.streams.create!(kind: "income", income_type: "salary", name: "Pay", amount: "90000", amount_period: "year", end_anchor: "retirement")
+    baby = @plan.custom_milestones.new(name: "Baby")
+    baby.criteria.build(subject: "year", operator: "in", year: @year + 5)
+    baby.save!
+
+    visit edit_retirement_plan_stream_path(pay)
+    find("[data-step=part_time] summary").click
+    fill_in "retirement_plan_stream[part_time_share_percent]", with: "50"
+    assert_field "retirement_plan_stream[part_time_from]"
+    select "Baby", from: "retirement_plan_stream[part_time_from_anchor]"
+    assert_no_field "retirement_plan_stream[part_time_from]"
+    select I18n.t("planning.milestones.retirement"), from: "retirement_plan_stream[part_time_to_anchor]"
+    assert_selector "[data-step-text=part_time]", text: "50% pay Baby to Retirement"
+    assert_selector "[data-chart-compared]", visible: :all
+    click_button I18n.t("retirement_plans.inputs.keep")
+
+    assert_current_path planning_income_path
+    assert_equal [ baby.id, true ], pay.reload.values_at(:part_time_from_milestone_id, :part_time_to_at_retirement)
+  end
+
   test "a yearly expense becomes one paid once, or every few years" do
     open_travel
     select I18n.t("retirement_plans.streams.form.frequencies.once"), from: "retirement_plan_stream[frequency]"

@@ -18,7 +18,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
 | Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
-| Income and spending | Presets in groups, raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
+| Income and spending | Presets in groups, raises, part-time years that can start and end with a milestone, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
 | Milestones | By date, age, another milestone, or an amount, including one account's balance | |
 | Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time | Bonds |
 | Withdrawals | One fixed order, and a chosen account for savings | An order the user can change, savings priorities, a cash reserve |

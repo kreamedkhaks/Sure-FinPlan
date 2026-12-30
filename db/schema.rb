@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2521,8 +2521,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_180000) do
     t.integer "part_time_from_month"
     t.integer "part_time_to_month"
     t.string "preset"
+    t.uuid "part_time_from_milestone_id"
+    t.boolean "part_time_from_at_retirement", default: false, null: false
+    t.uuid "part_time_to_milestone_id"
+    t.boolean "part_time_to_at_retirement", default: false, null: false
     t.index ["account_id"], name: "index_retirement_plan_streams_on_account_id"
     t.index ["end_milestone_id"], name: "index_retirement_plan_streams_on_end_milestone_id"
+    t.index ["part_time_from_milestone_id"], name: "index_retirement_plan_streams_on_part_time_from_milestone_id"
+    t.index ["part_time_to_milestone_id"], name: "index_retirement_plan_streams_on_part_time_to_milestone_id"
     t.index ["retirement_plan_id", "account_id", "home_cost"], name: "idx_retirement_plan_streams_home_costs_unique", unique: true, where: "(home_cost IS NOT NULL)"
     t.index ["retirement_plan_id"], name: "index_retirement_plan_streams_on_retirement_plan_id"
     t.index ["start_milestone_id"], name: "index_retirement_plan_streams_on_start_milestone_id"
@@ -3705,6 +3711,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_180000) do
   add_foreign_key "retirement_plan_milestones", "retirement_plans", on_delete: :cascade
   add_foreign_key "retirement_plan_streams", "accounts", on_delete: :nullify
   add_foreign_key "retirement_plan_streams", "retirement_plan_milestones", column: "end_milestone_id"
+  add_foreign_key "retirement_plan_streams", "retirement_plan_milestones", column: "part_time_from_milestone_id"
+  add_foreign_key "retirement_plan_streams", "retirement_plan_milestones", column: "part_time_to_milestone_id"
   add_foreign_key "retirement_plan_streams", "retirement_plan_milestones", column: "start_milestone_id"
   add_foreign_key "retirement_plan_streams", "retirement_plans", on_delete: :cascade
   add_foreign_key "retirement_plans", "accounts", column: "savings_account_id", on_delete: :nullify

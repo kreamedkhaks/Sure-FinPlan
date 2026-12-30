@@ -155,7 +155,7 @@ class RetirementPlan::Timeline
         ends = month_at(moments[RETIREMENT].year, 12) if working
         next if starts && ends && ends < starts
 
-        stream.with(**edge_of(:start, starts), **edge_of(:end, ends), start_link: nil, end_link: nil, working:)
+        stream.with(**edge_of(:start, starts), **edge_of(:end, ends), start_link: nil, end_link: nil, part_time: stream.part_time&.settle(moments), working:)
       end
     end
 

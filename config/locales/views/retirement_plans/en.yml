@@ -459,8 +459,9 @@ en:
         part_time: Part-time years
         part_time_share: Part-time pay (% of full pay)
         part_time_share_hint: 50 for half pay. Any spending your pay no longer covers comes out of your savings.
-        part_time_from: From year
-        part_time_to: To year
+        part_time_from: Part-time from
+        part_time_to: Until
+        in_a_year: In a year
         starts: Starts
         ends: Ends
         happens: Happens

@@ -116,10 +116,16 @@
 
       <% panel.with_step(key: "part_time", icon: "clock", label: t("#{scope}.part_time"), summary: texts["part_time"], hidden: !regular, data: { retirement_stream_form_target: "regular" }) do %>
         <%= row.(:part_time_share_percent, f, label: t("planning.panel.part_time_share"), hint: t("#{scope}.part_time_share_hint"), unit: "%") { percent.(f, :part_time_share_percent, min: 0, max: 99.99) } %>
-        <%= row.(:part_time_from, f, label: t("#{scope}.part_time_from")) { number.(f, :part_time_from, step: "1", data: follows) } %>
-        <%= month.(f, :part_time_from_month, :part_time_from, t("#{scope}.start_of_year")) %>
-        <%= row.(:part_time_to, f, label: t("#{scope}.part_time_to")) { number.(f, :part_time_to, step: "1", data: follows) } %>
-        <%= month.(f, :part_time_to_month, :part_time_to, t("#{scope}.end_of_year")) %>
+        <% { from: "start_of_year", to: "end_of_year" }.each do |side, blank| %>
+          <% field = :"part_time_#{side}" %>
+          <%= row.(:"#{field}_anchor", f, label: t("#{scope}.#{field}"), width: :wide) do %>
+            <%= f.select :"#{field}_anchor", marks.map { |mark| [ mark.name, mark.id ] }, { label: false, include_blank: t("#{scope}.in_a_year") }, { data: { action: "retirement-stream-form#update" } } %>
+          <% end %>
+          <%= tag.div hidden: stream.public_send(:"#{field}_anchor").present?, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "dated", anchor: f.field_id(:"#{field}_anchor") } do %>
+            <%= row.(field, f, label: t("#{scope}.year")) { number.(f, field, step: "1", data: follows) } %>
+            <%= month.(f, :"#{field}_month", field, t("#{scope}.#{blank}")) %>
+          <% end %>
+        <% end %>
       <% end %>
     <% end %>
   <% end %>
