@@ -20,6 +20,12 @@ en:
         offset_years: Years after
         other_milestone: Milestone
       retirement_plan/stream:
+        tax_rate: Estimated tax
+        tax_rate_percent: Estimated tax
+        part_time_share: Part-time pay
+        part_time_share_percent: Part-time pay
+        part_time_from: Part-time from year
+        part_time_to: Part-time to year
         start_milestone: Start
         end_milestone: End
         start_offset_years: Years after the start

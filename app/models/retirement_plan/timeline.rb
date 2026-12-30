@@ -118,7 +118,9 @@ class RetirementPlan::Timeline
 
     # The streams with the years their milestones give them. One whose start
     # is never reached is left out; one whose end is never reached runs on.
-    def settle(streams, moments)
+    # Income until retirement is paid up to the day itself when the plan
+    # retires partway through a year (`splits_retirement`).
+    def settle(streams, moments, splits_retirement: false)
       streams.filter_map do |stream|
         next stream unless stream.linked?
 
@@ -128,9 +130,11 @@ class RetirementPlan::Timeline
           start_year = start_of(stream.start_link, moments) || next
         end
         end_year = end_of(stream.end_link, moments) if stream.end_link
+        working = splits_retirement && stream.kind == "income" && stream.end_link == [ RETIREMENT, "until", 0 ] && moments.key?(RETIREMENT)
+        end_year = moments[RETIREMENT].year if working
         next if start_year && end_year && end_year < start_year
 
-        stream.with(start_year:, end_year:, start_link: nil, end_link: nil)
+        stream.with(start_year:, end_year:, start_link: nil, end_link: nil, working:)
       end
     end
 
@@ -185,7 +189,7 @@ class RetirementPlan::Timeline
     waiting = @milestones.reject { |milestone| calendar.dated?(milestone.id) }
 
     loop do
-      simulation = RetirementPlan::Simulation.new(**@inputs, streams: self.class.settle(@inputs.fetch(:streams), moments), moments: moments)
+      simulation = RetirementPlan::Simulation.new(**@inputs, streams: self.class.settle(@inputs.fetch(:streams), moments, splits_retirement: @inputs[:retirement_on].present?), moments: moments)
       reached = next_reached(waiting, simulation, moments)
       return simulation if reached.empty?
 

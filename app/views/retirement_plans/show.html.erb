@@ -37,46 +37,58 @@
       <% end %>
     </div>
 
-    <section class="min-w-0 bg-container-inset rounded-xl p-5 @5xl:order-first">
-      <div class="flex items-center justify-between gap-2 mb-3">
-        <h2 class="text-sm font-medium text-secondary"><%= t(".streams") %></h2>
-        <%= render DS::Link.new(text: t(".add_stream"), variant: "secondary", size: "sm", icon: "plus",
-                                href: new_retirement_plan_stream_path(plan_id: @retirement_plan.id), frame: :modal) %>
-      </div>
+    <div class="min-w-0 space-y-6 @5xl:order-first" id="retirement-plan-streams">
+      <% { income: @streams.select(&:taxed?), spending: @streams.reject(&:taxed?) }.each do |side, streams| %>
+        <section class="bg-container-inset rounded-xl p-5">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-medium text-secondary"><%= t(".#{side}") %></h2>
+            <%= render DS::Link.new(text: t(".add_#{side}"), variant: "secondary", size: "sm", icon: "plus",
+                                    href: new_retirement_plan_stream_path(plan_id: @retirement_plan.id, kind: side == :income ? "income" : "expense"), frame: :modal) %>
+          </div>
 
-      <% if @streams.any? %>
-        <p class="text-sm text-secondary mb-3"><%= t(".streams_explainer") %></p>
-        <%= render DS::Table.new(rows: @streams, id: "retirement-plan-streams", label: t(".streams"),
-                                 row_opts: ->(stream) { { data: { stream_id: stream.id } } }) do |table| %>
-          <% table.with_column(t(".columns.name"), row_header: true) do |stream| %>
-            <p class="text-sm font-medium text-primary"><%= stream.name %></p>
-            <p class="text-xs font-normal text-secondary">
-              <%= t(".stream_kinds.#{stream.kind}") %> ·
-              <%= retirement_stream_timing(stream) %>
-              <% if retirement_stream_never_starts?(stream, @moments) %>
-                · <span class="text-warning" data-never-starts><%= t(".never_starts") %></span>
-              <% end %>
-              <% if !stream.indexed %>
-                · <span class="text-subdued"><%= t(".fixed") %></span>
-              <% elsif !stream.growth_rate.zero? %>
-                · <span class="text-subdued"><%= t(".growth.#{stream.growth_rate.positive? ? "faster" : "slower"}", rate: number_to_percentage(stream.growth_rate_percent.abs, precision: 2, strip_insignificant_zeros: true)) %></span>
-              <% end %>
-            </p>
+          <% if side == :income || streams.any? %>
+            <p class="text-sm text-secondary mb-3"><%= t(".#{side}_explainer.#{@retirement_plan.own_income? ? "own" : "tracked"}") %></p>
           <% end %>
-          <% table.with_column(t(".columns.amount"), numeric: true, class: "privacy-sensitive") { |stream| Money.new(stream.amount, stream.currency).format(precision: 0) } %>
-          <% table.with_column("", align: :right) do |stream| %>
-            <%= render DS::Menu.new do |menu| %>
-              <% menu.with_item(variant: "link", text: t(".edit"), icon: "pencil-line",
-                                href: edit_retirement_plan_stream_path(stream, plan_id: @retirement_plan.id), data: { turbo_frame: :modal }) %>
-              <% menu.with_item(variant: "button", text: t(".delete"), icon: "trash-2",
-                                href: retirement_plan_stream_path(stream, plan_id: @retirement_plan.id), method: :delete, destructive: true,
-                                confirm: t(".confirm_delete", name: stream.name)) %>
+          <% if streams.any? %>
+            <%= render DS::Table.new(rows: streams, id: "retirement-plan-#{side}", label: t(".#{side}"),
+                                     row_opts: ->(stream) { { data: { stream_id: stream.id } } }) do |table| %>
+              <% table.with_column(t(".columns.name"), row_header: true) do |stream| %>
+                <p class="text-sm font-medium text-primary"><%= stream.name %></p>
+                <p class="text-xs font-normal text-secondary">
+                  <%= retirement_stream_kind(stream) %> ·
+                  <%= retirement_stream_timing(stream) %>
+                  <% if retirement_stream_never_starts?(stream, @moments) %>
+                    · <span class="text-warning" data-never-starts><%= t(".never_starts") %></span>
+                  <% end %>
+                  <% if stream.tax_rate.positive? %>
+                    · <span class="text-subdued"><%= t(".taxed", rate: number_to_percentage(stream.tax_rate_percent, precision: 2, strip_insignificant_zeros: true)) %></span>
+                  <% end %>
+                  <% if stream.part_time? %>
+                    · <span class="text-subdued"><%= t(".part_time", share: number_to_percentage(stream.part_time_share_percent, precision: 2, strip_insignificant_zeros: true), from: stream.part_time_from, to: stream.part_time_to) %></span>
+                  <% end %>
+                  <% if !stream.indexed %>
+                    · <span class="text-subdued"><%= t(".fixed") %></span>
+                  <% elsif !stream.growth_rate.zero? %>
+                    · <span class="text-subdued"><%= t(".growth.#{stream.growth_rate.positive? ? "faster" : "slower"}", rate: number_to_percentage(stream.growth_rate_percent.abs, precision: 2, strip_insignificant_zeros: true)) %></span>
+                  <% end %>
+                </p>
+              <% end %>
+              <% table.with_column(t(".columns.amount"), numeric: true, class: "privacy-sensitive") { |stream| Money.new(stream.amount, stream.currency).format(precision: 0) } %>
+              <% table.with_column("", align: :right) do |stream| %>
+                <%= render DS::Menu.new do |menu| %>
+                  <% menu.with_item(variant: "link", text: t(".edit"), icon: "pencil-line",
+                                    href: edit_retirement_plan_stream_path(stream, plan_id: @retirement_plan.id), data: { turbo_frame: :modal }) %>
+                  <% menu.with_item(variant: "button", text: t(".delete"), icon: "trash-2",
+                                    href: retirement_plan_stream_path(stream, plan_id: @retirement_plan.id), method: :delete, destructive: true,
+                                    confirm: t(".confirm_delete", name: stream.name)) %>
+                <% end %>
+              <% end %>
             <% end %>
+          <% else %>
+            <p class="text-sm text-secondary"><%= t(".no_#{side}") %></p>
           <% end %>
-        <% end %>
-      <% else %>
-        <p class="text-sm text-secondary"><%= t(".no_streams") %></p>
+        </section>
       <% end %>
-    </section>
+    </div>
   </div>
 </div>

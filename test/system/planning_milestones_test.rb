@@ -35,7 +35,7 @@ class PlanningMilestonesTest < ApplicationSystemTestCase
     assert_equal [ [ "year", "and" ], [ "age", "or" ] ], house.criteria.map { |criterion| [ criterion.subject, criterion.joiner ] }
 
     visit retirement_plan_path
-    click_link I18n.t("retirement_plans.show.add_stream")
+    click_link I18n.t("retirement_plans.show.add_spending"), match: :first
     within("dialog") do
       fill_in "retirement_plan_stream[name]", with: "Upkeep"
       fill_in "retirement_plan_stream[amount]", with: "5000"

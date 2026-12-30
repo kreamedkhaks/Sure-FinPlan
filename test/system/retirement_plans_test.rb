@@ -69,7 +69,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
   test "a refused stream is shown in the modal, over the planner" do
     RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
     visit retirement_plan_path
-    click_link I18n.t("retirement_plans.show.add_stream")
+    click_link I18n.t("retirement_plans.show.add_spending"), match: :first
 
     within("dialog") do
       page.execute_script("document.querySelector('dialog form').noValidate = true")
@@ -92,9 +92,12 @@ class RetirementPlansTest < ApplicationSystemTestCase
     scroll_to find("#retirement-plan-monte-carlo-frame")
     assert_selector "#retirement-plan-monte-carlo [data-success-rate]"
 
-    click_link I18n.t("retirement_plans.show.add_stream")
+    click_link I18n.t("retirement_plans.show.add_income")
     within("dialog") do
-      select I18n.t("retirement_plans.streams.form.kinds.income"), from: "retirement_plan_stream[kind]"
+      select I18n.t("retirement_plans.income_types.pension"), from: "retirement_plan_stream[income_type]"
+      # A pension usually starts at retirement, so that is what it offers.
+      assert_field "retirement_plan_stream[start_anchor]", with: "retirement"
+      select I18n.t("retirement_plans.streams.form.in_a_year"), from: "retirement_plan_stream[start_anchor]"
       fill_in "retirement_plan_stream[name]", with: "Pension"
       fill_in "retirement_plan_stream[amount]", with: "12000"
       fill_in "retirement_plan_stream[start_year]", with: "2052"
@@ -103,5 +106,27 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
     assert_selector "#retirement-plan-streams", text: "Pension"
     assert_equal 2052, RetirementPlan.find_by!(user: @user).streams.find_by!(name: "Pension").start_year
+  end
+
+  test "a salary added to a plan has it go by its own income" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
+    plan.streams.create!(kind: "expense", name: "Living costs", annual_amount: 30_000)
+    visit retirement_plan_path
+
+    click_link I18n.t("retirement_plans.show.add_income")
+    within("dialog") do
+      assert_text I18n.t("retirement_plans.streams.form.salary_switches_plan")
+      fill_in "retirement_plan_stream[name]", with: "Main job"
+      fill_in "retirement_plan_stream[amount]", with: "4000"
+      select I18n.t("retirement_plans.streams.form.amount_periods.two_weeks"), from: "retirement_plan_stream[amount_period]"
+      fill_in "retirement_plan_stream[tax_rate_percent]", with: "25"
+      click_button I18n.t("retirement_plans.streams.form.save")
+    end
+
+    assert_selector "#retirement-plan-income", text: "Main job"
+    assert_text I18n.t("retirement_plans.show.income_explainer.own")
+    salary = plan.streams.find_by!(name: "Main job")
+    assert_equal [ 104_000, true, "salary" ], [ salary.annual_amount, salary.end_at_retirement, salary.income_type ]
+    assert plan.reload.own_income?
   end
 end

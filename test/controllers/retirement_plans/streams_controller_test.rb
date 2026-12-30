@@ -212,7 +212,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
   # streams drive the year-by-year path, so editing a stream moves one and
   # not the other. The planner says so wherever streams are listed.
   test "the planner explains the FI number is from recent spending, not the streams" do
-    explainer = I18n.t("retirement_plans.show.streams_explainer")
+    explainer = I18n.t("retirement_plans.show.spending_explainer.tracked")
 
     get retirement_plan_url
     assert_select "p", text: explainer, count: 0
@@ -220,6 +220,59 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     RetirementPlan.create!(user: @user).streams.create!(kind: "expense", name: "Rent", annual_amount: 12_000, source: "manual")
     get retirement_plan_url
     assert_select "p", text: explainer
+  end
+
+  test "a salary is asked for before tax, until retirement, carrying the plan's raises over" do
+    plan = RetirementPlan.create!(user: @user, pay_growth_rate: "0.02", part_time_share: "0.5", part_time_from: 2035, part_time_to: 2036)
+
+    get new_retirement_plan_stream_url(plan_id: plan.id, kind: "income")
+
+    assert_select "select[name='retirement_plan_stream[income_type]'] option[selected][value=salary]"
+    assert_select "select[name='retirement_plan_stream[end_anchor]'] option[selected][value=retirement]"
+    assert_select "input[name='retirement_plan_stream[tax_rate_percent]']:not([value])"
+    assert_select "input[name='retirement_plan_stream[growth_rate_percent]'][value='2.0']"
+    assert_select "input[name='retirement_plan_stream[part_time_from]'][value='2035']"
+    assert_select "select[name='retirement_plan_stream[kind]'] option", 2
+    assert_select "p,div", text: /#{Regexp.escape(I18n.t("retirement_plans.streams.form.salary_switches_plan"))}/
+  end
+
+  test "a salary has the plan go by its own income, with spending to start from" do
+    RetirementPlan.any_instance.expects(:seed_living_costs)
+
+    post_salary(tax_rate_percent: "30")
+
+    plan = RetirementPlan.find_by!(user: @user)
+    assert plan.own_income?
+    assert_not_nil plan.streams_seeded_on
+    get retirement_plan_url
+    assert_select "#retirement-plan-income tr", text: /Main job/
+    assert_select "p", text: I18n.t("retirement_plans.show.income_explainer.own")
+    get edit_retirement_plan_url
+    assert_select "input[name='retirement_plan[savings_rate_percent]']", 0
+  end
+
+  test "a refused salary leaves the plan as it was" do
+    plan = RetirementPlan.create!(user: @user)
+
+    assert_no_difference("RetirementPlan::Stream.count") { post_salary(tax_rate_percent: "") }
+
+    assert_response :unprocessable_entity
+    assert_not plan.reload.own_income?
+    assert_nil plan.streams_seeded_on
+  end
+
+  test "a pension leaves a plan on the tracked income" do
+    post_salary(income_type: "pension", tax_rate_percent: "")
+
+    assert_not RetirementPlan.find_by!(user: @user).own_income?
+  end
+
+  test "a line changed into a salary has the plan go by its own income too" do
+    stream = RetirementPlan.create!(user: @user).streams.create!(kind: "income", name: "Job", annual_amount: 50_000)
+
+    patch retirement_plan_stream_url(stream), params: { retirement_plan_stream: { income_type: "salary", tax_rate_percent: "0" } }
+
+    assert stream.retirement_plan.reload.own_income?
   end
 
   test "a user's own stream can be changed and deleted" do
@@ -239,4 +292,12 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
       delete retirement_plan_stream_url(stream)
     end
   end
+
+  private
+
+    def post_salary(**attributes)
+      post retirement_plan_streams_url, params: { retirement_plan_stream: {
+        kind: "income", income_type: "salary", name: "Main job", amount: "5000", amount_period: "month", end_anchor: "retirement", indexed: "1", **attributes
+      } }
+    end
 end

@@ -80,7 +80,7 @@ class RetirementPlan::PlannerSettingsTest < ActiveSupport::TestCase
       { kind: "salary" },
       { annual_amount: 0 },
       { start_year: 2040, end_year: 2039 },
-      { amount_period: "week" },
+      { amount_period: "day" },
       { growth_rate_percent: "21" },
       { growth_rate_percent: "abc" },
       { amount: "abc" },

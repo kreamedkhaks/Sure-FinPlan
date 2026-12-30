@@ -9,10 +9,30 @@ module RetirementPlansHelper
       t("retirement_plans.show.stream_once", year: from)
     elsif stream.one_off?
       t("retirement_plans.show.stream_repeats", count: stream.every_years, from: from, to: to)
-    elsif stream.amount_period == "month"
-      t("retirement_plans.show.stream_months", from: from, to: to)
     else
-      t("retirement_plans.show.stream_years", from: from, to: to)
+      t("retirement_plans.show.stream_spans.#{stream.amount_period}", from: from, to: to)
+    end
+  end
+
+  # What a line is: its type of income, or spending, once or not.
+  def retirement_stream_kind(stream)
+    return t("retirement_plans.show.stream_kinds.#{stream.kind}") unless stream.income?
+
+    type = t("retirement_plans.income_types.#{stream.income_type || "other"}")
+    stream.earner == "partner" ? t("retirement_plans.show.partners", type: type) : type
+  end
+
+  # The kinds a line can be given: a new one keeps to the side it was added on.
+  def retirement_stream_kinds(stream)
+    kinds = RetirementPlan::Stream::KINDS
+    stream.new_record? ? kinds.select { |kind| kind.in?(%w[income one_off_income]) == stream.taxed? } : kinds
+  end
+
+  # Where each type of income starts and ends when it is added.
+  def retirement_stream_spans
+    RetirementPlan::Stream::INCOME_TYPES.index_with do |type|
+      stream = RetirementPlan::Stream.new(kind: "income", income_type: type).tap(&:default_span)
+      { start: stream.start_anchor.to_s, end: stream.end_anchor.to_s }
     end
   end
 

@@ -9,7 +9,8 @@ class RetirementPlans::StreamsController < ApplicationController
   before_action :set_stream, only: %i[edit update destroy]
 
   def new
-    @stream = @retirement_plan.streams.new(kind: "expense", indexed: true)
+    @stream = @retirement_plan.streams.new(kind: params[:kind].presence_in(RetirementPlan::Stream::KINDS) || "expense", indexed: true)
+    prefill_salary if @stream.income?
   end
 
   def create
@@ -24,7 +25,7 @@ class RetirementPlans::StreamsController < ApplicationController
   end
 
   def update
-    if @stream.update(stream_params)
+    if save_stream { @stream.update(stream_params) }
       saved
     else
       render :edit, status: :unprocessable_entity
@@ -49,15 +50,40 @@ class RetirementPlans::StreamsController < ApplicationController
       end
     end
 
+    # A plan reading income from transactions carries its raises and part-time
+    # years itself; its salary takes them over.
+    def prefill_salary
+      @stream.income_type = "salary"
+      @stream.tax_rate_percent = nil
+      @stream.default_span
+      return if @retirement_plan.own_income?
+
+      @stream.growth_rate = @retirement_plan.pay_growth_rate
+      @stream.assign_attributes(@retirement_plan.slice(:part_time_share, :part_time_from, :part_time_to))
+    end
+
+    # A salary is the user's pay, which their transactions already show, so
+    # with one the plan goes by its own income alone. The assets are converted
+    # before the transaction, as in RetirementPlansController#save_settings.
+    def save_stream
+      @retirement_plan.convert_assets(as_of: Date.current) if !@retirement_plan.own_income? && stream_params[:income_type] == "salary"
+
+      RetirementPlan.transaction do
+        yield || raise(ActiveRecord::Rollback)
+        @retirement_plan.start_own_income!(as_of: Date.current) if @stream.salary? && !@retirement_plan.own_income?
+        true
+      end
+    end
+
     # A user's first stream also saves their plan. One transaction, so an
     # invalid stream leaves no empty plan behind. Two first saves at once
     # race on the one-main-plan-per-user index; the one that loses adds its
     # stream to the plan the other created.
     def save_new_stream
-      RetirementPlan.transaction do
+      save_stream do
         @retirement_plan.save! if @retirement_plan.new_record?
         @stream = @retirement_plan.streams.new(stream_params.merge(source: "manual"))
-        @stream.save || raise(ActiveRecord::Rollback)
+        @stream.save
       end
     rescue ActiveRecord::RecordNotUnique
       raise unless @retirement_plan.new_record?
@@ -72,6 +98,7 @@ class RetirementPlans::StreamsController < ApplicationController
 
     def stream_params
       params.require(:retirement_plan_stream).permit(:kind, :name, :amount, :amount_period, :annual_amount, :start_year, :end_year,
-                                                      :start_anchor, :start_edge, :start_offset_years, :end_anchor, :end_edge, :end_offset_years, :every_years, :indexed, :growth_rate_percent)
+                                                      :start_anchor, :start_edge, :start_offset_years, :end_anchor, :end_edge, :end_offset_years, :every_years, :indexed, :growth_rate_percent,
+                                                      :income_type, :earner, :tax_rate_percent, :part_time_share_percent, :part_time_from, :part_time_to)
     end
 end

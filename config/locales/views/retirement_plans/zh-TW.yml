@@ -61,10 +61,6 @@ zh-TW:
         other: 有 %{count} 個帳戶因缺少今日匯率而未納入計畫。
       monte_carlo: 成功機率
       monte_carlo_loading: 正在為您的計畫執行 %{paths} 次模擬。
-      streams: 支出與收入
-      add_stream: 新增
-      streams_explainer: 這些項目會逐年推動您的計畫。您的財務自由目標金額是依過去 12 個月的支出計算，因此在這裡變更項目會影響計畫，但不會改變該金額。
-      no_streams: 尚未新增任何項目。第一次儲存設定時，會自動加入您的生活費與貸款還款。
       columns:
         name: 名稱
         kind: 類型
@@ -74,7 +70,6 @@ zh-TW:
         expense: 支出
         income: 收入
         one_off: 一次性
-      stream_years: 每年，%{from} 至 %{to}
       stream_once: 一次，%{year}
       now: 現在
       end_age: 計畫結束
@@ -154,7 +149,6 @@ zh-TW:
         indexed_hint: 固定金額（例如貸款還款）請關閉此選項。
         save: 儲存
       new:
-        heading: 新增支出或收入
       edit:
         heading: 編輯支出或收入
       create:
