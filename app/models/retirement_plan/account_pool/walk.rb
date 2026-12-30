@@ -26,6 +26,7 @@ class RetirementPlan::AccountPool::Walk
     @required = required
     @share = share
     @allowance = [ allowance.to_d - required.values.sum, 0 ].max if allowance
+    @share_left = share
     @balances = balances.transform_values(&:to_d)
     @paid_in = pool.pots.select(&:layered).to_h { |pot| [ pot.id, paid_in.fetch(pot.id, 0) ] }
     @withdrawals = {}
@@ -43,12 +44,15 @@ class RetirementPlan::AccountPool::Walk
 
     months = stretch.months
     left = months
+    allowance = @allowance && @allowance * stretch.share / @share_left / months
     while left.positive?
-      month = month_of(stretch.withdrawal.zero? ? 0 : stretch.withdrawal / months, required_a_month(stretch), stretch.month, allowance: allowance_a_month(stretch))
+      month = month_of(stretch.withdrawal.zero? ? 0 : stretch.withdrawal / months, required_a_month(stretch), stretch.month, allowance: allowance)
       count = month.last ? left.downto(2).find { |n| lasts?(month, stretch, n) } || 1 : 1
       move(month, stretch, count)
       left -= count
+      @allowance -= month.limited * count if @allowance
     end
+    @share_left -= stretch.share
   end
 
   def balances = rounded(@balances)
@@ -79,10 +83,6 @@ class RetirementPlan::AccountPool::Walk
 
     def required_a_month(stretch)
       @required.transform_values { |amount| amount * stretch.share / @share / stretch.months }
-    end
-
-    def allowance_a_month(stretch)
-      @allowance && @allowance * stretch.share / @share / stretch.months
     end
 
     # Takes what a month needs from each account in turn, after what has to

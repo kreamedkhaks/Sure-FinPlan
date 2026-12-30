@@ -69,6 +69,15 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
     assert_operator shielded.records.last.accounts.withdrawals.fetch("ira"), :>, shielded.records.last.accounts.withdrawals.fetch("roth", 0)
   end
 
+  test "a one-off partway through a year shares the bracket with its months" do
+    pool = RetirementPlan::AccountPool.new([ pot("ira", tax: :deferred), pot("roth", tax: :free) ])
+    stretches = [ RetirementPlan::Stretch.new(share: "0.5".to_d, withdrawal: 12_000), RetirementPlan::Stretch.new(share: "0.5".to_d, withdrawal: 12_000, one_off: 50_000, month: 7) ]
+    passed = pool.advance({ "ira" => 500_000.to_d, "roth" => 500_000.to_d }, year: 2027, stretches: stretches, allowance: 40_000)
+
+    # Twelve thousand by June, the rest of it in July, and none after that.
+    assert_equal({ "ira" => 40_000, "roth" => 34_000 }, passed.withdrawals)
+  end
+
   test "a conversion opens after five years" do
     early = { access_year: 2045, penalty_rate: 0.1.to_d }
     held = { pot("cash", kind: :cash, tax: :taxable) => 150_000, pot("ira", tax: :deferred, **early) => 500_000, pot("roth", tax: :free, layered: true, **early) => 0 }
