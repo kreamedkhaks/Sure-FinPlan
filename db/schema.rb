@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2579,6 +2579,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_190000) do
     t.integer "birth_month"
     t.integer "partner_birth_month"
     t.string "withdrawal_order", default: [], null: false, array: true
+    t.decimal "estate_heirs_tax_rate", precision: 5, scale: 4, default: "0.25", null: false
+    t.boolean "estate_stepped_up_basis", default: true, null: false
+    t.decimal "estate_selling_rate", precision: 5, scale: 4, default: "0.06", null: false
+    t.decimal "estate_admin_rate", precision: 5, scale: 4, default: "0.01", null: false
+    t.decimal "estate_charity_rate", precision: 5, scale: 4, default: "0.0", null: false
     t.index ["savings_account_id"], name: "index_retirement_plans_on_savings_account_id"
     t.index ["user_id", "name"], name: "index_retirement_plans_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_retirement_plans_on_user_id", unique: true, where: "main"
@@ -2587,6 +2592,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_190000) do
     t.check_constraint "birth_month IS NULL OR birth_month >= 1 AND birth_month <= 12", name: "chk_retirement_plans_birth_month"
     t.check_constraint "birth_year IS NULL OR birth_year >= 1900 AND birth_year <= 2100", name: "chk_retirement_plans_birth_year"
     t.check_constraint "end_age >= 50 AND end_age <= 120", name: "chk_retirement_plans_end_age"
+    t.check_constraint "LEAST(estate_heirs_tax_rate, estate_selling_rate, estate_admin_rate, estate_charity_rate) >= 0::numeric AND GREATEST(estate_heirs_tax_rate, estate_selling_rate, estate_admin_rate, estate_charity_rate) <= 1::numeric", name: "chk_retirement_plans_estate_rates"
     t.check_constraint "expected_annual_return > '-1'::integer::numeric AND expected_annual_return <= 1::numeric", name: "chk_retirement_plans_expected_annual_return"
     t.check_constraint "inflation_rate > '-1'::integer::numeric AND inflation_rate <= 1::numeric", name: "chk_retirement_plans_inflation_rate"
     t.check_constraint "mode::text = ANY (ARRAY['traditional'::character varying::text, 'fire'::character varying::text])", name: "chk_retirement_plans_mode"

@@ -1,0 +1,28 @@
+<%# locals: (plan:) %>
+<%# What comes off the plan's estate, as the panel beside what it leaves. %>
+<% scope = "planning.estates.edit"
+   params_of_plan = { plan_id: plan.id }.compact %>
+<%= styled_form_with model: plan, scope: :retirement_plan, method: :patch, url: planning_estate_path(params_of_plan),
+                     html: { novalidate: true, id: "plan-estate-form" }, data: plan_panel_form_data do |f| %>
+  <%= render RetirementPlans::PanelComponent.new(icon: "landmark", color: "var(--color-planning)", errors: plan.errors.full_messages,
+                                                 back_text: t("planning.sections.assets.title"), back_href: planning_assets_path, save_text: t("planning.panel.add"), not_saved_text: t("#{scope}.not_saved")) do |panel| %>
+    <% panel.with_title do %>
+      <h2 class="text-lg font-semibold text-primary"><%= t("#{scope}.title") %></h2>
+    <% end %>
+
+    <% RetirementPlan::EstateTerms::RATES.each do |rate| %>
+      <% field = :"#{rate}_percent" %>
+      <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(field), label: t("#{scope}.#{rate}"), hint: t("#{scope}.#{rate}_hint"), unit: "%") do %>
+        <%= f.number_field field, label: false, class: "form-field__input text-right", step: "0.01", min: 0, max: 100, required: true, value: plan_number(plan.public_send(field)) %>
+      <% end %>
+    <% end %>
+
+    <% if plan.bracket_taxes? %>
+      <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:estate_stepped_up_basis), label: t("#{scope}.stepped_up_basis"), width: :none,
+                                                        hint: t("#{scope}.stepped_up_basis_hint", rate: plan_percentage(RetirementPlan::Estate::GAINS_TAX_RATE))) do %>
+        <%= f.toggle :estate_stepped_up_basis %>
+      <% end %>
+    <% end %>
+  <% end %>
+  <%= plan_panel_preview_button(preview_planning_estate_path(params_of_plan)) %>
+<% end %>

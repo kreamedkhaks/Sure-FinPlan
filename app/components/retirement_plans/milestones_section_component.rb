@@ -58,7 +58,8 @@ class RetirementPlans::MilestonesSectionComponent < ViewComponent::Base
       moment = outlook.plan.milestone_moments(as_of: outlook.as_of)[@editing.id]
       return helpers.milestone_status(moment, as_of: outlook.as_of) if moment.nil? || moment.reached_already
 
-      plan.birth_year ? t("retirement_plans.planner.milestones.in_year", year: moment.year, age: moment.year - plan.birth_year) : moment.year.to_s
+      date = l(Date.new(moment.year, moment.month, 1), format: :month_year)
+      plan.birth_year ? t("retirement_plans.planner.milestones.in_year", year: date, age: moment.year - plan.birth_year) : date
     end
 
     def chart?

@@ -23,6 +23,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time | Bonds |
 | Withdrawals | An order by type of money that the user can change, and a chosen account for savings | Savings priorities, a cash reserve |
 | Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, for plans in dollars | Roth conversions, other countries' brackets |
+| Estate | What is left at the end of the plan after debts, heirs' tax, costs, charity and federal estate tax, and in the comparison of two plans | State estate tax, trusts, tax on a home's gain |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
 
 There is no API endpoint or assistant function for plans.
@@ -80,8 +81,9 @@ month. `RetirementPlan::Timeline` counts months from the year 0 to compare and
 move them (`.month_at`, `.date_of`). Offsets are in years, and "the year after"
 is twelve months later.
 
-Whole years remain for the built-in FI milestones and Coast FI, the year a FIRE
-plan can retire in, the ages a page shows (the one someone turns that year) and
+The built-in FI milestones and Coast FI are checked at each month's end too
+(`Simulation#real_values`). Whole years remain for the year simulated markets
+reach the success target (`MonteCarlo#confident_year`), the ages a page shows (the one someone turns that year) and
 the ages tax and required withdrawals go by.
 
 A month of birth, blank for January, sets the month an account opens in and the
@@ -89,8 +91,9 @@ month a new plan retires in. The pool says which months accounts open in
 (`AccountPool#openings_in`), and a stretch ends before each.
 
 A traditional plan (`mode: "traditional"`) retires on its date. A FIRE plan
-(`mode: "fire"`) asks `RetirementPlan::Solver` for the earliest year the money
-lasts to the end age.
+(`mode: "fire"`) asks `RetirementPlan::Solver` for the earliest month the money
+lasts from to the end age: it tries each whole year, then the months of the year
+before the first that lasts.
 
 ## Key files
 
@@ -102,6 +105,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `account_roles.rb`, `net_worth.rb`, `account_projection.rb`: the part each account plays, and the path by account.
 - `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
 - `withdrawal_order.rb`: which type of money pays first.
+- `estate.rb`: what the plan leaves behind; `estate_terms.rb` the rates a plan takes off it.
 - `account_cost.rb`: how much of an investment account is cost, from its holdings.
 - `required_withdrawals.rb`: what has to come out of pre-tax accounts, by age.
 - `account_ledger.rb`: one record a year of what each account gave, how it was taxed and what was left.
@@ -246,6 +250,7 @@ Review these every year. Each file names its sources.
 | File | Figures | Now from |
 | --- | --- | --- |
 | `config/us_income_tax.yml` | Federal brackets, deductions and gains | 2027 |
+| `config/us_income_tax.yml` | Estate tax exemption and rate | 2027 |
 | `config/us_income_tax.yml` | State brackets | 2026 |
 | `config/us_state_retirement_tax.yml` | State rules for retirement income | 2026, some 2025 |
 | `config/us_local_tax.yml` | City, county and school district taxes | December 2026 |

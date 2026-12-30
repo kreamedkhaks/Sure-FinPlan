@@ -1,0 +1,11 @@
+<% breakdown = lambda do |part| %>
+  <% part.with_chart { render RetirementPlans::EstateLinesComponent.new(estate: estate, currency: @currency) } if estate %>
+<% end %>
+<% if @preview %>
+  <%= render(RetirementPlans::SectionOutlookComponent.new(**outlook_options), &breakdown) %>
+<% else %>
+  <%= render RetirementPlans::SectionComponent.new(id: "plan-estate-rates", groups: []) do |section| %>
+    <% section.with_outlook(**outlook_options, &breakdown) %>
+    <% section.with_panel { content } %>
+  <% end %>
+<% end %>

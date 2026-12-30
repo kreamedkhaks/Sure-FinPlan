@@ -513,16 +513,18 @@ class RetirementPlan::PlannerInputsTest < ActiveSupport::TestCase
     assert_equal BigDecimal("30000"), @plan.simulation(as_of: AS_OF, retirement_year: 2041).rows.find { |r| r.year == 2041 }.withdrawal
   end
 
-  # The solver answers a year, and a FIRE plan retires on 1 January of it,
-  # even when the plan's saved date falls in that year.
+  # A FIRE plan retires in the month the solver answers, even when the plan's
+  # saved date falls in that year.
   test "FIRE mode ignores the date's day" do
     checking = own_account(amount: 300_000)
     create_transaction(account: checking, date: Date.new(2026, 2, 10), amount: -5_000)
     @plan.update!(mode: "fire", expected_annual_return: BigDecimal("0.05"), inflation_rate: 0, savings_rate: BigDecimal("0.5"),
                   end_age: 85, retirement_date: Date.new(2040, 1, 1))
     @plan.streams.create!(kind: "expense", name: "Living costs", annual_amount: 30_000, source: "seeded_living_costs")
-    year = @plan.solve(as_of: AS_OF).retirement_year
-    assert year, "the fixture must solve to a year"
+    solution = @plan.solve(as_of: AS_OF)
+    year = solution.retirement_year
+    assert_operator solution.retirement_on.month, :>, 1, "the fixture must solve to a month after January"
+    assert_equal solution.retirement_on, RetirementPlan::Outlook.new(@plan, as_of: AS_OF).simulation.retirement_on
 
     answers = [ 1, 7 ].map do |month|
       @plan.update!(retirement_date: Date.new(year, month, 1))

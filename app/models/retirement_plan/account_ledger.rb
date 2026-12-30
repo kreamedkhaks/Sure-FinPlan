@@ -53,6 +53,11 @@ class RetirementPlan::AccountLedger
     @paid_in = passed.paid_in
   end
 
+  # What the accounts hold that is still to be taxed: as income, and as gains.
+  def untaxed
+    { income: @savings.values.sum(&:deferred), gain: @savings.values.sum(&:gain) }
+  end
+
   private
     def advance(stretches, year)
       @pool.advance(@balances, year: year.year, stretches: stretches, paid_in: @paid_in)
