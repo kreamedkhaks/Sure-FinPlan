@@ -55,9 +55,18 @@ class RetirementPlan::StretchTest < ActiveSupport::TestCase
   end
 
   test "a workplace plan gets its part, or all a year saves when that is less" do
-    saved = ->(workplace) { Stretch.year([ Part.new(share: 1.to_d, net: 10_000.to_d) ], workplace: workplace).sole.then { |stretch| [ stretch.savings, stretch.workplace ] } }
+    saved = ->(workplace) { Stretch.year([ Part.new(share: 1.to_d, net: 10_000.to_d, workplace: workplace.to_d) ]).sole.then { |stretch| [ stretch.savings, stretch.workplace ] } }
 
     assert_equal [ 7_000, 3_000 ], saved.(3_000)
     assert_equal [ 0, 10_000 ], saved.(15_000)
+  end
+
+  test "a year in two parts puts into a workplace plan what one in a single part does" do
+    parts = [ [ 1, 0.25 ], [ 4, 0.75 ] ].map { |month, share| Part.new(share: share.to_d, net: 12_000 * share.to_d, workplace: 4_000 * share.to_d, month: month) }
+    first, second = Stretch.year(parts)
+
+    assert_equal [ 1_000, 3_000 ], [ first.workplace, second.workplace ]
+    assert_equal [ 2_000, 6_000 ], [ first.savings, second.savings ]
+    assert_equal [ 1, 4 ], [ first.month, second.month ]
   end
 end

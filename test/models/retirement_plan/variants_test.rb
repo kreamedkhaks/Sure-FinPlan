@@ -34,13 +34,13 @@ class RetirementPlan::VariantsTest < ActiveSupport::TestCase
     assert RetirementPlan.new(user: users(:family_member), main: false, name: "Earlier").valid?
   end
 
-  test "every plan shares the year of birth, and a What If changes only its own" do
+  test "every plan shares the date of birth, and a What If changes only its own" do
     copy = @plan.copy!(name: "Earlier")
     copy.start_what_if!.update!(birth_year: 1970)
     assert_equal 1985, @plan.reload.birth_year
 
-    copy.update!(birth_year: 1986)
-    assert_equal 1986, @plan.reload.birth_year
+    copy.update!(birth_year: 1986, birth_month: 4)
+    assert_equal [ 1986, 4 ], [ @plan.reload.birth_year, @plan.birth_month ]
   end
 
   test "the chosen plan falls back to the main one once deleted" do

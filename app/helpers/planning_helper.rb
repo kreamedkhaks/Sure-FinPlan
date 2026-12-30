@@ -48,7 +48,7 @@ module PlanningHelper
     parts << t("planning.accounts.terms_text.growth", rate: plan_percentage(growth)) if growth
     access = setting&.access_terms || RetirementPlan::AccountSuggestion.new(account).access
     parts << t("planning.accounts.terms_text.fee", rate: plan_percentage(setting.fee_rate)) if setting&.fee_rate&.positive?
-    parts << t("planning.accounts.terms_text.#{access.kind}", age: access.age, rate: plan_percentage(access.penalty_rate)) unless access.kind == "open"
+    parts << t("planning.accounts.terms_text.#{access.kind}", age: age_text(access.age), rate: plan_percentage(access.penalty_rate)) unless access.kind == "open"
     parts.join(" · ")
   end
 
@@ -56,14 +56,19 @@ module PlanningHelper
   # can be used.
   def usual_access_text(setting)
     access = setting.suggestion.access
-    t("planning.account_settings.edit.usual_access.#{access.kind}", age: access.age, rate: plan_percentage(access.penalty_rate))
+    t("planning.account_settings.edit.usual_access.#{access.kind}", age: age_text(access.age), rate: plan_percentage(access.penalty_rate))
+  end
+
+  # An age in years, which can end in a half: 59½.
+  def age_text(age)
+    age.to_i == age ? age.to_i.to_s : "#{age.to_i}½" if age
   end
 
   # What each step of an account's panel is set to, in words.
   def account_setting_step_texts(setting)
     access = setting.access_terms
     {
-      "access" => access.kind == "open" ? t("planning.account_settings.edit.accesses.open") : t("planning.accounts.terms_text.#{access.kind}", age: access.age, rate: plan_percentage(access.penalty_rate)),
+      "access" => access.kind == "open" ? t("planning.account_settings.edit.accesses.open") : t("planning.accounts.terms_text.#{access.kind}", age: age_text(access.age), rate: plan_percentage(access.penalty_rate)),
       "tax" => setting.paid_in ? t("planning.account_settings.edit.paid_in_text", amount: Money.new(setting.paid_in, setting.account.currency).format(precision: 0)) : t("planning.account_settings.edit.usual_tax")
     }
   end

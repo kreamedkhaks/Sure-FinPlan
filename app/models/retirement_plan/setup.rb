@@ -32,7 +32,7 @@ class RetirementPlan::Setup
   # The age a child's milestone marks, when most have finished studying.
   GROWN_AGE = 22
 
-  Child = Struct.new(:name, :birth_year)
+  Child = Struct.new(:name, :birth_year, :birth_month)
   # A dated milestone the plan gets when it is saved.
   Moment = Data.define(:name, :icon, :year)
 
@@ -65,7 +65,7 @@ class RetirementPlan::Setup
   def initialize(user:, as_of:, you: {}, partner: {}, children: [], **attributes)
     @user = user
     @as_of = as_of
-    @you = Person.new("you", setup: self, **you, name: user.first_name, birth_year: you[:birth_year] || base.birth_year)
+    @you = Person.new("you", setup: self, **you, name: user.first_name, birth_year: you[:birth_year] || base.birth_year, birth_month: you.fetch(:birth_month) { base.birth_month })
     @partner = Person.new("partner", setup: self, **partner)
     @children = clean_children(children)
     super(**attributes)
@@ -206,8 +206,9 @@ class RetirementPlan::Setup
     return false if invalid?
 
     RetirementPlan.transaction do
-      # The same person in every plan, so a year put right is put right in all.
-      user.retirement_plans.where("birth_year IS DISTINCT FROM ?", you.birth_year).each { |other| other.update!(birth_year: you.birth_year) }
+      # The same person in every plan, so a date put right is put right in all.
+      born = { birth_year: you.birth_year, birth_month: you.birth_month }
+      user.retirement_plans.where("(birth_year, birth_month) IS DISTINCT FROM (:birth_year, :birth_month)", born).each { |other| other.update!(born) }
       plan.save!
       save_moments
     end
@@ -251,7 +252,7 @@ class RetirementPlan::Setup
     def build_plan
       plan = RetirementPlan.new(
         user: user, name: (free_name unless first_plan?), main: first_plan?, own_income: true, streams_seeded_on: as_of,
-        **base.attributes.slice(*ASSUMPTIONS), birth_year: you.birth_year, **household, **span, **tax_home, **rates
+        **base.attributes.slice(*ASSUMPTIONS), birth_year: you.birth_year, birth_month: you.birth_month, **household, **span, **tax_home, **rates
       )
       funding_ids.each { |id| plan.funding_links.build(account_id: id) }
       [ *people.flat_map(&:income_lines), *(before_spending ? [] : [ *spending_lines, *loans ]) ].each { |line| plan.streams.build(**line, valued_on: as_of) }
@@ -265,13 +266,14 @@ class RetirementPlan::Setup
     end
 
     def household
-      { partner_name: (partner.name.presence if with_partner), partner_birth_year: (partner.birth_year if with_partner), children: children }
+      { partner_name: (partner.name.presence if with_partner), partner_birth_year: (partner.birth_year if with_partner),
+        partner_birth_month: (partner.birth_month if with_partner), children: children }
     end
 
     def span
       return {} unless people.all?(&:birth_year)
 
-      { end_age: last_year - you.birth_year, retirement_date: Date.new(you.stop_year, 1, 1) }
+      { end_age: last_year - you.birth_year, retirement_date: you.stop_date }
     end
 
     def free_name
@@ -306,7 +308,8 @@ class RetirementPlan::Setup
       years = (as_of.year - 100)..(as_of.year + 1)
       rows = children.respond_to?(:values) ? children.values : children
       rows.map(&:symbolize_keys).select { |child| child[:birth_year].to_i.in?(years) }.first(MAX_CHILDREN)
-        .map { |child| { "name" => child[:name].to_s.strip.first(RetirementPlan::PERSON_NAME_LIMIT).presence, "birth_year" => child[:birth_year].to_i } }
+        .map { |child| { "name" => child[:name].to_s.strip.first(RetirementPlan::PERSON_NAME_LIMIT).presence, "birth_year" => child[:birth_year].to_i,
+                         "birth_month" => (child[:birth_month].to_i if child[:birth_month].to_i.in?(1..12)) }.compact }
     end
 
     def partner_stops

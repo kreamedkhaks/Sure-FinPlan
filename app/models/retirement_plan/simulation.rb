@@ -156,6 +156,8 @@ class RetirementPlan::Simulation
 
   # Balances are kept to this many places, so that their digits don't pile up.
   VALUE_PLACES = 16
+  # Parts of a year closer than this differ only by rounding.
+  SAME_TIME = BigDecimal("0.000000001")
 
   Row = Data.define(:year, :age, :start_value, :contribution, :withdrawal, :growth, :end_value, :end_value_real)
 
@@ -311,14 +313,14 @@ class RetirementPlan::Simulation
     return if retirement_on.nil? || (share = retirement_shares.first).zero?
 
     n = retirement_year - first_year
-    saving = stretches.fetch(n).first
+    saving = stretches.fetch(n).first(parts_of(retirement_year).count { |_, retired| !retired })
     value = if accounts
       record = records.fetch(n)
-      accounts.pool.advance(record.opening, paid_in: record.paid_in, year: retirement_year, stretches: [ saving ]).total
+      accounts.pool.advance(record.opening, paid_in: record.paid_in, year: retirement_year, stretches: saving).total
     else
-      saving.through(rows.fetch(n).start_value, growth_over(share)).closing
+      saving.reduce(rows.fetch(n).start_value) { |held, stretch| stretch.through(held, growth_over(stretch.share)).closing }
     end
-    ((value + saving.held) / ((n.zero? ? 1 : inflation_factor(years_elapsed(n - 1))) * (1 + @inflation_rate).power(share, 20))).round(10)
+    ((value + saving.last.held) / ((n.zero? ? 1 : inflation_factor(years_elapsed(n - 1))) * (1 + @inflation_rate).power(share, 20))).round(10)
   end
 
   private
@@ -372,24 +374,42 @@ class RetirementPlan::Simulation
       @years ||= (first_year..last_year).map do |year|
         n = year - first_year
         parts = parts_of(year)
-        received = parts.flat_map { |share, retired| amounts(year, "income", share, retired: retired) }
-        taxed = received.select { |stream, _| stream.treatment }.map { |stream, amount| [ stream.treatment, amount ] }
+        received = parts.map { |share, retired| amounts(year, "income", share, retired: retired) }
+        taxed = received.flatten(1).select { |stream, _| stream.treatment }.map { |stream, amount| [ stream.treatment, amount ] }
 
         RetirementPlan::TaxedFlows::Year.new(
           year: year, share: part_of_year(n), one_offs: net_one_offs(year), growth: growth_over(part_of_year(n)),
-          parts: parts.map { |share, retired| RetirementPlan::Stretch::Part.new(share: share, net: retired ? net_income(year, share, retired: true) : saving_net(year, n, share)) },
-          workplace: received.sum(BigDecimal("0")) { |stream, amount| amount * stream.workplace_share },
+          parts: parts.zip(received).map { |(share, retired, month), income|
+            RetirementPlan::Stretch::Part.new(share: share, month: month, net: retired ? net_income(year, share, retired: true) : saving_net(year, n, share),
+                                              workplace: income.sum(BigDecimal("0")) { |stream, amount| amount * stream.workplace_share })
+          },
           untaxed: taxed.sum(BigDecimal("0")) { |treatment, amount| amount * (1 - treatment.counted_share + treatment.untaxed_share) },
           income: RetirementPlan::Taxes.income(taxed)
         )
       end
     end
 
-    # The parts a year is in, as [ share of the year, whether it is retired ].
+    # The parts a year is in, as [ share of the year, whether it is retired, the
+    # month it starts in ]: it is split at the retirement date, and where an
+    # account opens.
     def parts_of(year)
-      return [ [ part_of_year(year - first_year), year >= retirement_year ] ] unless year == retirement_year && @retirement_on
+      starts = year == first_year ? position_in_year(as_of) : 0
+      parts = if year == retirement_year && @retirement_on
+        retirement_shares.zip([ false, true ]).reject { |share, _| share.zero? }
+      else
+        [ [ part_of_year(year - first_year), year >= retirement_year ] ]
+      end
 
-      retirement_shares.zip([ false, true ]).reject { |share, _| share.zero? }
+      parts.flat_map do |share, retired|
+        ends = starts + share
+        cuts = openings_in(year).select { |cut| cut - starts > SAME_TIME && ends - cut > SAME_TIME }
+        [ starts, *cuts, ends ].each_cons(2).map { |from, to| [ to - from, retired, (from * 12 + SAME_TIME).floor + 1 ] }.tap { starts = ends }
+      end
+    end
+
+    # Where in the year accounts open, as shares of it.
+    def openings_in(year)
+      accounts ? accounts.pool.openings_in(year).map { |month| BigDecimal(month - 1) / 12 } : []
     end
 
     # Income from transactions doesn't say where savings go, so a contribution

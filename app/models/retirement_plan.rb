@@ -31,6 +31,8 @@ class RetirementPlan < ApplicationRecord
   validates :end_age, numericality: { only_integer: true, in: END_AGES }
   validates :birth_year, :partner_birth_year, numericality: { only_integer: true, greater_than_or_equal_to: 1900, less_than_or_equal_to: 2100 },
                                               allow_nil: true
+  # Blank counts as January.
+  validates :birth_month, :partner_birth_month, numericality: { only_integer: true, in: 1..12 }, allow_nil: true
   PERSON_NAME_LIMIT = 40
   validates :partner_name, length: { maximum: PERSON_NAME_LIMIT }
   validates :inflation_rate, presence: true, numericality: { greater_than: -1, less_than_or_equal_to: 1 }
@@ -88,14 +90,14 @@ class RetirementPlan < ApplicationRecord
   end
 
   # Moves the retirement date to the year they turn `age`, on the same day, or
-  # on the first of another `month`. A first date falls on 1 January.
+  # on the first of another `month`. A first date falls in their birth month.
   def retire_at(age:, month: nil)
     age = Integer(age.to_s, exception: false)
     month = Integer(month.to_s, exception: false)&.clamp(1, 12)
     year = age && birth_year ? birth_year + age.clamp(0, END_AGES.end) : retirement_date&.year
     return if year.nil?
 
-    kept = retirement_date || Date.new(year, 1, 1)
+    kept = retirement_date || Date.new(year, birth_month || 1, 1)
     month ||= kept.month
     last_day = Date.new(year, month, -1).day
     self.retirement_date = Date.new(year, month, month == kept.month ? [ kept.day, last_day ].min : 1)

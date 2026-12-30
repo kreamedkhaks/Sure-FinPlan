@@ -610,7 +610,7 @@ en:
           locked: Only from an age
           never: Never
         access_age: Your age
-        access_age_hint: Counts from the start of the year you reach it.
+        access_age_hint: Counts from the start of the month you reach it.
         penalty_rate: Early withdrawal penalty
         penalty_rate_hint: Usually 10% for U.S. retirement accounts and 20% for an HSA.
         usual_access:

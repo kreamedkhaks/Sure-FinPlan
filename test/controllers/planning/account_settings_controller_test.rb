@@ -30,7 +30,7 @@ class Planning::AccountSettingsControllerTest < ActionDispatch::IntegrationTest
     get edit_planning_account_setting_url(@account)
     assert_select "select[name*='[owner]']", count: 0
     assert_select "option[selected][value='usual']", text: "The usual rules"
-    assert_select "[data-step-text=access]", text: "10% penalty before 60"
+    assert_select "[data-step-text=access]", text: "10% penalty before 59½"
 
     @plan.update!(partner_birth_year: 1987, partner_name: "Sam")
     get edit_planning_account_setting_url(@account)
@@ -42,7 +42,7 @@ class Planning::AccountSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "partner", 2_500 ], [ setting.owner, setting.paid_in ]
 
     get planning_accounts_url
-    assert_select "[data-planning-account='#{@account.id}'] [data-account-terms]", text: "10% penalty before 60"
+    assert_select "[data-planning-account='#{@account.id}'] [data-account-terms]", text: "10% penalty before 59½"
   end
 
   test "cash asks neither for a cost nor for contributions" do

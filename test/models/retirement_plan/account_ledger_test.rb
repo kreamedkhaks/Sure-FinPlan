@@ -53,6 +53,31 @@ class RetirementPlan::AccountLedgerTest < ActiveSupport::TestCase
     assert_equal [ 50_000, 0, 0 ], fourth.sources.sole.then { |later| [ later.amount, later.income, later.penalty ] }
   end
 
+  test "an account that opens partway through a year has a penalty until that month" do
+    roth = pot("roth", :retirement, tax: :free, layered: true, access_year: 2028, access_month: 8, penalty_rate: 0.1.to_d)
+    simulation = simulate({ roth => 1_000_000 }, spending: 48_000, paid_in: { "roth" => 58_000.to_d })
+    source = simulation.records[1].sources.sole
+
+    # 10,000 is left of what was paid in: seven months less that are early, and
+    # hand over what the months of tax on them need as well.
+    early = source.income
+    assert_equal [ 0.583, 1 - 0.583 ], simulation.stretches[1].map { |stretch| stretch.share.round(3) }
+    tax = simulation.records[1].bill.total
+    assert_in_delta ((48_000 + tax) * 7 / 12 - 10_000) / 0.9, early, 0.05
+    assert_in_delta early / 10, source.penalty, 0.01
+    assert_equal 0, simulation.records[2].sources.sole.income
+  end
+
+  test "simulated markets that don't move give the same balances when an account opens mid-year" do
+    ira = pot("ira", :retirement, tax: :deferred, growth_rate: 0.06.to_d, access_year: 2029, access_month: 5, penalty_rate: 0.1.to_d)
+    locked = pot("locked", :retirement, tax: :deferred, growth_rate: 0.04.to_d, access_year: 2031, access_month: 11, locked: true)
+    simulation = simulate({ ira => 200_000, locked => 900_000, pot("cash", :cash, tax: :taxable) => 60_000 }, spending: 50_000)
+    lasted, values = RetirementPlan::AccountReplay.new(simulation).call([ 1.0 ] * simulation.rows.size, keep_values: true)
+
+    assert_equal simulation.depletion_year.nil?, lasted
+    simulation.rows.zip(values) { |row, value| assert_in_delta row.end_value, value, 0.01 }
+  end
+
   test "partners who file apart are each taxed on their own accounts" do
     apart = RetirementPlan::Taxes.new(birth_years: [ 1967, 1967 ])
     tax = ->(owner) { simulate({ pot("401k", :retirement, tax: :deferred, owner: owner) => 2_000_000 }, spending: 100_000, taxes: apart).taxes_in(2027).total }
