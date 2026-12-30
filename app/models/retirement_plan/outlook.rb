@@ -100,7 +100,21 @@ class RetirementPlan::Outlook
     [ simulation.rows.last.end_value_real, 0 ].max
   end
 
+  # What the plan leaves behind; nil without a path to its end.
+  def estate(balance_sheet:)
+    end_of_plan = net_worth(balance_sheet: balance_sheet)&.at_end or return
+
+    RetirementPlan::Estate.new(terms: plan.estate_terms, savings: end_of_plan.savings, untaxed: untaxed_at_end.fetch(:income), gain: untaxed_at_end.fetch(:gain),
+                               property: end_of_plan.property, other: end_of_plan.vehicles + end_of_plan.other, debts: end_of_plan.debts)
+  end
+
   private
+    # Without tax by the brackets the gain isn't known, and what is untaxed goes
+    # by the type of each account.
+    def untaxed_at_end
+      @untaxed_at_end ||= simulation.untaxed_at_end || { income: account_projection&.held_at_end(%i[pretax health]) || 0, gain: 0 }
+    end
+
     def fire?
       plan.mode == "fire"
     end

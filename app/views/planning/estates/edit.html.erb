@@ -1,0 +1,28 @@
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: t(".title"), subtitle: t(".subtitle")) %>
+  <% dialog.with_body do %>
+    <%= styled_form_with model: @retirement_plan, scope: :retirement_plan, method: :patch, class: "space-y-4",
+                         url: planning_estate_path(plan_id: @retirement_plan.id) do |f| %>
+      <% if @retirement_plan.errors.any? %>
+        <%= render "shared/form_errors", model: @retirement_plan %>
+      <% end %>
+
+      <% RetirementPlan::EstateTerms::RATES.each do |rate| %>
+        <%= f.number_field :"#{rate}_percent", label: t(".#{rate}"), help_text: t(".#{rate}_hint"), step: "0.01", min: 0, max: 100, required: true,
+                           value: plain_percent(@retirement_plan.public_send(:"#{rate}_percent")) %>
+      <% end %>
+
+      <% if @retirement_plan.bracket_taxes? %>
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <%= f.label :estate_stepped_up_basis, t(".stepped_up_basis"), class: "text-sm font-medium text-primary" %>
+            <p class="text-xs text-secondary mt-1"><%= t(".stepped_up_basis_hint", rate: plan_percentage(RetirementPlan::Estate::GAINS_TAX_RATE)) %></p>
+          </div>
+          <%= f.toggle :estate_stepped_up_basis %>
+        </div>
+      <% end %>
+
+      <%= f.submit t(".save") %>
+    <% end %>
+  <% end %>
+<% end %>

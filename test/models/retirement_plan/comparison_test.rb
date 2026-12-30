@@ -25,6 +25,15 @@ class RetirementPlan::ComparisonTest < ActiveSupport::TestCase
     assert_equal comparison.second.at_end - comparison.first.at_end, comparison.difference(:at_end)
   end
 
+  test "sets the estates, and what each plan pays in tax and penalties, side by side" do
+    comparison = compare(@plan.copy!(name: "Generous", estate_admin_rate: 0.02))
+
+    assert_equal comparison.first.outlook.estate(balance_sheet: @user.family.balance_sheet(user: @user)).net, comparison.first.net_estate
+    assert_operator comparison.difference(:net_estate), :<, 0
+    assert_nil comparison.difference(:taxes)
+    assert_equal 0, comparison.difference(:penalties)
+  end
+
   test "years only one plan reaches have no difference" do
     comparison = compare(@plan.copy!(name: "Longer", end_age: 92))
 

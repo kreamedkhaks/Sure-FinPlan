@@ -7,6 +7,8 @@
 # January 2026, except Indiana's 2027 rate, from its Department of Revenue; a
 # deduction there is the standard deduction and personal exemption together.
 # Left out: credits other than personal ones, and anything that phases out.
+# `estate` is the federal estate tax, its rate in percent above the exemption of
+# one person.
 # What states make of money in retirement is in us_state_retirement_tax.yml, and
 # city and county taxes are in us_local_tax.yml.
 shared:
@@ -14,6 +16,7 @@ shared:
     year: 2027
     single: { deduction: 16600, aged: 2100, brackets: [[10, 0], [12, 12800], [22, 52025], [24, 109125], [32, 208325], [35, 264550], [37, 661375]], gains: [[0, 0], [15, 51050], [20, 563200]] }
     joint: { deduction: 33200, aged: 1700, brackets: [[10, 0], [12, 25600], [22, 104050], [24, 218250], [32, 416650], [35, 529100], [37, 793650]], gains: [[0, 0], [15, 102100], [20, 633600]] }
+    estate: { exemption: 15480000, rate: 40 }
   states_year: 2026
   states:
     AL:

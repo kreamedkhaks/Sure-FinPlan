@@ -47,6 +47,14 @@ class RetirementPlan::AccountProjection
     end
   end
 
+  # What the accounts of these RetirementPlan::AccountPool::SOURCES hold when
+  # the plan ends, in today's money.
+  def held_at_end(sources)
+    last = rows.last
+    held = pool.pots.select { |pot| pot.source.in?(sources) }.sum(BigDecimal("0")) { |pot| last.accounts.balances.fetch(pot.id) }
+    held / simulation.inflation_to_end_of(last.year)
+  end
+
   def survives?
     depletion_year.nil?
   end

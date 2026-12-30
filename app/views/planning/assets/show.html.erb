@@ -1,3 +1,4 @@
 <%= render layout: "planning/sections/page", locals: { section: :assets, plan: @retirement_plan, outlook: @outlook } do %>
   <%= render RetirementPlans::AssetsSectionComponent.new(plan: @retirement_plan, account_roles: @account_roles, net_worth: @net_worth, outlook: @outlook, currency: Current.family.currency) %>
+  <%= render RetirementPlans::EstateComponent.new(plan: @retirement_plan, estate: @estate) %>
 <% end %>

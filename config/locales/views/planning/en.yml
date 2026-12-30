@@ -124,6 +124,23 @@ en:
         empty_title: Set up your plan
         empty_body: Add your year of birth and when you want to retire. Your balances, income and spending come from your accounts.
         set_up: Set up
+    estates:
+      edit:
+        title: Estate rates
+        subtitle: What comes off before your heirs have it
+        estate_heirs_tax_rate: Heirs' income tax (%)
+        estate_heirs_tax_rate_hint: Heirs owe it on 401(k), IRA and health savings money. Roth accounts and cash owe nothing.
+        estate_selling_rate: Selling costs (%)
+        estate_selling_rate_hint: Of your property's full value.
+        estate_admin_rate: Legal and admin costs (%)
+        estate_admin_rate_hint: Of everything you own.
+        estate_charity_rate: Left to charity (%)
+        estate_charity_rate_hint: Of everything you own. It comes from pre-tax accounts first, then property.
+        stepped_up_basis: No tax on past gains
+        stepped_up_basis_hint: "Heirs usually owe no tax on what your investments gained before you died. Off, they owe %{rate} of it."
+        save: Save
+      update:
+        success: Estate rates saved
     milestones:
       retirement: Retirement
       end_of_plan: End of plan

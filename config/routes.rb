@@ -522,6 +522,7 @@ Rails.application.routes.draw do
     resources :homes, only: %i[edit update]
     resource :savings_account, only: :update
     resource :withdrawal_order, only: %i[update destroy]
+    resource :estate, only: %i[edit update]
     resources :plans, only: %i[index new create edit update destroy] do
       resource :selection, only: :update, controller: "plan_selections"
       resource :what_if, only: %i[create update destroy]
