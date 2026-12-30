@@ -291,7 +291,7 @@ class SnaptradeItem::ImporterTest < ActiveSupport::TestCase
   # /settings/debug.
   test "a refused fetch is logged against this connection" do
     family = families(:dylan_family)
-    account = family.accounts.create!(name: "Linked 401k", balance: 0, currency: "USD", accountable: Investment.new)
+    account = family.accounts.create!(name: "Linked 401k", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     @snaptrade_account.ensure_account_provider!(account)
     @snaptrade_account.reload
 

@@ -851,7 +851,7 @@ class HoldingLotDisposalTest < ActiveSupport::TestCase
     def setup_account(method: "average")
       @family = families(:empty)
       @account = @family.accounts.create!(name: "Lots", balance: 20000, cash_balance: 20000, currency: "USD",
-        accountable: Investment.new, cost_basis_method: method)
+        accountable: Investment.new(subtype: "brokerage"), cost_basis_method: method)
     end
 
     def link_account

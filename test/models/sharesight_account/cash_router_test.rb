@@ -29,7 +29,7 @@ class SharesightAccount::CashRouterTest < ActiveSupport::TestCase
   setup do
     @family = families(:dylan_family)
     item = @family.sharesight_items.create!(name: "Sharesight", client_id: "client-id", client_secret: "client-secret")
-    @account = @family.accounts.create!(name: "Shares", balance: 0, currency: "AUD", accountable: Investment.new)
+    @account = @family.accounts.create!(name: "Shares", balance: 0, currency: "AUD", accountable: Investment.new(subtype: "brokerage"))
     @bank = @family.accounts.create!(name: "Macquarie CMA", balance: 0, currency: "AUD", accountable: Depository.new)
     @sharesight_account = item.sharesight_accounts.create!(
       name: "Shares", sharesight_account_id: "42", currency: "AUD", current_balance: 2100, cash_balance: 0,

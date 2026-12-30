@@ -28,6 +28,9 @@ en:
         subtype: Subtype
       depository:
         subtype: Account type
+      # How an account's error messages name its investment or loan type.
+      account/accountable:
+        subtype: Type
       investment:
         subtype: Investment type
       loan:

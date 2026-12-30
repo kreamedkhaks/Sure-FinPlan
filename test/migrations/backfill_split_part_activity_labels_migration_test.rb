@@ -7,7 +7,7 @@ class BackfillSplitPartActivityLabelsMigrationTest < ActiveSupport::TestCase
   setup do
     @family = families(:empty)
     @account = @family.accounts.create!(
-      name: "Brokerage", balance: 0, currency: "USD", accountable: Investment.new
+      name: "Brokerage", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage")
     )
   end
 

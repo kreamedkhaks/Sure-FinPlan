@@ -255,7 +255,7 @@ class Account::SyncerTest < ActiveSupport::TestCase
     # bought five days ago at 200.
     def linked_account_with_trade(family)
       account = family.accounts.create!(
-        name: "Linked brokerage", balance: 10_000, cash_balance: 10_000, currency: "USD", accountable: Investment.new
+        name: "Linked brokerage", balance: 10_000, cash_balance: 10_000, currency: "USD", accountable: Investment.new(subtype: "brokerage")
       )
       item = family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
       account.account_providers.create!(provider: item.coinstats_accounts.create!(name: "Provider", currency: "USD"))

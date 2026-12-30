@@ -356,7 +356,7 @@ class RetirementPlan::PlannerInputsTest < ActiveSupport::TestCase
   # linked property would replace the default set with nothing.
   test "only cash, investment and crypto accounts can be linked" do
     house = Account.create!(family: @family, owner: @member, accountable: Property.new, name: "House", currency: "USD", balance: 1)
-    brokerage = Account.create!(family: @family, owner: @member, accountable: Investment.new, name: "Brokerage", currency: "USD", balance: 1)
+    brokerage = Account.create!(family: @family, owner: @member, accountable: Investment.new(subtype: "brokerage"), name: "Brokerage", currency: "USD", balance: 1)
 
     assert_not @plan.funding_links.new(account: house).valid?
     assert @plan.funding_links.new(account: brokerage).valid?

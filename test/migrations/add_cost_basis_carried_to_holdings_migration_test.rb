@@ -21,7 +21,7 @@ class AddCostBasisCarriedToHoldingsMigrationTest < ActiveSupport::TestCase
   private
 
     def provider_position(rows)
-      account = families(:empty).accounts.create!(name: "Linked #{SecureRandom.hex(2)}", balance: 0, currency: "USD", accountable: Investment.new)
+      account = families(:empty).accounts.create!(name: "Linked #{SecureRandom.hex(2)}", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
       item = families(:empty).coinstats_items.create!(name: "CS #{SecureRandom.hex(2)}", api_key: "k")
       account_provider = AccountProvider.create!(account: account, provider: item.coinstats_accounts.create!(name: "P", currency: "USD"))
       security = Security.create!(ticker: "BKF#{SecureRandom.hex(2).upcase}", name: "Backfill")

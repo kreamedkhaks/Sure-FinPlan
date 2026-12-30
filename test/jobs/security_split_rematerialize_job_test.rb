@@ -4,7 +4,7 @@ class SecuritySplitRematerializeJobTest < ActiveJob::TestCase
   include EntriesTestHelper
 
   setup do
-    @account = families(:empty).accounts.create!(name: "Brokerage", balance: 2000, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    @account = families(:empty).accounts.create!(name: "Brokerage", balance: 2000, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     @security = Security.create!(ticker: "SPLJ", name: "Split Job")
     @ex_date = 3.days.ago.to_date
     (@ex_date - 2..Date.current).each do |date|

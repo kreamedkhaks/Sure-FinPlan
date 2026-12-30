@@ -12,7 +12,7 @@ class Trading212HoldingsProcessorTest < ActiveSupport::TestCase
       balance: 0,
       cash_balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     @trading212_account.ensure_account_provider!(@account)
     @trading212_account.reload

@@ -659,7 +659,7 @@ class Api::V1::TradesControllerTest < ActionDispatch::IntegrationTest
 
   test "index never lists trades on an account the caller cannot access, even when asked for it" do
     private_account = @user.family.accounts.create!(
-      name: "Member Brokerage", accountable: Investment.new, balance: 0, currency: "USD", owner: users(:family_member)
+      name: "Member Brokerage", accountable: Investment.new(subtype: "brokerage"), balance: 0, currency: "USD", owner: users(:family_member)
     )
     hidden = create_index_trade(private_account, Date.new(2024, 3, 5))
 
@@ -1523,9 +1523,9 @@ class Api::V1::TradesControllerTest < ActionDispatch::IntegrationTest
     Redis.new.del("api_rate_limit:#{key.id}")
 
     private_account = member.family.accounts.create!(name: "Admin Private Brokerage", owner: @user, balance: 1_000,
-                                                     currency: "USD", accountable: Investment.new)
+                                                     currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     read_only = member.family.accounts.create!(name: "Admin Read-only Brokerage", owner: @user, balance: 1_000,
-                                               currency: "USD", accountable: Investment.new)
+                                               currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     read_only.account_shares.create!(user: member, permission: "read_only", include_in_finances: true)
     hidden = create_trade(securities(:aapl), account: private_account, qty: 1, date: Date.current, price: 100).trade
     visible = create_trade(securities(:aapl), account: read_only, qty: 1, date: Date.current, price: 100).trade
@@ -1569,7 +1569,7 @@ class Api::V1::TradesControllerTest < ActionDispatch::IntegrationTest
     Redis.new.del("api_rate_limit:#{key.id}")
 
     shared = member.family.accounts.create!(name: "Admin Shared Brokerage", owner: @user, balance: 1_000,
-                                            currency: "USD", accountable: Investment.new)
+                                            currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     shared.account_shares.create!(user: member, permission: "full_control", include_in_finances: true)
     trade = create_trade(securities(:aapl), account: shared, qty: 1, date: Date.current, price: 100).trade
 

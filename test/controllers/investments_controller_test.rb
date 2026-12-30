@@ -11,7 +11,7 @@ class InvestmentsControllerTest < ActionDispatch::IntegrationTest
   test "the investment type select is labelled from the locale" do
     get new_investment_url
     assert_response :success
-    assert_select "label[for=account_accountable_attributes_subtype]", text: "Investment type"
+    assert_select "label[for=account_accountable_attributes_subtype]", text: "Investment type*"
   end
 
   test "changing the method starts one sync of the account" do
@@ -54,7 +54,7 @@ class InvestmentsControllerTest < ActionDispatch::IntegrationTest
   test "a new account starts on average whatever the form submits" do
     assert_difference "Account.count", 1 do
       post investments_path, params: {
-        account: { name: "New brokerage", currency: "USD", balance: 1000, accountable_type: "Investment", cost_basis_method: "fifo" }
+        account: { name: "New brokerage", currency: "USD", balance: 1000, accountable_type: "Investment", cost_basis_method: "fifo", accountable_attributes: { subtype: "brokerage" } }
       }
     end
 
@@ -92,5 +92,17 @@ class InvestmentsControllerTest < ActionDispatch::IntegrationTest
     @account.reload
     assert @account.locked?(:name)
     assert @account.cost_basis_fifo?
+  end
+
+  test "adding an investment account without a type shows the form again with what is missing" do
+    ensure_tailwind_build
+
+    assert_no_difference "Account.count" do
+      post investments_url, params: { account: { name: "New one", balance: 100, currency: "USD", accountable_type: "Investment", accountable_attributes: { subtype: "" } } }
+    end
+
+    assert_response :unprocessable_entity
+    assert_select "select[name='account[accountable_attributes][subtype]'][required]"
+    assert_match "Type can't be blank", CGI.unescapeHTML(response.body)
   end
 end

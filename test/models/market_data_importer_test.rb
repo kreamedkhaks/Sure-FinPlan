@@ -146,7 +146,7 @@ class MarketDataImporterTest < ActiveSupport::TestCase
 
   test "syncs the rates a saved lot cost converts through" do
     family = Family.create!(name: "Costed", currency: "GBP")
-    account = family.accounts.create!(name: "Broker", currency: "GBP", balance: 100, accountable: Investment.new)
+    account = family.accounts.create!(name: "Broker", currency: "GBP", balance: 100, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "LOTCOST", exchange_operating_mic: "XLON")
     entry = account.entries.create!(name: "Buy", date: 40.days.ago.to_date, amount: 100, currency: "GBP",
                                     entryable: Trade.new(security: security, qty: 10, price: 10, currency: "GBP"))
@@ -161,7 +161,7 @@ class MarketDataImporterTest < ActiveSupport::TestCase
   test "syncs security prices" do
     security = Security.create!(ticker: "AAPL", exchange_operating_mic: "XNAS")
     family = Family.create!(name: "Smith", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     trade = Trade.new(security: security, qty: 1, price: 100, currency: "USD", investment_activity_label: "Buy")
     account.entries.create!(name: "Buy AAPL", date: 40.days.ago.to_date, amount: 100, currency: "USD", entryable: trade)
     account.holdings.create!(security: security, date: Date.current, qty: 1, price: 100, amount: 100, currency: "USD")
@@ -210,7 +210,7 @@ class MarketDataImporterTest < ActiveSupport::TestCase
   test "stops the global price range at a sale despite zero holdings through today" do
     security = Security.create!(ticker: "HIST", exchange_operating_mic: "XNAS")
     family = Family.create!(name: "Smith", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     buy_date = 30.days.ago.to_date
     sell_date = 5.days.ago.to_date
 
@@ -235,7 +235,7 @@ class MarketDataImporterTest < ActiveSupport::TestCase
   test "does not refetch a complete sold position on later daily imports" do
     security = Security.create!(ticker: "CLOSED", exchange_operating_mic: "XNAS")
     family = Family.create!(name: "Smith", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     buy_date = 12.days.ago.to_date
     sell_date = 5.days.ago.to_date
 
@@ -259,7 +259,7 @@ class MarketDataImporterTest < ActiveSupport::TestCase
   test "snapshot cache clearing skips a position closed before the snapshot" do
     security = Security.create!(ticker: "OLD", exchange_operating_mic: "XNAS")
     account = Family.create!(name: "Smith", currency: "USD").accounts.create!(
-      name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new
+      name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage")
     )
     buy_date = 90.days.ago.to_date
     sell_date = 60.days.ago.to_date
@@ -283,7 +283,7 @@ class MarketDataImporterTest < ActiveSupport::TestCase
   test "does not ask for classification for a position closed before the snapshot" do
     security = Security.create!(ticker: "GONE", exchange_operating_mic: "XNAS", name: "Gone", logo_url: "logo")
     account = Family.create!(name: "Smith", currency: "USD").accounts.create!(
-      name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new
+      name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage")
     )
     account.entries.create!(name: "Buy", date: 90.days.ago.to_date, amount: 100, currency: "USD",
                             entryable: Trade.new(security: security, qty: 1, price: 100, currency: "USD", investment_activity_label: "Buy"))
@@ -302,8 +302,8 @@ class MarketDataImporterTest < ActiveSupport::TestCase
     security = Security.create!(ticker: "SHARED", exchange_operating_mic: "XNAS")
     first_family = Family.create!(name: "First", currency: "USD")
     second_family = Family.create!(name: "Second", currency: "USD")
-    sold_account = first_family.accounts.create!(name: "Sold", currency: "USD", balance: 0, accountable: Investment.new)
-    open_account = second_family.accounts.create!(name: "Open", currency: "USD", balance: 0, accountable: Investment.new)
+    sold_account = first_family.accounts.create!(name: "Sold", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
+    open_account = second_family.accounts.create!(name: "Open", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     first_buy = 40.days.ago.to_date
 
     sold_account.entries.create!(name: "Buy", date: first_buy, amount: 100, currency: "USD",
@@ -327,7 +327,7 @@ class MarketDataImporterTest < ActiveSupport::TestCase
   test "imports security prices under the keyless fallback" do
     security = Security.create!(ticker: "AAPL", exchange_operating_mic: "XNAS")
     family = Family.create!(name: "Smith", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     trade = Trade.new(security: security, qty: 1, price: 100, currency: "USD", investment_activity_label: "Buy")
     account.entries.create!(name: "Buy AAPL", date: 40.days.ago.to_date, amount: 100, currency: "USD", entryable: trade)
     account.holdings.create!(security: security, date: Date.current, qty: 1, price: 100, amount: 100, currency: "USD")
@@ -536,7 +536,7 @@ class MarketDataImporterTest < ActiveSupport::TestCase
 
     def trade(security, family, on:, qty: 1)
       account = family.accounts.find_or_create_by!(name: "Brokerage") do |new_account|
-        new_account.assign_attributes(currency: "USD", balance: 0, accountable: Investment.new)
+        new_account.assign_attributes(currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
       end
       account.entries.create!(name: "Trade", date: on, amount: qty * 100, currency: "USD",
                               entryable: Trade.new(security: security, qty: qty, price: 100, currency: "USD",

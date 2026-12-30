@@ -160,7 +160,7 @@ class Assistant::Function::GroundTruthTest < ActiveSupport::TestCase
   test "a total that leaves out a currency with no rate names that currency" do
     won = create_account("Seoul", 5_000_000, currency: "KRW")
     create_transaction(account: won, name: "Seoul rent", amount: 900_000, currency: "KRW", date: Date.new(2026, 3, 5), category: @groceries)
-    create_holding(create_account("Broker", 0, currency: "KRW", accountable: Investment.new), amount: 70_000, currency: "KRW")
+    create_holding(create_account("Broker", 0, currency: "KRW", accountable: Investment.new(subtype: "brokerage")), amount: 70_000, currency: "KRW")
 
     {
       "get_balance_sheet" => balance_sheet,
@@ -244,7 +244,7 @@ class Assistant::Function::GroundTruthTest < ActiveSupport::TestCase
   # Working out a holding's weight can fetch and store the rate of its snapshot
   # date, after the total has already left the holding out.
   test "a holding left out of the total is named even when its rate is stored during the call" do
-    broker = create_account("Broker", 1_000, accountable: Investment.new)
+    broker = create_account("Broker", 1_000, accountable: Investment.new(subtype: "brokerage"))
     item = @family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     link = AccountProvider.create!(account: broker, provider: item.coinstats_accounts.create!(name: "Provider", currency: "USD"))
     create_holding(broker, amount: 70_000, currency: "KRW", date: Date.yesterday, account_provider: link)
@@ -356,7 +356,7 @@ class Assistant::Function::GroundTruthTest < ActiveSupport::TestCase
   test "a zero in a currency with no rate leaves nothing out" do
     won = create_account("Seoul", 0, currency: "KRW")
     create_transaction(account: won, name: "Waived fee", amount: 0, currency: "KRW", date: Date.new(2026, 3, 5))
-    create_holding(create_account("Broker", 0, currency: "KRW", accountable: Investment.new), amount: 0, currency: "KRW")
+    create_holding(create_account("Broker", 0, currency: "KRW", accountable: Investment.new(subtype: "brokerage")), amount: 0, currency: "KRW")
 
     {
       "get_balance_sheet" => balance_sheet,

@@ -1,10 +1,16 @@
 ---
 en:
   import:
+    account_types:
+      accounts_group: Accounts
+      investment_group: "%{type}: %{region}"
     qif_category_selections:
       update:
         success: "Categories and tags saved."
+        investment_types_missing: "Choose an investment type for every investment account in the file."
       show:
+        investment_accounts_heading: Investment accounts
+        investment_accounts_description: "%{product_name} will add these accounts from your file. Choose the type of each one, because it decides how the account is taxed."
         title: "Configure & select"
         description: "Review the detected date format, then choose which categories and tags from your QIF file to bring into %{product_name}."
         categories_heading: Categories
@@ -81,6 +87,7 @@ en:
         name_label: "Name in Sure for %{name}"
         monarch_name: "In Monarch: %{name}"
         type_label: "Type of %{name}"
+        choose_investment_type: Choose investment type
         status_label: "%{name} is open"
         transactions_label: "Import the transactions of %{name}"
         balance_label: "Balance today for %{name}"
@@ -243,7 +250,9 @@ en:
           uncategorized.
         account_mapping_title: Assign your accounts
         account_type_mapping_description: Assign all of your imported file's account
-          types to %{product_name}'s
+          types to %{product_name}'s. Every account with the same type in the file gets
+          the type you choose here, so give a 401(k) and a Roth IRA different types in the
+          file.
         account_type_mapping_title: Assign your account types
         category_mapping_description: Assign all of your imported file's categories
           to %{product_name}'s existing categories.  You can also add new categories or leave

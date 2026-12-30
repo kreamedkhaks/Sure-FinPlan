@@ -11,7 +11,7 @@ module LedgerTestingHelper
     # Create the account
     created_account = families(:empty).accounts.create!(
       name: "Test Account",
-      accountable: account_type.new,
+      accountable: account_type == Investment ? Investment.new(subtype: "brokerage") : account_type.new,
       balance: account[:balance] || 0, # Doesn't matter, ledger derives this
       cash_balance: account[:cash_balance] || 0, # Doesn't matter, ledger derives this
       **account_attrs

@@ -277,6 +277,35 @@ class Import::QifCategorySelectionsControllerTest < ActionDispatch::IntegrationT
     end
   end
 
+  test "a new investment account needs its type before the import can go on" do
+    import = qif_import_with(<<~QIF)
+      !Account
+      NIndividual
+      TInvst
+      ^
+      !Type:Invst
+      D1/ 2'24
+      NBuy
+      YACME
+      I66.10
+      Q2
+      T132.20
+      ^
+    QIF
+
+    get import_qif_category_selection_url(import)
+    assert_select "select[name='investment_accounts[0][subtype]'][required]"
+
+    put import_qif_category_selection_url(import), params: { investment_accounts: { "0" => { name: "Individual", subtype: "" } } }
+    assert_redirected_to import_qif_category_selection_url(import)
+    assert_not import.reload.publishable?
+
+    put import_qif_category_selection_url(import), params: { investment_accounts: { "0" => { name: "Individual", subtype: "roth_ira" } } }
+    assert_redirected_to import_clean_url(import)
+    import.reload.import!
+    assert_equal "roth_ira", @user.family.accounts.find_by!(name: "Individual").subtype
+  end
+
   private
     def qif_import_with(content, date_format: nil)
       import = QifImport.create!(family: @user.family, account: @account, raw_file_str: content)

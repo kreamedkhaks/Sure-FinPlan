@@ -91,8 +91,25 @@ class Import::MonarchImportFlowTest < ActionDispatch::IntegrationTest
     assert_equal [ "Everyday", false ], checking.reload.choices.values_at("name", "transactions")
   end
 
+  test "an investment account needs its type before the import can go on" do
+    upload_exports
+    old = @import.account_mappings.find_by!(key: "Old Savings")
+    get import_configuration_url(@import)
+    assert_select "select[name='accounts[#{old.id}][type]'] option[value='']", text: "Choose investment type"
+    assert_select "select[name='accounts[#{old.id}][type]'] option[value='Investment']", count: 0
+
+    patch import_configuration_url(@import), params: { accounts: { old.id => { type: "", include: "1" } } }
+    assert_redirected_to import_configuration_url(@import)
+    assert_match "Choose an investment type for Old Savings", flash[:alert]
+
+    patch import_configuration_url(@import), params: { accounts: { old.id => { type: "Investment:roth_ira", include: "1" } } }
+    assert_redirected_to import_url(@import)
+    assert_equal "roth_ira", @import.reload.conversion.records.find { |record| record.dig("data", "name") == "Old Savings" }.dig("data", "subtype")
+  end
+
   test "the confirm step goes back to the accounts step" do
     upload_exports
+    choose_investment_type
     get import_url(@import)
 
     assert_select "header > a[href='#{import_configuration_path(@import)}']"
@@ -115,6 +132,7 @@ class Import::MonarchImportFlowTest < ActionDispatch::IntegrationTest
 
   test "an import whose data committed before failing can't change its files or choices" do
     upload_exports
+    choose_investment_type
     Family.any_instance.stubs(:sync_later).raises(StandardError, "queue down")
     @import.publish
     assert @import.reload.failed?
@@ -132,6 +150,7 @@ class Import::MonarchImportFlowTest < ActionDispatch::IntegrationTest
 
   test "confirm shows the summary and publishes" do
     upload_exports
+    choose_investment_type
     get import_url(@import)
     assert_response :success
 
@@ -147,6 +166,7 @@ class Import::MonarchImportFlowTest < ActionDispatch::IntegrationTest
     security = Security.create!(ticker: "MONA", name: "Monarch Test")
     target.entries.create!(date: Date.new(2024, 1, 4), amount: 10, currency: "USD", name: "Buy",
       entryable: Trade.new(security: security, qty: 1, price: 10, currency: "USD"))
+    choose_investment_type
     @import.publish
     assert @import.reload.failed?
 
@@ -169,5 +189,11 @@ class Import::MonarchImportFlowTest < ActionDispatch::IntegrationTest
         balances_file: csv_upload("monarch_balances.csv"),
         transactions_file: csv_upload("monarch_transactions.csv")
       } }
+    end
+
+    # "Old Savings" has no transactions, so it is suggested as an investment
+    # whose type only the person knows.
+    def choose_investment_type
+      @import.account_mappings.find_by!(key: "Old Savings").update!(choices: { "type" => "Investment:brokerage" })
     end
 end

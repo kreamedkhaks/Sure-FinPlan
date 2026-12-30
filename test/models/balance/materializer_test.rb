@@ -10,7 +10,7 @@ class Balance::MaterializerTest < ActiveSupport::TestCase
       balance: 20000,
       cash_balance: 20000,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
   end
 
@@ -765,7 +765,7 @@ class Balance::MaterializerTest < ActiveSupport::TestCase
 
     def linked_investment_account
       account = families(:empty).accounts.create!(
-        name: "Linked brokerage", balance: 10_000, cash_balance: 10_000, currency: "USD", accountable: Investment.new
+        name: "Linked brokerage", balance: 10_000, cash_balance: 10_000, currency: "USD", accountable: Investment.new(subtype: "brokerage")
       )
       item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
       account.account_providers.create!(provider: item.coinstats_accounts.create!(name: "Provider", currency: "USD"))

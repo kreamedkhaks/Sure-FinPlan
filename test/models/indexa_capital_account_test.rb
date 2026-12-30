@@ -102,7 +102,7 @@ class IndexaCapitalAccountTest < ActiveSupport::TestCase
   test "ensure_account_provider! creates link" do
     linked_account = Account.create!(
       family: @family, name: "My Fund", balance: 1000, currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     assert_nil @account.account_provider
@@ -115,7 +115,7 @@ class IndexaCapitalAccountTest < ActiveSupport::TestCase
   test "ensure_account_provider! is idempotent" do
     linked_account = Account.create!(
       family: @family, name: "My Fund", balance: 1000, currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     @account.ensure_account_provider!(linked_account)
@@ -150,7 +150,7 @@ class IndexaCapitalAccountTest < ActiveSupport::TestCase
   end
 
   test "ignore! refuses an account that is linked to a Sure account" do
-    linked_account = Account.create!(family: @family, name: "My Fund", balance: 1000, currency: "EUR", accountable: Investment.new)
+    linked_account = Account.create!(family: @family, name: "My Fund", balance: 1000, currency: "EUR", accountable: Investment.new(subtype: "brokerage"))
     @account.ensure_account_provider!(linked_account)
 
     assert_not @account.ignore!
@@ -160,7 +160,7 @@ class IndexaCapitalAccountTest < ActiveSupport::TestCase
 
   test "needs_setup leaves out linked and ignored accounts" do
     pension = indexa_capital_accounts(:pension_plan)
-    linked_account = Account.create!(family: @family, name: "My Fund", balance: 1000, currency: "EUR", accountable: Investment.new)
+    linked_account = Account.create!(family: @family, name: "My Fund", balance: 1000, currency: "EUR", accountable: Investment.new(subtype: "brokerage"))
     @account.ensure_account_provider!(linked_account)
 
     assert_equal [ pension ], @item.indexa_capital_accounts.needs_setup.to_a
@@ -171,7 +171,7 @@ class IndexaCapitalAccountTest < ActiveSupport::TestCase
 
   test "ignore! sees a link created after the account was loaded" do
     @account.account_provider # loaded while still unlinked
-    linked_account = Account.create!(family: @family, name: "My Fund", balance: 1000, currency: "EUR", accountable: Investment.new)
+    linked_account = Account.create!(family: @family, name: "My Fund", balance: 1000, currency: "EUR", accountable: Investment.new(subtype: "brokerage"))
     IndexaCapitalAccount.find(@account.id).ensure_account_provider!(linked_account)
 
     assert_not @account.ignore!

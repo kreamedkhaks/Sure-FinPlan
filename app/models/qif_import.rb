@@ -77,11 +77,28 @@ class QifImport < Import
   end
 
   def publishable?
-    (account.present? || has_qif_accounts?) && super
+    (account.present? || has_qif_accounts?) && investment_types_chosen? && super
   end
 
   def publishable_from_validation_stats?(invalid_rows_count:)
-    (account.present? || has_qif_accounts?) && super
+    (account.present? || has_qif_accounts?) && investment_types_chosen? && super
+  end
+
+  # Names of the investment accounts publishing would create.
+  def new_investment_account_names
+    names = rows.where(resource_type: "Invst").where.not(account: [ nil, "" ]).distinct.pluck(:account)
+    return names if names.empty?
+
+    (names - family.accounts.where(name: names).pluck(:name)).sort
+  end
+
+  # The investment type for a new account: the one chosen, or what its name says.
+  def investment_subtype_for(name)
+    column_mappings&.dig("qif_investment_subtypes", name).presence || Investment.suggested_subtype(name)
+  end
+
+  def investment_types_chosen?
+    new_investment_account_names.all? { |name| Investment::SUBTYPES.key?(investment_subtype_for(name)) }
   end
 
   # Returns true if import! will move the opening anchor back to cover transactions
@@ -562,13 +579,16 @@ class QifImport < Import
     end
 
     def find_or_create_qif_account(name, qif_type)
+      accountable_type = accountable_type_for_qif_type(qif_type)
+
       family.accounts.find_by(name: name) || Account.create_and_sync(
         {
           family: family,
           name: name,
           balance: 0,
           currency: default_currency,
-          accountable_type: accountable_type_for_qif_type(qif_type),
+          accountable_type: accountable_type,
+          accountable_attributes: accountable_type == "Investment" ? { subtype: investment_subtype_for(name) } : {},
           import: self
         },
         skip_initial_sync: true

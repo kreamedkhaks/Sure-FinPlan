@@ -9,7 +9,7 @@ class Holding::ForwardCalculatorTest < ActiveSupport::TestCase
       balance: 20000,
       cash_balance: 20000,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
   end
 
@@ -412,7 +412,7 @@ class Holding::ForwardCalculatorTest < ActiveSupport::TestCase
   # split once, to its own shares.
   test "a split on a security held in two accounts applies once in each" do
     security = split_security(before: 100, after: 50)
-    other = families(:dylan_family).accounts.create!(name: "Other", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    other = families(:dylan_family).accounts.create!(name: "Other", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     create_trade(security, qty: 10, date: 4.days.ago.to_date, price: 100, account: @account)
     create_trade(security, qty: 3, date: 4.days.ago.to_date, price: 100, account: other)
     add_split(security, ex_date: 2.days.ago.to_date, numerator: 2, denominator: 1)

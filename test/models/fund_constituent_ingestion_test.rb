@@ -64,7 +64,7 @@ class FundConstituentIngestionTest < ActiveSupport::TestCase
   # are what this asserts, not the fund's own rows.
   test "a fund with a malformed holdings list does not stop prices for the next security" do
     family = Family.create!(name: "Smith", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     fund = Security.create!(ticker: "BADF", exchange_operating_mic: "XLON")
     stock = Security.create!(ticker: "GOOD", exchange_operating_mic: "XNAS")
     trade_date = 10.days.ago.to_date

@@ -195,7 +195,7 @@ class Security::ManualPriceImportTest < ActiveSupport::TestCase
   end
 
   test "holdings in more than one currency leave the currency undecidable" do
-    other = @account.family.accounts.create!(name: "USD broker", owner: @account.owner, accountable: Investment.new, balance: 1, currency: "USD")
+    other = @account.family.accounts.create!(name: "USD broker", owner: @account.owner, accountable: Investment.new(subtype: "brokerage"), balance: 1, currency: "USD")
     other.holdings.create!(security: @security, date: 3.days.ago.to_date, qty: 1, price: 20, amount: 20, currency: "USD")
 
     error = assert_raises(Security::ManualPriceImport::Invalid) do

@@ -1,48 +1,46 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["subtypeContainer"]
-  static values = { accountId: String }
+  // "account" is the checkbox that picks the account, where the form has one.
+  // A form that only adds one kind of account passes it as `type` and has no
+  // type field.
+  static targets = ["subtypeContainer", "account"]
+  static values = { accountId: String, type: String }
 
   connect() {
     // Show initial subtype dropdown based on current selection
     this.updateSubtype()
   }
 
-  updateSubtype(event) {
-    const selectElement = this.element.querySelector('select[name^="account_types"], input[name^="account_types"]')
-    const selectedType = selectElement ? selectElement.value : ''
-    const container = this.subtypeContainerTarget
-    const accountId = this.accountIdValue
-    
-    // Hide all subtype selects
-    const subtypeSelects = container.querySelectorAll('.subtype-select')
-    subtypeSelects.forEach(select => {
-      select.classList.add('hidden')
-      select.style.removeProperty('display')
-      // Clear the name attribute so it doesn't get submitted
-      const selectElement = select.querySelector('select, input[type="hidden"]')
-      if (selectElement) {
-        selectElement.removeAttribute('name')
+  updateSubtype() {
+    const selectedType = this.selectedType
+
+    this.subtypeContainerTarget.querySelectorAll('.subtype-select').forEach((wrapper) => {
+      const shown = wrapper.dataset.type === selectedType
+      wrapper.classList.toggle('hidden', !shown)
+      wrapper.style.removeProperty('display')
+
+      const field = wrapper.querySelector('select, input[type="hidden"]')
+      if (!field) return
+
+      // Only the shown field is submitted, and only it can block the form
+      if (shown) {
+        if (!field.name) field.setAttribute('name', field.dataset.fieldName || `account_subtypes[${this.accountIdValue}]`)
+      } else {
+        if (field.name) field.dataset.fieldName = field.name
+        field.removeAttribute('name')
       }
+      if (field.dataset.requiredSubtype) field.required = shown && this.accountPicked
     })
-    
-   // Don't show any subtype select for Skip option
-   if (selectedType === 'Skip') {
-    return
   }
 
-    // Show the relevant subtype select
-    const relevantSubtype = container.querySelector(`[data-type="${selectedType}"]`)
-    if (relevantSubtype) {
-      relevantSubtype.classList.remove('hidden')
-      relevantSubtype.style.removeProperty('display')
-      // Re-add the name attribute so it gets submitted
-      const selectElement = relevantSubtype.querySelector('select, input[type="hidden"]')
-      if (selectElement) {
-        selectElement.setAttribute('name', `account_subtypes[${accountId}]`)
-      }
-    }
+  get selectedType() {
+    const field = this.element.querySelector('select[name^="account_types"], input[name^="account_types"], select[data-account-type]')
+    return field ? field.value : this.typeValue
+  }
+
+  get accountPicked() {
+    return !this.hasAccountTarget || this.accountTarget.checked
   }
 
   clearWarning(event) {

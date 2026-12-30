@@ -172,7 +172,7 @@ module ProviderItemModelLifecycleTests
     end
 
     def link_provider_account(record)
-      account = provider_item.family.accounts.create!(name: "Linked #{record.class.name}", balance: 0, currency: "USD", accountable: Investment.new)
+      account = provider_item.family.accounts.create!(name: "Linked #{record.class.name}", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
       [ account, AccountProvider.create!(account: account, provider: record) ]
     end
 

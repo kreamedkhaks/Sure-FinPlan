@@ -16,7 +16,7 @@ class QuestradeAccount::ProcessorTest < ActiveSupport::TestCase
       name: "TFSA",
       balance: 0,
       currency: "CAD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     @questrade_account.ensure_account_provider!(@account)
     @questrade_account.reload

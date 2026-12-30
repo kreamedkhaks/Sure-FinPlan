@@ -98,6 +98,43 @@ class Investment < ApplicationRecord
     "other" => { short: "Other", long: "Other Investment", region: nil, tax_treatment: :taxable }
   }.freeze
 
+  # What an account's name says about its subtype, most specific first. Matched
+  # against the name in lower case with punctuation as spaces, so "401(k)" reads
+  # "401 k".
+  SUBTYPE_NAME_PATTERNS = {
+    /\broth\b.*\b401 ?k\b|\b401 ?k\b.*\broth\b/ => "roth_401k",
+    /\b401 ?k\b/ => "401k",
+    /\b403 ?b\b/ => "403b",
+    /\b457 ?b?\b/ => "457b",
+    /\btsp\b|\bthrift savings\b/ => "tsp",
+    /\broth ?ira\b|\broth\b/ => "roth_ira",
+    /\bsep ?ira\b/ => "sep_ira",
+    /\bsimple ?ira\b/ => "simple_ira",
+    /\bira\b/ => "ira",
+    /\b529\b/ => "529_plan",
+    /\bhsa\b|\bhealth savings\b/ => "hsa",
+    /\bugma\b/ => "ugma",
+    /\butma\b/ => "utma",
+    /\blifetime isa\b/ => "lisa",
+    /\bisa\b/ => "isa",
+    /\bsipp\b/ => "sipp",
+    /\btfsa\b/ => "tfsa",
+    /\brrsp\b/ => "rrsp",
+    /\bfhsa\b/ => "fhsa",
+    /\bresp\b/ => "resp",
+    /\brrif\b/ => "rrif",
+    /\bpension\b/ => "pension",
+    /\bretirement\b|\bkiwisaver\b/ => "retirement",
+    /\bmutual fund\b/ => "mutual_fund",
+    /\bbrokerage\b/ => "brokerage"
+  }.freeze
+
+  # A missing subtype is taxed as a plain brokerage account without saying so,
+  # so a new account needs one, and a chosen one can't be cleared. An account
+  # saved without one before this rule can still be edited.
+  validates :subtype, presence: true, if: -> { new_record? || subtype_in_database.present? }
+  validates :subtype, inclusion: { in: SUBTYPES.keys }, allow_blank: true, if: -> { new_record? || subtype_changed? }
+
   def tax_treatment
     SUBTYPES.dig(subtype, :tax_treatment) || :taxable
   end
@@ -117,6 +154,13 @@ class Investment < ApplicationRecord
 
     def region_label_for(region)
       I18n.t("accounts.subtype_regions.#{region || 'generic'}")
+    end
+
+    # The subtype an account's name points to, or nil. A suggestion for the
+    # user to confirm, not a substitute for asking.
+    def suggested_subtype(name)
+      normalized = name.to_s.downcase.gsub(/[^a-z0-9]+/, " ").strip
+      SUBTYPE_NAME_PATTERNS.find { |pattern, _| normalized.match?(pattern) }&.last
     end
 
     # Maps currency codes to regions for prioritizing user's likely region

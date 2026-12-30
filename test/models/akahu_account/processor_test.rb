@@ -19,7 +19,7 @@ class AkahuAccount::ProcessorTest < ActiveSupport::TestCase
     @account = Account.create!(
       family: @family,
       name: "Portfolio",
-      accountable: Investment.new,
+      accountable: Investment.new(subtype: "brokerage"),
       balance: 0,
       cash_balance: 999,
       currency: "NZD"
