@@ -27,6 +27,10 @@
         currency: Current.user.family.currency, as_of: @as_of, spending: @spending, milestones: @milestones
       ) %>
 
+      <% if @retirement_plan.bracket_taxes? && @simulation %>
+        <%= render RetirementPlans::TaxesComponent.new(plan: @retirement_plan, simulation: @simulation) %>
+      <% end %>
+
       <% if @monte_carlo_available %>
         <section class="mt-10">
           <h2 class="text-sm font-medium text-secondary mb-3"><%= t(".monte_carlo") %></h2>
@@ -60,7 +64,7 @@
                   <% if retirement_stream_never_starts?(stream, @moments) %>
                     · <span class="text-warning" data-never-starts><%= t(".never_starts") %></span>
                   <% end %>
-                  <% if stream.tax_rate.positive? %>
+                  <% if stream.tax_rate.positive? && !stream.taxed_by_bracket? %>
                     · <span class="text-subdued"><%= t(".taxed", rate: number_to_percentage(stream.tax_rate_percent, precision: 2, strip_insignificant_zeros: true)) %></span>
                   <% end %>
                   <% if stream.contribution_rate.positive? %>

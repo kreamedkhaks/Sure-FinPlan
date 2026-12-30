@@ -60,8 +60,13 @@ en:
       end_age: Plan to age
       inflation_rate: Inflation (%)
       returns_hint: The expected return is your yearly compound return before inflation. Figures are before tax.
+      returns_hint_taxed: The expected return is your yearly compound return before inflation.
       return_volatility: Return volatility (%)
       return_volatility_hint: How far a year's return typically strays from the expected one. 12% is roughly a balanced portfolio; shares alone vary more.
+      tax_heading: Taxes
+      tax_by_bracket: Work out U.S. tax each year
+      tax_by_bracket_hint: Uses federal, state and local tax brackets on your income and on what you take out of your accounts. Turned off, each income keeps its own flat rate and withdrawals aren't taxed.
+      tax_joint: Married, filing together
       funding_accounts: Fund the plan from
       funding_accounts_hint: Tick the accounts your plan draws on. With none ticked, it uses all your cash, investment and crypto accounts.
       success_target: Confidence target (%)
@@ -151,6 +156,22 @@ en:
       edit: Edit
       delete: Delete
       confirm_delete: Delete %{name}?
+    taxes:
+      title: Taxes
+      caption: Tax by year, in today's money
+      federal: Federal income tax
+      payroll: Social Security and Medicare
+      state: State income tax
+      state_of: "%{state} income tax"
+      local: City or county tax
+      local_of: "%{place} tax"
+      total: Total
+      kind: Tax
+      working: "%{year}, working"
+      retired: "%{year}, retired"
+      no_state: Add the state you live in to count state and local tax.
+      settings: Tax settings
+      assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from cash first, then crypto, taxable and retirement accounts, and half of a taxable investment account is taken to be gain. Required withdrawals, yearly tax on interest and dividends, and tax credits aren't counted."
     planner:
       add_spending: Add spending
       settings: Settings
@@ -200,7 +221,7 @@ en:
       answers: Answers
       difference: Difference
       by_year: Net worth at each year end
-      note: Net worth is in today's money, before tax. The difference is the second plan less the first.
+      note: Net worth is in today's money, before any tax still owed on it. The difference is the second plan less the first.
       unprojected: "Nothing to project yet, so no figures: %{plans}. Check its year of birth, retirement date and spending."
       year_at_age: "%{year}, at %{age}"
       same: Same
@@ -261,6 +282,8 @@ en:
         salary_switches_plan: Once you add a salary, this plan uses its own income and spending instead of your transactions, so its results will change.
         tax_rate: Estimated tax (%)
         tax_rate_hint: The amount above is before tax. Enter 0 if it is take-home pay.
+        chosen_tax_rate_hint: Leave it blank to use your plan's tax brackets. Enter 0 if no tax is due on it.
+        chosen_tax_rate_placeholder: From tax brackets
         contributions: 401(k) and employer match
         contribution_rate: You put in (% of pay)
         contribution_rate_hint: Taken before tax. The plan doesn't check it against the yearly limit.
@@ -314,3 +337,4 @@ en:
       heatmap: Chance of success by expected return (rows) and savings rate (columns)
       heatmap_axes: Return / savings
       assumptions: "Yearly returns vary around the expected return with %{volatility} volatility, independently each year. Before tax."
+      assumptions_taxed: "Yearly returns vary around the expected return with %{volatility} volatility, independently each year. Tax is worked out on the expected path."

@@ -1,9 +1,9 @@
 <%# locals: (f:, setup:) %>
-<%= render "planning/setups/heading", title: t("planning.setups.steps.taxes.title"), body: t("planning.setups.steps.taxes.body"), centered: true %>
+<%= render "planning/setups/heading", title: t("planning.setups.steps.taxes.title"), body: t("planning.setups.steps.taxes.#{setup.in_dollars? ? "body_in_dollars" : "body"}"), centered: true %>
 <div class="max-w-lg mx-auto mt-8 space-y-4">
   <% if setup.in_dollars? %>
-    <div class="space-y-4" data-plan-setup-target="question" data-person="anyone" data-work="working break">
-      <%= f.select :state, RetirementPlan::IncomeTax.states, { label: t("planning.setups.steps.taxes.state"), include_blank: t("planning.setups.steps.taxes.choose_state") } %>
+    <div class="space-y-4">
+      <%= render "planning/tax_home", f: f, state: :state, place: :place, local_rate: :local_rate_percent %>
       <div class="flex items-center justify-between gap-3 bg-container-inset rounded-2xl p-4" data-plan-setup-target="question" data-household="two">
         <label for="setup_married">
           <span class="block text-sm font-medium text-primary"><%= t("planning.setups.steps.taxes.married") %></span>
@@ -14,8 +14,5 @@
     </div>
   <% end %>
   <%= render layout: "planning/setups/box" do %><%= setup_slider(setup, :tax_rate_percent) %><% end %>
-  <% if setup.in_dollars? %>
-    <p class="text-sm text-secondary" data-plan-setup-target="question" data-person="anyone" data-work="working break"><%= t("planning.setups.steps.taxes.estimated") %></p>
-  <% end %>
-  <p class="text-sm text-secondary"><%= t("planning.setups.steps.taxes.note") %></p>
+  <p class="text-sm text-secondary"><%= t("planning.setups.steps.taxes.#{setup.in_dollars? ? "estimated" : "note"}") %></p>
 </div>

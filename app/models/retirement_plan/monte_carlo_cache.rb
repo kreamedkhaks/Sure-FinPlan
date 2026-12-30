@@ -8,7 +8,7 @@
 class RetirementPlan::MonteCarloCache
   # Part of the key: raise it when the result's shape or the engine changes,
   # so a result cached by older code is not read back.
-  VERSION = 5
+  VERSION = 6
   EXPIRES_IN = 1.day
 
   class << self
@@ -54,7 +54,8 @@ class RetirementPlan::MonteCarloCache
         paths: RetirementPlan::MONTE_CARLO_PATHS, seed: plan.monte_carlo_seed, as_of: as_of.iso8601,
         settings: plan.attributes.slice(*%w[mode retirement_date birth_year end_age expected_annual_return inflation_rate
                                             savings_rate safe_withdrawal_rate return_volatility success_target
-                                            pay_growth_rate part_time_share part_time_from part_time_to own_income]),
+                                            pay_growth_rate part_time_share part_time_from part_time_to own_income
+                                            tax_by_bracket tax_joint tax_state tax_place tax_local_rate partner_birth_year]),
         income: projection.annual_income, expenses: projection.annual_expenses, living_costs: projection.annual_living_costs,
         milestones: plan.milestone_inputs(as_of: as_of).then { |inputs| [ inputs[:milestones].map { |m| [ m.id, m.criteria.map(&:to_h) ] }, inputs[:wealth].to_h ] },
         repayments: plan.loan_repayments(as_of: as_of).map(&:to_h).sort_by(&:to_json),

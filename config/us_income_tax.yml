@@ -1,14 +1,20 @@
-# U.S. income tax on wages in 2026, for a rough share of someone's pay. Each
-# bracket is its rate in percent and the taxable income it starts at.
+# U.S. income tax, for the tax a plan pays each year. Each bracket is its rate
+# in percent and the taxable income it starts at.
 #
-# Federal figures are the Internal Revenue Service's. State ones are the Tax
-# Foundation's table of rates and brackets as of January 2026; a deduction there
-# is the standard deduction and personal exemption together. Left out: local
-# taxes, credits other than personal ones, and anything that phases out.
+# Federal figures are for 2027, from the Internal Revenue Service's Revenue
+# Procedure 2026-35; `aged` is the extra deduction for each person of 65 or
+# over. State ones are the Tax Foundation's table of rates and brackets as of
+# January 2026, except Indiana's 2027 rate, from its Department of Revenue; a
+# deduction there is the standard deduction and personal exemption together.
+# Left out: credits other than personal ones, and anything that phases out.
+# What states make of money in retirement is in us_state_retirement_tax.yml, and
+# city and county taxes are in us_local_tax.yml.
 shared:
   federal:
-    single: { deduction: 16100, brackets: [[10, 0], [12, 12400], [22, 50400], [24, 105700], [32, 201775], [35, 256225], [37, 640600]] }
-    joint: { deduction: 32200, brackets: [[10, 0], [12, 24800], [22, 100800], [24, 211400], [32, 403550], [35, 512450], [37, 768700]] }
+    year: 2027
+    single: { deduction: 16600, aged: 2100, brackets: [[10, 0], [12, 12800], [22, 52025], [24, 109125], [32, 208325], [35, 264550], [37, 661375]], gains: [[0, 0], [15, 51050], [20, 563200]] }
+    joint: { deduction: 33200, aged: 1700, brackets: [[10, 0], [12, 25600], [22, 104050], [24, 218250], [32, 416650], [35, 529100], [37, 793650]], gains: [[0, 0], [15, 102100], [20, 633600]] }
+  states_year: 2026
   states:
     AL:
       name: Alabama
@@ -64,8 +70,8 @@ shared:
       joint: { deduction: 5850, brackets: [[4.95, 0]] }
     IN:
       name: Indiana
-      single: { deduction: 1000, brackets: [[2.95, 0]] }
-      joint: { deduction: 2000, brackets: [[2.95, 0]] }
+      single: { deduction: 1000, brackets: [[2.9, 0]] }
+      joint: { deduction: 2000, brackets: [[2.9, 0]] }
     IA:
       name: Iowa
       single: { deduction: 16100, credit: 40, brackets: [[3.8, 0]] }

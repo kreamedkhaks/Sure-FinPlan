@@ -19,8 +19,12 @@ class RetirementPlan::AccountPool
   # always is. Before it, a withdrawal loses `penalty_rate` of what comes out,
   # or cannot be made at all when the account is `locked`. A `steady` account
   # does not move with the markets.
-  Pot = Data.define(:id, :kind, :growth_rate, :fee_rate, :access_year, :penalty_rate, :locked, :steady) do
-    def initialize(id:, kind:, growth_rate:, fee_rate: 0, access_year: nil, penalty_rate: 0, locked: false, steady: false)
+  #
+  # `tax` is how a withdrawal is taxed: :taxable on its gains, :deferred as
+  # income, :free not at all, or nil when the plan does not work tax out.
+  # `basis_share` is the part of a taxable balance that is not a gain.
+  Pot = Data.define(:id, :kind, :growth_rate, :fee_rate, :access_year, :penalty_rate, :locked, :steady, :tax, :basis_share) do
+    def initialize(id:, kind:, growth_rate:, fee_rate: 0, access_year: nil, penalty_rate: 0, locked: false, steady: false, tax: nil, basis_share: 1)
       raise ArgumentError, "unknown kind of account #{kind}" unless KINDS.include?(kind)
       raise ArgumentError, "a penalty takes less than everything" unless penalty_rate >= 0 && penalty_rate < 1
 
@@ -29,7 +33,7 @@ class RetirementPlan::AccountPool
 
     # Everything but which account it is: pots alike in this can be one.
     def settings
-      [ kind, growth_rate, fee_rate, access_year, penalty_rate, locked, steady ]
+      [ kind, growth_rate, fee_rate, access_year, penalty_rate, locked, steady, tax, basis_share ]
     end
 
     def free_in?(year)
@@ -58,14 +62,15 @@ class RetirementPlan::AccountPool
 
   # `savings_to` is the account that takes what a year saves: the first in
   # cash unless told otherwise. `retirement_savings_to` takes what is paid
-  # into a workplace plan, and falls back to the first retirement account.
+  # into a workplace plan, and falls back to the first retirement account,
+  # one taxed on the way out before one that never is.
   def initialize(pots, savings_to: nil, retirement_savings_to: nil)
     raise ArgumentError, "a pool needs an account" if pots.empty?
 
     # Alike ones next to each other, so that #merged keeps the order.
     @pots = pots.group_by(&:settings).values.flatten
     @savings_to = known(savings_to) || pots.min_by.with_index { |pot, index| [ KINDS.index(pot.kind), index ] }.id
-    @retirement_savings_to = known(retirement_savings_to) || pots.find { |pot| pot.kind == :retirement }&.id || @savings_to
+    @retirement_savings_to = known(retirement_savings_to) || (pots.select { |pot| pot.kind == :retirement }.min_by.with_index { |pot, index| [ pot.tax == :free ? 1 : 0, index ] })&.id || @savings_to
   end
 
   # The same pool with alike accounts as one, and their balances added up: the
@@ -83,12 +88,18 @@ class RetirementPlan::AccountPool
   end
 
   # The accounts money comes out of in a year, in turn: what is free to take
-  # first, by kind, then what has a penalty, the smallest penalty first.
+  # first, by kind, then what has a penalty, the smallest penalty first. Of
+  # one kind, what comes out free of tax is kept longest.
   def order_in(year)
     (@orders ||= {})[year] ||= pots.each_with_index
       .reject { |pot, _| pot.locked_in?(year) }
-      .sort_by { |pot, index| [ pot.penalty_in(year), KINDS.index(pot.kind), index ] }
+      .sort_by { |pot, index| [ pot.penalty_in(year), KINDS.index(pot.kind), pot.tax == :free ? 1 : 0, index ] }
       .map(&:first)
+  end
+
+  # What comes out of each account, by id, to hand over `amount` in a year.
+  def drawn(balances, amount, year:)
+    withdraw(balances, amount, year).first
   end
 
   # `fraction` is the part of the year that counts, and `market` what
