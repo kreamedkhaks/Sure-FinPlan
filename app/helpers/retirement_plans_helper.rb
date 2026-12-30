@@ -14,12 +14,19 @@ module RetirementPlansHelper
     end
   end
 
-  # What a line is: its type of income, or spending, once or not.
+  # An income's type, and whose it is.
   def retirement_stream_kind(stream)
-    return t("retirement_plans.show.stream_kinds.#{stream.kind}") unless stream.income?
-
     type = t("retirement_plans.income_types.#{stream.income_type || "other"}")
     stream.earner == "partner" ? t("retirement_plans.show.partners", type: type) : type
+  end
+
+  # When a line is paid, after its type of income where its name leaves that out.
+  def retirement_stream_line(stream)
+    timing = retirement_stream_timing(stream)
+    kind = retirement_stream_kind(stream) if stream.income?
+    return timing.upcase_first if kind.nil? || kind.casecmp?(stream.name.to_s)
+
+    "#{kind} · #{timing}"
   end
 
   # What goes from pay into a workplace plan, and what the employer adds.

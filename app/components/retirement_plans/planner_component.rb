@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-# The planner's outcome, chart, milestones and year-by-year table. A block goes
-# under the outcome, for figures the page puts before the chart.
+# The planner's chart, milestones and year-by-year table, or some of them. What
+# keeps the plan from being drawn is said where the chart would be. A block goes
+# before the chart, for the page's figures.
 #
 # Formatting only: every figure comes from the RetirementPlan::Simulation
 # (and, in FIRE mode, the RetirementPlan::Solver result) the controller built
@@ -9,11 +10,18 @@
 # (nothing to fund from the retirement year on) or :unconverted (only spending
 # with no exchange rate yet).
 class RetirementPlans::PlannerComponent < ViewComponent::Base
-  attr_reader :plan, :simulation, :solution, :currency, :milestones, :spending, :as_of, :fi_number, :heading
+  SECTIONS = %i[chart milestones table].freeze
+
+  attr_reader :compared, :plan, :simulation, :solution, :currency, :milestones, :spending, :as_of, :fi_number, :heading
 
   # @param fi_number [BigDecimal, nil] what the milestones are measured against
   # @param heading [Symbol] :h1 where it titles the page
-  def initialize(plan:, simulation:, solution:, currency:, as_of:, spending: :present, milestones: [], fi_number: nil, table: true, heading: :h2)
+  # @param sections [Array<Symbol>] which of SECTIONS to show
+  # @param compared [RetirementPlan::Simulation, nil] the saved plan, where the
+  #   one shown has changes that are not saved
+  # @param adjustable [Boolean] whether the page has the plan's inputs beside it
+  def initialize(plan:, simulation:, solution:, currency:, as_of:, spending: :present, milestones: [], fi_number: nil, heading: :h2,
+                 sections: SECTIONS, compared: nil, adjustable: false)
     @plan = plan
     @as_of = as_of
     @simulation = simulation
@@ -23,12 +31,36 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
     @milestones = milestones
     @fi_number = fi_number
     @heading = heading
-    @table = table
+    @sections = sections
+    @compared = compared
+    @adjustable = adjustable
   end
 
-  # The year-by-year table; a summary page leaves it to the planner.
-  def table?
-    @table && rows.any?
+  def section?(name)
+    @sections.include?(name)
+  end
+
+  def adjustable?
+    @adjustable
+  end
+
+  # Dragging sets a retirement date, which a FIRE plan works out instead.
+  def draggable?
+    adjustable? && !fire?
+  end
+
+  # The chart with its range is of the saved plan.
+  def chart_src
+    return if compared || !plan.persisted?
+
+    helpers.chart_retirement_plan_path(as_of: as_of.iso8601, plan_id: plan.id, adjustable: (1 if draggable?))
+  end
+
+  # A plan's living costs are filled in when it is first saved, so until then
+  # it has none to ask about.
+  def needs_text
+    first_save = adjustable? && missing_input == :retirement_spending && plan.streams_seeded_on.nil?
+    t("retirement_plans.planner.needs.#{first_save ? :first_save : missing_input}")
   end
 
   def fire?

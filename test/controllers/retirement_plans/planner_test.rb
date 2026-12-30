@@ -50,7 +50,7 @@ class RetirementPlans::PlannerTest < ActionDispatch::IntegrationTest
       get retirement_plan_url
 
       assert_select "[data-planner-needs='retirement_spending'] a[href='#{new_retirement_plan_stream_path(plan_id: plan.id)}']", { count: 1 }, mode
-      assert_select "[data-planner-needs='retirement_spending'] a[href='#{edit_retirement_plan_path(plan_id: plan.id)}']", { count: 0 }, mode
+      assert_select "[data-planner-needs='retirement_spending'] a[href='#{retirement_plan_path(plan_id: plan.id)}']", { count: 0 }, mode
       assert_select "[data-planner-chart]", { count: 0 }, mode
       assert_select "#retirement-planner-table", { count: 0 }, mode
     end

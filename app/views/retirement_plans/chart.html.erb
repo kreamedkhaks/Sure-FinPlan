@@ -1,7 +1,7 @@
 <%= turbo_frame_tag "retirement-planner-chart-frame" do %>
   <% if @outlook.simulation %>
     <%= render RetirementPlans::ProjectionChartComponent.new(
-          id: "retirement-planner-chart", simulation: @outlook.simulation, range: @range, currency: Current.family.currency,
+          id: "retirement-planner-chart", simulation: @outlook.simulation, range: @range, adjustable: params[:adjustable] == "1", currency: Current.family.currency,
           markers: RetirementPlans::Marker.all(simulation: @outlook.simulation, milestones: @outlook.milestones, fi_number: @outlook.fi_number, own: @retirement_plan.custom_milestones)
         ) %>
   <% end %>
