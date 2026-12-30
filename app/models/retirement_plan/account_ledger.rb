@@ -10,8 +10,8 @@ class RetirementPlan::AccountLedger
   # which `workplace` went into a workplace plan. `accounts` is the year as the
   # pool worked it out, `sources` what each account gave, in the order they
   # paid, and `bill` the year's RetirementPlan::Taxes::Bill, nil for a plan that
-  # doesn't work tax out.
-  Record = Data.define(:year, :opening, :contribution, :workplace, :withdrawal, :accounts, :sources, :bill)
+  # doesn't work tax out. `paid_in` is the opening one, as the pool takes it.
+  Record = Data.define(:year, :opening, :paid_in, :contribution, :workplace, :withdrawal, :accounts, :sources, :bill)
 
   # What came out of an account: `amount` with the `penalty` in it, of which
   # `income` and `gain` were taxed as such. Both are nil without tax.
@@ -23,6 +23,7 @@ class RetirementPlan::AccountLedger
   def initialize(accounts)
     @pool = accounts.pool
     @balances = accounts.balances
+    @paid_in = accounts.paid_in
     @savings = @pool.pots.to_h { |pot| [ pot.id, savings_in(pot) ] }
     @records = []
   end
@@ -30,8 +31,8 @@ class RetirementPlan::AccountLedger
   # What of an amount needed in a year is taxed as income, and what is a gain,
   # with what an early withdrawal loses to its penalty.
   def taxed_part(amount, year)
-    @pool.drawn(@balances, amount, year: year).reduce([ 0.0, 0.0 ]) do |sums, (id, taken)|
-      sums.zip(@savings.fetch(id).taxed_part(taken)).map(&:sum)
+    @pool.drawn(@balances, amount, year: year, paid_in: @paid_in).reduce(RetirementPlan::Taxes::Drawn.new) do |sum, (id, taken)|
+      sum + drawn_from(id, taken, year)
     end
   end
 
@@ -39,20 +40,30 @@ class RetirementPlan::AccountLedger
   def pass(year, withdrawal:, contribution:, bill: nil)
     workplace = [ year.workplace, contribution ].min
     opening = @balances
-    passed = @pool.advance(opening, year: year.year, withdrawal: withdrawal, savings: contribution - workplace, retirement_savings: workplace, fraction: year.share)
+    passed = @pool.advance(opening, year: year.year, withdrawal: withdrawal, savings: contribution - workplace, retirement_savings: workplace, fraction: year.share, paid_in: @paid_in)
 
-    @records << Record.new(year: year.year, opening: opening, contribution: contribution, workplace: workplace, withdrawal: withdrawal,
+    @records << Record.new(year: year.year, opening: opening, paid_in: @paid_in, contribution: contribution, workplace: workplace, withdrawal: withdrawal,
                            accounts: passed, sources: sources_of(passed, year.year, taxed: bill), bill: bill)
     carry(passed, opening, contribution - workplace, workplace) if bill
     @balances = passed.balances
+    @paid_in = passed.paid_in
   end
 
   private
     def sources_of(passed, year, taxed:)
       passed.withdrawals.map do |id, amount|
-        income, gain = @savings.fetch(id).taxed_part(amount) if taxed
-        Source.new(account_id: id, amount: amount, income: income, gain: gain, penalty: amount * pot(id).penalty_in(year))
+        drawn = drawn_from(id, amount, year) if taxed
+        Source.new(account_id: id, amount: amount, income: drawn&.income, gain: drawn&.gain, penalty: passed.penalties.fetch(id))
       end
+    end
+
+    # The growth of a layered account is income while it has a penalty.
+    def drawn_from(id, amount, year)
+      pot = pot(id)
+      drawn = @savings.fetch(id).taxed_part(amount)
+      income = drawn.income
+      income += (1 - income / amount.to_f) * [ amount - @paid_in.fetch(id, 0), 0 ].max.to_f if pot.layered_in?(year) && amount.positive?
+      RetirementPlan::Taxes::Drawn.of(pot.owner, income: income, gain: drawn.gain)
     end
 
     # Moves what is known of each account's money along with its balance.

@@ -74,9 +74,12 @@ class RetirementPlan::BracketTaxesTest < ActiveSupport::TestCase
     invested = accounts(:investment)
     invested.balances.create!(date: as_of, balance: 10_000, currency: "USD")
     pot = -> { RetirementPlan.find(plan.id).account_pool(as_of: as_of).pool.pots.find { |one| one.id == invested.id } }
+    invested.holdings.delete_all
     assert_equal [ :taxable, 0.5.to_d ], [ pot.call.tax, pot.call.basis_share ]
+    plan.account_setting_for(invested).update!(paid_in: invested.balance / 4)
+    assert_equal 0.25.to_d, pot.call.basis_share
 
-    { "401k" => :deferred, "roth_ira" => :free, "hsa" => :free }.each do |subtype, tax|
+    { "401k" => :deferred, "roth_ira" => :free, "hsa" => :deferred }.each do |subtype, tax|
       invested.accountable.update!(subtype: subtype)
       assert_equal tax, pot.call.tax, subtype
     end

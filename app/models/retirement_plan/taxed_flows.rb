@@ -75,17 +75,13 @@ class RetirementPlan::TaxedFlows
     # Part of a year is taxed as its share of a whole one. A one-off comes
     # whole, so its tax is what it adds.
     def bill_with(year, recurring, one_off)
-      income, gains = @savings.taxed_part(recurring, year.year)
-      regular = drawing(whole_year(year), income / year.share.to_f, gains / year.share.to_f)
+      drawn = @savings.taxed_part(recurring, year.year)
+      regular = whole_year(year).drawing(drawn * (1 / year.share.to_f))
       bill = @taxes.bill(year.year, regular)
       return bill * year.share if one_off.zero?
 
       with_one_off = @savings.taxed_part(recurring + one_off, year.year)
-      bill * year.share + (@taxes.bill(year.year, drawing(regular, with_one_off.first - income, with_one_off.last - gains)) - bill)
-    end
-
-    def drawing(income, withdrawals, gains)
-      income.with(withdrawals: income.withdrawals + withdrawals, gains: income.gains + gains)
+      bill * year.share + (@taxes.bill(year.year, regular.drawing(with_one_off - drawn)) - bill)
     end
 
     def whole_year(year)

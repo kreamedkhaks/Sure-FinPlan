@@ -56,6 +56,36 @@ class RetirementPlan::AccountPoolTest < ActiveSupport::TestCase
     assert_equal 0, later.penalty
   end
 
+  test "what was paid into a Roth comes out first, without a penalty" do
+    pool = pool_of(pot(:roth, :retirement, tax: :free, layered: true, access_year: 2045, penalty_rate: "0.1".to_d),
+                   pot(:ira, :retirement, access_year: 2045, penalty_rate: "0.1".to_d))
+    balances = { roth: 10_000.to_d, ira: 1_000.to_d }
+
+    # 4,000 paid in, then the IRA's 1,000 at a tenth less, then growth.
+    early = pool.advance(balances, year: 2044, withdrawal: 5_800.to_d, paid_in: { roth: 4_000.to_d }, savings: 0)
+    assert_equal({ roth: 5_000, ira: 1_000 }, early.withdrawals)
+    assert_equal({ roth: 100, ira: 100 }, early.penalties)
+    assert_equal({ roth: 0 }, early.paid_in)
+
+    partly = pool.advance(balances, year: 2044, withdrawal: 1_000.to_d, paid_in: { roth: 4_000.to_d })
+    assert_equal [ 0, { roth: 3_000 } ], [ partly.penalty, partly.paid_in ]
+
+    assert_equal({ ira: 1_000, roth: 4_800 }, pool.advance(balances, year: 2045, withdrawal: 5_800.to_d, paid_in: { roth: 4_000.to_d }).withdrawals)
+  end
+
+  test "savings put into a Roth can come out again" do
+    pool = pool_of(pot(:roth, :retirement, layered: true, access_year: 2045, penalty_rate: "0.1".to_d))
+
+    assert_equal({ roth: 700 }, pool.advance({ roth: 0.to_d }, year: 2030, savings: 700.to_d).paid_in)
+  end
+
+  test "a Roth that has lost money hands over no more than it holds" do
+    pool = pool_of(pot(:roth, :retirement, layered: true, access_year: 2045, penalty_rate: "0.1".to_d))
+    result = pool.advance({ roth: 1_000.to_d }, year: 2030, withdrawal: 2_000.to_d, paid_in: { roth: 5_000.to_d })
+
+    assert_equal [ 1_000, 0, 1_000 ], [ result.withdrawals[:roth], result.penalty, result.shortfall ]
+  end
+
   test "a locked account never pays for a shortfall, which says what it holds" do
     pool = pool_of(pot(:cash, :cash), pot(:ira, :retirement, access_year: 2045, locked: true))
     balances = { cash: 1_000.to_d, ira: 80_000.to_d }

@@ -6,9 +6,6 @@ module RetirementPlan::BracketTaxes
   # How old to take the user to be when the plan doesn't say; age moves only
   # what is left out for older people.
   ASSUMED_AGE = 40
-  # The part of an investment account not known to be gain. What was paid for
-  # it isn't always recorded, so half its balance is taken to be cost.
-  ASSUMED_BASIS = BigDecimal("0.5")
 
   included do
     normalizes :tax_state, :tax_place, with: ->(value) { value.presence }
@@ -41,6 +38,11 @@ module RetirementPlan::BracketTaxes
                                               joint: tax_joint, place: tax_place, local_rate: tax_local_rate)
   end
 
+  # Whether the plan is for two.
+  def partner?
+    partner_birth_year.present? || partner_name.present? || tax_joint? || streams.any? { |stream| stream.income? && stream.earner == "partner" }
+  end
+
   private
     # Everyone with an income of their own, and a partner taxed with the user.
     def tax_birth_years(as_of)
@@ -60,12 +62,16 @@ module RetirementPlan::BracketTaxes
     end
 
     # How taking money out of an account is taxed, for a
-    # RetirementPlan::AccountPool::Pot. Cash has no gain.
-    def tax_terms(account)
-      case account.tax_treatment
+    # RetirementPlan::AccountPool::Pot. Cash has no gain. A plan's spending
+    # isn't told apart into medical costs, so health savings are taxed as when
+    # they pay for something else.
+    def tax_terms(setting)
+      return { tax: :deferred } if setting.suggestion.hsa?
+
+      case setting.account.tax_treatment
       when :tax_deferred then { tax: :deferred }
       when :tax_exempt, :tax_advantaged then { tax: :free }
-      else { tax: :taxable, basis_share: account.accountable_type == "Depository" ? 1 : ASSUMED_BASIS }
+      else { tax: :taxable, basis_share: setting.account.accountable_type == "Depository" ? 1 : paid_in_share(setting) }
       end
     end
 end

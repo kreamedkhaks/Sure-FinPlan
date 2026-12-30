@@ -57,11 +57,22 @@ module PlanningHelper
     growth = setting&.growth_rate || (plan.usual_growth_rate(account) if plan.growth_by_type?)
     parts = []
     parts << t("planning.accounts.terms_text.growth", rate: plan_percentage(growth)) if growth
-    return parts.join if setting.nil?
-
-    parts << t("planning.accounts.terms_text.fee", rate: plan_percentage(setting.fee_rate)) if setting.fee_rate.positive?
-    parts << t("planning.accounts.terms_text.#{setting.access}", age: setting.access_age, rate: plan_percentage(setting.penalty_rate)) unless setting.access == "open"
+    access = setting&.access_terms || RetirementPlan::AccountSuggestion.new(account).access
+    parts << t("planning.accounts.terms_text.fee", rate: plan_percentage(setting.fee_rate)) if setting&.fee_rate&.positive?
+    parts << t("planning.accounts.terms_text.#{access.kind}", age: access.age, rate: plan_percentage(access.penalty_rate)) unless access.kind == "open"
     parts.join(" · ")
+  end
+
+  # The choice that goes by the kind of account, with what that comes to.
+  def usual_access_text(setting)
+    access = setting.suggestion.access
+    t("planning.account_settings.edit.usual_access.#{access.kind}", age: access.age, rate: plan_percentage(access.penalty_rate))
+  end
+
+  # A retirement account has one owner.
+  def account_owner_options(setting, plan:)
+    owners = setting.suggestion.kind == :retirement ? %w[you partner] : RetirementPlan::AccountSetting::OWNERS
+    owners.map { |owner| [ (plan.partner_name.presence if owner == "partner") || t("planning.account_settings.edit.owners.#{owner}"), owner ] }
   end
 
   # An amount to three figures, such as $1.21M or $395K: a plan's amounts are

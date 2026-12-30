@@ -43,6 +43,19 @@ class RetirementPlan::AccountSuggestionTest < ActiveSupport::TestCase
     assert_equal :taxable, suggest(Investment.new(subtype: "brokerage")).kind
   end
 
+  test "a 457(b) has no early penalty, and only a Roth has layers" do
+    assert_equal "open", suggest(Investment.new(subtype: "457b")).access.kind
+    assert_equal %w[roth_401k roth_ira], %w[401k 457b hsa ira roth_401k roth_ira isa brokerage].select { |subtype| suggest(Investment.new(subtype: subtype)).layered? }
+  end
+
+  test "another member's account is the partner's, and only a retirement account has one owner" do
+    user = users(:family_admin)
+    owner = ->(subtype, held_by) { RetirementPlan::AccountSuggestion.new(Account.new(accountable: Investment.new(subtype: subtype), owner: held_by)).owner(user: user) }
+
+    assert_equal %i[you both], [ owner.call("ira", user), owner.call("brokerage", user) ]
+    assert_equal %i[partner partner], [ owner.call("ira", users(:family_member)), owner.call("brokerage", users(:family_member)) ]
+  end
+
   private
     def suggest(accountable)
       RetirementPlan::AccountSuggestion.new(Account.new(accountable: accountable, subtype: accountable.subtype))

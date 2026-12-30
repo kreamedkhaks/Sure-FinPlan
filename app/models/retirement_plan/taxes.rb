@@ -34,12 +34,44 @@ class RetirementPlan::Taxes
     end
   end
 
-  # A household's year. Of what it takes out of its accounts, `withdrawals` is
-  # the part taxed as income, as from a 401(k) or an IRA, and `gains` the
-  # long-term gain on investments sold.
-  Income = Data.define(:people, :withdrawals, :gains) do
-    def initialize(people: [], withdrawals: 0, gains: 0)
-      super(people:, withdrawals: withdrawals.to_f, gains: gains.to_f)
+  # What comes out of the accounts: the part taxed as income, as from a 401(k)
+  # or an IRA, and the long-term gain on investments sold, with how much of each
+  # is the partner's. That is half when nothing says whose it is.
+  Drawn = Data.define(:income, :gain, :partner_income, :partner_gain) do
+    def self.of(owner, income:, gain:)
+      share = { you: 0.0, partner: 1.0, both: 0.5 }.fetch(owner)
+      new(income: income, gain: gain, partner_income: income * share, partner_gain: gain * share)
+    end
+
+    def initialize(income: 0.0, gain: 0.0, partner_income: income / 2, partner_gain: gain / 2)
+      super
+    end
+
+    def +(other)
+      self.class.new(income: income + other.income, gain: gain + other.gain,
+                     partner_income: partner_income + other.partner_income, partner_gain: partner_gain + other.partner_gain)
+    end
+
+    def -(other)
+      self + other * -1
+    end
+
+    def *(factor)
+      self.class.new(income: income * factor, gain: gain * factor, partner_income: partner_income * factor, partner_gain: partner_gain * factor)
+    end
+  end
+
+  # A household's year. `withdrawals` and `gains` are a Drawn's income and gain,
+  # with the partner's part of each.
+  Income = Data.define(:people, :withdrawals, :gains, :partner_withdrawals, :partner_gains) do
+    def initialize(people: [], withdrawals: 0, gains: 0, partner_withdrawals: withdrawals.to_f / 2, partner_gains: gains.to_f / 2)
+      super(people:, withdrawals: withdrawals.to_f, gains: gains.to_f, partner_withdrawals:, partner_gains:)
+    end
+
+    # With what comes out of the accounts added.
+    def drawing(drawn)
+      with(withdrawals: withdrawals + drawn.income, gains: gains + drawn.gain,
+           partner_withdrawals: partner_withdrawals + drawn.partner_income, partner_gains: partner_gains + drawn.partner_gain)
     end
 
     def total
@@ -47,7 +79,8 @@ class RetirementPlan::Taxes
     end
 
     def scaled(factor)
-      self.class.new(people: people.map { |person| person.scaled(factor) }, withdrawals: withdrawals * factor, gains: gains * factor)
+      self.class.new(people: people.map { |person| person.scaled(factor) }, withdrawals: withdrawals * factor, gains: gains * factor,
+                     partner_withdrawals: partner_withdrawals * factor, partner_gains: partner_gains * factor)
     end
   end
 
@@ -135,14 +168,18 @@ class RetirementPlan::Taxes
 
   # Kept, as the search for a retirement year asks about the same years again.
   def bill(year, income)
-    @bills[[ year, income ]] ||= returns(income).map { |people, share| owed_on(year, people, income.withdrawals * share, income.gains * share) }.sum(Bill.zero)
+    @bills[[ year, income ]] ||= returns(income).map { |people, withdrawals, gains| owed_on(year, people, withdrawals, gains) }.sum(Bill.zero)
   end
 
   private
     # Who files together, with their share of what comes out of the accounts.
     def returns(income)
       people = @birth_years.each_with_index.map { |birth_year, index| [ income.people[index] || Person.new, birth_year ] }
-      @couple ? [ [ people, 1.0 ] ] : people.map { |person| [ [ person ], 1.0 / people.size ] }
+      return [ [ people, income.withdrawals, income.gains ] ] if @couple || people.one?
+
+      yours, theirs = people
+      [ [ [ yours ], income.withdrawals - income.partner_withdrawals, income.gains - income.partner_gains ],
+        [ [ theirs ], income.partner_withdrawals, income.partner_gains ] ]
     end
 
     def owed_on(year, people, withdrawals, gains)

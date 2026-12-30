@@ -24,6 +24,30 @@ class Planning::AccountSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-planning-account='#{@account.id}'] [data-account-terms]", text: "Grows 6.5% a year · 0.1% yearly fee · 10% penalty before 60"
   end
 
+  test "a Roth asks what was put into it, and whose it is when the plan is for two" do
+    @account.accountable.update!(subtype: "roth_ira")
+    get edit_planning_account_setting_url(@account)
+    assert_select "select[name*='[owner]']", count: 0
+    assert_select "option[selected][value='usual']", text: "The usual rules (10% penalty before 60)"
+
+    @plan.update!(partner_birth_year: 1987, partner_name: "Sam")
+    get edit_planning_account_setting_url(@account)
+    assert_select "select[name*='[owner]'] option", text: "Sam"
+    assert_select "select[name*='[owner]'] option", count: 2
+
+    patch planning_account_setting_url(@account), params: { retirement_plan_account_setting: { access: "usual", owner: "partner", paid_in: "2500" } }
+    setting = @plan.account_setting_for(@account)
+    assert_equal [ "partner", 2_500 ], [ setting.owner, setting.paid_in ]
+
+    get planning_accounts_url
+    assert_select "[data-planning-account='#{@account.id}'] [data-account-terms]", text: "10% penalty before 60"
+  end
+
+  test "cash asks neither for a cost nor for contributions" do
+    get edit_planning_account_setting_url(accounts(:depository))
+    assert_select "input[name*='[paid_in]']", count: 0
+  end
+
   test "a setting that makes no sense goes back to the form" do
     patch planning_account_setting_url(@account), params: { retirement_plan_account_setting: { growth_rate_percent: "lots", access: "locked", access_age: "" } }
 

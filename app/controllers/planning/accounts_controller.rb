@@ -10,7 +10,7 @@ class Planning::AccountsController < ApplicationController
   def index
     @as_of = Date.current
     @account_roles = RetirementPlan::AccountRoles.new(@retirement_plan, balance_sheet: Current.family.balance_sheet, as_of: @as_of)
-    @account_settings = @retirement_plan.account_settings.index_by(&:account_id)
+    @account_settings = @retirement_plan.account_settings.includes(account: :accountable).index_by(&:account_id)
     @account_projection = RetirementPlan::Outlook.new(@retirement_plan, as_of: @as_of).account_projection
     @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.accounts"), nil ] ]
   end

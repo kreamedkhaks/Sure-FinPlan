@@ -13,7 +13,7 @@
                          help_text: t(".growth_rate_hint", rate: plan_percentage(@retirement_plan.usual_growth_rate(@account))) %>
       <%= f.number_field :fee_rate_percent, label: t(".fee_rate"), step: "0.01", min: "0", max: "20",
                          value: plain_percent(@setting.fee_rate_percent), help_text: t(".fee_rate_hint") %>
-      <%= f.select :access, RetirementPlan::AccountSetting::ACCESSES.map { |access| [ t(".accesses.#{access}"), access ] }, { label: t(".access") },
+      <%= f.select :access, RetirementPlan::AccountSetting::ACCESSES.map { |access| [ access == "usual" ? usual_access_text(@setting) : t(".accesses.#{access}"), access ] }, { label: t(".access") },
                    { data: { account_setting_form_target: "access", action: "account-setting-form#update" } } %>
       <%= tag.div hidden: !@setting.aged?, data: { account_setting_form_target: "aged" } do %>
         <%= f.number_field :access_age, label: t(".access_age"), step: "1", min: RetirementPlan::AccountSetting::ACCESS_AGES.min,
@@ -22,6 +22,16 @@
       <%= tag.div hidden: @setting.access != "penalty", data: { account_setting_form_target: "penalty" } do %>
         <%= f.number_field :penalty_rate_percent, label: t(".penalty_rate"), step: "0.01", min: "0", max: "99.99",
                            value: plain_percent(@setting.penalty_rate_percent), help_text: t(".penalty_rate_hint") %>
+      <% end %>
+
+      <% if @retirement_plan.partner? %>
+        <%= f.select :owner, account_owner_options(@setting, plan: @retirement_plan), { label: t(".owner"), selected: @setting.owner || @setting.suggestion.owner(user: @retirement_plan.user) } %>
+        <p class="text-xs text-secondary"><%= t(".owner_hint") %></p>
+      <% end %>
+      <% if @setting.paid_in_counts? %>
+        <% kind = @setting.suggestion.layered? ? "roth" : "taxable" %>
+        <%= f.money_field :paid_in, label: t(".paid_in.#{kind}"), default_currency: @account.currency, hide_currency: true, min: 0, placeholder: "" %>
+        <p class="text-xs text-secondary"><%= t(".paid_in_hint.#{kind}") %></p>
       <% end %>
 
       <%= f.submit t(".save") %>

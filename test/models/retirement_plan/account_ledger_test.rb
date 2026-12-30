@@ -40,6 +40,27 @@ class RetirementPlan::AccountLedgerTest < ActiveSupport::TestCase
     assert_in_delta taxes.bill(2027, RetirementPlan::Taxes::Income.new(withdrawals: row.withdrawal)).total, tax, 1
   end
 
+  test "a Roth's growth is income with a penalty before its age, and what was paid in is neither" do
+    roth = pot("roth", :retirement, tax: :free, layered: true, access_year: 2030, penalty_rate: 0.1.to_d)
+    simulation = simulate({ roth => 1_000_000 }, spending: 50_000, paid_in: { "roth" => 60_000.to_d })
+    first, second, _, fourth = simulation.records
+
+    assert_equal [ 50_000, 0, 0 ], first.sources.sole.then { |source| [ source.amount, source.income, source.penalty ] }
+    assert_equal 0, first.bill.total
+    source = second.sources.sole
+    assert_in_delta source.amount - 10_000, source.income, 0.01
+    assert_in_delta source.income / 10, source.penalty, 0.01
+    assert_equal [ 50_000, 0, 0 ], fourth.sources.sole.then { |later| [ later.amount, later.income, later.penalty ] }
+  end
+
+  test "partners who file apart are each taxed on their own accounts" do
+    apart = RetirementPlan::Taxes.new(birth_years: [ 1967, 1967 ])
+    tax = ->(owner) { simulate({ pot("401k", :retirement, tax: :deferred, owner: owner) => 2_000_000 }, spending: 100_000, taxes: apart).taxes_in(2027).total }
+
+    assert_equal tax.call(:you), tax.call(:partner)
+    assert_operator tax.call(:both), :<, tax.call(:you)
+  end
+
   test "pay put into a workplace plan comes out taxed, and other savings do not" do
     treatment = RetirementPlan::Taxes::Treatment.new(kind: :pay, earner: 0, counted_share: 1.to_d, untaxed_share: 0.1.to_d)
     salary = RetirementPlan::Simulation::Stream.new(kind: "income", annual_amount: 100_000, end_year: 2036, treatment: treatment, workplace_share: 0.1.to_d)
@@ -109,14 +130,14 @@ class RetirementPlan::AccountLedgerTest < ActiveSupport::TestCase
       @taxes ||= RetirementPlan::Taxes.new(birth_years: [ 1967 ])
     end
 
-    def simulate(held, spending:, streams: [], as_of: Date.new(2027, 1, 1), retirement_year: 2027, growth: 0.to_d, taxes: self.taxes)
+    def simulate(held, spending:, streams: [], as_of: Date.new(2027, 1, 1), retirement_year: 2027, growth: 0.to_d, taxes: self.taxes, paid_in: {})
       pots = held.keys.map { |pot| pot.with(growth_rate: growth) }
       balances = held.to_h { |pot, balance| [ pot.id, balance.to_d ] }
       living = RetirementPlan::Simulation::Stream.new(kind: "expense", annual_amount: spending)
       RetirementPlan::Simulation.new(
         as_of: as_of, current_assets: balances.values.sum, annual_contribution: 0, expected_annual_return: growth, inflation_rate: 0, streams: [ living, *streams ],
         retirement_year: retirement_year, birth_year: 1967, end_age: 90, taxes: taxes,
-        accounts: RetirementPlan::Simulation::Accounts.new(pool: RetirementPlan::AccountPool.new(pots), balances: balances)
+        accounts: RetirementPlan::Simulation::Accounts.new(pool: RetirementPlan::AccountPool.new(pots), balances: balances, paid_in: paid_in)
       )
     end
 end
