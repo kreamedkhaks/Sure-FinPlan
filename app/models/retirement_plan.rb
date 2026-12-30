@@ -173,16 +173,16 @@ class RetirementPlan < ApplicationRecord
   # no retirement to plan to. Nil too when retirement falls after the end age,
   # since there is then no retirement inside the plan to fund, and while the
   # plan has no spending from that year on (see #retirement_spending?). A FIRE
-  # plan retires on 1 January of the year the solver answers, so its date's day
-  # is never read. `without_spending` projects a plan still being set up,
+  # plan retires in the month the solver answers, `retirement_on`, so its date's
+  # day is never read. `without_spending` projects a plan still being set up,
   # before its spending is known.
-  def simulation(as_of:, retirement_year: planned_retirement_year(as_of: as_of), without_spending: false)
+  def simulation(as_of:, retirement_year: planned_retirement_year(as_of: as_of), retirement_on: retirement_day_in(retirement_year), without_spending: false)
     return nil if retirement_year.nil? || !years_to_plan?(as_of: as_of)
     return nil if retirement_year > birth_year + end_age
     return nil unless without_spending || (plannable?(as_of) && retirement_spending?(as_of: as_of, retirement_year: retirement_year))
 
     RetirementPlan::Timeline.simulate(**simulation_inputs(as_of:), retirement_year: retirement_year,
-                                      retirement_on: retirement_day_in(retirement_year))
+                                      retirement_on: retirement_on)
   end
 
   # The milestones on the path the planner draws: a quarter, a half, three
@@ -197,19 +197,17 @@ class RetirementPlan < ApplicationRecord
   def milestones(as_of:, simulation: self.simulation(as_of: as_of))
     return [] if simulation.nil? || !plannable?(as_of)
 
-    retirement_day = retirement_day_in(retirement_date&.year)
     RetirementPlan::Milestones.new(
-      rows: simulation.rows, current_assets: simulation.current_assets,
+      values: simulation.real_values, as_of: as_of, current_assets: simulation.current_assets,
       fi_number: projection(as_of: as_of).fi_number,
       expected_annual_return: expected_annual_return, inflation_rate: inflation_rate,
-      retirement_year: retirement_date&.year, path_retirement_year: simulation.retirement_year,
-      first_year: as_of.year, first_year_fraction: simulation.first_year_fraction, birth_year: birth_year,
-      retirement_fraction: retirement_day ? RetirementPlan::Simulation.year_position(retirement_day) - retirement_day.year : 0,
+      retirement_on: mode == "fire" ? retirement_date&.beginning_of_year : retirement_date,
+      path_retirement_on: simulation.retirement_on || Date.new(simulation.retirement_year, 1, 1), birth_year: birth_year,
       value_at_retirement: simulation.value_at_retirement
     ).all
   end
 
-  # FIRE mode: the earliest year the money lasts to the end age, among the
+  # FIRE mode: the earliest month the money lasts from to the end age, among the
   # years that still have spending to fund. Nil while there are no years to
   # plan or no spending in any of them.
   def solve(as_of:)
@@ -242,7 +240,7 @@ class RetirementPlan < ApplicationRecord
   def monte_carlo(as_of:)
     return nil if new_record? || !plannable?(as_of)
 
-    year = monte_carlo_retirement_year(as_of)
+    year, day = monte_carlo_retirement(as_of)
     return nil if year.nil? || year > birth_year + end_age
     return nil unless retirement_spending?(as_of: as_of, retirement_year: year)
 
@@ -251,7 +249,7 @@ class RetirementPlan < ApplicationRecord
       simulation_inputs: simulation_inputs(as_of:), retirement_year: year,
       annual_income: projection.annual_income, savings_rate: projection.effective_savings_rate,
       volatility: return_volatility, seed: monte_carlo_seed, paths: MONTE_CARLO_PATHS,
-      retirement_on: retirement_day_in(year), own_income: own_income?
+      retirement_on: day, own_income: own_income?
     )
   end
 
@@ -493,7 +491,7 @@ class RetirementPlan < ApplicationRecord
     end
 
     # The day a traditional plan retires on, when it falls in `year`. Nil for a
-    # FIRE plan, which retires on 1 January of the year the solver answers, and
+    # FIRE plan, which retires in the month the solver answers, and
     # when the plan retires in another year than its date's.
     def retirement_day_in(year)
       retirement_date if mode != "fire" && retirement_date&.year == year
@@ -506,11 +504,11 @@ class RetirementPlan < ApplicationRecord
     # Called only for a plannable plan, so `solve` always answers. A FIRE
     # plan that never lasts is run retiring in the last year the solver
     # tried, the last with spending to fund.
-    def monte_carlo_retirement_year(as_of)
-      return planned_retirement_year(as_of: as_of) unless mode == "fire"
+    def monte_carlo_retirement(as_of)
+      return planned_retirement_year(as_of: as_of).then { |year| [ year, retirement_day_in(year) ] } unless mode == "fire"
 
-      solve(as_of: as_of).retirement_year ||
-        last_spending_year(streams_as_of(as_of).streams, as_of: as_of, retirement_year: as_of.year)
+      solution = solve(as_of: as_of)
+      [ solution.retirement_year || last_spending_year(streams_as_of(as_of).streams, as_of: as_of, retirement_year: as_of.year), solution.retirement_on ]
     end
 
     # Two spending figures, on purpose. The contribution before retirement is

@@ -39,7 +39,7 @@
     <% end %>
 
     <% if section?(:milestones) && markers.any? %>
-      <%= render RetirementPlans::MilestonesComponent.new(markers: markers, as_of: as_of, retirement_on: retirement_on) do |list| %>
+      <%= render RetirementPlans::MilestonesComponent.new(markers: markers, as_of: as_of) do |list| %>
         <% list.with_notes do %>
           <% if coast? %>
             <p class="text-xs text-subdued mt-2"><%= coast_hint %></p>
