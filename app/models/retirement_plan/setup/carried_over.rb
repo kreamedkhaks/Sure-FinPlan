@@ -24,7 +24,7 @@ class RetirementPlan::Setup::CarriedOver
       return {} unless @plan.persisted? && @plan.own_income?
 
       {
-        you: person("you", @plan.birth_year), partner: person("partner", @plan.partner_birth_year).merge(name: @plan.partner_name),
+        you: person("you", @plan.birth_year, @plan.birth_month), partner: person("partner", @plan.partner_birth_year, @plan.partner_birth_month).merge(name: @plan.partner_name),
         with_partner: @plan.partner_birth_year.present?, children: @plan.children,
         state: @plan.tax_state, place: @plan.tax_place, local_rate_percent: @plan.tax_local_rate&.*(100), **married,
         tax_rate_percent: ((salary("you") || salary("partner") || lines.find(&:income?))&.tax_rate_percent unless @plan.tax_by_bracket?)
@@ -36,14 +36,14 @@ class RetirementPlan::Setup::CarriedOver
       @plan.tax_by_bracket? ? { married: @plan.tax_joint? } : {}
     end
 
-    def person(earner, born)
+    def person(earner, born, birth_month)
       return {} if born.nil?
 
       pay = salary(earner)
       bonus, pension, benefit = %w[bonus pension social_security].map { |type| line(earner, type) }
       away = pay&.start_year && pay.start_year > Date.current.year
       {
-        birth_year: born, work_status: work_status(pay, away), back_to_work_age: (pay.start_year - born if away),
+        birth_year: born, birth_month: birth_month, work_status: work_status(pay, away), back_to_work_age: (pay.start_year - born if away),
         salary: pay&.annual_amount, contribution_percent: pay&.contribution_rate_percent, match_percent: pay && pay.employer_rate * 100,
         bonus: bonus&.annual_amount, pension: monthly(pension), social_security: (monthly(benefit) if pay.nil?),
         retirement_age: stop_year(pay)&.-(born), end_age: (benefit&.end_year || @plan.birth_year + @plan.end_age) - born,

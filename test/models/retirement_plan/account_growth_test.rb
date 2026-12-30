@@ -149,7 +149,7 @@ class RetirementPlan::AccountGrowthTest < ActiveSupport::TestCase
     pot = -> { reloaded.account_pool(as_of: AS_OF).pool.pots.find { |one| one.id == retirement.id } }
 
     assert reloaded.simulated_accounts(as_of: AS_OF)
-    assert_equal [ 1985 + 60, "0.1".to_d ], [ pot.call.access_year, pot.call.penalty_rate ]
+    assert_equal [ 2044, 7, "0.1".to_d ], [ pot.call.access_year, pot.call.access_month, pot.call.penalty_rate ], "59 and a half, born in January unless they say"
 
     set retirement, access: "open"
     assert_nil pot.call.access_year
@@ -160,10 +160,16 @@ class RetirementPlan::AccountGrowthTest < ActiveSupport::TestCase
     retirement = add_account("401(k)", "401k", 1)
     pot = -> { reloaded.account_pool(as_of: AS_OF).pool.pots.find { |one| one.id == retirement.id } }
     @plan.update!(partner_birth_year: 1975)
-    assert_equal [ :you, 2045 ], [ pot.call.owner, pot.call.access_year ]
+    opening = -> { [ pot.call.owner, pot.call.access_year, pot.call.access_month ] }
+    assert_equal [ :you, 2044, 7 ], opening.call
 
     set retirement, owner: "partner"
-    assert_equal [ :partner, 2035 ], [ pot.call.owner, pot.call.access_year ]
+    assert_equal [ :partner, 2034, 7 ], opening.call
+
+    @plan.update!(birth_month: 3, partner_birth_month: 10)
+    assert_equal [ :partner, 2035, 4 ], opening.call
+    set retirement, owner: "you", access: "locked", access_age: 60
+    assert_equal [ :you, 2045, 3 ], opening.call
   end
 
   test "what was paid into a Roth is what the user says, or half of it" do

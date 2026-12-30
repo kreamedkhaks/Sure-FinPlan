@@ -78,16 +78,24 @@ module RetirementPlan::AccountGrowth
       RetirementPlan::AccountPool::Pot.new(id: account.id, kind: suggestion.kind, source: suggestion.source, growth_rate: setting.growth_rate || usual_growth_rate(account),
                                            steady: suggestion.steady? && (setting.growth_rate || type_growth_rate(account)).present?,
                                            fee_rate: setting.fee_rate, penalty_rate: access.penalty_rate, locked: access.kind.in?(%w[locked never]),
-                                           access_year: access_year_of(access, owner), layered: suggestion.layered?, owner: owner,
+                                           **opening_of(access, owner), layered: suggestion.layered?, owner: owner,
                                            **(bracket_taxes? ? tax_terms(setting, owner) : {}))
     end
 
-    # One that never opens would only do so after the plan's last year.
-    def access_year_of(access, owner)
-      return if access.kind == "open" || birth_year.nil?
-      return birth_year + end_age + 1 if access.kind == "never"
+    # The month its owner reaches the age it opens at. One that never opens would
+    # only do so after the plan's last year.
+    def opening_of(access, owner)
+      return {} if access.kind == "open" || birth_year.nil?
+      return { access_year: birth_year + end_age + 1 } if access.kind == "never"
 
-      birth_year_of(owner) + access.age
+      year, month = (birth_year_of(owner) * 12 + birth_month_of(owner) - 1 + (access.age * 12).to_i).divmod(12)
+      { access_year: year, access_month: month + 1 }
+    end
+
+    # January for someone who hasn't said, and with it for a partner whose year
+    # isn't known, who is taken to be as old as the user.
+    def birth_month_of(owner)
+      (owner == :partner && partner_birth_year ? partner_birth_month : birth_month) || 1
     end
 
     def birth_year_of(owner)

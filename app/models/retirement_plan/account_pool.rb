@@ -27,8 +27,8 @@ class RetirementPlan::AccountPool
   # retirement account that owes nothing, a Roth among them.
   SOURCES = %i[cash crypto taxable pretax health roth_paid_in tax_free].freeze
 
-  # `access_year` is the first year the money is free to take out, nil when it
-  # always is. Before it, a withdrawal loses `penalty_rate` of what comes out,
+  # `access_year` and `access_month` say when the money is free to take out from,
+  # with no year when it always is. Before then, a withdrawal loses `penalty_rate` of what comes out,
   # or cannot be made at all when the account is `locked`. A `steady` account
   # does not move with the markets.
   #
@@ -40,9 +40,9 @@ class RetirementPlan::AccountPool
   # `dividend_rate` are the parts of its growth that are taxed each year.
   # `source` is the one of SOURCES it goes by.
   Pot = Data.define(:id, :kind, :growth_rate, :fee_rate, :access_year, :penalty_rate, :locked, :steady, :tax, :basis_share, :layered, :owner,
-                    :required_born, :interest_rate, :dividend_rate, :source) do
+                    :required_born, :interest_rate, :dividend_rate, :access_month, :source) do
     def initialize(id:, kind:, growth_rate:, fee_rate: 0, access_year: nil, penalty_rate: 0, locked: false, steady: false, tax: nil, basis_share: 1, layered: false, owner: :both,
-                   required_born: nil, interest_rate: 0, dividend_rate: 0, source: kind == :retirement ? (tax == :free ? :tax_free : :pretax) : kind)
+                   required_born: nil, interest_rate: 0, dividend_rate: 0, access_month: 1, source: kind == :retirement ? (tax == :free ? :tax_free : :pretax) : kind)
       raise ArgumentError, "unknown kind of account #{kind}" unless KINDS.include?(kind)
       raise ArgumentError, "unknown source #{source}" unless SOURCES.include?(source)
       raise ArgumentError, "a penalty takes less than everything" unless penalty_rate >= 0 && penalty_rate < 1
@@ -54,19 +54,19 @@ class RetirementPlan::AccountPool
     # one. Not layered ones, as one can fall below what was paid into it while
     # another doesn't.
     def settings
-      [ kind, growth_rate, fee_rate, access_year, penalty_rate, locked, steady, tax, basis_share, required_born, source, (id if layered) ]
+      [ kind, growth_rate, fee_rate, access_year, access_month, penalty_rate, locked, steady, tax, basis_share, required_born, source, (id if layered) ]
     end
 
-    def free_in?(year)
-      access_year.nil? || year >= access_year
+    def free_in?(year, month = 1)
+      access_year.nil? || year > access_year || (year == access_year && month >= access_month)
     end
 
-    def locked_in?(year)
-      locked && !free_in?(year)
+    def locked_in?(year, month = 1)
+      locked && !free_in?(year, month)
     end
 
-    def penalty_in(year)
-      free_in?(year) ? 0 : penalty_rate
+    def penalty_in(year, month = 1)
+      free_in?(year, month) ? 0 : penalty_rate
     end
 
     # What its balance is divided by to give what has to come out in a year, or
@@ -76,8 +76,8 @@ class RetirementPlan::AccountPool
     end
 
     # Whether what was paid in comes out on other terms than the rest.
-    def layered_in?(year)
-      layered && !locked && !free_in?(year)
+    def layered_in?(year, month = 1)
+      layered && !locked && !free_in?(year, month)
     end
 
     # Whether an account on these terms is just a part of one pot that grows
@@ -100,8 +100,9 @@ class RetirementPlan::AccountPool
   # taken out, with `locked` still in accounts out of reach. `paid_in` is what
   # is left of it at the year's end, `penalties` the penalty of each account.
   # `required` is what of the withdrawals had to come out, and `reinvested` what
-  # the year didn't need of that.
-  Year = Data.define(:balances, :withdrawals, :penalties, :growth, :fees, :shortfall, :locked, :paid_in, :required, :reinvested) do
+  # the year didn't need of that. `early_growth` is what of the withdrawals was
+  # the growth of a layered account that hadn't opened yet.
+  Year = Data.define(:balances, :withdrawals, :penalties, :growth, :fees, :shortfall, :locked, :paid_in, :required, :reinvested, :early_growth) do
     def penalty
       penalties.values.sum
     end
@@ -146,20 +147,26 @@ class RetirementPlan::AccountPool
     self.class.new(moved, savings_to: savings_to, retirement_savings_to: retirement_savings_to, sources: sources)
   end
 
-  # The accounts money comes out of in a year, in turn: what is free to take
+  # The accounts money comes out of in a month, in turn: what is free to take
   # first, by source, then what has a penalty, the smallest penalty first. Of
   # one source, what comes out free of tax is kept longest. A layered account
   # comes twice while its growth has a penalty.
-  def draws_in(year)
-    (@draws ||= {})[year] ||= pots.each_with_index
-      .reject { |pot, _| pot.locked_in?(year) }
-      .flat_map { |pot, index| layers_of(pot, year).map { |draw| [ draw, index ] } }
+  def draws_in(year, month = 1)
+    (@draws ||= {})[year * 12 + month] ||= pots.each_with_index
+      .reject { |pot, _| pot.locked_in?(year, month) }
+      .flat_map { |pot, index| layers_of(pot, year, month).map { |draw| [ draw, index ] } }
       .sort_by { |draw, index| [ -draw.kept, sources.index(draw.source), draw.pot.tax == :free ? 1 : 0, index ] }
       .map(&:first)
   end
 
   def order_in(year)
     draws_in(year).map(&:pot).uniq
+  end
+
+  # The months of a year, but for its first, that an account opens in: the
+  # stretches of a year have to end before each.
+  def openings_in(year)
+    pots.select { |pot| pot.access_year == year && pot.access_month > 1 }.map(&:access_month).uniq.sort
   end
 
   # `stretches` are the year's months, or a year of the amounts given: see
@@ -170,9 +177,9 @@ class RetirementPlan::AccountPool
     walk = Walk.new(self, balances, paid_in, year: year, required: required, share: stretches.sum(&:share))
     stretches.each { |stretch| walk.through(stretch) }
 
-    locked = walk.shortfall.positive? ? pots.select { |pot| pot.locked_in?(year) }.sum { |pot| balances.fetch(pot.id) } : 0
+    locked = walk.shortfall.positive? ? pots.select { |pot| pot.locked_in?(year, stretches.first.month) }.sum { |pot| balances.fetch(pot.id) } : 0
     Year.new(balances: walk.balances, withdrawals: walk.withdrawals, penalties: walk.penalties, growth: walk.growth, fees: walk.fees, shortfall: walk.shortfall,
-             locked: locked, paid_in: walk.paid_in, required: required, reinvested: walk.reinvested)
+             locked: locked, paid_in: walk.paid_in, required: required, reinvested: walk.reinvested, early_growth: walk.early_growth)
   end
 
   # RetirementPlan::Stretch.factors for a pot over `share` of a year, its fee
@@ -197,9 +204,9 @@ class RetirementPlan::AccountPool
       id if pots.any? { |pot| pot.id == id }
     end
 
-    def layers_of(pot, year)
-      whole = Draw.new(pot: pot, kept: 1 - pot.penalty_in(year), paid_in: false)
-      pot.layered_in?(year) ? [ Draw.new(pot: pot, kept: 1, paid_in: true), whole ] : [ whole ]
+    def layers_of(pot, year, month)
+      whole = Draw.new(pot: pot, kept: 1 - pot.penalty_in(year, month), paid_in: false)
+      pot.layered_in?(year, month) ? [ Draw.new(pot: pot, kept: 1, paid_in: true), whole ] : [ whole ]
     end
 
     # By account, as `fraction` of a whole year's.

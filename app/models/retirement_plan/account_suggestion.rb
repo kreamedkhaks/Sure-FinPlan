@@ -6,8 +6,7 @@
 # offered. Access ages and penalties are the United States' rules, so accounts
 # of other countries get none.
 class RetirementPlan::AccountSuggestion
-  # The first whole year after 59 and a half, as a plan works in whole years.
-  RETIREMENT_ACCESS_AGE = 60
+  RETIREMENT_ACCESS_AGE = BigDecimal("59.5")
   RETIREMENT_PENALTY = BigDecimal("0.10")
   HSA_ACCESS_AGE = 65
   HSA_PENALTY = BigDecimal("0.20")

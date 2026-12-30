@@ -59,14 +59,19 @@ module PlanningHelper
     parts << t("planning.accounts.terms_text.growth", rate: plan_percentage(growth)) if growth
     access = setting&.access_terms || RetirementPlan::AccountSuggestion.new(account).access
     parts << t("planning.accounts.terms_text.fee", rate: plan_percentage(setting.fee_rate)) if setting&.fee_rate&.positive?
-    parts << t("planning.accounts.terms_text.#{access.kind}", age: access.age, rate: plan_percentage(access.penalty_rate)) unless access.kind == "open"
+    parts << t("planning.accounts.terms_text.#{access.kind}", age: age_text(access.age), rate: plan_percentage(access.penalty_rate)) unless access.kind == "open"
     parts.join(" · ")
   end
 
   # The choice that goes by the kind of account, with what that comes to.
   def usual_access_text(setting)
     access = setting.suggestion.access
-    t("planning.account_settings.edit.usual_access.#{access.kind}", age: access.age, rate: plan_percentage(access.penalty_rate))
+    t("planning.account_settings.edit.usual_access.#{access.kind}", age: age_text(access.age), rate: plan_percentage(access.penalty_rate))
+  end
+
+  # An age in years, which can end in a half: 59½.
+  def age_text(age)
+    age.to_i == age ? age.to_i.to_s : "#{age.to_i}½" if age
   end
 
   # A retirement account has one owner.

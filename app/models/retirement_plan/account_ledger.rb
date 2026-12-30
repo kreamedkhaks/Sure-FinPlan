@@ -33,8 +33,9 @@ class RetirementPlan::AccountLedger
   # penalty and what has to come out anyway, and the interest and dividends of
   # the year.
   def taxed_part(stretches, year)
-    advance(stretches, year).withdrawals.reduce(earned_in(year)) do |sum, (id, taken)|
-      sum + drawn_from(id, taken, year.year)
+    passed = advance(stretches, year)
+    passed.withdrawals.reduce(earned_in(year)) do |sum, (id, taken)|
+      sum + drawn_from(id, taken, passed.early_growth.fetch(id, 0))
     end
   end
 
@@ -46,7 +47,7 @@ class RetirementPlan::AccountLedger
     contribution, workplace, withdrawal = %i[contribution workplace withdrawn].map { |amount| stretches.sum(&amount) }
 
     @records << Record.new(year: year.year, opening: opening, paid_in: @paid_in, contribution: contribution, workplace: workplace, withdrawal: withdrawal,
-                           accounts: passed, sources: sources_of(passed, year.year, taxed: bill), bill: bill)
+                           accounts: passed, sources: sources_of(passed, taxed: bill), bill: bill)
     carry(passed, opening, contribution - workplace, workplace, year.share) if bill
     @balances = passed.balances
     @paid_in = passed.paid_in
@@ -57,20 +58,19 @@ class RetirementPlan::AccountLedger
       @pool.advance(@balances, year: year.year, stretches: stretches, paid_in: @paid_in)
     end
 
-    def sources_of(passed, year, taxed:)
+    def sources_of(passed, taxed:)
       passed.withdrawals.map do |id, amount|
-        drawn = drawn_from(id, amount, year) if taxed
+        drawn = drawn_from(id, amount, passed.early_growth.fetch(id, 0)) if taxed
         Source.new(account_id: id, amount: amount, income: drawn&.income, gain: drawn&.gain, penalty: passed.penalties.fetch(id, 0))
       end
     end
 
     # The growth of a layered account is income while it has a penalty.
-    def drawn_from(id, amount, year)
-      pot = pot(id)
+    def drawn_from(id, amount, early_growth)
       drawn = @savings.fetch(id).taxed_part_of(amount)
       income = drawn.income
-      income += (1 - income / amount.to_f) * [ amount - @paid_in.fetch(id, 0), 0 ].max.to_f if pot.layered_in?(year) && amount.positive?
-      RetirementPlan::Taxes::Drawn.of(pot.owner, income: income, gain: drawn.gain)
+      income += (1 - income / amount.to_f) * early_growth.to_f if early_growth.positive?
+      RetirementPlan::Taxes::Drawn.of(pot(id).owner, income: income, gain: drawn.gain)
     end
 
     # Interest and dividends go by what the accounts hold as the year starts, as
