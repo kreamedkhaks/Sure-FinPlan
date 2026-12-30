@@ -6,7 +6,7 @@
       <%= render DS::Button.new(variant: "icon", icon: "x", type: "button", title: remove_label, "aria-label": remove_label, data: { action: remove }) %>
     </div>
   <% end %>
-  <%= render DS::FilledIcon.new(variant: :text, text: letter, size: :lg, rounded: true, hex_color: "var(--color-planning)") %>
+  <div data-plan-setup-life-target="initial"><%= render DS::FilledIcon.new(variant: :text, text: letter, size: :lg, rounded: true, hex_color: "var(--color-planning)") %></div>
   <div class="w-full space-y-3 flex flex-col items-stretch"><%= yield %></div>
   <p class="text-sm text-secondary min-h-5" data-plan-setup-life-target="age"></p>
 <% end %>

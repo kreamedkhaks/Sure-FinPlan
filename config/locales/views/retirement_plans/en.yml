@@ -171,29 +171,19 @@ en:
       retired: "%{year}, retired"
       no_state: Add the state you live in to count state and local tax.
       settings: Tax settings
-      assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from your accounts in proportion to their balances, and half of a taxable investment account is taken to be gain. Early withdrawal penalties, required withdrawals and tax credits aren't counted."
+      assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from your accounts in proportion to their balances, and half of a taxable investment account is taken to be gain. Early withdrawal penalties, required withdrawals, yearly tax on interest and dividends, and tax credits aren't counted."
     planner:
       add_spending: Add spending
       settings: Settings
       needs:
+        retirement_year: No retirement year covers your spending to the end of your plan. Check your spending, savings and the age you plan to in settings.
         birth_year: Add your year of birth in settings to see your plan year by year.
         retirement_date: Add a retirement date in settings, or switch to retiring as early as the money allows.
-        retirement_spending: Add the spending your retirement has to fund to see when the money lasts. With nothing to spend, any year would.
+        retirement_spending: Add the spending your retirement has to fund to see your plan year by year.
         spending_unconverted: Your retirement spending is waiting for an exchange rate into your currency, so there is nothing to plan yet.
         years: Your settings leave no years to plan. Check your year of birth, the age you plan to and your retirement date.
-      headline:
-        fire_html: "You could retire at %{age}."
-        fire_unreachable_html: "No retirement year lasts to %{age}."
-        lasts_html: "Your money lasts to %{age}."
-        runs_out_html: "Your money runs out at %{age}."
-      retiring: "Retiring in %{date} at %{age}, with a plan that runs to %{end_age}."
-      outcome:
-        fire_unreachable: "On expected returns, no retirement year lasts to %{end_age}. Retiring in the last year with spending to fund, the money runs out at %{age}."
-      assumptions: Expected returns, not a forecast. No tax is taken off growth or withdrawals. Growth is a single yearly rate across all your funding accounts.
-      assumptions_taxed: Expected returns, not a forecast. Withdrawals include the tax they bring. Growth is a single yearly rate across all your funding accounts, before yearly tax on interest and dividends.
       chart: Portfolio at each year end, in today's money
       chart_summary: "Portfolio by age: %{from} at %{from_age}, %{peak} at its highest at %{peak_age}, and %{to} at %{to_age}."
-      runs_out_at: "Runs out at %{age}"
       legend:
         expected: Expected returns
         range: Likely range
@@ -216,7 +206,6 @@ en:
           fi_100: Financial independence
           coast: Coast FI
           retirement: Retirement
-          depletion: Money runs out
         reached: Reached
         in_year: "%{year}, at %{age}"
         not_reached: Not within the plan
@@ -231,14 +220,10 @@ en:
     comparison:
       answers: Answers
       difference: Difference
-      success: Chance the money lasts
-      success_loading: Running the simulations for both plans…
       by_year: Net worth at each year end
       note: Net worth is in today's money, before any tax still owed on it. The difference is the second plan less the first.
       unprojected: "Nothing to project yet, so no figures: %{plans}. Check its year of birth, retirement date and spending."
       year_at_age: "%{year}, at %{age}"
-      to_end: "Lasts to %{age}"
-      runs_out: "Runs out at %{age}"
       same: Same
       earlier:
         one: "%{count} year earlier"
@@ -249,7 +234,6 @@ en:
       none: "–"
       lines:
         retirement: Retires
-        lasts: Money
         at_retirement: Net worth when you retire
         at_end: Net worth at the end
     net_worth:
@@ -347,10 +331,6 @@ en:
         success: Deleted
     monte_carlo:
       unavailable: This plan can't be simulated. Check your year of birth, the age you plan to and your retirement date.
-      success_rate: Chance the money lasts
-      success_rate_hint: "Share of %{paths} simulated markets in which the money lasts to the end of the plan, retiring in %{year}."
-      stress: If the worst years come first
-      stress_hint: The same returns, with each simulation's worst years at the start of retirement.
       confident_year: "Earliest retirement at %{target} confidence"
       at_age: "at %{age}"
       no_confident_year: "No retirement year reaches the target before %{end_age}."

@@ -12,7 +12,7 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
   attr_reader :plan, :simulation, :solution, :currency, :milestones, :spending, :as_of, :fi_number, :heading
 
   # @param fi_number [BigDecimal, nil] what the milestones are measured against
-  # @param heading [Symbol] the outcome's heading level, :h1 where it titles the page
+  # @param heading [Symbol] :h1 where it titles the page
   def initialize(plan:, simulation:, solution:, currency:, as_of:, spending: :present, milestones: [], fi_number: nil, table: true, heading: :h2)
     @plan = plan
     @as_of = as_of
@@ -44,32 +44,9 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
     return :retirement_spending if spending == :missing
     # Anything else that leaves nothing to show.
     return :years if fire? ? solution.nil? : simulation.nil?
+    return :retirement_year if fire? && solution.retirement_year.nil?
 
     nil
-  end
-
-  # Which answer the headline gives; its data attribute is the same, dashed.
-  def outcome
-    if fire?
-      solution.retirement_year ? :fire : :fire_unreachable
-    else
-      simulation.survives? ? :lasts : :runs_out
-    end
-  end
-
-  def headline
-    age = { fire: solution&.retirement_age, runs_out: simulation&.depletion_age }.fetch(outcome, plan.end_age)
-    tone = outcome.in?(%i[fire lasts]) ? "text-success" : "text-warning"
-    helpers.t("retirement_plans.planner.headline.#{outcome}_html", age: tag.span(age, class: tone))
-  end
-
-  def outcome_detail
-    if outcome == :fire_unreachable
-      t("retirement_plans.planner.outcome.fire_unreachable", end_age: plan.end_age, age: solution.depletion_age)
-    else
-      t("retirement_plans.planner.retiring", date: I18n.l(retirement_on, format: :month_year),
-                                             age: simulation.retirement_year - plan.birth_year, end_age: plan.end_age)
-    end
   end
 
   # FIRE retires on 1 January of the year it finds, as does a plan whose date
@@ -78,7 +55,7 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
     simulation.retirement_on || Date.new(simulation.retirement_year, 1, 1)
   end
 
-  # The milestones, with retirement and the year the money runs out.
+  # The milestones, with retirement.
   def markers
     return [] if simulation.nil?
 

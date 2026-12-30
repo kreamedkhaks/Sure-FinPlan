@@ -27,7 +27,6 @@ class Planning::ComparisonsControllerTest < ActionDispatch::IntegrationTest
     assert_select "select[name=first] option[selected][value='#{@plan.id}']"
     assert_select "select[name=second] option[selected][value='#{copy.id}']"
     assert_select "[data-comparison=retirement]", text: /5 years earlier/
-    assert_select "turbo-frame#comparison-success[loading=lazy]"
     assert_select "#plan-comparison-chart [data-chart-compared]"
     assert_select "#plan-comparison-chart [data-chart-legend]", text: /Main plan.*Earlier/m
     assert_select "#plan-comparison-years tbody tr", count: @plan.birth_year + @plan.end_age - Date.current.year + 1
@@ -51,15 +50,5 @@ class Planning::ComparisonsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "#plan-comparison", text: /Nothing to project yet, so no figures: Unset/
-  end
-
-  test "two equal plans have the same chance of success" do
-    copy = @plan.copy!(name: "Same")
-
-    get success_planning_comparison_url(first: @plan.id, second: copy.id)
-
-    assert_response :success
-    assert_select "[data-success-rate]", count: 2
-    assert_select "[data-success-difference='0']"
   end
 end

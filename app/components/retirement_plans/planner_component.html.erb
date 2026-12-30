@@ -17,12 +17,8 @@
         </div>
       <% end %>
     </div>
-  <% else %>
-    <%= tag.div data: { planner_outcome: outcome.to_s.dasherize, retirement_year: (solution.retirement_year if fire?) }.compact do %>
-      <%= content_tag heading, headline, class: "text-2xl @xl:text-3xl font-bold text-primary text-balance" %>
-      <p class="text-secondary mt-2"><%= outcome_detail %></p>
-      <p class="text-xs text-subdued mt-2"><%= t("retirement_plans.planner.assumptions#{"_taxed" if plan.bracket_taxes?}") %></p>
-    <% end %>
+  <% elsif heading == :h1 %>
+    <h1 class="sr-only"><%= t("planning.overviews.show.title") %></h1>
   <% end %>
 
   <%= content %>
@@ -39,7 +35,7 @@
       </div>
     <% end %>
 
-    <% if listed.any? %>
+    <% if markers.any? %>
       <%= render RetirementPlans::MilestonesComponent.new(markers: markers, as_of: as_of, retirement_on: retirement_on) do |list| %>
         <% list.with_notes do %>
           <% if coast? %>

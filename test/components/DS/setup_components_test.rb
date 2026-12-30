@@ -15,7 +15,8 @@ class DS::SetupComponentsTest < ViewComponent::TestCase
     render_inline DS::SliderField.new(name: "pay", label: "Pay", max: 200, value: 1234.5, limit: 5_000)
 
     assert_selector "input[type=hidden][value='1234.5']", visible: :all
-    assert_selector "input[type=range][max='1235']"
+    assert_selector "input[type=range][max='1400']"
+    assert_selector "[data-value='1400']", visible: :all
   end
 
   test "a slider refuses a unit it cannot show" do

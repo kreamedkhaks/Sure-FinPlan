@@ -51,7 +51,7 @@ class RetirementPlans::PlannerTest < ActionDispatch::IntegrationTest
 
       assert_select "[data-planner-needs='retirement_spending'] a[href='#{new_retirement_plan_stream_path(plan_id: plan.id)}']", { count: 1 }, mode
       assert_select "[data-planner-needs='retirement_spending'] a[href='#{edit_retirement_plan_path(plan_id: plan.id)}']", { count: 0 }, mode
-      assert_select "[data-planner-outcome]", { count: 0 }, mode
+      assert_select "[data-planner-chart]", { count: 0 }, mode
       assert_select "#retirement-planner-table", { count: 0 }, mode
     end
 
@@ -118,7 +118,7 @@ class RetirementPlans::PlannerTest < ActionDispatch::IntegrationTest
     assert_select "[data-planner-needs='retirement_spending']"
   end
 
-  test "a traditional plan shows a row for every year to the end age, and whether the money lasts" do
+  test "a traditional plan shows a row for every year to the end age, and its chart" do
     plan = RetirementPlan.create!(user: @user, birth_year: 1980, end_age: 90, retirement_date: Date.new(2045, 1, 1))
     plan.streams.create!(kind: "expense", name: "Living", annual_amount: 10_000, source: "manual")
 
@@ -127,7 +127,6 @@ class RetirementPlans::PlannerTest < ActionDispatch::IntegrationTest
     assert_select "#retirement-planner-table tbody tr", count: 2070 - Date.current.year + 1
     assert_select "#retirement-planner-table tbody tr[data-year='2044']:not([data-retired])"
     assert_select "#retirement-planner-table tbody tr[data-year='2045'][data-retired]"
-    assert_select "[data-planner-outcome]"
     assert_select "[data-planner-chart][data-controller='projection-chart']"
   end
 
@@ -150,7 +149,7 @@ class RetirementPlans::PlannerTest < ActionDispatch::IntegrationTest
 
     get retirement_plan_url
 
-    assert_select "[data-planner-outcome='runs-out']"
+    assert_select "#retirement-planner", text: /runs out/i, count: 0
     assert_select "#retirement-planner-table tbody tr.bg-warning\\/10", count: 1
     assert_select "#retirement-planner-table tbody tr.bg-warning\\/10[data-year='#{depletion}']"
   end
@@ -165,7 +164,7 @@ class RetirementPlans::PlannerTest < ActionDispatch::IntegrationTest
 
     get retirement_plan_url
 
-    assert_select "[data-planner-outcome='fire'][data-retirement-year='#{Date.current.year}']"
+    assert_select "[data-marker='retirement']", text: /#{Date.current.year}/
   end
 
   test "a FIRE plan that never lasts says so, and shows no table" do
@@ -174,9 +173,7 @@ class RetirementPlans::PlannerTest < ActionDispatch::IntegrationTest
 
     get retirement_plan_url
 
-    # The solver tries no year after the last one with spending, so that is
-    # the start the depletion age is measured from.
-    assert_select "[data-planner-outcome='fire-unreachable']", text: /in the last year with spending to fund/
+    assert_select "[data-planner-needs='retirement_year']", text: /No retirement year covers your spending/
     assert_select "#retirement-planner-table", count: 0
   end
 

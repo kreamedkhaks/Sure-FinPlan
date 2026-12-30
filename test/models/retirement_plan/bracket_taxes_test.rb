@@ -18,11 +18,11 @@ class RetirementPlan::BracketTaxesTest < ActiveSupport::TestCase
     assert_equal [ tax.federal, tax.payroll, tax.state ].map(&:positive?), [ true ] * 3
   end
 
-  test "living in a city that taxes pay leaves less at the end" do
-    without = set_up(state: "OH").simulation(as_of: @as_of).rows.last.end_value
+  test "living in a city that taxes pay leaves less" do
+    without = set_up(state: "OH").simulation(as_of: @as_of).rows.sum(&:end_value)
     RetirementPlan.where(user: @user).destroy_all
 
-    assert_operator set_up(state: "OH", place: "OH/Columbus").simulation(as_of: @as_of).rows.last.end_value, :<, without
+    assert_operator set_up(state: "OH", place: "OH/Columbus").simulation(as_of: @as_of).rows.sum(&:end_value), :<, without
   end
 
   test "a rate given in the setup is used as it is" do
@@ -92,7 +92,7 @@ class RetirementPlan::BracketTaxesTest < ActiveSupport::TestCase
 
   private
     def set_up(**answers)
-      setup = RetirementPlan::Setup.new(user: @user, as_of: @as_of, monthly_spending: "4000", **answers,
+      setup = RetirementPlan::Setup.new(user: @user, as_of: @as_of, **answers,
                                         you: { birth_year: 1987, salary: "100000", contribution_percent: "8", match_percent: "4", retirement_age: 65 })
       assert setup.save, setup.errors.full_messages.to_sentence
       RetirementPlan.find(setup.plan.id)

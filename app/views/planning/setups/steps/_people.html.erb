@@ -13,13 +13,14 @@
       <p class="font-medium text-primary text-center"><%= setup.you.name.presence || t("planning.setups.you") %></p>
       <%= f.fields_for :you, setup.you do |person| %>
         <%= person.select :birth_year, years, { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
-                          { required: true, disabled: setup.base.birth_year.present?, data: { plan_setup_target: "birthYear", person: "you", plan_setup_life_target: "birthYear", action: "change->plan-setup-life#draw" } } %>
+                          { required: true, data: { plan_setup_target: "birthYear", person: "you", plan_setup_life_target: "birthYear", action: "change->plan-setup-life#draw" } } %>
+        <% unless setup.first_plan? %><p class="text-xs text-secondary"><%= t("planning.setups.steps.people.birth_year_everywhere") %></p><% end %>
       <% end %>
     <% end %>
 
     <%= render layout: "planning/setups/person_card", locals: { letter: t("planning.setups.partner").first, data: { plan_setup_target: "partnerCard" }, remove: "plan-setup#removePartner", remove_label: t("planning.setups.steps.people.remove_partner") } do %>
       <%= f.fields_for :partner, setup.partner do |person| %>
-        <%= person.text_field :name, label: t("planning.setups.steps.people.name"), placeholder: t("planning.setups.partner"), maxlength: RetirementPlan::PERSON_NAME_LIMIT, autocomplete: "off", data: { plan_setup_target: "partnerName" } %>
+        <%= person.text_field :name, label: t("planning.setups.steps.people.name"), placeholder: t("planning.setups.partner"), maxlength: RetirementPlan::PERSON_NAME_LIMIT, autocomplete: "off", data: { plan_setup_target: "partnerName", action: "plan-setup-life#draw" } %>
         <%= person.select :birth_year, years, { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
                           { required: true, data: { plan_setup_target: "birthYear", person: "partner", plan_setup_life_target: "birthYear", action: "change->plan-setup-life#draw" } } %>
       <% end %>

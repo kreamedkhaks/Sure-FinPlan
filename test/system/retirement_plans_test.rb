@@ -23,7 +23,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     end
 
     assert_selector "#retirement-planner-table tr[data-year='2045'][data-retired]"
-    assert_selector "[data-planner-outcome]"
+    assert_selector "[data-planner-chart]"
   end
 
   # An unticked checkbox sends nothing, so unticking the last account must
@@ -90,7 +90,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     visit retirement_plan_path
     # The Monte Carlo section is a lazy frame: it loads once scrolled into view.
     scroll_to find("#retirement-plan-monte-carlo-frame")
-    assert_selector "#retirement-plan-monte-carlo [data-success-rate]"
+    assert_selector "#retirement-plan-monte-carlo #retirement-plan-heatmap"
 
     click_link I18n.t("retirement_plans.show.add_income")
     within("dialog") do
@@ -135,6 +135,73 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert plan.reload.own_income?
   end
 
+  test "expenses come filled in for someone who rents and has no budget" do
+    Budget.destroy_all
+    accounts(:property).update!(subtype: "investment_property")
+    visit planning_setup_path
+    select "1985", from: "setup[you][birth_year]"
+    click_button I18n.t("planning.setups.show.continue")
+    click_button I18n.t("planning.setups.steps.work.working_html")
+    3.times { click_button I18n.t("planning.setups.show.continue") }
+
+    assert_selector "[data-spending-basis='typical']"
+    typical = RetirementPlan::Setup::Expenses::TYPICAL.except(:home_upkeep).transform_values(&:first)
+    total = typical.values.sum
+    assert_total total
+    fill_in "setup_expenses_rent", with: (typical[:rent] + 500).to_s
+    assert_total total + 500
+
+    # A figure past the end of the scale takes the numbers under it along.
+    fill_in "setup_expenses_other", with: "5000"
+    assert_equal "6K", find("#setup_expenses_other").ancestor("[data-controller]", match: :first).all("[data-value]").last.text
+    fill_in "setup_expenses_other", with: typical[:other].to_s
+
+    # Figures that come back while someone types leave their box alone.
+    box = find("#setup_expenses_health")
+    box.click
+    box.send_keys [ (RUBY_PLATFORM.include?("darwin") ? :command : :control), "a" ], "5"
+    total += 500 - typical[:health] + 5
+    assert_total total
+    assert_equal "5", box.value
+
+    # The answers outlast a reload too.
+    visit planning_setup_path
+    assert_total total
+    click_button I18n.t("planning.setups.show.continue")
+    click_button I18n.t("planning.setups.show.create")
+    assert_text I18n.t("planning.setups.ready.title")
+
+    names = @user.retirement_plans.reload.sole.streams.where(kind: "expense", source: "manual").pluck(:name)
+    assert_equal typical.keys.map { |name| I18n.t("planning.setups.expenses.#{name}.label") }.sort, names.sort
+  end
+
+  test "no work card is chosen until one is, and the choice is kept" do
+    chosen = "[data-plan-setup-target='workChoice'][aria-pressed='true']"
+    visit planning_setup_path
+    select "1985", from: "setup[you][birth_year]"
+    click_button I18n.t("planning.setups.show.continue")
+    assert_text I18n.t("planning.setups.steps.work.title.one")
+    assert_no_selector chosen
+    assert_no_button I18n.t("planning.setups.show.continue")
+
+    click_button I18n.t("planning.setups.steps.work.retired_html")
+    assert_text I18n.t("planning.setups.steps.taxes.title")
+    click_button I18n.t("planning.setups.show.back")
+    assert_selector chosen, count: 1, text: I18n.t("planning.setups.steps.work.retired_html")
+    click_button I18n.t("planning.setups.show.continue")
+    assert_text I18n.t("planning.setups.steps.taxes.title")
+
+    # A partner added later has not been asked yet.
+    2.times { click_button I18n.t("planning.setups.show.back") }
+    click_button I18n.t("planning.setups.steps.people.add_partner")
+    select "1988", from: "setup[partner][birth_year]"
+    click_button I18n.t("planning.setups.show.continue")
+    assert_text I18n.t("planning.setups.steps.work.title.two")
+    assert_no_selector chosen
+    click_button I18n.t("planning.setups.steps.work.both_html")
+    assert_text I18n.t("planning.setups.steps.taxes.title")
+  end
+
   test "a new plan is set up a screen at a time" do
     visit planning_setup_path
 
@@ -151,7 +218,9 @@ class RetirementPlansTest < ApplicationSystemTestCase
     click_button I18n.t("planning.setups.show.continue")
 
     assert_text I18n.t("planning.setups.steps.have.title")
-    assert_selector "#plan-setup-preview [data-setup-outcome]"
+    # No expenses anywhere until the screen that asks about them.
+    assert_selector "#plan-setup-preview [data-setup-outcome='income']"
+    assert_no_text I18n.t("planning.setups.figures.spending")
     click_button I18n.t("planning.setups.show.continue")
 
     fill_in_slider :you_salary, "80,000"
@@ -160,7 +229,9 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_selector "[data-estimate-of='you_social_security']", text: "$2,911/mo"
     click_button I18n.t("planning.setups.show.continue")
 
-    fill_in_slider :monthly_spending, "3000"
+    assert_selector "[data-spending-basis]"
+    assert_text I18n.t("planning.setups.figures.spending")
+    fill_in "setup_expenses_unallocated", with: "3000"
     assert_selector "#plan-setup-figures"
 
     # Answers outlast a reload, at the same screen.
@@ -175,7 +246,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_text I18n.t("planning.setups.ready.title")
     fill_in I18n.t("planning.setups.ready.name"), with: "Ours"
     click_button I18n.t("planning.setups.ready.open")
-    assert_selector "#planning-retirement [data-planner-outcome]"
+    assert_selector "#planning-retirement [data-planner-chart]"
 
     plan = @user.retirement_plans.reload.sole
     assert_equal [ "Ours", 1985, Date.new(2045, 1, 1) ], [ plan.name, plan.birth_year, plan.retirement_date ]
@@ -221,7 +292,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_text I18n.t("planning.setups.ready.title")
     click_button I18n.t("planning.setups.ready.open")
 
-    assert_selector "#planning-retirement [data-planner-outcome]"
+    assert_selector "#planning-retirement [data-planner-chart]"
     assert_equal "OH/Columbus", @user.retirement_plans.sole.tax_place
 
     visit retirement_plan_path
@@ -317,6 +388,10 @@ class RetirementPlansTest < ApplicationSystemTestCase
   end
 
   private
+    def assert_total(amount)
+      assert_selector "[data-estimate-of='spending_total']", text: "#{Money.new(amount, "USD").format(precision: 0)}/mo"
+    end
+
     def fill_in_slider(name, number)
       box = find_field("setup_#{name}")
       box.send_keys([ :meta, "a" ], [ :control, "a" ], :backspace)
