@@ -54,6 +54,20 @@ class RetirementPlan::StretchTest < ActiveSupport::TestCase
     assert_equal [ 0, 0, 8_000 ], year.(20_000).then { |stretch| [ stretch.one_off, stretch.withdrawal, stretch.received ] }
   end
 
+  test "its months one by one come to the same as all of them together" do
+    first, last = Stretch.year([ Part.new(share: 0.5.to_d, net: 9_000.to_d, one_offs: 2_000.to_d), Part.new(share: 0.5.to_d, net: -10_800.to_d, month: 7, one_offs: -500.to_d) ])
+    months = first.by_month + last.by_month
+
+    assert_equal (1..12).to_a, months.map(&:month)
+    assert_equal 1, months.sum(&:share).round(20)
+    %i[withdrawal savings one_off received].each { |amount| assert_equal [ first, last ].sum(&amount), months.sum(&amount).round(10), amount }
+    assert_equal [ first.held, last.held ], months.values_at(5, 11).map { |month| month.held.round(10) }
+
+    together = [ first, last ].reduce(50_000.to_d) { |held, stretch| stretch.through(held, 1.05.to_d.power(stretch.share, 25)).closing }
+    apart = months.reduce(50_000.to_d) { |held, month| month.through(held, 1.05.to_d.power(month.share, 25)).closing }
+    assert_in_delta together, apart, 1e-9
+  end
+
   test "a one-off moves as its own part of the year starts, and pays only for what comes after" do
     year = ->(one_offs) {
       Stretch.year([ Part.new(share: 0.5.to_d, net: -6_000.to_d), Part.new(share: 0.5.to_d, net: -6_000.to_d, month: 7, one_offs: one_offs.to_d) ])
