@@ -9,15 +9,19 @@
 # `workplace`, savings that go into a workplace plan, are what all the months
 # come to. `one_off` comes out and `received` goes in once, as the first month
 # starts. `held` is what the year has set aside by the last month's end for
-# spending still to come.
-class RetirementPlan::Stretch < Data.define(:share, :withdrawal, :savings, :workplace, :one_off, :received, :held)
+# spending still to come, and `month` the month of the year, from 1, they start
+# in.
+class RetirementPlan::Stretch < Data.define(:share, :withdrawal, :savings, :workplace, :one_off, :received, :held, :month)
   MONTHS = 12
   DIGITS = 25
   # Half a cent. An amount the money falls short by is only an amount from here.
   SLACK = BigDecimal("0.005")
 
-  # Part of a year, and what its income leaves after its spending, before tax.
-  Part = Data.define(:share, :net)
+  # Part of a year, what its income leaves after its spending, before tax, and
+  # what its pay puts into a workplace plan.
+  Part = Data.define(:share, :net, :workplace, :month) do
+    def initialize(share:, net:, workplace: 0, month: 1) = super
+  end
   # What a balance comes to: `closing`, with `short` of what was to come out.
   Passed = Data.define(:closing, :short)
 
@@ -27,7 +31,7 @@ class RetirementPlan::Stretch < Data.define(:share, :withdrawal, :savings, :work
     # of it is saved, so money doesn't go into an account to come out again.
     # `one_offs` is what one-off payments bring in, or cost when below zero:
     # that comes out of the accounts, not out of the year's saving.
-    def year(parts, one_offs: 0, bill: 0, workplace: 0)
+    def year(parts, one_offs: 0, bill: 0)
       nets = after_tax(parts, bill)
       still_needed = BigDecimal("0")
       saved = nets.reverse.map do |net|
@@ -43,10 +47,10 @@ class RetirementPlan::Stretch < Data.define(:share, :withdrawal, :savings, :work
       stretches = parts.each_with_index.map do |part, n|
         covered = nets[n].negative? ? [ held, -nets[n] ].min : saved[n] - nets[n]
         held -= covered
-        new(share: part.share, withdrawal: nets[n].negative? ? -nets[n] - covered : 0, savings: saved[n], held: held,
+        new(share: part.share, month: part.month, withdrawal: nets[n].negative? ? -nets[n] - covered : 0, savings: saved[n], held: held,
             one_off: n.zero? ? [ -one_offs, 0 ].max : 0, received: n.zero? ? received - [ received, still_needed ].min : 0)
       end
-      into_workplace(stretches, workplace)
+      into_workplace(stretches, parts.map(&:workplace))
     end
 
     # What a balance, an amount taken out evenly over `months` as each starts,
@@ -81,20 +85,22 @@ class RetirementPlan::Stretch < Data.define(:share, :withdrawal, :savings, :work
         end
       end
 
-      # When a year saves less than its pay puts into a workplace plan, all it
-      # saves goes there.
+      # Each part's own first, then from what the others save. When a year saves
+      # less than its pay puts into a workplace plan, all it saves goes there.
       def into_workplace(stretches, workplace)
-        stretches.map do |stretch|
-          monthly = [ stretch.savings, workplace ].min
-          at_once = [ stretch.received, workplace - monthly ].min
-          workplace -= monthly + at_once
-          stretch.with(savings: stretch.savings - monthly, received: stretch.received - at_once, workplace: monthly + at_once)
+        monthly = stretches.zip(workplace).map { |stretch, amount| [ stretch.savings, amount ].min }
+        left = workplace.sum - monthly.sum
+        stretches.zip(monthly).map do |stretch, own|
+          more = [ stretch.savings - own, left ].min
+          at_once = [ stretch.received, left - more ].min
+          left -= more + at_once
+          stretch.with(savings: stretch.savings - own - more, received: stretch.received - at_once, workplace: own + more + at_once)
         end
       end
   end
 
-  def initialize(share: 1, withdrawal: 0, savings: 0, workplace: 0, one_off: 0, received: 0, held: 0)
-    super(share: share.to_d, withdrawal: withdrawal.to_d, savings: savings.to_d, workplace: workplace.to_d, one_off: one_off.to_d, received: received.to_d, held: held.to_d)
+  def initialize(share: 1, withdrawal: 0, savings: 0, workplace: 0, one_off: 0, received: 0, held: 0, month: 1)
+    super(share: share.to_d, withdrawal: withdrawal.to_d, savings: savings.to_d, workplace: workplace.to_d, one_off: one_off.to_d, received: received.to_d, held: held.to_d, month: month)
   end
 
   # At least one: the last days of a month are one as well.

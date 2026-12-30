@@ -29,6 +29,7 @@ class RetirementPlan::Setup::Person
 
   attribute :name, :string
   attribute :birth_year, :integer
+  attribute :birth_month, :integer
   # Blank until they say, which counts as working.
   attribute :work_status, :string
   LIMITS.each_key { |name| attribute name, :decimal }
@@ -37,6 +38,7 @@ class RetirementPlan::Setup::Person
   delegate :as_of, to: :setup
 
   validates :birth_year, numericality: { only_integer: true, greater_than_or_equal_to: 1900, less_than_or_equal_to: ->(person) { person.as_of.year } }
+  validates :birth_month, numericality: { only_integer: true, in: 1..12 }, allow_nil: true
   validates :work_status, inclusion: { in: WORK_STATUSES }, allow_blank: true
 
   def initialize(earner, setup:, **attributes)
@@ -105,6 +107,12 @@ class RetirementPlan::Setup::Person
     works? ? birth_year + age_figure(:retirement_age) : as_of.year
   end
 
+  # They stop in the month they reach the age, or in January without a month of
+  # birth. Someone who has stopped already did so before the year began.
+  def stop_date
+    Date.new(stop_year, (birth_month if works?) || 1, 1)
+  end
+
   # The full benefit at the full age, from today's salary. Nil outside the U.S.
   def benefit_from_pay
     RetirementPlan::SocialSecurity.full_benefit(figure(:salary)).round if setup.in_dollars?
@@ -140,7 +148,7 @@ class RetirementPlan::Setup::Person
       # The plan's retirement is its user's own; a partner's is a year here,
       # and a milestone once the plan is saved.
       span = partner? ? { end_year: stop_year - 1 } : { end_anchor: RetirementPlan::Timeline::RETIREMENT }
-      return [] if stop_year <= as_of.year
+      return [] if partner? ? stop_year <= as_of.year : stop_date <= as_of
 
       if on_break?
         # Nothing to go back to once retired.

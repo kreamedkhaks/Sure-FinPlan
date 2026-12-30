@@ -74,7 +74,7 @@ class RetirementPlan::AccountReplay
         count: count, need: stretch.withdrawal.to_f / count, savings: stretch.savings.to_f / count, workplace: stretch.workplace.to_f / count,
         one_off: stretch.one_off.to_f, received: stretch.received.to_f,
         required: (divisors.map { |divisor| divisor ? stretch.share.to_f / divisor.to_f / count : 0.0 } if divisors.any?),
-        orders: pool.draws_in(year).map { |draw| [ @index.fetch(draw.pot.id), draw.kept.to_f, draw.paid_in ] },
+        orders: pool.draws_in(year, stretch.month).map { |draw| [ @index.fetch(draw.pot.id), draw.kept.to_f, draw.paid_in ] },
         growth: growth, monthly_growth: growth.map { |factor| factor**(1.0 / count) },
         whole: stretch.share.to_f == share, part: stretch.share.to_f / share
       )

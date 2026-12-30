@@ -42,6 +42,11 @@ class RetirementPlan::PlannerSettingsTest < ActiveSupport::TestCase
     [ nil, 1900, 1980 ].each { |year| assert @plan.tap { |p| p.birth_year = year }.valid?, "#{year.inspect} should be allowed" }
   end
 
+  test "a month of birth is 1 to 12, or blank" do
+    [ 0, 13 ].each { |month| assert_not @plan.tap { |p| p.birth_month = month }.valid?, "#{month} should be refused" }
+    [ nil, 1, 12 ].each { |month| assert @plan.tap { |p| p.birth_month = month }.valid?, "#{month.inspect} should be allowed" }
+  end
+
   test "inflation of -100% or less, or above 100%, is refused" do
     [ -1, BigDecimal("1.01") ].each { |rate| assert_not @plan.tap { |p| p.inflation_rate = rate }.valid? }
     assert @plan.tap { |p| p.inflation_rate = 0 }.valid?
