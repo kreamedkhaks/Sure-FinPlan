@@ -1,14 +1,14 @@
 <div id="<%= id %>" class="@container relative privacy-sensitive" data-planner-chart
      data-controller="projection-chart" role="img" aria-label="<%= summary %>">
   <div class="flex gap-3" style="padding-top: <%= headroom %>px">
-    <div class="hidden @xl:block relative w-12 shrink-0" style="height: <%= RetirementPlans::ProjectionChartComponent::PLOT_HEIGHT %>px">
+    <div class="hidden @xl:block relative w-12 shrink-0" style="height: <%= plot_height %>px">
       <% ticks.each do |tick| %>
         <span class="absolute right-0 translate-y-1/2 text-xs text-subdued tabular-nums whitespace-nowrap" style="bottom: <%= bottom_of(tick) %>px"><%= helpers.short_money(money(tick)) %></span>
       <% end %>
     </div>
 
     <div class="grow min-w-0">
-      <div class="relative touch-pan-y" style="height: <%= RetirementPlans::ProjectionChartComponent::PLOT_HEIGHT %>px" data-projection-chart-target="plot"
+      <div class="relative touch-pan-y" style="height: <%= plot_height %>px" data-projection-chart-target="plot"
            data-action="pointermove->projection-chart#show pointerdown->projection-chart#show pointerleave->projection-chart#hide">
         <% ticks.each do |tick| %>
           <div class="absolute inset-x-0 border-t border-dashed border-tertiary" style="bottom: <%= bottom_of(tick) %>px"></div>

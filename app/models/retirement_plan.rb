@@ -303,7 +303,7 @@ class RetirementPlan < ApplicationRecord
       next if streams_seeded_on.present?
 
       seed_living_costs(as_of)
-      seed_loans(as_of)
+      loan_lines(as_of: as_of).each { |line| streams.create!(**line) }
       update!(streams_seeded_on: as_of)
     end
   end
@@ -315,6 +315,36 @@ class RetirementPlan < ApplicationRecord
     seed_streams!(as_of: as_of)
     update!(own_income: true)
     @streams_as_of = nil
+  end
+
+  # A year of living costs as the user's transactions show them.
+  def living_costs_to_start_from(as_of:)
+    annual_living_costs(as_of)
+  end
+
+  # Each loan's repayment as a line of a plan, at the payment in force on the
+  # reference date, until the year its projection pays it off. A loan its
+  # repayment no longer clears has no payoff date, but the contract still asks
+  # for that repayment until maturity, so its line ends there. A loan whose
+  # projection does not apply (nothing left to pay, or no payments left) has
+  # none rather than an invented figure. The repayment is kept in the loan's
+  # own currency and converted when the plan is simulated, as any line is, so
+  # a loan with no rate yet has one all the same and is counted by
+  # #unconverted_stream_count until the rate arrives.
+  def loan_lines(as_of:)
+    finance_accounts.where(accountable_type: "Loan").includes(:accountable).filter_map do |account|
+      projection = Loan::PayoffProjection.new(account.accountable, as_of: as_of)
+      next unless projection.applicable?
+
+      schedule = account.accountable.amortization_schedule
+      payment = schedule&.payment_in_force(as_of)
+      next if payment.nil?
+
+      end_date = projection.payoff_date || schedule.payoff_date
+      # Twelve: AmortizationSchedule#payment_schedule is monthly.
+      { kind: "expense", source: "seeded_loan", indexed: false, valued_on: as_of, account: account, name: account.name,
+        annual_amount: payment.amount * 12, currency: payment.currency.iso_code, end_year: end_date.year }
+    end
   end
 
   # Accounts left out of the asset total for want of an exchange rate on the
@@ -566,7 +596,8 @@ class RetirementPlan < ApplicationRecord
     end
 
     def linked_funding_accounts
-      eligible_funding_accounts.where(id: funding_links.select(:account_id))
+      # An unsaved plan has its links in memory only.
+      eligible_funding_accounts.where(id: new_record? ? funding_links.map(&:account_id) : funding_links.select(:account_id))
     end
 
     def funding_assets(as_of)
@@ -583,31 +614,6 @@ class RetirementPlan < ApplicationRecord
 
       streams.create!(kind: "expense", source: "seeded_living_costs", indexed: true, valued_on: as_of,
                       name: I18n.t("retirement_plans.streams.seeded.living_costs"), annual_amount: annual)
-    end
-
-    # Each loan's repayment, at the payment in force on the reference date,
-    # until the year its projection pays it off. A loan its repayment no
-    # longer clears has no payoff date, but the contract still asks for that
-    # repayment until maturity, so its stream ends there. A loan whose
-    # projection does not apply (nothing left to pay, or no payments left)
-    # seeds nothing rather than an invented figure. The repayment is kept in
-    # the loan's own currency and converted when the plan is simulated, as
-    # any stream is, so a loan with no rate yet is seeded all the same and
-    # counted by #unconverted_stream_count until the rate arrives.
-    def seed_loans(as_of)
-      finance_accounts.where(accountable_type: "Loan").includes(:accountable).find_each do |account|
-        projection = Loan::PayoffProjection.new(account.accountable, as_of: as_of)
-        next unless projection.applicable?
-
-        schedule = account.accountable.amortization_schedule
-        payment = schedule&.payment_in_force(as_of)
-        next if payment.nil?
-
-        end_date = projection.payoff_date || schedule.payoff_date
-        # Twelve: AmortizationSchedule#payment_schedule is monthly.
-        streams.create!(kind: "expense", source: "seeded_loan", indexed: false, valued_on: as_of, account: account, name: account.name,
-                        annual_amount: payment.amount * 12, currency: payment.currency.iso_code, end_year: end_date.year)
-      end
     end
 
     # The 12 whole months before the reference date's month, for living costs

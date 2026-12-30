@@ -1,0 +1,6 @@
+<%# locals: (f:, setup:) %>
+<%= render "planning/setups/heading", title: t("planning.setups.steps.taxes.title"), body: t("planning.setups.steps.taxes.body"), centered: true %>
+<div class="max-w-lg mx-auto mt-8 space-y-4">
+  <%= render layout: "planning/setups/box" do %><%= setup_slider(setup, :tax_rate_percent) %><% end %>
+  <p class="text-sm text-secondary"><%= t("planning.setups.steps.taxes.note") %></p>
+</div>

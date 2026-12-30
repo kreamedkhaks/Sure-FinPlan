@@ -1,5 +1,17 @@
 ---
 en:
+  activemodel:
+    attributes:
+      retirement_plan/setup:
+        birth_year: Year of birth
+        work_status: Work
+    errors:
+      models:
+        retirement_plan/setup:
+          attributes:
+            base:
+              taken: You already have a plan by this name, so this one was not made. Try again.
+              invalid_plan: "%{problems}"
   activerecord:
     attributes:
       retirement_plan/milestone:

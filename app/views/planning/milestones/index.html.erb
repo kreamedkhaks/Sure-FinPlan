@@ -21,7 +21,7 @@
   <% if @retirement_plan.new_record? %>
     <%= render DS::EmptyState.new(icon: "sunrise", title: t(".empty_title"), description: t(".empty_body")) do |empty| %>
       <% empty.with_action do %>
-        <%= render DS::Link.new(text: t(".set_up"), variant: "primary", icon: "settings-2", href: edit_retirement_plan_path, frame: :modal) %>
+        <%= render DS::Link.new(text: t(".set_up"), variant: "primary", icon: "settings-2", href: planning_setup_path) %>
       <% end %>
     <% end %>
   <% else %>

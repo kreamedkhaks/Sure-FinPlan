@@ -33,7 +33,7 @@ class RetirementPlans::PlanCardTest < ActionDispatch::IntegrationTest
     get plan_url
 
     assert_response :success
-    assert_select "#retirement-plan-card [data-retirement-plan-empty] a[href='#{edit_retirement_plan_path}']"
+    assert_select "#retirement-plan-card [data-retirement-plan-empty] a[href='#{planning_setup_path}']"
     assert_select "#retirement-plan-summary", count: 0
   end
 

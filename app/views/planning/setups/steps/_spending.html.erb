@@ -1,0 +1,18 @@
+<%# locals: (f:, setup:) %>
+<%= render "planning/setups/heading", title: t("planning.setups.steps.spending.title"), body: t("planning.setups.steps.spending.body") %>
+<div class="mt-5 space-y-4">
+  <%= render layout: "planning/setups/box" do %>
+    <%= setup_slider(setup, :monthly_spending, suffix: t("planning.setups.month_suffix")) %>
+  <% end %>
+  <% if setup.loans.any? %>
+    <h2 class="text-sm font-medium text-secondary"><%= t("planning.setups.steps.spending.loans") %></h2>
+    <%= render layout: "planning/setups/box" do %>
+      <% setup.loans.each do |loan| %>
+        <div class="flex justify-between gap-3 text-sm">
+          <p class="font-medium text-primary truncate"><%= loan[:name] %></p>
+          <p class="text-secondary tabular-nums whitespace-nowrap privacy-sensitive"><%= t("planning.setups.steps.spending.loan", amount: Money.new(loan[:annual_amount] / 12, loan[:currency]).format(precision: 0), year: loan[:end_year]) %></p>
+        </div>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

@@ -1,0 +1,9 @@
+<%# locals: (f:, setup:) %>
+<%= render "planning/setups/heading", title: t("planning.setups.steps.work.title"), body: t("planning.setups.steps.work.body"), centered: true %>
+<%= f.hidden_field :work_status, data: { plan_setup_target: "workStatus" } %>
+<div class="flex flex-wrap justify-center gap-3.5 mt-9">
+  <% { "working" => "briefcase", "retired" => "sun", "break" => "circle-pause" }.each do |status, icon| %>
+    <%= render DS::ChoiceCard.new(title: t("planning.setups.steps.work.#{status}"), description: t("planning.setups.steps.work.#{status}_hint"), icon: icon, active: false,
+                                  data: { plan_setup_target: "workChoice", status: status, action: "plan-setup#chooseWork" }) %>
+  <% end %>
+</div>

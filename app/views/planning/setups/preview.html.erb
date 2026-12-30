@@ -1,0 +1,9 @@
+<%= turbo_frame_tag "plan-setup-preview" do %>
+  <% if @outlook %>
+    <%= render "outlook", plan: @setup.plan, outlook: @outlook, compact: params[:compact] == "1" %>
+    <% benefit = @setup.estimate(:social_security) %>
+    <%= tag.div hidden: true, data: { plan_setup_target: "estimates", social_security: (t("planning.setups.steps.income.a_month", amount: Money.new(benefit, Current.family.currency).format(precision: 0)) if benefit) } %>
+  <% else %>
+    <%= render DS::Alert.new(variant: :warning, message: @setup.errors.full_messages.to_sentence) %>
+  <% end %>
+<% end %>

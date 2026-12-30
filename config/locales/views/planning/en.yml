@@ -171,6 +171,7 @@ en:
         subtitle: Each plan has its own dates, rates, income and spending. All of them use your live balances and year of birth.
         compare: Compare plans
         kept: Plans
+        new_plan: New plan
         main_hint: Shown on the Plan page
         shown: Open now
         has_what_if: Has a What If
@@ -201,6 +202,142 @@ en:
       destroy:
         success: Plan deleted
         main_plan: Your main plan can't be deleted.
+    setups:
+      plan_name: Plan %{number}
+      show:
+        title: New plan
+        steps: Setup steps
+        back: Back
+        skip: Skip setup
+        skip_short: Skip
+        continue: Continue
+        create: Create my plan
+        loading: Working out your plan…
+        your_plan: Your plan so far
+        step_names:
+          people: You
+          work: Work
+          taxes: Taxes
+          have: What you have
+          income: What comes in
+          spending: What goes out
+          retirement: When you stop
+      skip:
+        title: Skip the rest?
+        body: Your answers so far are kept. Anything you skip uses an estimate you can change later.
+        finish: Open my plan now
+        finish_hint: Built from your answers so far
+        resume: Keep going
+        resume_hint: Pick up where you left off
+      steps:
+        people:
+          title: Who is this plan for?
+          body: Your year of birth places everything on your timeline.
+          you: You
+          birth_year: Year of birth
+          choose_year: Choose a year
+          age: Age %{age}
+          timeline: Your timeline, from today to age %{end}
+          today: Today
+          turn: You turn %{age}
+        work:
+          title: Are you working right now?
+          body: You'll only be asked about what applies.
+          working: I'm working
+          working_hint: A job, a business or part-time
+          retired: I'm retired
+          retired_hint: Living on savings and pensions
+          break: I'm taking a break
+          break_hint: Between jobs, or caring for someone
+        taxes:
+          title: How much tax do you pay?
+          body: A rough share is enough to start with.
+          note: One rate for all your pay, so treat it as a rough guide. Each income can have its own later.
+        have:
+          title: What do you have?
+          body: These are your live balances in Sure. Switch off anything this plan shouldn't use.
+          use: Use %{name}
+          last_account: Your plan needs at least one account, so this one stays on.
+          add: Something not in Sure
+          empty: You have no accounts in Sure yet. You can add one now, or carry on without.
+        income:
+          title: What comes in?
+          body: Rough numbers are fine. Grey ones are estimates, never taken from your transactions.
+          social_security: Social Security
+          social_security_hint: From 67, estimated from this salary
+          a_month: "%{amount}/mo"
+        spending:
+          title: What goes out?
+          body: Leave out loan repayments, money you invest and tax.
+          loans: Already in your plan
+          loan: "%{amount} a month, until %{year}"
+        retirement:
+          title: When could you stop working?
+          title_retired: How long should your plan run?
+          body: Move an age and watch your plan redraw.
+      month_suffix: /mo
+      fields:
+        tax_rate_percent:
+          label: Estimated tax
+          hint: Income and payroll tax together. Change it if you know yours.
+        salary:
+          label: Salary
+          hint: Pay or business profit a year, before tax
+        contribution_percent:
+          label: Your 401(k)
+          hint: Share of salary you put in
+        match_percent:
+          label: Employer match
+          hint: What your employer adds when you contribute, as a share of salary
+        bonus:
+          label: Bonus
+          hint: A year, before tax
+        pension:
+          label: Pension
+          hint: A month, before tax. From 65 if you still work.
+        other_income:
+          label: Other income
+          hint: Such as rent or an annuity, a month, before tax
+        social_security:
+          label: Social Security
+          hint: What you get, or expect to get, a month
+        monthly_spending:
+          label: Spending
+          hint: Everything else, a month
+        back_to_work_age:
+          label: Back to work at
+          hint: In %{year}
+        retirement_age:
+          label: Stop working at
+          hint: In %{year}
+        end_age:
+          label: Plan until
+          hint: Through %{year}
+        social_security_age:
+          label: Social Security from
+          hint: In %{year}
+      figures:
+        saved: Saved today
+        income: Comes in this year, after tax
+        spending: Goes out this year
+        left: Left at the end
+        short: Short by
+        years:
+          one: "%{count} year"
+          other: "%{count} years"
+      outcome:
+        lasts_html: Your money lasts to %{age}.
+        runs_out_html: Your money runs out at %{age}.
+        no_plan: Add your spending to see how long your money lasts.
+      ready:
+        title: Your plan is ready
+        body: Made from your answers. Open any line to change it.
+        name: Plan name
+        main_plan_name: Main plan
+        open: Open my plan
+        edit: Edit %{name}
+      update:
+        success: Plan created
     what_ifs:
       update:
         success: Changes kept

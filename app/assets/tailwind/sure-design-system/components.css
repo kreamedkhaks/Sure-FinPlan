@@ -285,4 +285,35 @@
         0 8px 24px rgba(11, 11, 11, 0.12);
     }
   }
+
+  /*
+    A range input's track and thumb (DS::SliderField). The filled part of the
+    track ends at `--slider-fill`, which the component keeps in step with the
+    value. Each engine needs its own rule: one unknown selector in a list
+    drops the whole list.
+  */
+  .slider {
+    --slider-track: linear-gradient(to right, var(--color-planning) var(--slider-fill, 0%), var(--color-toggle-track) var(--slider-fill, 0%));
+    @apply block w-full h-8 appearance-none bg-transparent cursor-pointer rounded-full;
+
+    &::-webkit-slider-runnable-track {
+      @apply h-1.5 rounded-full;
+      background-image: var(--slider-track);
+    }
+
+    &::-moz-range-track {
+      @apply h-1.5 rounded-full;
+      background-image: var(--slider-track);
+    }
+
+    &::-webkit-slider-thumb {
+      @apply appearance-none size-6 -mt-2.25 rounded-full bg-white border-2 border-solid shadow-sm;
+      border-color: var(--color-planning);
+    }
+
+    &::-moz-range-thumb {
+      @apply box-border size-6 rounded-full bg-white border-2 border-solid shadow-sm;
+      border-color: var(--color-planning);
+    }
+  }
 }

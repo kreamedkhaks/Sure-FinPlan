@@ -16,7 +16,7 @@ class Planning::OverviewsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "#planning-net-worth", text: /#{Regexp.escape(@user.family.balance_sheet(user: @user).net_worth_money.format)}/
-    assert_select "#planning-retirement a[href='#{edit_retirement_plan_path}']"
+    assert_select "#planning-retirement a[href='#{planning_setup_path}']"
   end
 
   test "shows a saved plan's answer and chart, and leaves the table to the planner" do

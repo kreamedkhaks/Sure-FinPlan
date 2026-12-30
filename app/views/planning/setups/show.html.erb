@@ -1,0 +1,74 @@
+<% content_for :title, t(".title") %>
+<% solo, beside_plan = @setup.steps.partition { |step| step.in?(%w[people work taxes]) } %>
+<%= styled_form_with model: @setup, scope: :setup, url: planning_setup_path, method: :post, class: "h-full flex flex-col", novalidate: true,
+                     data: { controller: "plan-setup", plan_setup_steps_value: @setup.steps.to_json, plan_setup_draft_value: "plan-setup:#{Current.user.id}:#{@setup.first_plan? ? "first" : "later"}",
+                             plan_setup_birth_year_value: @setup.birth_year, plan_setup_work_value: @setup.work_status,
+                             action: "input->plan-setup#changed keydown.enter->plan-setup#enter turbo:submit-end->plan-setup#submitted" } do |f| %>
+  <header class="grid grid-cols-[1fr_auto_1fr] items-center gap-3 h-16 px-4 lg:px-6 shrink-0">
+    <div>
+      <%= render DS::Button.new(text: t(".back"), variant: "ghost", icon: "arrow-left", type: "button", data: { plan_setup_target: "back", action: "plan-setup#back" }) %>
+    </div>
+    <div data-plan-setup-target="dots">
+      <%= render DS::StepDots.new(steps: @setup.steps.map { |step| t(".step_names.#{step}") }, label: t(".steps"), dot_data: { plan_setup_target: "dot", action: "plan-setup#goTo" }) %>
+    </div>
+    <div class="justify-self-end">
+      <%= tag.button type: "button", class: "min-h-11 px-3 rounded-lg text-sm font-medium text-secondary hover:text-primary", data: { plan_setup_target: "skip", action: "plan-setup#skip" } do %>
+        <span class="sm:hidden"><%= t(".skip_short") %></span><span class="hidden sm:inline"><%= t(".skip") %></span>
+      <% end %>
+    </div>
+  </header>
+
+  <div class="grow min-h-0 overflow-y-auto" data-plan-setup-target="scroller">
+    <% if @setup.errors.any? %>
+      <div id="setup-errors" class="max-w-4xl mx-auto px-4 py-2"><%= render DS::Alert.new(variant: :error, message: @setup.errors.full_messages.to_sentence) %></div>
+    <% end %>
+
+    <div class="min-h-full flex flex-col" data-plan-setup-target="solo">
+      <div class="grow w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-8 pb-10">
+        <% solo.each do |step| %>
+          <%= tag.section data: { plan_setup_target: "step", step: step }, hidden: true do %>
+            <%= render "planning/setups/steps/#{step}", f: f, setup: @setup %>
+          <% end %>
+        <% end %>
+        <section data-plan-setup-target="skipping" hidden>
+          <%= render "planning/setups/heading", title: t("planning.setups.skip.title"), body: t("planning.setups.skip.body"), centered: true %>
+          <div class="flex flex-wrap justify-center gap-3.5 mt-9">
+            <%= render DS::ChoiceCard.new(title: t("planning.setups.skip.finish"), description: t("planning.setups.skip.finish_hint"), icon: "chart-column", data: { action: "plan-setup#finish" }) %>
+            <%= render DS::ChoiceCard.new(title: t("planning.setups.skip.resume"), description: t("planning.setups.skip.resume_hint"), icon: "arrow-left", data: { action: "plan-setup#back" }) %>
+          </div>
+        </section>
+      </div>
+      <div class="sticky bottom-0 bg-container px-4 pt-3 pb-6" data-plan-setup-target="soloFooter">
+        <div class="max-w-lg mx-auto">
+          <%= render DS::Button.new(text: t(".continue"), variant: "primary", size: "lg", full_width: true, type: "button", data: { action: "plan-setup#next" }) %>
+        </div>
+      </div>
+    </div>
+
+    <div class="lg:h-full lg:grid lg:grid-cols-[minmax(0,1.55fr)_minmax(24rem,1fr)]" data-plan-setup-target="besidePlan" hidden>
+      <section class="sticky top-0 z-10 lg:static min-w-0 bg-container px-4 pb-3 lg:p-8 lg:pt-5 border-b border-secondary lg:border-none lg:overflow-y-auto" aria-label="<%= t(".your_plan") %>">
+        <%= turbo_frame_tag "plan-setup-preview" do %>
+          <p class="text-sm text-secondary min-h-44"><%= t(".loading") %></p>
+        <% end %>
+      </section>
+
+      <div class="lg:h-full lg:min-h-0 flex flex-col px-4 pt-5 lg:pl-5 lg:pr-8">
+        <div class="grow lg:min-h-0 lg:overflow-y-auto lg:-mx-2 lg:px-2 pb-6" data-plan-setup-target="panel">
+          <% beside_plan.each do |step| %>
+            <%= tag.section data: { plan_setup_target: "step", step: step }, hidden: true do %>
+              <%= render "planning/setups/steps/#{step}", f: f, setup: @setup %>
+            <% end %>
+          <% end %>
+        </div>
+        <div class="sticky bottom-0 bg-container pt-3 pb-6">
+          <%= render DS::Button.new(text: t(".continue"), variant: "primary", size: "lg", full_width: true, type: "button", data: { plan_setup_target: "next", action: "plan-setup#next" }) %>
+          <%= render DS::Button.new(text: t(".create"), variant: "primary", size: "lg", full_width: true, type: "submit", data: { plan_setup_target: "create" }) %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <input type="hidden" name="compact" value="0" data-plan-setup-target="compact">
+  <button type="submit" class="hidden" tabindex="-1" aria-hidden="true" formnovalidate formaction="<%= preview_planning_setup_path %>"
+          data-turbo-frame="plan-setup-preview" data-plan-setup-target="previewButton"></button>
+<% end %>

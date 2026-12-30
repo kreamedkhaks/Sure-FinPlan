@@ -134,4 +134,100 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_equal BigDecimal("0.03"), salary.employer_rate
     assert plan.reload.own_income?
   end
+
+  test "a new plan is set up a screen at a time" do
+    visit planning_setup_path
+
+    # The year of birth is the one thing with no estimate.
+    click_button I18n.t("planning.setups.show.continue")
+    assert_text I18n.t("planning.setups.steps.people.title")
+    select "1985", from: "setup[birth_year]"
+    click_button I18n.t("planning.setups.show.continue")
+
+    # Choosing how they work is the answer, and moves on.
+    click_button I18n.t("planning.setups.steps.work.working")
+    assert_text I18n.t("planning.setups.steps.taxes.title")
+    fill_in_slider :tax_rate_percent, "25"
+    click_button I18n.t("planning.setups.show.continue")
+
+    assert_text I18n.t("planning.setups.steps.have.title")
+    assert_selector "#plan-setup-preview [data-setup-outcome]"
+    click_button I18n.t("planning.setups.show.continue")
+
+    fill_in_slider :salary, "80,000"
+    click_button I18n.t("planning.setups.fields.bonus.label")
+    fill_in_slider :bonus, "5000"
+    assert_selector "[data-estimate-of='social_security']", text: "$2,911/mo"
+    click_button I18n.t("planning.setups.show.continue")
+
+    fill_in_slider :monthly_spending, "3000"
+    assert_selector "#plan-setup-figures"
+
+    # Answers outlast a reload, at the same screen.
+    visit planning_setup_path
+    assert_text I18n.t("planning.setups.steps.spending.title")
+    click_button I18n.t("planning.setups.show.continue")
+    fill_in_slider :retirement_age, "60"
+    assert_text "In 2045"
+    assert_empty @user.retirement_plans.reload
+
+    click_button I18n.t("planning.setups.show.create")
+    assert_text I18n.t("planning.setups.ready.title")
+    fill_in I18n.t("planning.setups.ready.name"), with: "Ours"
+    click_button I18n.t("planning.setups.ready.open")
+    assert_selector "#planning-retirement [data-planner-outcome]"
+
+    plan = @user.retirement_plans.reload.sole
+    assert_equal [ "Ours", 1985, Date.new(2045, 1, 1) ], [ plan.name, plan.birth_year, plan.retirement_date ]
+    assert_equal [ 80_000, 5_000, 36_000 ], [ *%w[salary bonus].map { |type| plan.streams.find_by!(income_type: type).annual_amount }, plan.streams.find_by!(source: "manual", kind: "expense").annual_amount ]
+
+    # What was typed for this plan is gone with it.
+    visit planning_setup_path
+    assert_text I18n.t("planning.setups.steps.have.title")
+  end
+
+  test "the rest of a setup can be skipped" do
+    visit planning_setup_path
+    select "1960", from: "setup[birth_year]"
+    click_button I18n.t("planning.setups.show.continue")
+    click_button I18n.t("planning.setups.steps.work.retired")
+    click_button I18n.t("planning.setups.show.skip")
+
+    assert_text I18n.t("planning.setups.skip.title")
+    click_button I18n.t("planning.setups.skip.resume")
+    assert_text I18n.t("planning.setups.steps.taxes.title")
+
+    click_button I18n.t("planning.setups.show.skip")
+    click_button I18n.t("planning.setups.skip.finish")
+    assert_text I18n.t("planning.setups.ready.title")
+    assert_not @user.retirement_plans.sole.streams.exists?(income_type: "salary")
+  end
+
+  test "a slider moves with its number, and an emptied one goes back to its estimate" do
+    visit planning_setup_path
+    select "1985", from: "setup[birth_year]"
+    click_button I18n.t("planning.setups.show.continue")
+    click_button I18n.t("planning.setups.steps.work.working")
+
+    box = find_field("setup_tax_rate_percent")
+    assert_equal "22%", box[:placeholder]
+    fill_in_slider :tax_rate_percent, "90"
+    assert_equal "50%", box.value
+    slider = find("input[type=range][aria-label='#{I18n.t("planning.setups.fields.tax_rate_percent.label")}']")
+    assert_equal "50", slider.value
+
+    slider.send_keys(:left)
+    assert_equal "49.5%", box.value
+
+    fill_in_slider :tax_rate_percent, ""
+    assert_equal [ "", "22" ], [ box.value, slider.value ]
+  end
+
+  private
+    def fill_in_slider(name, number)
+      box = find_field("setup_#{name}")
+      box.send_keys([ :meta, "a" ], [ :control, "a" ], :backspace)
+      box.set(number) if number.present?
+      box.send_keys(:tab)
+    end
 end

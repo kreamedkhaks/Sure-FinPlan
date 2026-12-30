@@ -1,0 +1,30 @@
+<%# locals: (f:, setup:) %>
+<% extras = { bonus: "working break", pension: "working break retired", other_income: "working break retired" } %>
+<%= render "planning/setups/heading", title: t("planning.setups.steps.income.title"), body: t("planning.setups.steps.income.body") %>
+<div class="mt-5 space-y-4">
+  <%= render layout: "planning/setups/box" do %>
+    <div data-plan-setup-target="forWork" data-work="break"><%= setup_age_slider(setup, :back_to_work_age) %></div>
+    <% %i[salary contribution_percent match_percent].each do |name| %>
+      <div data-plan-setup-target="forWork" data-work="working break"><%= setup_slider(setup, name) %></div>
+    <% end %>
+    <div data-plan-setup-target="forWork" data-work="retired"><%= setup_slider(setup, :social_security, suffix: t("planning.setups.month_suffix")) %></div>
+    <% extras.each do |name, work| %>
+      <%= tag.div data: { plan_setup_target: "extra", extra: name, work: work }, hidden: true do %>
+        <%= setup_slider(setup, name, suffix: (t("planning.setups.month_suffix") unless name == :bonus)) %>
+      <% end %>
+    <% end %>
+    <div class="flex items-center justify-between gap-3" data-plan-setup-target="forWork" data-work="working break">
+      <div>
+        <p class="text-sm font-medium text-primary"><%= t("planning.setups.steps.income.social_security") %></p>
+        <p class="text-sm text-secondary"><%= t("planning.setups.steps.income.social_security_hint") %></p>
+      </div>
+      <p class="text-sm font-medium text-primary tabular-nums whitespace-nowrap privacy-sensitive" data-estimate-of="social_security"></p>
+    </div>
+  <% end %>
+  <div class="flex flex-wrap gap-2">
+    <% extras.each do |name, work| %>
+      <%= render DS::Button.new(text: t("planning.setups.fields.#{name}.label"), variant: "outline", icon: "plus", type: "button",
+                                data: { plan_setup_target: "addExtra", extra: name, work: work, action: "plan-setup#addExtra" }) %>
+    <% end %>
+  </div>
+</div>
