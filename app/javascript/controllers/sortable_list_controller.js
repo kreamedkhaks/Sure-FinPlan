@@ -49,6 +49,9 @@ export default class extends Controller {
     dropTarget: { type: String, default: "below" },
     // Leave keys pressed on a control inside an item to that control.
     ownKeysOnly: { type: Boolean, default: false },
+    // Refresh the page once an order is saved, for a page that shows more
+    // than the order itself.
+    refresh: { type: Boolean, default: false },
   };
 
   connect() {
@@ -646,12 +649,21 @@ export default class extends Controller {
 
   async flushSaves() {
     this.saving = true;
+    let order;
     while (this.pendingOrder) {
-      const order = this.pendingOrder;
+      order = this.pendingOrder;
       this.pendingOrder = null;
       await this.sendOrder(order);
     }
     this.saving = false;
+    if (this.refreshValue && this.savedOrder === order) this.refreshPage();
+  }
+
+  // The refresh is a morph, so the scroll position and focus stay. A move that
+  // has begun meanwhile refreshes when it is saved itself.
+  refreshPage() {
+    if (this.isMoving() || !this.element.isConnected) return;
+    Turbo.visit(window.location.href, { action: "replace" });
   }
 
   async sendOrder(order) {

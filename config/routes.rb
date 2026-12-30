@@ -529,6 +529,7 @@ Rails.application.routes.draw do
       patch :preview, on: :member
     end
     resource :savings_account, only: :update
+    resource :withdrawal_order, only: %i[update destroy]
     resources :plans, only: %i[index new create edit update destroy] do
       resource :selection, only: :update, controller: "plan_selections"
       resource :what_if, only: %i[create update destroy]
