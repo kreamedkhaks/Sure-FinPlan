@@ -293,8 +293,12 @@ class RetirementPlan::Setup
       end
     end
 
+    # An estimate left as it is stays a share of the home's value; an amount
+    # they typed is theirs.
     def home_line(line)
-      line.home_cost ? { source: "seeded_home", home_cost: line.home_cost, account: line.account } : {}
+      return {} unless line.home_cost
+
+      { source: "seeded_home", home_cost: line.home_cost, account: line.account, home_rate: (line.home_rate unless expense_answer(line)) }
     end
 
     # A slot of the form nobody filled in has no year of birth.

@@ -40,6 +40,17 @@ module PlanningHelper
     amount.is_a?(Numeric) ? number_with_precision(amount, precision: 2, strip_insignificant_zeros: true, delimiter: "", locale: :en) : amount
   end
 
+  # The same cost of a home in the unit it wasn't entered in.
+  def home_cost_hint(home, cost)
+    return if home.share_of_value(cost).nil?
+
+    if home.percent?(cost)
+      t("planning.homes.cost.a_month", amount: Money.new(home.month_of(cost), home.account.currency).format(precision: 0))
+    else
+      t("planning.homes.cost.of_value", rate: plan_percentage(home.share_of_value(cost)))
+    end
+  end
+
   # How an account is treated in the plan, where it is not as any other; blank
   # where it is. `setting` is nil for one without its own.
   def account_terms_text(account, plan:, setting: nil)

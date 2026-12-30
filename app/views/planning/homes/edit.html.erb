@@ -14,7 +14,7 @@
       <section class="space-y-4">
         <div>
           <h3 class="text-sm font-medium text-primary"><%= t(".costs") %></h3>
-          <p class="text-xs text-secondary mt-1"><%= t(".costs_hint.#{@retirement_plan.own_income? ? "own" : "tracked"}") %></p>
+          <p class="text-xs text-secondary mt-1"><%= t(".costs_hint.#{@retirement_plan.own_income? ? "own" : "tracked"}", currency: Money::Currency.new(@account.currency).symbol) %></p>
         </div>
 
         <% @home.repayments.each do |repayment| %>
@@ -28,9 +28,7 @@
         <% end %>
 
         <% RetirementPlan::Home::COSTS.each do |cost| %>
-          <% share = @home.share_of_value(cost) %>
-          <%= f.number_field cost, label: RetirementPlan::HomeCosts.name_of(cost), step: "0.01", min: "0", value: home_amount(@home.public_send(cost)), placeholder: "0",
-                             help_text: (t(".share_of_value", rate: plan_percentage(share)) if share) %>
+          <%= render "planning/homes/cost", f: f, home: @home, cost: cost %>
         <% end %>
       </section>
 

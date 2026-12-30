@@ -490,19 +490,26 @@ en:
         save: Save
         reset: Go back to your plan's rate
     homes:
+      cost:
+        units:
+          percent: "%"
+          percent_label: Percent of its value a year
+          money_label: Amount a month
+        unit_of: "%{cost} in"
+        a_month: "of its value a year, about %{amount} a month"
+        of_value: "a month, %{rate} of its value a year"
       update:
         success: "%{home} saved in your plan."
       edit:
         subtitle: "Worth %{value} today"
         growth_rate: Growth a year (%)
         growth_rate_hint: "Before inflation. Leave it blank to grow at %{rate}, or go below zero for a home that loses value."
-        costs: What it costs a month
+        costs: What it costs
         costs_hint:
-          own: These become expenses in your plan and change with your home's value. The starting amounts are estimates, so put in your own. Leave out anything another expense already covers.
-          tracked: These become expenses in your plan and change with your home's value. Your living costs already include what you pay directly, so only add what goes through your mortgage payment.
+          own: These become expenses in your plan. A percent of your home's value changes with it, and an amount in %{currency} keeps up with inflation. The starting amounts are estimates, so put in your own. Leave out anything another expense already covers.
+          tracked: These become expenses in your plan. A percent of your home's value changes with it, and an amount in %{currency} keeps up with inflation. Your living costs already include what you pay directly, so only add what goes through your mortgage payment.
         mortgage: Mortgage payment, already in your plan
         mortgage_until: "Mortgage payment, already in your plan until %{year}"
-        share_of_value: "%{rate} of its value a year"
         replaces: Expenses this replaces
         replaces_hint: These look like the same costs. Checked ones are removed when you save, so nothing counts twice.
         a_month: "%{amount} a month"

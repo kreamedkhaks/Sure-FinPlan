@@ -57,12 +57,22 @@ class RetirementPlansTest < ApplicationSystemTestCase
     click_link I18n.t("retirement_plans.show.add_home_costs")
     within("dialog") do
       fill_in "retirement_plan_home[growth_rate_percent]", with: "4"
-      fill_in "retirement_plan_home[property_tax]", with: "500"
+      within("[data-home-cost='property_tax']") do
+        fill_in "retirement_plan_home[property_tax]", with: "1.2"
+        assert_text "$550 a month"
+        find("[data-unit='money']").click
+        assert_field "retirement_plan_home[property_tax]", with: "550"
+        assert_text "1.2% of its value a year"
+        find("[data-unit='percent']").click
+        assert_field "retirement_plan_home[property_tax]", with: "1.2"
+        find("[data-unit='money']").click
+        fill_in "retirement_plan_home[property_tax]", with: "500"
+      end
       click_button I18n.t("planning.homes.edit.save")
     end
 
     assert_no_selector "dialog[open]"
-    assert_selector "[data-follows-home]", count: 3
+    assert_selector "[data-follows-home]", count: 2
     assert_equal [ 6_000, BigDecimal("0.04") ], [ plan.streams.find_by(home_cost: "property_tax").annual_amount, plan.home_growth_rate(home.id) ]
   end
 

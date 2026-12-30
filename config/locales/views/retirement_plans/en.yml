@@ -162,7 +162,7 @@ en:
         slower: "inflation − %{rate}"
       stream_once: "once, %{year}"
       through: "%{moment}, that year included"
-      follows_home: "changes with the value of %{home}"
+      follows_home: "%{rate} of the value of %{home} a year"
       edit_home: Home growth and costs
       home_without_costs: "What %{home} costs to own isn't set yet."
       add_home_costs: Add home costs

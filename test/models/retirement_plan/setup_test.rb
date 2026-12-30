@@ -134,11 +134,12 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
 
     # 1.38% and 1% of 550,000.
     assert_equal({ "property_tax" => 633, "insurance" => 300, "upkeep" => 458 }, lines.to_h { |line| [ line.home_cost, line.amount.to_i ] })
+    assert_equal({ "property_tax" => BigDecimal("0.0138"), "insurance" => nil, "upkeep" => BigDecimal("0.01") }, lines.to_h { |line| [ line.home_cost, line.home_rate ] })
     assert_equal [ [ accounts(:property), "seeded_home" ] ], lines.map { |line| [ line.account, line.source ] }.uniq
 
     assert build(expenses: {}).save
     later = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
-    assert_equal %w[insurance property_tax upkeep], spending_of(later).filter_map(&:home_cost).sort
+    assert_equal [ [ "insurance", 0.005 ], [ "property_tax", 0.0089 ], [ "upkeep", 0.01 ] ], spending_of(later).select(&:home_cost).map { |line| [ line.home_cost, line.home_rate ] }.sort
   end
 
   test "someone who rents is asked for rent the budget does not have" do

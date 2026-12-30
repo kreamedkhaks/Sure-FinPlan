@@ -74,7 +74,7 @@
                     · <span class="text-subdued"><%= t(".part_time", share: number_to_percentage(stream.part_time_share_percent, precision: 2, strip_insignificant_zeros: true), from: stream.part_time_from, to: stream.part_time_to) %></span>
                   <% end %>
                   <% if stream.follows_home? %>
-                    · <span class="text-subdued" data-follows-home><%= t(".follows_home", home: stream.account.name) %></span>
+                    · <span class="text-subdued" data-follows-home><%= t(".follows_home", rate: plan_percentage(stream.home_rate), home: stream.account.name) %></span>
                   <% end %>
                   <% if !stream.indexed %>
                     · <span class="text-subdued"><%= t(".fixed") %></span>
@@ -86,7 +86,7 @@
               <% table.with_column(t(".columns.amount"), numeric: true, class: "privacy-sensitive") { |stream| Money.new(stream.amount, stream.currency).format(precision: 0) } %>
               <% table.with_column("", align: :right) do |stream| %>
                 <%= render DS::Menu.new do |menu| %>
-                  <% if stream.follows_home? && stream.account.id.in?(@home_ids) %>
+                  <% if stream.home_cost && stream.account_id.in?(@home_ids) %>
                     <% menu.with_item(variant: "link", text: t(".edit_home"), icon: "home",
                                       href: edit_planning_home_path(stream.account, plan_id: @retirement_plan.id), data: { turbo_frame: :modal }) %>
                   <% end %>

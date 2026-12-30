@@ -5,7 +5,9 @@ class RetirementPlan::Home
   include ActiveModel::Model
 
   COSTS = RetirementPlan::HomeCosts::KINDS
-  COST_LIMIT = 10_000_000
+  # A cost is a percent of the home's value a year, or an amount a month.
+  UNITS = %w[percent money].freeze
+  LIMITS = { "percent" => 100, "money" => 10_000_000 }.freeze
 
   attr_reader :plan, :account, :as_of, :setting
 
@@ -24,12 +26,15 @@ class RetirementPlan::Home
     @as_of = as_of
     @setting = plan.account_setting_for(account)
     @entered = {}
+    @units = {}
     super(**answers)
   end
 
   COSTS.each do |cost|
     define_method(cost) { @entered.fetch(cost) { starting_amount(cost) } }
     define_method(:"#{cost}=") { |amount| @entered[cost] = amount.to_s.strip }
+    define_method(:"#{cost}_unit") { percentable? ? @units.fetch(cost) { starting_unit(cost) } : "money" }
+    define_method(:"#{cost}_unit=") { |unit| @units[cost] = unit if unit.in?(UNITS) }
   end
 
   # The expenses to take out because these costs count them, by id.
@@ -61,10 +66,29 @@ class RetirementPlan::Home
     plan.property_growth_rate || plan.inflation_rate
   end
 
-  # What a cost comes to a year, against the home's value.
+  # Whether the home has a value to take a percent of.
+  def percentable?
+    account.balance.positive?
+  end
+
+  # What a cost comes to a year, against the home's value; nil without one.
   def share_of_value(cost)
     amount = parsed(public_send(cost))
-    amount * 12 / account.balance if amount&.positive? && account.balance.positive?
+    return unless amount&.positive? && percentable?
+
+    percent?(cost) ? amount / 100 : amount * 12 / account.balance
+  end
+
+  # What a cost comes to a month; nil without one.
+  def month_of(cost)
+    amount = parsed(public_send(cost))
+    return unless amount&.positive?
+
+    percent?(cost) ? account.balance * amount / 1200 : amount
+  end
+
+  def percent?(cost)
+    public_send(:"#{cost}_unit") == "percent"
   end
 
   def save
@@ -85,11 +109,18 @@ class RetirementPlan::Home
     end
 
     # What the plan has, or for a home without any costs in it yet what they
-    # usually are.
+    # usually are: a percent of its value, unless it is an amount of the user's.
     def starting_amount(cost)
-      return (costs[cost]&.annual_amount&./(12))&.round(2) if costed?
+      if costed?
+        costs[cost]&.then { |stream| stream.home_rate ? stream.home_rate * 100 : (stream.annual_amount / 12).round(2) }
+      else
+        replaced_amounts[cost] || suggested[cost]
+      end
+    end
 
-      replaced_amounts[cost] || suggested[cost]
+    def starting_unit(cost)
+      an_amount = costed? ? costs[cost] && costs[cost].home_rate.nil? : replaced_amounts.key?(cost)
+      an_amount ? "money" : "percent"
     end
 
     # A month of what the user already has for each cost, before any estimate.
@@ -113,10 +144,11 @@ class RetirementPlan::Home
     def suggested
       @suggested ||= begin
         usual = RetirementPlan::HomeCosts.usual(value: account.balance, currency: account.currency, state: plan.tax_state)
-        if account.subtype.in?(RetirementPlan::NOT_A_HOME) then {}
+        amounts = if account.subtype.in?(RetirementPlan::NOT_A_HOME) then {}
         elsif plan.own_income? then usual
         else plan.costs_through_mortgage(as_of: as_of, usual: usual)
         end
+        amounts.transform_values { |amount| RetirementPlan::HomeCosts.rate_of(amount, value: account.balance)&.*(100) }
       end
     end
 
@@ -129,11 +161,11 @@ class RetirementPlan::Home
       amount = parsed(public_send(cost))
       return stream&.destroy! unless amount&.positive?
       # Saved as it was shown, it keeps its cents and the day it was entered.
-      return if stream && amount == starting_amount(cost)
+      return if stream && amount == starting_amount(cost) && percent?(cost) == stream.home_rate.present?
 
       stream ||= plan.streams.new(kind: "expense", source: "seeded_home", home_cost: cost, account: account, currency: account.currency,
                                   name: RetirementPlan::HomeCosts.name_of(cost))
-      stream.update!(amount: amount.to_s, amount_period: "month")
+      stream.update!(home_rate: (amount / 100 if percent?(cost)), amount: month_of(cost).round(2).to_s, amount_period: "month")
     end
 
     def parsed(amount)
@@ -146,7 +178,8 @@ class RetirementPlan::Home
 
         amount = parsed(public_send(cost))
         errors.add(cost, :not_a_number) if amount.nil?
-        errors.add(cost, :in, count: "0–#{COST_LIMIT}") if amount && !amount.between?(0, COST_LIMIT)
+        limit = LIMITS.fetch(public_send(:"#{cost}_unit"))
+        errors.add(cost, :in, count: "0–#{limit}") if amount && !amount.between?(0, limit)
       end
     end
 

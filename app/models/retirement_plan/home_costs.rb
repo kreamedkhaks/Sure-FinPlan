@@ -40,6 +40,12 @@ module RetirementPlan::HomeCosts
     costs.transform_values { |amount| (amount * share).round }
   end
 
+  # A month's amount as a yearly share of the home's value, to the hundredth of
+  # a percent; nil without a value to take it of, or when it comes to nothing.
+  def rate_of(amount, value:)
+    (amount.to_d * 12 / value.to_d).round(4).then { |rate| rate if rate.positive? && rate <= 1 } if value.to_d.positive?
+  end
+
   def name_of(cost)
     I18n.t("retirement_plans.home_costs.#{cost}")
   end

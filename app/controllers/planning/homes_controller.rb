@@ -37,6 +37,6 @@ class Planning::HomesController < ApplicationController
     end
 
     def home_params
-      params.require(:retirement_plan_home).permit(:growth_rate_percent, *RetirementPlan::Home::COSTS, replaced_ids: [])
+      params.require(:retirement_plan_home).permit(:growth_rate_percent, *RetirementPlan::Home::COSTS.flat_map { |cost| [ cost, "#{cost}_unit" ] }, replaced_ids: [])
     end
 end

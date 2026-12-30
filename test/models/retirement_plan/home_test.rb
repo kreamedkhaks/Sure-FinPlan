@@ -13,11 +13,12 @@ class RetirementPlan::HomeTest < ActiveSupport::TestCase
   end
 
   test "a home starts from what one of its value usually costs, by state" do
-    assert_equal [ 408, 229, 458, nil ], RetirementPlan::Home::COSTS.map { |cost| home.public_send(cost) }
+    assert_equal [ 0.89, 0.5, 1, nil ], RetirementPlan::Home::COSTS.map { |cost| home.public_send(cost) }
+    assert_equal [ "percent" ], RetirementPlan::Home::COSTS.map { |cost| home.public_send("#{cost}_unit") }.uniq
 
     @plan.update!(tax_state: "NJ")
-    assert_equal 697, home.property_tax
-    assert_in_delta 0.0152, home.share_of_value("property_tax"), 0.0001
+    assert_equal BigDecimal("1.52"), home.property_tax
+    assert_in_delta 550_000 * 0.0152 / 12, home.month_of("property_tax"), 0.001
 
     @account.update!(subtype: "plot")
     assert_nil home.property_tax
@@ -43,18 +44,57 @@ class RetirementPlan::HomeTest < ActiveSupport::TestCase
     assert_equal [ [ "insurance", 2027 ], [ "property_tax", 2026 ] ], @plan.streams.map { |line| [ line.home_cost, line.valued_on.year ] }.sort
   end
 
-  test "its costs change with its value, by its own rate or the one for all property" do
-    home(property_tax: "500").save
-    assert_equal 0, simulated.growth_rate
+  test "a percent changes with its value, by its own rate or the one for all property" do
+    assert home(property_tax: "1.2", property_tax_unit: "percent", insurance: "", upkeep: "").save
+    assert_equal [ 6_600, 0 ], [ simulated.annual_amount, simulated.growth_rate ]
 
     @plan.update!(property_growth_rate: "0.05")
     assert_equal BigDecimal("0.03"), simulated.growth_rate
 
-    assert home(property_tax: "500", growth_rate_percent: "-1").save
+    assert home(growth_rate_percent: "-1").save
     assert_equal BigDecimal("-0.03"), simulated.growth_rate
 
-    assert home(property_tax: "500", growth_rate_percent: "").save
+    assert home(growth_rate_percent: "").save
     assert_equal [ BigDecimal("0.03"), 0 ], [ simulated.growth_rate, @plan.account_settings.count ]
+
+    @account.update!(balance: 600_000)
+    assert_equal [ 7_200, 600, BigDecimal("1.2") ], [ simulated.annual_amount, @plan.streams.reload.sole.amount, home.property_tax ]
+  end
+
+  test "an amount keeps up with inflation, whatever the home does" do
+    assert home(property_tax: "500", insurance: "", upkeep: "", growth_rate_percent: "9").save
+    @account.update!(balance: 600_000)
+
+    assert_equal [ 6_000, 0 ], [ simulated.annual_amount, simulated.growth_rate ]
+  end
+
+  test "a cost goes from a percent to an amount and back" do
+    assert home(property_tax: "1.2", property_tax_unit: "percent").save
+    assert home(property_tax: "1.2", property_tax_unit: "money").save
+    assert_equal [ BigDecimal("1.2"), "money" ], [ home.property_tax, home.property_tax_unit ]
+
+    assert home(property_tax: "1.2", property_tax_unit: "percent").save
+    assert_equal [ BigDecimal("1.2"), "percent" ], [ home.property_tax, home.property_tax_unit ]
+    assert_not home(property_tax: "101", property_tax_unit: "percent").save
+  end
+
+  test "a home without a value takes amounts only" do
+    @account.update!(balance: 0)
+
+    assert home(property_tax: "500", property_tax_unit: "percent").save
+    assert_equal [ 500, "money" ], [ home.property_tax, home.property_tax_unit ]
+  end
+
+  test "another amount typed over a percent takes its place" do
+    assert home(property_tax: "0.89", property_tax_unit: "percent", insurance: "", upkeep: "").save
+    @account.update!(balance: 600_000)
+    line = @plan.streams.reload.sole
+
+    line.update!(name: "County tax", amount: line.amount.to_s, amount_period: "month")
+    assert_equal BigDecimal("0.0089"), line.reload.home_rate
+
+    line.update!(amount: "500", amount_period: "month")
+    assert_equal [ nil, 6_000 ], [ line.reload.home_rate, line.annual_amount ]
   end
 
   test "its own rate moves net worth, and milestones with it" do
@@ -78,10 +118,10 @@ class RetirementPlan::HomeTest < ActiveSupport::TestCase
 
   test "an expense it replaces gives its cost the amount, and one with nothing to take it over stays" do
     fees = @plan.streams.create!(kind: "expense", name: "HOA dues", annual_amount: 1_200)
-    assert_equal [ 100, [ fees.id ] ], [ home.association, home.replaced_ids ]
+    assert_equal [ 100, "money", [ fees.id ] ], [ home.association, home.association_unit, home.replaced_ids ]
 
     fees.update!(name: "Home upkeep")
-    assert_equal [ 458, nil ], [ home.upkeep, home.association ]
+    assert_equal [ 1, nil ], [ home.upkeep, home.association ]
 
     @account.update!(subtype: "plot")
     assert_equal [ nil, [] ], [ home.upkeep, home.replaced_ids ]
@@ -105,7 +145,7 @@ class RetirementPlan::HomeTest < ActiveSupport::TestCase
     RetirementPlan.any_instance.stubs(:loan_lines).returns([ repayment ])
     RetirementPlan.any_instance.stubs(:annual_living_costs).returns(24_000)
     RetirementPlan.any_instance.stubs(:annual_expenses).returns(24_000 + 2_900 * 12)
-    assert_equal [ 256, 144, nil, nil ], RetirementPlan::Home::COSTS.map { |cost| home.public_send(cost) }
+    assert_equal [ 0.56, 0.31, nil, nil ], RetirementPlan::Home::COSTS.map { |cost| home.public_send(cost) }
 
     assert home(property_tax: "256", insurance: "144").save
     plan = RetirementPlan.find(@plan.id)
@@ -121,7 +161,7 @@ class RetirementPlan::HomeTest < ActiveSupport::TestCase
   test "a What If has its own, and takes the plan's place with them" do
     home(property_tax: "500", growth_rate_percent: "4").save
     draft = RetirementPlan.find(@plan.id).start_what_if!
-    assert RetirementPlan::Home.new(plan: draft, account: @account, as_of: AS_OF, property_tax: "700", growth_rate_percent: "1").save
+    assert RetirementPlan::Home.new(plan: draft, account: @account, as_of: AS_OF, property_tax: "700", property_tax_unit: "money", growth_rate_percent: "1").save
     assert_equal [ 500, BigDecimal("0.04") ], [ home.property_tax, RetirementPlan.find(@plan.id).home_growth_rate(@account.id) ]
 
     draft.keep_what_if!
@@ -129,7 +169,10 @@ class RetirementPlan::HomeTest < ActiveSupport::TestCase
   end
 
   private
+    # Costs given without a unit are amounts.
     def home(**answers)
+      units = answers.keys.map(&:to_s).intersection(RetirementPlan::Home::COSTS).to_h { |cost| [ :"#{cost}_unit", "money" ] }
+      answers = units.merge(answers)
       RetirementPlan::Home.new(plan: RetirementPlan.find(@plan.id), account: @account, as_of: AS_OF, **answers)
     end
 

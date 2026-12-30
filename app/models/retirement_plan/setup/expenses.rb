@@ -6,9 +6,10 @@ class RetirementPlan::Setup::Expenses
   # `estimate` is a month's amount, nil when there is nothing to go by.
   # `left_out` says why a budgeted amount is not the estimate: it is already in
   # the plan as a :loan, or as :saving or :tax. `home_cost` is which cost of
-  # owning `account` a line is.
-  Line = Data.define(:key, :name, :hint, :estimate, :left_out, :home_cost, :account) do
-    def initialize(key:, name:, estimate:, hint: nil, left_out: nil, home_cost: nil, account: nil)
+  # owning `account` a line is, and `home_rate` the share of its value the
+  # estimate stands for.
+  Line = Data.define(:key, :name, :hint, :estimate, :left_out, :home_cost, :account, :home_rate) do
+    def initialize(key:, name:, estimate:, hint: nil, left_out: nil, home_cost: nil, account: nil, home_rate: nil)
       super
     end
   end
@@ -105,6 +106,7 @@ class RetirementPlan::Setup::Expenses
 
     def home_line(cost, amount, hint: "usual")
       Line.new(key: "home_#{cost}", name: RetirementPlan::HomeCosts.name_of(cost), estimate: amount, home_cost: cost, account: @setup.home,
+               home_rate: RetirementPlan::HomeCosts.rate_of(amount, value: @setup.home.balance),
                hint: I18n.t("planning.setups.expenses.home_costs.#{hint}", home: @setup.home.name))
     end
 
@@ -173,7 +175,7 @@ class RetirementPlan::Setup::Expenses
     def main_plan_lines
       @main_plan_lines ||= if @setup.filled_in?
         @setup.base.streams.order(:created_at).select { |line| always_spent?(line) }
-          .map { |line| Line.new(key: line.id, name: line.name, estimate: line.annual_amount / 12, home_cost: (line.home_cost if line.account), account: line.account) }
+          .map { |line| Line.new(key: line.id, name: line.name, estimate: line.current_annual_amount / 12, home_cost: (line.home_cost if line.account), account: line.account, home_rate: line.home_rate) }
       else
         []
       end

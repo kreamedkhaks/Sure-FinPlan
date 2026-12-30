@@ -1,0 +1,27 @@
+<%# locals: (f:, home:, cost:) %>
+<% name = RetirementPlan::HomeCosts.name_of(cost) %>
+<% unit = home.public_send("#{cost}_unit") %>
+<% currency = home.account.currency %>
+<%= tag.div data: {
+      home_cost: cost, controller: "home-cost",
+      home_cost_home_value: home.account.balance.to_f, home_cost_currency_value: currency, home_cost_locale_value: I18n.locale,
+      home_cost_percent_hint_value: t("planning.homes.cost.a_month", amount: "AMOUNT"), home_cost_money_hint_value: t("planning.homes.cost.of_value", rate: "RATE"),
+      home_cost_percent_limit_value: RetirementPlan::Home::LIMITS["percent"], home_cost_money_limit_value: RetirementPlan::Home::LIMITS["money"]
+    } do %>
+  <div class="flex items-center gap-3">
+    <div class="grow min-w-0">
+      <%= f.number_field cost, label: name, step: "any", min: "0", max: RetirementPlan::Home::LIMITS.fetch(unit), placeholder: "0", value: home_amount(home.public_send(cost)),
+                         "aria-describedby": "home-cost-#{cost}-hint", data: { home_cost_target: "amount", action: ("home-cost#typed" if home.percentable?) } %>
+    </div>
+    <% if home.percentable? %>
+      <%= f.hidden_field "#{cost}_unit", value: unit, data: { home_cost_target: "unit" } %>
+      <%= render DS::SegmentedControl.new(aria_label: t("planning.homes.cost.unit_of", cost: name), class: "shrink-0") do |control| %>
+        <% { "percent" => t("planning.homes.cost.units.percent"), "money" => Money::Currency.new(currency).symbol }.each do |key, label| %>
+          <% control.with_segment(label, active: unit == key, "aria-label": t("planning.homes.cost.units.#{key}_label"),
+                                  data: { unit: key, home_cost_target: "segment", action: "home-cost#switch" }) %>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+  <p id="home-cost-<%= cost %>-hint" class="text-xs text-secondary mt-1 px-1" data-home-cost-target="hint" aria-live="polite"><%= home_cost_hint(home, cost) %></p>
+<% end %>

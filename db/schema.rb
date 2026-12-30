@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_080000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2507,6 +2507,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_080000) do
     t.decimal "match_up_to", precision: 5, scale: 4, default: "0.0", null: false
     t.boolean "own_tax_rate", default: false, null: false
     t.string "home_cost"
+    t.decimal "home_rate", precision: 8, scale: 6
     t.index ["account_id"], name: "index_retirement_plan_streams_on_account_id"
     t.index ["end_milestone_id"], name: "index_retirement_plan_streams_on_end_milestone_id"
     t.index ["retirement_plan_id", "account_id", "home_cost"], name: "idx_retirement_plan_streams_home_costs_unique", unique: true, where: "(home_cost IS NOT NULL)"
@@ -2519,6 +2520,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_080000) do
     t.check_constraint "growth_rate >= '-0.2'::numeric AND growth_rate <= 0.2", name: "chk_retirement_plan_streams_growth_rate"
     t.check_constraint "kind::text = ANY (ARRAY['expense'::character varying, 'income'::character varying, 'one_off'::character varying, 'one_off_income'::character varying]::text[])", name: "chk_retirement_plan_streams_kind"
     t.check_constraint "home_cost IS NULL OR (home_cost::text = ANY (ARRAY['property_tax'::character varying, 'insurance'::character varying, 'upkeep'::character varying, 'association'::character varying]::text[]))", name: "chk_retirement_plan_streams_home_cost"
+    t.check_constraint "home_rate IS NULL OR home_rate > 0::numeric AND home_rate <= 1::numeric", name: "chk_retirement_plan_streams_home_rate"
     t.check_constraint "source::text = ANY (ARRAY['seeded_living_costs'::character varying, 'seeded_loan'::character varying, 'seeded_home'::character varying, 'manual'::character varying]::text[])", name: "chk_retirement_plan_streams_source"
     t.check_constraint "part_time_share IS NULL OR part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plan_streams_part_time_share"
     t.check_constraint "tax_rate >= 0::numeric AND tax_rate < 1::numeric", name: "chk_retirement_plan_streams_tax_rate"

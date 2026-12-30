@@ -60,8 +60,8 @@ module RetirementPlan::Homes
     # living costs leave out loan payments, and with them tax and insurance
     # paid that way.
     def annual_home_costs(as_of)
-      streams.select { |stream| stream.follows_home? }.sum(BigDecimal("0")) do |stream|
-        Money.new(stream.annual_amount, stream.currency).exchange_to(user.family.currency, date: as_of).amount
+      streams.select { |stream| stream.home_cost && stream.kind == "expense" }.sum(BigDecimal("0")) do |stream|
+        Money.new(stream.current_annual_amount, stream.currency).exchange_to(user.family.currency, date: as_of).amount
       rescue Money::ConversionError
         0
       end
