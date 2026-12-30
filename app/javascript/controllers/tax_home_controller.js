@@ -6,19 +6,26 @@ export default class extends Controller {
   static targets = ["state", "local", "place", "note", "rate"];
 
   connect() {
-    this.places = [...this.placeTarget.options];
     this.update();
   }
 
-  // The list is whole again for the next visit to a cached page.
   disconnect() {
+    this.restore();
+  }
+
+  // The list is whole again for the next visit to a cached page, and for a
+  // refresh in place, which goes by the options it finds.
+  restore() {
+    if (!this.places) return;
+
     const chosen = this.placeTarget.value;
     this.placeTarget.replaceChildren(...this.places);
     this.placeTarget.value = chosen;
+    this.places = null;
   }
 
   update() {
-    if (!this.places) return;
+    this.places ??= [...this.placeTarget.options];
 
     const state = this.stateTarget.value;
     const chosen = this.placeTarget.value;

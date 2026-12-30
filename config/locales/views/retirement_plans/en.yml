@@ -37,8 +37,6 @@ en:
         main: Main
         income: Income
         spending: Spending
-        growth: Growth
-        taxes: Taxes
       fields:
         mode: Plan to
         retirement_age: Retire at
@@ -95,19 +93,9 @@ en:
         fire: Retire as early as the money allows
       groups:
         less: Less often changed
-        types: Growth by account type
-        chance: Chance of success
         part_time: Part-time years
-      growth_types:
-        cash: Cash
-        savings: Savings
-        retirement: 401(k) and IRA
-        crypto: Crypto
-        property: Real estate
       summaries:
         less: "Born %{born}, %{rate} withdrawal rate"
-        types_same: All types grow like your investments
-        chance: "Returns swing %{swing}, aiming for %{target}"
       figures:
         at_retirement: Saved at retirement
         at_end: "Left at %{age}"
@@ -241,7 +229,6 @@ en:
       working: "%{year}, working"
       retired: "%{year}, retired"
       no_state: Add the state you live in to count state and local tax.
-      settings: Change taxes
       assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from cash first, then crypto, taxable and retirement accounts. An investment account's gain goes by its cost basis, or half its balance when that isn't known. Interest and dividends are taxed each year. Required withdrawals from pre-tax accounts start at 73, or 75 if you were born in 1960 or later. Tax credits aren't counted."
     planner:
       add_spending: Add spending

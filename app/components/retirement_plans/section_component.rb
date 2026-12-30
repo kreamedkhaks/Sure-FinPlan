@@ -5,8 +5,24 @@
 # and work alike. As `cards`, only the items, for a page that shows several steps
 # at once. Formatting only: the figures come in as text.
 class RetirementPlans::SectionComponent < ViewComponent::Base
-  # What keeps the plan from being drawn, or a chart.
-  renders_one :chart
+  FRAME = "plan-section"
+  # How far the other items step back on the chart while one is being changed.
+  BEHIND = 0.4
+
+  # The opacity of the nth item of one color on a chart where one is `selected`.
+  def self.opacity_beside(index, selected:)
+    selected ? 1 : (RetirementPlans::ProjectionChartComponent.fade(index) * BEHIND).round(2)
+  end
+
+  # The amounts to draw as dashes beside `amounts`: none where nothing moved.
+  def self.compared(before, amounts)
+    before unless before == amounts
+  end
+
+  # What the step comes to, beside its items.
+  renders_one :outlook, RetirementPlans::SectionOutlookComponent
+  # The item being added or changed, in place of the list.
+  renders_one :panel
   # Under the groups, for a setting or a note.
   renders_one :footer
 
@@ -19,7 +35,8 @@ class RetirementPlans::SectionComponent < ViewComponent::Base
     end
   end
 
-  # `frame` is the Turbo frame `href` opens in.
+  # `frame` is the Turbo frame `href` opens in: the step's own, unless it says
+  # otherwise.
   Item = Data.define(:id, :name, :summary, :icon, :amount, :href, :frame) do
     def initialize(id:, name:, summary:, icon:, amount: nil, href: nil, frame: nil)
       super
@@ -38,17 +55,14 @@ class RetirementPlans::SectionComponent < ViewComponent::Base
     end
   end
 
-  attr_reader :id, :groups, :figures, :chart_title, :chart_hint, :empty_text, :href
+  attr_reader :id, :groups, :empty_text, :href
 
   # @param cards [Boolean] the items side by side as cards, without the figures
   # @param href [String, nil] the step's own page, which cards link to
   # @param empty_text [String, nil] said in place of the groups when there are none
-  def initialize(id:, groups:, figures: [], chart_title: nil, chart_hint: nil, empty_text: nil, cards: false, href: nil)
+  def initialize(id:, groups:, empty_text: nil, cards: false, href: nil)
     @id = id
     @groups = groups
-    @figures = figures
-    @chart_title = chart_title
-    @chart_hint = chart_hint
     @empty_text = empty_text
     @cards = cards
     @href = href

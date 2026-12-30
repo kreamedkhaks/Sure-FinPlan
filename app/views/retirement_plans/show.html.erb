@@ -1,26 +1,26 @@
 <% plan = @retirement_plan %>
 <% texts = plan_input_texts(plan, @outlook) %>
 <%= tag.div class: "@container relative space-y-8 pb-6 lg:pb-12",
-            data: { controller: "plan-inputs", plan_inputs_draft_value: "plan-inputs:#{Current.user.id}:#{plan.id || "new"}",
+            data: { controller: "plan-inputs", plan_inputs_draft_value: [ "plan-inputs", Current.user.id, plan.id || "new", @topic ].compact.join(":"),
                     action: "turbo:before-cache@document->plan-inputs#reset turbo:morph@document->plan-inputs#refreshed turbo:before-frame-render->plan-inputs#rememberFocus pointermove@window->plan-inputs#drag pointerup@window->plan-inputs#drop pointercancel@window->plan-inputs#drop" } do %>
   <header>
     <div class="flex items-center gap-2">
-      <h1 class="text-2xl @xl:text-3xl font-bold text-primary"><%= t(".title") %></h1>
+      <h1 class="text-2xl @xl:text-3xl font-bold text-primary"><%= @topic ? t("planning.sections.#{@topic}.title") : t(".title") %></h1>
       <%# Planning's menu carries it on a wide screen. %>
       <span class="lg:hidden"><%= render DS::Pill.new(label: t("shared.preview"), size: :md) %></span>
     </div>
-    <p class="text-secondary mt-2"><%= t(".subtitle") %></p>
+    <p class="text-secondary mt-2"><%= @topic ? t("planning.sections.#{@topic}.subtitle") : t(".subtitle") %></p>
   </header>
 
   <%= render "planning/plans/bar", plan: plan %>
 
   <div class="flex flex-col @4xl:grid @4xl:grid-cols-[minmax(0,1fr)_24rem] @4xl:grid-rows-[auto_auto_auto_1fr] gap-x-10 gap-y-6">
     <%= turbo_frame_tag "retirement-plan-outlook", class: "contents", target: "_top" do %>
-      <%= render "outlook", outlook: @outlook, errors: @errors %>
+      <%= render "outlook", outlook: @outlook, errors: @errors, topic: @topic %>
     <% end %>
 
     <aside class="order-2 min-w-0 @4xl:col-start-2 @4xl:row-start-1 @4xl:row-span-4" aria-label="<%= t("retirement_plans.inputs.title") %>">
-      <%= render "retirement_plans/inputs/panel", plan: plan, outlook: @outlook, texts: texts %>
+      <%= render "retirement_plans/inputs/panel", plan: plan, outlook: @outlook, texts: texts, topic: @topic %>
     </aside>
 
     <% if @monte_carlo_available %>

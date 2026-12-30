@@ -1,0 +1,20 @@
+<div class="py-3 px-3" data-plan-timeline-years>
+  <div class="relative h-24 touch-pan-y" data-plan-timeline-target="line">
+    <div class="absolute inset-x-0 top-12 h-1.5 rounded-full bg-toggle-track"></div>
+    <div class="absolute top-12 h-1.5 rounded-full" style="background-color: <%= color %>" data-plan-timeline-target="span"></div>
+    <% visible_marks.each do |mark| %>
+      <div class="absolute top-1 -translate-x-1/2 flex flex-col items-center" style="left: <%= position(mark.from) %>%" title="<%= t("planning.panel.mark", name: mark.name, year: mark.from) %>">
+        <span class="w-6 h-6 rounded-md bg-planning text-inverse flex items-center justify-center"><%= helpers.icon(mark.icon, size: "xs", color: "current") %></span>
+        <span class="w-px h-5 bg-inverse opacity-30"></span>
+      </div>
+    <% end %>
+    <% ticks.each do |year| %>
+      <span class="absolute top-18 -translate-x-1/2 text-xs text-subdued tabular-nums" style="left: <%= position(year) %>%"><%= year %></span>
+    <% end %>
+    <% { start: t("retirement_plans.streams.form.starts"), end: t("retirement_plans.streams.form.ends") }.each do |side, label| %>
+      <%= tag.div role: "slider", tabindex: 0, "aria-label": label, "aria-valuemin": first_year, "aria-valuemax": last_year,
+                  class: "absolute top-12 mt-0.75 w-6 h-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-container border-2 shadow-sm cursor-ew-resize touch-none focus-ring before:absolute before:-inset-2.5",
+                  style: "border-color: #{color}", data: { plan_timeline_target: "handle", side: side, action: "pointerdown->plan-timeline#grab keydown->plan-timeline#nudge" } %>
+    <% end %>
+  </div>
+</div>

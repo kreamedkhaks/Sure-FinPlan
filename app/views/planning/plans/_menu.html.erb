@@ -1,0 +1,15 @@
+<%# locals: (plan:, placement: "bottom-start", **button) %>
+<%# The user's plans, to change which one the planning pages show. %>
+<%= render DS::Menu.new(variant: "button", placement: placement) do |menu| %>
+  <% menu.with_button(text: plan_name(plan), variant: "secondary", size: "sm", icon: "chevron-down", icon_position: :right, **button) %>
+  <% plan.user.retirement_plans.kept.in_order.each do |other| %>
+    <% menu.with_item(variant: "button", text: plan_name(other), icon: other == plan ? "check" : "sunrise",
+                      href: planning_plan_selection_path(other), method: :patch) %>
+  <% end %>
+  <% menu.with_item(variant: "divider") %>
+  <% unless plan.what_if? %>
+    <% menu.with_item(variant: "button", text: t("planning.plans.bar.try_what_if"), icon: "flask-conical", href: planning_plan_what_if_path(plan)) %>
+  <% end %>
+  <% menu.with_item(variant: "link", text: t("planning.plans.index.new_plan"), icon: "plus", href: planning_setup_path) %>
+  <% menu.with_item(variant: "link", text: t("planning.plans.bar.manage"), icon: "settings-2", href: planning_plans_path) %>
+<% end %>
