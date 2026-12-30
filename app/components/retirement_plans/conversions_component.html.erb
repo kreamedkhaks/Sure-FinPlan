@@ -1,0 +1,12 @@
+<section id="plan-conversions" class="space-y-3">
+  <div>
+    <h2 class="text-sm font-semibold text-primary"><%= t("retirement_plans.conversions.title") %></h2>
+    <p class="text-sm text-secondary mt-1"><%= t("retirement_plans.conversions.body") %></p>
+  </div>
+  <%= render DS::Table.new(rows: rows, id: "plan-conversions-years", sticky_header: true, label: t("retirement_plans.conversions.title")) do |table| %>
+    <% table.with_column(t("retirement_plans.net_worth.columns.year"), row_header: true) { |row| row.year.to_s } %>
+    <% table.with_column(t("retirement_plans.net_worth.columns.age")) { |row| row.age.to_s } %>
+    <% table.with_column(t("retirement_plans.conversions.converted"), numeric: true, class: "privacy-sensitive") { |row| money(row.converted) } %>
+    <% table.with_column(t("retirement_plans.conversions.taxes"), numeric: true, class: "privacy-sensitive") { |row| money(row.taxes) } %>
+  <% end %>
+</section>

@@ -26,7 +26,7 @@ class RetirementPlans::AccountBalancesComponent < ViewComponent::Base
           amounts: projection.rows.to_h { |row| [ row.year, projection.real_balance(row, account.id) ] }
         )
       end
-    end
+    end + new_roths
   end
 
   def money(amount)
@@ -34,6 +34,17 @@ class RetirementPlans::AccountBalancesComponent < ViewComponent::Base
   end
 
   private
+    # Money the plan converts, for someone without a Roth of their own.
+    def new_roths
+      ids = funding_ids.select { |id| id.start_with?(RetirementPlan::TaxStrategies::NEW_ROTH) }
+      return [] if ids.empty?
+
+      [ RetirementPlans::ProjectionChartComponent::Part.new(
+        name: t("retirement_plans.new_roth"), color: "var(--color-green-600)", opacity: 1,
+        amounts: projection.rows.to_h { |row| [ row.year, ids.sum { |id| projection.real_balance(row, id) } ] }
+      ) ]
+    end
+
     def funding_ids
       @funding_ids ||= projection.pool.pots.map(&:id).to_set
     end

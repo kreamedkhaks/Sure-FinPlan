@@ -210,7 +210,7 @@ module ApplicationHelper
     {
       overview: [ planning_root_path, "telescope" ], milestones: [ planning_milestones_path, "flag" ], income: [ planning_income_path, "banknote" ],
       expenses: [ planning_expenses_path, "shopping-bag" ], assets: [ planning_assets_path, "house" ], flows: [ planning_flows_path, "arrow-left-right" ],
-      compare: [ planning_comparison_path, "scale" ]
+      optimize: [ planning_optimization_path, "sparkles" ], compare: [ planning_comparison_path, "scale" ]
     }.map do |step, (path, icon)|
       { name: t("layouts.application.nav.planning_#{step}"), path: path, icon: icon, active: step == :overview ? current_page?(path) : page_active?(path) || path == @planning_step }
     end

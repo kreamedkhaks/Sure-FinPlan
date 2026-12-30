@@ -174,7 +174,42 @@ class RetirementPlan::Taxes
     @bills[[ year, income ]] ||= returns(income).map { |people, *amounts| owed_on(year, people, *amounts) }.sum(Bill.zero)
   end
 
+  # How much more could come out of pre-tax accounts in a year before any of it
+  # is taxed above the bracket of this rate in percent. `partner_share` is the
+  # partner's part of it. To the cent, and never below zero.
+  def room(year, income, bracket:, partner_share: 0.5)
+    table = Tables::FEDERAL.fetch(@filing)[:brackets]
+    top = table[table.index { |rate, _| rate == bracket } + 1]&.last or return Float::INFINITY
+    top *= level(year, Tables::FEDERAL_YEAR)
+
+    filed = returns(income)
+    shares = filed.one? ? [ 1.0 ] : [ 1.0 - partner_share, partner_share.to_f ]
+    filed.zip(shares).filter_map { |amounts, share| room_on(year, top, *amounts) / share if share.positive? }.min
+  end
+
   private
+    # Of one return. More income can bring in more of Social Security and leave
+    # less of a deduction, so where it meets the top is searched for.
+    def room_on(year, top, people, withdrawals, gains, interest)
+      left = ->(more) { top - ordinary_taxable(year, people, withdrawals + more, gains, interest) }
+      low, high = 0.0, left.call(0)
+      return 0.0 if high <= 0
+      # A dollar counts for one at least, so there is never room for more.
+      return high if left.call(high) >= -0.005
+
+      while high - low > 0.01
+        middle = (low + high) / 2
+        left.call(middle) >= 0 ? low = middle : high = middle
+      end
+      low
+    end
+
+    # Before it is held to zero, so that an unused deduction is room as well.
+    def ordinary_taxable(year, people, withdrawals, gains, interest)
+      gross, _, ordinary, benefits = income_of(year, people, withdrawals, gains, interest)
+      ordinary + benefits - deduction(year, people.map { |_, birth_year| year - birth_year }, gross)
+    end
+
     # Who files together, with their share of what comes out of the accounts.
     def returns(income)
       people = @birth_years.each_with_index.map { |birth_year, index| [ income.people[index] || Person.new, birth_year ] }
@@ -186,11 +221,7 @@ class RetirementPlan::Taxes
     end
 
     def owed_on(year, people, withdrawals, gains, interest)
-      self_employment_tax = people.sum { |person, _| self_employment_tax(year, person) }
-      earned = people.sum { |person, _| person.pay + person.self_employment - person.untaxed_pay } - self_employment_tax / 2
-      ordinary = earned + people.sum { |person, _| person.pension + person.other } + withdrawals + interest
-      benefits = taxed_benefits(people.sum { |person, _| person.social_security }, ordinary + gains)
-      gross = ordinary + gains + benefits
+      gross, self_employment_tax, ordinary, benefits = income_of(year, people, withdrawals, gains, interest)
       ages = people.map { |_, birth_year| year - birth_year }
 
       state, state_taxable = state_tax(year, people, ages, ordinary:, withdrawals:, gains:, benefits:, gross:)
@@ -201,13 +232,27 @@ class RetirementPlan::Taxes
       Bill.new(**amounts.transform_values { |amount| amount.round(2).to_d })
     end
 
+    # All of it, the tax on self-employment, what isn't a gain or a benefit, and
+    # the part of Social Security that counts.
+    def income_of(year, people, withdrawals, gains, interest)
+      self_employment_tax = people.sum { |person, _| self_employment_tax(year, person) }
+      earned = people.sum { |person, _| person.pay + person.self_employment - person.untaxed_pay } - self_employment_tax / 2
+      ordinary = earned + people.sum { |person, _| person.pension + person.other } + withdrawals + interest
+      benefits = taxed_benefits(people.sum { |person, _| person.social_security }, ordinary + gains)
+      [ ordinary + gains + benefits, self_employment_tax, ordinary, benefits ]
+    end
+
+    def deduction(year, ages, gross)
+      table = Tables::FEDERAL.fetch(@filing)
+      seniors = ages.count { |age| age >= SENIOR_AGE }
+      (table[:deduction] + table[:aged] * seniors) * level(year, Tables::FEDERAL_YEAR) + senior_deduction(year, gross) * seniors
+    end
+
     def federal_tax(year, ages, gross, gains, interest)
       table = Tables::FEDERAL.fetch(@filing)
       level = level(year, Tables::FEDERAL_YEAR)
-      seniors = ages.count { |age| age >= SENIOR_AGE }
-      deduction = (table[:deduction] + table[:aged] * seniors) * level + senior_deduction(year, gross) * seniors
 
-      taxable = [ gross - deduction, 0 ].max
+      taxable = [ gross - deduction(year, ages, gross), 0 ].max
       taxed_gains = [ gains, taxable ].min
       on_investments = [ gains + interest, gross - INVESTMENT_INCOME[:over][@column] ].min.clamp(0..) * INVESTMENT_INCOME[:rate]
 
