@@ -373,6 +373,9 @@ en:
         start_year_placeholder: Now
         end_year: To year
         end_year_placeholder: End of plan
+        month: Month
+        start_of_year: Start of the year
+        end_of_year: End of the year
         every_years: Repeat every (years)
         every_years_placeholder: Just once
         every_years_hint: 8 for a new car every 8 years, starting in the From year.

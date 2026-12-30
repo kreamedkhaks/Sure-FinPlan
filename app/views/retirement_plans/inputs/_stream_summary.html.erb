@@ -4,7 +4,7 @@
 <% extras = [
      (t("retirement_plans.show.taxed", rate: percent.(stream.tax_rate_percent)) if stream.tax_rate.positive? && !stream.taxed_by_bracket?),
      (retirement_stream_contributions(stream) if stream.contribution_rate.positive?),
-     (t("retirement_plans.show.part_time", share: percent.(stream.part_time_share_percent), from: stream.part_time_from, to: stream.part_time_to) if stream.part_time?),
+     (retirement_stream_part_time(stream) if stream.part_time?),
      (t("retirement_plans.show.fixed") if !stream.indexed),
      (t("retirement_plans.show.growth.#{stream.growth_rate.positive? ? "faster" : "slower"}", rate: percent.(stream.growth_rate_percent.abs)) if stream.indexed && !stream.growth_rate.zero?)
    ].compact %>
