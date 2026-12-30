@@ -17,6 +17,84 @@ en:
         everywhere: "Every %{kind} in %{state} can tax income, so %{rate} is counted until you choose yours."
         city: "Some places in %{state} tax what you earn on top of the state, so check for yours. If you pay tax where you work instead, choose that place. If neither has one, choose Somewhere else and enter 0."
         district: "Many school districts in %{state} add a share of your state tax. Choose Somewhere else and enter that share, or 0 if yours has none."
+    savings_accounts:
+      form:
+        savings_account: Money left over each year goes to
+        first_cash_account: Your first cash account
+    sections:
+      open: See it by year
+      none_yet: Nothing here yet.
+      usual_growth: "Growing %{rate} a year"
+      chart_hint: By your age, in today's money
+      from_year: "From %{year}"
+      menu: "Plan section: %{name}"
+      setup_title: Set up your plan first
+      setup_body: Your income, spending, assets and accounts then appear here, year by year.
+      set_up: Set up
+      groups:
+        work: Work
+        benefits: Pensions and benefits
+        other: Everything else
+        one_time: One-time
+        living: Living costs
+        home: Home costs
+        loans: Loan repayments
+        debts: What you owe
+        property: Property
+        vehicles: Vehicles
+      add:
+        work: Add work income
+        benefits: Add a pension or benefit
+        other: Add other income
+        living: Add an expense
+        one_time: Add a one-time amount
+        property: Add a property
+        vehicles: Add a vehicle
+      income:
+        title: Income
+        subtitle: What your plan brings in, before tax.
+        chart: Income by year
+        measure: Income
+        this_year: Income this year
+        retired_year: A year in retirement
+        whole_plan: Over the whole plan
+      spending:
+        title: Expenses
+        subtitle: What your plan spends. Tax isn't included.
+        chart: Spending by year
+        measure: Spending
+        this_year: Spending this year
+        retired_year: A year in retirement
+        whole_plan: Over the whole plan
+      assets:
+        title: Assets
+        subtitle: What you own beside the savings that fund your plan, and what you owe.
+        chart: What you own, by year
+        measure: Assets
+        today: Worth today
+        at_retirement: At retirement
+        at_end: "At %{age}"
+        owed: Owed today
+      flows:
+        title: Flows
+        subtitle: Where the money you save goes, and which accounts you live on later.
+        chart: In and out of your savings, by year
+        measure: Moved
+        saving: While you save
+        drawing: When you draw on savings
+        saving_part: Saved
+        drawing_part: Taken out
+        saved: Saved over the plan
+        drawn: Taken out, a year in retirement
+        at_end: "Left at %{age}"
+        left_over: Money left over
+        goes_to: "Goes to %{account}"
+        place: "%{place}. %{account}"
+        open: Open to use
+        penalty: "%{rate} penalty before %{year}"
+        closed_until: "Closed until %{year}"
+        closed: Never used
+        no_accounts: No accounts fund this plan yet.
     short_units:
       thousand: K
       million: M
@@ -34,6 +112,15 @@ en:
         see_accounts: Accounts in your plan
         open_planner: Open the planner
         projected_net_worth: Projected net worth
+        charts:
+          net_worth: Net worth
+          savings: Savings
+        tabs:
+          accounts: Accounts
+          income: Income
+          expenses: Expenses
+          assets: Assets
+          flows: Flows
         empty_title: Set up your plan
         empty_body: Add your year of birth and when you want to retire. Your balances, income and spending come from your accounts.
         set_up: Set up
@@ -544,8 +631,6 @@ en:
         title: Growth and access
         body: "Every account grows at your plan's %{rate} a year until you give it its own rate. U.S. retirement accounts and HSAs have their usual early withdrawal penalties unless you change them."
         body_by_type: Accounts grow at the rate your plan has for their type until you give them their own. U.S. retirement accounts and HSAs have their usual early withdrawal penalties unless you change them.
-        savings_account: Money left over each year goes to
-        first_cash_account: Your first cash account
         suggest: Use suggested growth
         suggest_hint: Keeps cash level with inflation. Accounts you've already set stay as they are.
       terms_text:
@@ -561,8 +646,10 @@ en:
         switched_off: Not used by your plan
         repayments: Repayments count to the end of your plan
         repayments_until: Repayments count until %{year}
-        property: In your net worth, keeping its value after inflation
-        property_growing: "In your net worth, growing %{rate} a year"
-        vehicle: In your net worth, losing %{rate} of its value a year
-        unpaid_loan: In your net worth, staying owed because your plan has no repayments for it
-        steady: In your net worth, staying at today's amount
+        net_worth: "In your net worth, %{terms}"
+      net_worth_terms:
+        property: Keeping its value after inflation
+        property_growing: "Growing %{rate} a year"
+        vehicle: "Losing %{rate} of its value a year"
+        unpaid_loan: Staying owed because your plan has no repayments for it
+        steady: Staying at today's amount

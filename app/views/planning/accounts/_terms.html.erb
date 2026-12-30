@@ -7,11 +7,7 @@
     </div>
 
     <div class="flex flex-col @xl:flex-row @xl:items-end gap-3">
-      <%= styled_form_with url: planning_savings_account_path(plan_id: plan.id), method: :patch, class: "grow", data: { controller: "auto-submit-form" } do |f| %>
-        <%= f.select :savings_account_id, rows.map { |row| [ row.account.name, row.account.id ] },
-                     { label: t(".savings_account"), include_blank: t(".first_cash_account"), selected: plan.savings_account_id },
-                     { data: { auto_submit_form_target: "auto" } } %>
-      <% end %>
+      <%= render "planning/savings_accounts/form", plan: plan, accounts: rows.map(&:account) %>
       <% unless plan.growth_by_type? %>
         <%= render DS::Button.new(text: t(".suggest"), icon: "sparkles", variant: "secondary", href: planning_account_settings_path(plan_id: plan.id), method: :post) %>
       <% end %>

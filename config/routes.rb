@@ -533,6 +533,8 @@ Rails.application.routes.draw do
       get :delete, on: :member
       post :duplicate, on: :member
     end
+    # The steps of a plan that are a list beside a chart.
+    resource :income, :expenses, :assets, :flows, only: :show
     resource :comparison, only: :show
   end
 

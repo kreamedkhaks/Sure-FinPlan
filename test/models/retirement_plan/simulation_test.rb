@@ -30,6 +30,21 @@ class RetirementPlan::SimulationTest < ActiveSupport::TestCase
     assert_equal %w[111650.49 123527.19 135634.52], rows.map { |r| r.end_value_real.round(2).to_s("F") }
   end
 
+  test "each line's amount is a whole year of it in today's money, and pay stops on the retirement date" do
+    lines = [
+      Stream.new(id: "pay", kind: "income", annual_amount: 100_000, end_year: 2030, working: true),
+      Stream.new(id: "rent", kind: "expense", annual_amount: 12_000, start_year: 2028),
+      Stream.new(id: "fixed", kind: "expense", annual_amount: 1_000, indexed: false)
+    ]
+    sim = simulation(as_of: Date.new(2026, 12, 30), inflation_rate: BigDecimal("0.03"), retirement_year: 2030, retirement_on: Date.new(2030, 7, 2), streams: lines)
+
+    assert_equal({ "pay" => 100_000, "fixed" => 1_000 }, sim.line_amounts_in(2026).transform_values { |amount| amount.round.to_i })
+    assert_equal 12_000, sim.line_amounts_in(2028).fetch("rent").round
+    assert_operator sim.line_amounts_in(2028).fetch("fixed"), :<, 1_000
+    assert_equal (100_000 * 182 / 365.0).round, sim.line_amounts_in(2030).fetch("pay").round
+    assert_not_includes sim.line_amounts_in(2031), "pay"
+  end
+
   test "a withdrawal comes out at the start of the year, before that year's growth" do
     sim = simulation(expected_annual_return: BigDecimal("0.05"), retirement_year: AS_OF.year,
                      streams: [ Stream.new(kind: "expense", annual_amount: 40_000) ])

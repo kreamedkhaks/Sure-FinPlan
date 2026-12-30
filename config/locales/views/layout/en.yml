@@ -20,8 +20,14 @@ en:
         reports: Reports
         goals: Goals
         transactions: Transactions
+        planning_plan: Plan
         planning_overview: Overview
         planning_milestones: Milestones
+        planning_income: Income
+        planning_expenses: Expenses
+        planning_assets: Assets
+        planning_flows: Flows
+        planning_compare: Compare
         planning_accounts: Accounts
         planning_retirement: Retirement
         planning_plans: Plans

@@ -68,6 +68,10 @@ en:
     retirement_plan: Retirement planner
     retirement_plans: Your plans
     milestones: Milestones
+    planning_incomes: Income
+    planning_expenses: Expenses
+    planning_assets: Assets
+    planning_flows: Flows
     compare: Compare
     portfolio: Portfolio
     preferences: Preferences

@@ -4,10 +4,6 @@
 # money: the chart split by account, and the years in a table. Formatting only:
 # the figures come from a RetirementPlan::AccountProjection.
 class RetirementPlans::AccountBalancesComponent < ViewComponent::Base
-  # Accounts of one group share its color, each paler than the one before.
-  FADE = 0.2
-  PALEST = 0.3
-
   attr_reader :projection, :currency
 
   # @param groups [Array<RetirementPlan::AccountRoles::Group>]
@@ -26,7 +22,7 @@ class RetirementPlans::AccountBalancesComponent < ViewComponent::Base
       held = group.rows.map(&:account).select { |account| account.id.in?(funding_ids) }
       held.each_with_index.map do |account, index|
         RetirementPlans::ProjectionChartComponent::Part.new(
-          name: account.name, color: group.color, opacity: [ 1 - index * FADE, PALEST ].max.round(2),
+          name: account.name, color: group.color, opacity: RetirementPlans::ProjectionChartComponent.fade(index),
           amounts: projection.rows.to_h { |row| [ row.year, projection.real_balance(row, account.id) ] }
         )
       end

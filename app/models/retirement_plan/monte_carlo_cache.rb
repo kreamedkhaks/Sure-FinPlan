@@ -63,7 +63,7 @@ class RetirementPlan::MonteCarloCache
         repayments: plan.loan_repayments(as_of: as_of).map(&:to_h).sort_by(&:to_json),
         funding: projection.current_assets,
         accounts: accounts_read(plan.simulated_accounts(as_of: as_of)),
-        streams: plan.converted_streams(as_of: as_of).map(&:to_h).sort_by(&:to_json)
+        streams: plan.converted_streams(as_of: as_of).map { |line| line.to_h.except(:id) }.sort_by(&:to_json)
       }
       "retirement_plan/monte_carlo/v#{VERSION}/#{Digest::SHA256.hexdigest(fingerprint.to_json)}"
     end

@@ -20,8 +20,9 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
   # @param compared [RetirementPlan::Simulation, nil] the saved plan, where the
   #   one shown has changes that are not saved
   # @param adjustable [Boolean] whether the page has the plan's inputs beside it
+  # @param large [Boolean] a taller chart, where the page is about it
   def initialize(plan:, simulation:, solution:, currency:, as_of:, spending: :present, milestones: [], fi_number: nil, heading: :h2,
-                 sections: SECTIONS, compared: nil, adjustable: false)
+                 sections: SECTIONS, compared: nil, adjustable: false, large: false)
     @plan = plan
     @as_of = as_of
     @simulation = simulation
@@ -34,6 +35,7 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
     @sections = sections
     @compared = compared
     @adjustable = adjustable
+    @large = large
   end
 
   def section?(name)
@@ -53,7 +55,11 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
   def chart_src
     return if compared || !plan.persisted?
 
-    helpers.chart_retirement_plan_path(as_of: as_of.iso8601, plan_id: plan.id, adjustable: (1 if draggable?))
+    helpers.chart_retirement_plan_path(as_of: as_of.iso8601, plan_id: plan.id, adjustable: (1 if draggable?), large: (1 if @large))
+  end
+
+  def plot_height
+    @large ? RetirementPlans::ProjectionChartComponent::LARGE_PLOT_HEIGHT : RetirementPlans::ProjectionChartComponent::PLOT_HEIGHT
   end
 
   # A plan's living costs are filled in when it is first saved, so until then
