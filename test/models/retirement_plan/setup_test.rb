@@ -212,6 +212,14 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     assert_equal [ 9, 4, 11 ], [ later.you.birth_month, later.partner.birth_month, later.children.first["birth_month"] ]
   end
 
+  test "a benefit starts in the month they reach its age" do
+    plan = build(birth_month: 9, salary: "100000", social_security_age: "67").plan
+    benefit = ->(one) { one.streams.find { |line| line.income_type == "social_security" }.then { |line| [ line.start_year, line.start_month ] } }
+
+    assert_equal [ 2053, 9 ], benefit.(plan)
+    assert_equal [ 2053, nil ], benefit.(build(salary: "100000", social_security_age: "67").plan)
+  end
+
   test "someone who retires later this year is paid until then" do
     assert_equal Date.new(2026, 9, 1), build(birth_year: 1966, birth_month: 9).plan.retirement_date
     assert_equal [ true, false ], [ 9, 2 ].map { |month| salary_of(build(birth_year: 1966, birth_month: month, salary: "100000")).present? }

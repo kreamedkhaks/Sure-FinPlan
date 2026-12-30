@@ -47,11 +47,21 @@ class RetirementPlan::StretchTest < ActiveSupport::TestCase
   end
 
   test "a one-off cost comes out at once, and one-off income pays for the year before the rest goes in" do
-    year = ->(one_offs) { Stretch.year([ Part.new(share: 1.to_d, net: -12_000.to_d) ], one_offs: one_offs.to_d).sole }
+    year = ->(one_offs) { Stretch.year([ Part.new(share: 1.to_d, net: -12_000.to_d, one_offs: one_offs.to_d) ]).sole }
 
     assert_equal [ 5_000, 12_000, 0 ], year.(-5_000).then { |stretch| [ stretch.one_off, stretch.withdrawal, stretch.received ] }
     assert_equal [ 0, 7_000, 0 ], year.(5_000).then { |stretch| [ stretch.one_off, stretch.withdrawal, stretch.received ] }
     assert_equal [ 0, 0, 8_000 ], year.(20_000).then { |stretch| [ stretch.one_off, stretch.withdrawal, stretch.received ] }
+  end
+
+  test "a one-off moves as its own part of the year starts, and pays only for what comes after" do
+    year = ->(one_offs) {
+      Stretch.year([ Part.new(share: 0.5.to_d, net: -6_000.to_d), Part.new(share: 0.5.to_d, net: -6_000.to_d, month: 7, one_offs: one_offs.to_d) ])
+        .map { |stretch| [ stretch.withdrawal, stretch.one_off, stretch.received, stretch.held ] }
+    }
+
+    assert_equal [ [ 6_000, 0, 0, 0 ], [ 6_000, 5_000, 0, 0 ] ], year.(-5_000)
+    assert_equal [ [ 6_000, 0, 0, 0 ], [ 0, 0, 4_000, 0 ] ], year.(10_000)
   end
 
   test "a workplace plan gets its part, or all a year saves when that is less" do
