@@ -71,11 +71,23 @@ class RetirementPlan::AccountLedgerTest < ActiveSupport::TestCase
   test "simulated markets that don't move give the same balances when an account opens mid-year" do
     ira = pot("ira", :retirement, tax: :deferred, growth_rate: 0.06.to_d, access_year: 2029, access_month: 5, penalty_rate: 0.1.to_d)
     locked = pot("locked", :retirement, tax: :deferred, growth_rate: 0.04.to_d, access_year: 2031, access_month: 11, locked: true)
-    simulation = simulate({ ira => 200_000, locked => 900_000, pot("cash", :cash, tax: :taxable) => 60_000 }, spending: 50_000)
+    lines = [ RetirementPlan::Simulation::Stream.new(kind: "one_off", annual_amount: 8_000, start_year: 2028, start_month: 9, every_years: 3),
+              RetirementPlan::Simulation::Stream.new(kind: "income", annual_amount: 90_000, start_year: 2029, start_month: 3, end_year: 2030, end_month: 8) ]
+    simulation = simulate({ ira => 200_000, locked => 900_000, pot("cash", :cash, tax: :taxable) => 60_000 }, spending: 50_000, streams: lines, growth: 0.05.to_d)
     lasted, values = RetirementPlan::AccountReplay.new(simulation).call([ 1.0 ] * simulation.rows.size, keep_values: true)
 
     assert_equal simulation.depletion_year.nil?, lasted
     simulation.rows.zip(values) { |row, value| assert_in_delta row.end_value, value, 0.01 }
+  end
+
+  test "a line in two parts, one after the other, comes to what it does in one" do
+    line = ->(**span) { RetirementPlan::Simulation::Stream.new(kind: "expense", annual_amount: 30_000, **span) }
+    ends = ->(*lines) {
+      simulate({ pot("401k", :retirement, tax: :deferred) => 1_500_000 }, spending: 20_000, streams: lines, growth: 0.05.to_d).rows.map(&:end_value)
+    }
+
+    parts = ends.(line.(end_year: 2031, end_month: 4), line.(start_year: 2031, start_month: 5))
+    ends.(line.()).zip(parts) { |whole, split| assert_in_delta whole, split, 0.01 }
   end
 
   test "partners who file apart are each taxed on their own accounts" do

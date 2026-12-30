@@ -97,6 +97,21 @@ class RetirementPlan::PlannerSettingsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a line's months are of its years, in order" do
+    @plan.save!
+    line = @plan.streams.new(kind: "expense", name: "School", amount: "100", start_year: 2030, start_month: 9, end_year: 2030, end_month: 6)
+    assert_not line.valid?
+    assert_includes line.errors.full_messages, "To month can't be before the month it starts in"
+
+    assert line.tap { |one| one.end_year = 2034 }.save, line.errors.full_messages.to_sentence
+    sent = line.to_simulation_stream(currency: line.currency, date: Date.current)
+    assert_equal [ 9, 6 ], [ sent.start_month, sent.end_month ]
+
+    line.update!(start_year: nil, end_year: nil)
+    assert_equal [ nil, nil ], [ line.start_month, line.end_month ]
+    assert_not line.tap { |one| one.assign_attributes(start_year: 2030, start_month: 13) }.valid?
+  end
+
   test "a monthly amount is kept as a year's, and read back as entered" do
     stream = @plan.streams.create!(kind: "expense", name: "Rent", amount: "1500.50", amount_period: "month")
 

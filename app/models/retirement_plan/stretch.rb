@@ -18,9 +18,10 @@ class RetirementPlan::Stretch < Data.define(:share, :withdrawal, :savings, :work
   SLACK = BigDecimal("0.005")
 
   # Part of a year, what its income leaves after its spending, before tax, and
-  # what its pay puts into a workplace plan.
-  Part = Data.define(:share, :net, :workplace, :month) do
-    def initialize(share:, net:, workplace: 0, month: 1) = super
+  # what its pay puts into a workplace plan. `one_offs` is what one-off payments
+  # bring in as it starts, or cost when below zero.
+  Part = Data.define(:share, :net, :workplace, :month, :one_offs) do
+    def initialize(share:, net:, workplace: 0, month: 1, one_offs: 0) = super
   end
   # What a balance comes to: `closing`, with `short` of what was to come out.
   Passed = Data.define(:closing, :short)
@@ -29,26 +30,29 @@ class RetirementPlan::Stretch < Data.define(:share, :withdrawal, :savings, :work
     # A year's parts as stretches, once `bill`, the year's tax, is paid evenly
     # over it. What a year brings in pays for the rest of that year before any
     # of it is saved, so money doesn't go into an account to come out again.
-    # `one_offs` is what one-off payments bring in, or cost when below zero:
-    # that comes out of the accounts, not out of the year's saving.
-    def year(parts, one_offs: 0, bill: 0)
+    # What a one-off payment costs comes out of the accounts, not out of the
+    # year's saving.
+    def year(parts, bill: 0)
       nets = after_tax(parts, bill)
       still_needed = BigDecimal("0")
-      saved = nets.reverse.map do |net|
-        next (still_needed -= net) && 0 if net.negative?
-
-        kept_back = [ net, still_needed ].min
-        still_needed -= kept_back
-        net - kept_back
+      # From the last part back, what each saves and puts in of its one-offs.
+      put_in = parts.zip(nets).reverse.map do |part, net|
+        still_needed -= [ net, 0 ].min
+        [ net, part.one_offs ].map do |amount|
+          kept_back = [ amount, still_needed ].min.clamp(0, nil)
+          still_needed -= kept_back
+          [ amount, 0 ].max - kept_back
+        end
       end.reverse
 
-      received = [ one_offs, 0 ].max
-      held = [ received, still_needed ].min
+      held = BigDecimal("0")
       stretches = parts.each_with_index.map do |part, n|
-        covered = nets[n].negative? ? [ held, -nets[n] ].min : saved[n] - nets[n]
-        held -= covered
-        new(share: part.share, month: part.month, withdrawal: nets[n].negative? ? -nets[n] - covered : 0, savings: saved[n], held: held,
-            one_off: n.zero? ? [ -one_offs, 0 ].max : 0, received: n.zero? ? received - [ received, still_needed ].min : 0)
+        saved, received = put_in[n]
+        needed = [ -nets[n], 0 ].max
+        held += [ part.one_offs, 0 ].max - received
+        covered = [ held, needed ].min
+        held += [ nets[n], 0 ].max - saved - covered
+        new(share: part.share, month: part.month, withdrawal: needed - covered, savings: saved, held: held, one_off: [ -part.one_offs, 0 ].max, received: received)
       end
       into_workplace(stretches, parts.map(&:workplace))
     end

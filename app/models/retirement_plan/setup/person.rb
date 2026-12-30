@@ -154,7 +154,7 @@ class RetirementPlan::Setup::Person
         # Nothing to go back to once retired.
         return [] if age_figure(:back_to_work_age) >= age_figure(:retirement_age)
 
-        span[:start_year] = birth_year + age_figure(:back_to_work_age)
+        span.merge!(from_age(age_figure(:back_to_work_age)))
       end
       tax = setup.figure(:tax_rate_percent)
 
@@ -175,7 +175,7 @@ class RetirementPlan::Setup::Person
     end
 
     def pension_line
-      line("pension", figure(:pension), monthly: true, start_year: (from_age(PENSION_AGE) if works?))
+      line("pension", figure(:pension), monthly: true, **(works? ? from_age(PENSION_AGE) : {}))
     end
 
     # For someone at work the benefit depends on when they claim it. Someone who
@@ -184,11 +184,13 @@ class RetirementPlan::Setup::Person
       claim_age = age_figure(:social_security_age)
       amount = works? ? benefit_from_pay.to_d * RetirementPlan::SocialSecurity.share_at(claim_age) : figure(:social_security)
 
-      line("social_security", amount.round(2), monthly: true, start_year: from_age(claim_age))
+      line("social_security", amount.round(2), monthly: true, **from_age(claim_age))
     end
 
+    # From the month they reach an age, or from this year once they have.
     def from_age(age)
-      [ birth_year + age, as_of.year ].max
+      reached = Date.new(birth_year + age, birth_month || 1, 1)
+      reached > as_of ? { start_year: reached.year, start_month: (reached.month if birth_month) }.compact : { start_year: as_of.year }
     end
 
     def line(type, amount, monthly: false, tax: setup.tax_on_other_income, **rest)

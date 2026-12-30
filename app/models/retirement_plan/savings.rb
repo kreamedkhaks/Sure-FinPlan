@@ -16,10 +16,26 @@
 # Sure does not see in the spending was never taken off the savings.
 class RetirementPlan::Savings
   Repayment = Data.define(:annual_amount, :end_year)
-  PartTime = Data.define(:share, :from, :to) do
-    def share_in(year)
-      year.between?(from, to) ? share : 1
+  # From the start of a month of one year to the end of a month of another.
+  PartTime = Data.define(:share, :from, :to, :from_month, :to_month) do
+    def initialize(share:, from:, to:, from_month: nil, to_month: nil) = super
+
+    # In a month, or of a whole year.
+    def share_in(year, month = nil)
+      return share_in_month(year, month) if month || whole_years?
+
+      (1..12).sum(BigDecimal("0")) { |one| share_in_month(year, one) } / 12
     end
+
+    private
+      def whole_years?
+        (from_month || 1) == 1 && (to_month || 12) == 12
+      end
+
+      def share_in_month(year, month)
+        month ||= 1
+        (year * 12 + month).between?(from * 12 + (from_month || 1), to * 12 + (to_month || 12)) ? share : 1
+      end
   end
 
   attr_reader :pay_growth_rate

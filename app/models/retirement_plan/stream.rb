@@ -1,4 +1,4 @@
-# Something a retirement plan spends or receives over a span of calendar years.
+# Something a retirement plan spends or receives over a span of time.
 # The simulation reads these as RetirementPlan::Simulation::Stream.
 #
 # expense: recurring spending, drawn from the portfolio once retired.
@@ -7,7 +7,8 @@
 #          that comes round every so many years, such as a new car.
 # one_off_income: the same coming in, such as an inheritance.
 #
-# Each end is a year, or tied to a milestone or retirement: it starts "from"
+# Each end is a year, and a month of it: blank is January at the start and
+# December at the end. A one-off is paid as its month starts. Or it is tied to a milestone or retirement: it starts "from"
 # or "after" it, ends "until" it or "through" it, moved by an offset in years.
 class RetirementPlan::Stream < ApplicationRecord
   include RetirementPlan::Anchored
@@ -56,6 +57,7 @@ class RetirementPlan::Stream < ApplicationRecord
   validates :home_rate, numericality: { greater_than: 0, less_than_or_equal_to: 1 }, allow_nil: true
   validates :annual_amount, numericality: { greater_than: 0 }
   validates :start_year, :end_year, numericality: { only_integer: true }, allow_nil: true
+  validates :start_month, :end_month, :part_time_from_month, :part_time_to_month, numericality: { only_integer: true, in: 1..12 }, allow_nil: true
   validates :valued_on, presence: true
   validates :amount_period, inclusion: { in: AMOUNT_PERIODS }
   validates :growth_rate, numericality: { greater_than_or_equal_to: -GROWTH_LIMIT, less_than_or_equal_to: GROWTH_LIMIT }
@@ -71,6 +73,7 @@ class RetirementPlan::Stream < ApplicationRecord
     validates :part_time_share, numericality: { greater_than_or_equal_to: 0, less_than: 1 }
     validates :part_time_from, numericality: { only_integer: true }
     validates :part_time_to, numericality: { only_integer: true, greater_than_or_equal_to: ->(stream) { stream.part_time_from || 0 } }
+    validate :part_time_ends_no_earlier_than_it_starts
   end
   validate :percent_inputs_are_numbers
   validates :start_edge, inclusion: { in: START_EDGES }
@@ -225,10 +228,10 @@ class RetirementPlan::Stream < ApplicationRecord
     amount = Money.new(current_annual_amount, self.currency).exchange_to(currency, date: date).amount
     kept = simulated_share
     treatment = RetirementPlan::Taxes::Treatment.for(self) if taxed_by_bracket?
-    RetirementPlan::Simulation::Stream.new(id:, kind:, annual_amount: amount * kept, treatment:, start_year:, end_year:, indexed:,
+    RetirementPlan::Simulation::Stream.new(id:, kind:, annual_amount: amount * kept, treatment:, start_year:, end_year:, start_month:, end_month:, indexed:,
                                            valued_on: follows_home? ? date : valued_on, seeded: source != "manual" && kind == "expense", growth_rate: simulated_growth_rate, every_years:,
                                            repayment: repayment?, start_link:, end_link:, workplace_share: (contribution_rate + employer_rate) / kept,
-                                           part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to) if part_time?))
+                                           part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to, from_month: part_time_from_month, to_month: part_time_to_month) if part_time?))
   end
 
   private
@@ -280,7 +283,7 @@ class RetirementPlan::Stream < ApplicationRecord
         self.earner ||= "you"
       else
         self.income_type = self.earner = nil
-        self.part_time_share = self.part_time_from = self.part_time_to = nil
+        self.part_time_share = self.part_time_from = self.part_time_to = self.part_time_from_month = self.part_time_to_month = nil
         percent_inputs.delete(:part_time_share)
       end
       unless taxed?
@@ -304,6 +307,9 @@ class RetirementPlan::Stream < ApplicationRecord
 
       self.start_year = nil if start_anchor
       self.end_year = nil if end_anchor
+      # A month is of a year. A one-off without one is paid in its first.
+      self.start_month = nil if start_year.nil?
+      self.end_month = nil if end_year.nil?
       self.start_offset_years ||= 0
       self.end_offset_years ||= 0
     end
@@ -354,9 +360,19 @@ class RetirementPlan::Stream < ApplicationRecord
     end
 
     def ends_no_earlier_than_it_starts
-      return if start_year.blank? || end_year.blank? || end_year >= start_year
+      return if start_year.blank? || end_year.blank?
 
-      errors.add(:end_year, :greater_than_or_equal_to, count: start_year)
+      if end_year < start_year
+        errors.add(:end_year, :greater_than_or_equal_to, count: start_year)
+      elsif end_year == start_year && (end_month || 12) < (start_month || 1)
+        errors.add(:end_month, :before_start)
+      end
+    end
+
+    def part_time_ends_no_earlier_than_it_starts
+      return unless part_time_from.present? && part_time_from == part_time_to
+
+      errors.add(:part_time_to_month, :before_start) if (part_time_to_month || 12) < (part_time_from_month || 1)
     end
 
     # As RetirementPlan::FundingAccount, so a stream can never point at
