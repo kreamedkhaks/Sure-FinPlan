@@ -59,7 +59,7 @@ class PlanningMilestonesTest < ApplicationSystemTestCase
     click_link "House"
 
     fill_in "milestone[criteria_attributes][0][year]", with: @year + 5
-    assert_selector "#plan-section-outlook", text: "Was #{@year + 10}, at 50"
+    assert_selector "#plan-section-outlook", text: "Was January #{@year + 10}, at 50"
     assert_selector "#plan-section-outlook", text: "#{@year + 5}, at 45"
 
     click_button I18n.t("planning.milestones.form.add_condition")
