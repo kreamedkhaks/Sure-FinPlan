@@ -47,6 +47,15 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
     assert_operator converting.untaxed_at_end.fetch(:income), :<, plain.untaxed_at_end.fetch(:income)
   end
 
+  test "a month's end is read with the year's strategy, and what is converted moves in December" do
+    converting = simulate(Strategy.new(bracket: 12, convert: true))
+    projection = RetirementPlan::AccountProjection.new(simulation: converting, pool: converting.accounts.pool, balances: converting.accounts.balances)
+    row = projection.rows.second
+
+    assert_in_delta projection.real_balance(row, "roth"), projection.real_balance_in(row.year, 12, "roth"), 1e-6
+    assert_operator projection.real_balance_in(row.year, 12, "roth") - projection.real_balance_in(row.year, 11, "roth"), :>, 10_000
+  end
+
   test "conversions keep to their years and their cap" do
     records = simulate(Strategy.new(bracket: 22, convert: true, from_year: 2028, until_year: 2030, yearly_cap: 10_000, base_year: 2027, inflation_rate: 0.02.to_d)).records
 

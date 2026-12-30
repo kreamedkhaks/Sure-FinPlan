@@ -11,8 +11,9 @@ class RetirementPlan::AccountLedger
   # pool worked it out, `sources` what each account gave, in the order they
   # paid, and `bill` the year's RetirementPlan::Taxes::Bill, nil for a plan that
   # doesn't work tax out. `paid_in` is the opening one, as the pool takes it.
-  # `converted` is what moved from each account to a Roth as the year ended.
-  Record = Data.define(:year, :opening, :paid_in, :contribution, :workplace, :withdrawal, :accounts, :sources, :bill, :converted)
+  # `converted` is what moved from each account to a Roth as the year ended, and `allowance` what the
+  # pool was held to, nil without one.
+  Record = Data.define(:year, :opening, :paid_in, :contribution, :workplace, :withdrawal, :accounts, :sources, :bill, :converted, :allowance)
 
   # What came out of an account: `amount` with the `penalty` in it, of which
   # `income` and `gain` were taxed as such. Both are nil without tax.
@@ -21,8 +22,8 @@ class RetirementPlan::AccountLedger
   # A conversion can come out without a penalty from the fifth year after it.
   CONVERSION_YEARS = 5
   # A year as it goes with some months: the RetirementPlan::AccountPool::Year,
-  # what it is taxed on, and what is converted as it ends.
-  Outcome = Data.define(:passed, :taxed, :converted)
+  # what it is taxed on, what is converted as it ends, and the allowance.
+  Outcome = Data.define(:passed, :taxed, :converted, :allowance)
 
   attr_reader :records
 
@@ -51,12 +52,12 @@ class RetirementPlan::AccountLedger
   # records it.
   def pass(year, stretches, bill: nil)
     opening = @balances
-    outcome = bill ? outcome(stretches, year) : Outcome.new(passed: advance(stretches, year), taxed: nil, converted: {})
+    outcome = bill ? outcome(stretches, year) : Outcome.new(passed: advance(stretches, year), taxed: nil, converted: {}, allowance: nil)
     passed = outcome.passed
     contribution, workplace, withdrawal = %i[contribution workplace withdrawn].map { |amount| stretches.sum(&amount) }
 
     @records << Record.new(year: year.year, opening: opening, paid_in: @paid_in, contribution: contribution, workplace: workplace, withdrawal: withdrawal,
-                           accounts: after_converting(passed, outcome.converted), sources: sources_of(passed, taxed: bill), bill: bill, converted: outcome.converted)
+                           accounts: after_converting(passed, outcome.converted), sources: sources_of(passed, taxed: bill), bill: bill, converted: outcome.converted, allowance: outcome.allowance)
     carry(passed, opening, contribution - workplace, workplace, year.share) if bill
     convert(outcome.converted, year.year)
     @balances = @records.last.accounts.balances
@@ -80,12 +81,13 @@ class RetirementPlan::AccountLedger
 
       strategy = @strategy if year.share == 1
       passed = advance(stretches, year)
-      passed = advance(stretches, year, allowance: room(year, taxed_on(passed, year) { |pot| pot.tax != :deferred })) if strategy&.shield
+      allowance = room(year, taxed_on(passed, year) { |pot| pot.tax != :deferred }) if strategy&.shield
+      passed = advance(stretches, year, allowance: allowance) if allowance
       taxed = taxed_on(passed, year)
       converted = strategy&.converts_in?(year.year) ? conversions_in(passed, year, taxed) : {}
       converted.each { |id, amount| taxed += RetirementPlan::Taxes::Drawn.of(pot(id).owner, income: @savings.fetch(id).taxed_part_of(amount).income) }
 
-      Outcome.new(passed: passed, taxed: taxed, converted: converted).tap { |outcome| @outcome = [ key, outcome ] }
+      Outcome.new(passed: passed, taxed: taxed, converted: converted, allowance: allowance).tap { |outcome| @outcome = [ key, outcome ] }
     end
 
     # What a year is taxed on, of all its accounts or of those the block picks.

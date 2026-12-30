@@ -58,6 +58,13 @@ class RetirementPlan::NetWorth
     end
   end
 
+  # What is held outside the savings and what is owed, at the end of a month.
+  def beside_savings_in(year, month)
+    years = simulation.first_year_fraction + (year - simulation.first_year) - BigDecimal(12 - month) / 12
+    debts = total_of(steady_debts) + repaid_debts_in(year, years, month)
+    [ property_after(years) + today.vehicles * compound(1 - VEHICLE_DEPRECIATION, years) + today.other - debts, debts ]
+  end
+
   def at_retirement
     rows.find { |row| row.year == simulation.retirement_year }
   end
@@ -120,15 +127,16 @@ class RetirementPlan::NetWorth
 
     # A loan's balance is fixed in the money of its day, so inflation shrinks
     # it in today's.
-    def repaid_debts_in(year, years)
-      owed = repaid_debts.sum(BigDecimal("0")) { |row| row.account.converted_balance * share_left(row.account, year) }
+    def repaid_debts_in(year, years, month = 12)
+      owed = repaid_debts.sum(BigDecimal("0")) { |row| row.account.converted_balance * share_left(row.account, year, month) }
       owed / compound(1 + simulation.inflation_rate, years)
     end
 
-    # The part of today's loan balance still owed at a year's end. A share, so
+    # The part of today's loan balance still owed at a month's end. A share, so
     # it holds in the family's currency whatever the loan's own is.
-    def share_left(account, year)
-      payment = payments_for(account).reverse_each.find { |row| row[:payment_date].year <= year }
+    def share_left(account, year, month = 12)
+      ended = Date.new(year, month, -1)
+      payment = payments_for(account).reverse_each.find { |row| row[:payment_date] <= ended }
       payment ? payment[:ending_balance] / account.balance : 1
     end
 

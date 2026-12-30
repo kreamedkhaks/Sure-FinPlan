@@ -54,6 +54,18 @@ class RetirementPlan::NetWorthTest < ActiveSupport::TestCase
     assert_in_delta 12_000 / 1.02, net_worth.rows.first.debts, 0.001
     assert_equal [ 0 ], net_worth.rows.drop(1).map(&:debts).uniq
     assert_empty net_worth.loans_left_owing
+
+    # Paid off in June, so nothing is owed from the end of that month.
+    assert_equal [ true, false ], [ 5, 6 ].map { |month| net_worth.beside_savings_in(2027, month).last.positive? }
+  end
+
+  test "what is beside the savings can be read at any month's end, and a December is its year's" do
+    net_worth = build(account("Depository", 1_000, role: :funds), account("Property", 300_000), account("Vehicle", 20_000), account("CreditCard", 2_000),
+                      property_rate: BigDecimal("0.04"))
+    row = net_worth.rows.second
+
+    assert_equal [ row.total - row.savings, row.debts ], net_worth.beside_savings_in(row.year, 12)
+    assert_in_delta 300_000 * (1.04 / 1.02)**1.25 + 20_000 * 0.85**1.25 - 2_000, net_worth.beside_savings_in(row.year, 3).first, 0.01
   end
 
   test "a loan its repayments never clear keeps what is left, and is named" do

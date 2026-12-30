@@ -55,6 +55,12 @@ class RetirementPlan::AccountProjection
     held / simulation.inflation_to_end_of(last.year)
   end
 
+  # What an account holds at the end of a month, in money of the reference date.
+  def real_balance_in(year, month, account_id)
+    balances = (@month_ends ||= {})[year] ||= month_ends(year)
+    (balances.fetch(month).fetch(account_id) / simulation.inflation_to_end_of(year, month)).round(10)
+  end
+
   def survives?
     depletion_year.nil?
   end
@@ -71,6 +77,17 @@ class RetirementPlan::AccountProjection
   end
 
   private
+    # On the terms the year was recorded with. What is converted moves as the
+    # year ends, so December is the record's own.
+    def month_ends(year)
+      n = year - simulation.first_year
+      opening = n.zero? ? @opening : rows.fetch(n - 1).accounts.balances
+      record = simulation.records.fetch(n) if simulation.accounts
+      terms = record ? { paid_in: record.paid_in, allowance: record.allowance } : {}
+      ends = simulation.by_month(year) { |months, ended| pool.advance(opening, year: year, stretches: months, **terms) { |held| ended << held } }
+      ends.merge(12 => rows.fetch(n).accounts.balances)
+    end
+
     def pots_by_id
       @pots_by_id ||= pool.pots.index_by(&:id)
     end

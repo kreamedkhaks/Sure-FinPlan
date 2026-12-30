@@ -104,7 +104,7 @@ class RetirementPlan::HomeTest < ActiveSupport::TestCase
 
     assert_in_delta 550_000 * ((1.1 / 1.02)**5 - 1), net_worth(2030) - before, 1
     wealth = RetirementPlan.find(@plan.id).send(:wealth_as_of, AS_OF).other
-    assert_in_delta 550_000 * ((1.1 / 1.02)**5 - 1), wealth[2030] - wealth[:today] + vehicle_loss, 1
+    assert_in_delta 550_000 * ((1.1 / 1.02)**5 - 1), wealth[RetirementPlan::Timeline.month_at(2030, 12)] - wealth[:today] + vehicle_loss, 1
   end
 
   test "expenses that look like its costs are replaced, unless kept" do

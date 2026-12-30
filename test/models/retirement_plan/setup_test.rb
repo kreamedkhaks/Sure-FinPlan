@@ -340,6 +340,17 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     assert_operator setup.projection.annual_income, :>, 50_000
   end
 
+  test "a partner stops, and a child grows up, in their month of birth" do
+    setup = couple(partner: { salary: "50000", retirement_age: 62, birth_month: "4" }, children: [ { name: "Robin", birth_year: "2020", birth_month: "11" } ])
+    pay = setup.plan.streams.find { |line| line.salary? && line.earner == "partner" }
+    assert_equal [ 2052, 3 ], [ pay.end_year, pay.end_month ]
+
+    assert setup.save
+    assert_equal [ [ 2052, 4 ], [ 2020 + RetirementPlan::Setup::GROWN_AGE, 11 ] ].sort,
+      setup.plan.custom_milestones.reload.map { |milestone| milestone.criteria.first.values_at(:year, :month) }.sort
+    assert_equal 62, RetirementPlan::Setup.start(user: @user, as_of: @as_of).partner.retirement_age
+  end
+
   test "a partner who was taken away again counts for nothing" do
     setup = couple(partner: { salary: "70000" }, with_partner: "")
 

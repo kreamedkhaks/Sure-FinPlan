@@ -9,9 +9,9 @@
 # `workplace`, savings that go into a workplace plan, are what all the months
 # come to. `one_off` comes out and `received` goes in once, as the first month
 # starts. `held` is what the year has set aside by the last month's end for
-# spending still to come, and `month` the month of the year, from 1, they start
-# in.
-class RetirementPlan::Stretch < Data.define(:share, :withdrawal, :savings, :workplace, :one_off, :received, :held, :month)
+# spending still to come, `held_from` the same as the first month starts, and
+# `month` the month of the year, from 1, they start in.
+class RetirementPlan::Stretch < Data.define(:share, :withdrawal, :savings, :workplace, :one_off, :received, :held, :held_from, :month)
   MONTHS = 12
   DIGITS = 25
   # Half a cent. An amount the money falls short by is only an amount from here.
@@ -50,9 +50,10 @@ class RetirementPlan::Stretch < Data.define(:share, :withdrawal, :savings, :work
         saved, received = put_in[n]
         needed = [ -nets[n], 0 ].max
         held += [ part.one_offs, 0 ].max - received
+        held_from = held
         covered = [ held, needed ].min
         held += [ nets[n], 0 ].max - saved - covered
-        new(share: part.share, month: part.month, withdrawal: needed - covered, savings: saved, held: held, one_off: [ -part.one_offs, 0 ].max, received: received)
+        new(share: part.share, month: part.month, withdrawal: needed - covered, savings: saved, held: held, held_from: held_from, one_off: [ -part.one_offs, 0 ].max, received: received)
       end
       into_workplace(stretches, parts.map(&:workplace))
     end
@@ -103,13 +104,26 @@ class RetirementPlan::Stretch < Data.define(:share, :withdrawal, :savings, :work
       end
   end
 
-  def initialize(share: 1, withdrawal: 0, savings: 0, workplace: 0, one_off: 0, received: 0, held: 0, month: 1)
-    super(share: share.to_d, withdrawal: withdrawal.to_d, savings: savings.to_d, workplace: workplace.to_d, one_off: one_off.to_d, received: received.to_d, held: held.to_d, month: month)
+  def initialize(share: 1, withdrawal: 0, savings: 0, workplace: 0, one_off: 0, received: 0, held: 0, held_from: 0, month: 1)
+    super(share: share.to_d, withdrawal: withdrawal.to_d, savings: savings.to_d, workplace: workplace.to_d, one_off: one_off.to_d, received: received.to_d, held: held.to_d, held_from: held_from.to_d, month: month)
   end
 
   # At least one: the last days of a month are one as well.
   def months
     [ (share * MONTHS).round, 1 ].max
+  end
+
+  # The same months one by one.
+  def by_month
+    count = months
+    return [ self ] if count == 1
+
+    share_of_one = share.div(count, DIGITS)
+    count.times.map do |n|
+      set_aside = ->(passed) { held_from + (held - held_from) * passed / count }
+      with(share: share_of_one, withdrawal: withdrawal / count, savings: savings / count, workplace: workplace / count, month: [ month + n, MONTHS ].min,
+           one_off: n.zero? ? one_off : 0, received: n.zero? ? received : 0, held_from: set_aside.(n), held: set_aside.(n + 1))
+    end
   end
 
   # What the accounts have to hand over, and what is put into them.
