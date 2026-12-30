@@ -14,11 +14,11 @@ module PlanningHelper
   end
 
   # What an account does in the plan, in words.
-  def planning_role_text(row)
+  def planning_role_text(row, plan:)
     if row.role == :repayments && row.until_year
       t("planning.accounts.roles.repayments_until", year: row.until_year)
     elsif row.role == :net_worth
-      net_worth_role_text(row.account)
+      net_worth_role_text(row.account, plan)
     else
       t("planning.accounts.roles.#{row.role}")
     end
@@ -34,10 +34,14 @@ module PlanningHelper
     percent.is_a?(BigDecimal) ? number_with_precision(percent, precision: 2, strip_insignificant_zeros: true, delimiter: "", locale: :en) : percent
   end
 
-  # How an account is treated in the plan, where it is not as any other.
-  def account_terms_text(setting)
+  # How an account is treated in the plan, where it is not as any other; blank
+  # where it is. `setting` is nil for one without its own.
+  def account_terms_text(account, plan:, setting: nil)
+    growth = setting&.growth_rate || (plan.usual_growth_rate(account) if plan.growth_by_type?)
     parts = []
-    parts << t("planning.accounts.terms_text.growth", rate: plan_percentage(setting.growth_rate)) if setting.growth_rate
+    parts << t("planning.accounts.terms_text.growth", rate: plan_percentage(growth)) if growth
+    return parts.join if setting.nil?
+
     parts << t("planning.accounts.terms_text.fee", rate: plan_percentage(setting.fee_rate)) if setting.fee_rate.positive?
     parts << t("planning.accounts.terms_text.#{setting.access}", age: setting.access_age, rate: plan_percentage(setting.penalty_rate)) unless setting.access == "open"
     parts.join(" · ")
@@ -68,9 +72,11 @@ module PlanningHelper
 
   private
     # How RetirementPlan::NetWorth projects an account the plan does not fund from.
-    def net_worth_role_text(account)
+    def net_worth_role_text(account, plan)
       case account.accountable_type
-      when "Property" then t("planning.accounts.roles.property")
+      when "Property"
+        rate = plan.property_growth_rate
+        rate ? t("planning.accounts.roles.property_growing", rate: plan_percentage(rate)) : t("planning.accounts.roles.property")
       when "Vehicle"
         t("planning.accounts.roles.vehicle", rate: number_to_percentage(RetirementPlan::NetWorth::VEHICLE_DEPRECIATION * 100, precision: 0))
       when "Loan" then t("planning.accounts.roles.unpaid_loan")

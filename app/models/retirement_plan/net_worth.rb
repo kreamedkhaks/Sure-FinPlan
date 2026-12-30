@@ -6,7 +6,8 @@
 # RetirementPlan::AccountRoles groups, already converted.
 #
 # What the plan does not fund from follows one rule for each type:
-#   property               keeps its value after inflation
+#   property               grows at `property_rate` before inflation, or
+#                          keeps up with inflation without one
 #   vehicles               lose VEHICLE_DEPRECIATION of it a year
 #   loans the plan repays  follow their projected payoff
 #   everything else        stays at today's amount after inflation, cards the
@@ -24,8 +25,11 @@ class RetirementPlan::NetWorth
     end
   end
 
-  def initialize(simulation:, groups:)
+  attr_reader :property_rate
+
+  def initialize(simulation:, groups:, property_rate: nil)
     @simulation = simulation
+    @property_rate = property_rate
     @accounts = groups.flat_map(&:rows)
   end
 
@@ -46,7 +50,7 @@ class RetirementPlan::NetWorth
 
       Row.new(
         year: row.year, age: row.age, savings: row.end_value_real,
-        property: today.property, vehicles: today.vehicles * compound(1 - VEHICLE_DEPRECIATION, years),
+        property: today.property * property_growth(years), vehicles: today.vehicles * compound(1 - VEHICLE_DEPRECIATION, years),
         other: today.other, debts: total_of(steady_debts) + repaid_debts_in(row.year, years)
       )
     end
@@ -83,6 +87,11 @@ class RetirementPlan::NetWorth
 
     def steady_debts
       debts - repaid_debts
+    end
+
+    # In today's money.
+    def property_growth(years)
+      property_rate ? compound((1 + property_rate) / (1 + simulation.inflation_rate), years) : 1
     end
 
     def properties

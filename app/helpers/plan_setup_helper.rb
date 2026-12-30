@@ -3,7 +3,10 @@ module PlanSetupHelper
   SCALES = {
     tax_rate_percent: { max: 50, step: 0.5 }, salary: { max: 250_000, step: 1_000 }, contribution_percent: { max: 25, step: 1 },
     match_percent: { max: 25, step: 0.5 }, bonus: { max: 50_000, step: 500 }, pension: { max: 5_000, step: 50 },
-    other_income: { max: 5_000, step: 50 }, social_security: { max: 5_000, step: 50 }
+    other_income: { max: 5_000, step: 50 }, social_security: { max: 5_000, step: 50 },
+    inflation_percent: { max: 10, step: 0.1 }, brokerage_growth_percent: { max: 15, step: 0.1 }, retirement_growth_percent: { max: 15, step: 0.1 },
+    savings_growth_percent: { max: 10, step: 0.1 }, cash_growth_percent: { max: 5, step: 0.05 }, crypto_growth_percent: { max: 25, step: 0.5 },
+    property_growth_percent: { max: 10, step: 0.1 }
   }.freeze
   AGE_SCALES = {
     back_to_work_age: [ 30, 70 ], retirement_age: [ 40, 75 ], end_age: [ 75, 105 ], social_security_age: [ 62, 70 ]
@@ -12,16 +15,28 @@ module PlanSetupHelper
   # A figure the setup asks for, of the household or, given one of its people,
   # of them, as a slider. Money for a currency without
   # cents runs to a hundred times the numbers.
-  def setup_slider(subject, name, suffix: nil)
+  def setup_slider(subject, name, suffix: nil, hint: t("planning.setups.fields.#{name}.hint"), hint_data: {})
     percent = name.end_with?("_percent")
     factor = percent || Money::Currency.new(Current.family.currency).default_precision.positive? ? 1 : 100
     scale = SCALES.fetch(name)
 
     render DS::SliderField.new(
-      name: setup_field_name(subject, name), label: t("planning.setups.fields.#{name}.label"), hint: t("planning.setups.fields.#{name}.hint"),
+      name: setup_field_name(subject, name), label: t("planning.setups.fields.#{name}.label"), hint: hint, hint_data: hint_data,
       value: subject.public_send(name), estimate: subject.estimate(name), max: scale[:max] * factor, step: scale[:step] * factor,
       limit: subject.class::LIMITS.fetch(name).end, unit: percent ? :percent : :money, currency: Current.family.currency, suffix: suffix
     )
+  end
+
+  # What one type of account grows by, with what is left of it after inflation,
+  # which the browser works out again as either moves.
+  def setup_growth_slider(setup, type)
+    name = :"#{type}_growth_percent"
+    texts = %w[gain loss level].index_with { |change| t("planning.setups.steps.growth.real.#{change}", rate: "RATE") }
+    real = setup.real_growth(name).round(1)
+    change = real.zero? ? "level" : (real.positive? ? "gain" : "loss")
+
+    setup_slider(setup, name, hint: texts[change].sub("RATE", number_to_percentage(real.abs, precision: 1, strip_insignificant_zeros: true)),
+                              hint_data: { plan_setup_target: "realGrowth", field: name, **texts.symbolize_keys })
   end
 
   # A month of one of the expenses the plan starts from.

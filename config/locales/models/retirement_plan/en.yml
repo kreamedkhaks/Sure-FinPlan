@@ -36,6 +36,17 @@ en:
         measure: Figure
         offset_years: Years after
         other_milestone: Milestone
+      retirement_plan:
+        cash_growth_rate: Cash growth
+        cash_growth_rate_percent: Cash growth
+        savings_growth_rate: Savings growth
+        savings_growth_rate_percent: Savings growth
+        retirement_growth_rate: Retirement account growth
+        retirement_growth_rate_percent: Retirement account growth
+        crypto_growth_rate: Crypto growth
+        crypto_growth_rate_percent: Crypto growth
+        property_growth_rate: Real estate growth
+        property_growth_rate_percent: Real estate growth
       retirement_plan/stream:
         tax_rate: Estimated tax
         tax_rate_percent: Estimated tax
