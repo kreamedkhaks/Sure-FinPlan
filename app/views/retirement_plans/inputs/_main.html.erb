@@ -24,6 +24,12 @@
   <%= plan_setting_slider(plan, :end_age) %>
   <%= render layout: "retirement_plans/inputs/group", locals: { title: t("retirement_plans.inputs.groups.less"), text_key: "less", text: texts.fetch("less") } do %>
     <% if plan.birth_year %><%= plan_birth_year_slider(plan, as_of: outlook.as_of) %><% end %>
+    <% plan_birth_months(plan).each do |name| %>
+      <% saved = plan.public_send(name) %>
+      <%= plan_input(name: "retirement_plan[#{name}]", label: t("retirement_plans.inputs.fields.#{name}"), saved: saved ? t("date.month_names")[saved] : t("retirement_plans.inputs.not_set")) do %>
+        <%= f.select name, retirement_stream_months, { label: t("retirement_plans.inputs.fields.#{name}"), include_blank: t("retirement_plans.inputs.not_set") } %>
+      <% end %>
+    <% end %>
     <% months = I18n.t("date.month_names").drop(1) %>
     <%= plan_input(name: "retirement_plan[retirement_month]", label: t("retirement_plans.inputs.fields.retirement_month"), saved: months[(plan.retirement_month || 1) - 1]) do %>
       <%= f.select :retirement_month, months.each_with_index.map { |month, index| [ month, index + 1 ] }, label: t("retirement_plans.inputs.fields.retirement_month") %>

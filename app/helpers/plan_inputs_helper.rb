@@ -44,6 +44,11 @@ module PlanInputsHelper
                       value: plan.birth_year, scale: { min: 1920, max: as_of.year.floor(-1), limit: as_of.year, ticks: 20 }, unit: :number)
   end
 
+  # The months of birth the plan has a year for. Blank counts as January.
+  def plan_birth_months(plan)
+    { birth_month: plan.birth_year, partner_birth_month: plan.partner_birth_year }.compact.keys
+  end
+
   # What a line of the plan comes to, as often as it is paid.
   def plan_amount_slider(stream, label: t("retirement_plans.inputs.fields.amount"), place: nil)
     paid = stream.one_off? ? t("retirement_plans.show.stream_kinds.#{stream.kind}") : t("retirement_plans.streams.form.amount_periods.#{stream.amount_period}")
@@ -96,7 +101,7 @@ module PlanInputsHelper
     {
       **lines.to_h,
       "living-costs" => t("retirement_plans.inputs.living_costs_total", amount: Money.new(monthly_living_costs(plan, outlook), Current.family.currency).format(precision: 0)),
-      "less" => plan_text("less", born: plan.birth_year || t("retirement_plans.inputs.not_set"), rate: input_percentage(plan.safe_withdrawal_rate_percent))
+      "less" => plan_text("less", born: stream_month(plan.birth_year, plan.birth_month) || t("retirement_plans.inputs.not_set"), rate: input_percentage(plan.safe_withdrawal_rate_percent))
     }
   end
 

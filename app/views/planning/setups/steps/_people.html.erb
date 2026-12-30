@@ -14,6 +14,7 @@
       <%= f.fields_for :you, setup.you do |person| %>
         <%= person.select :birth_year, years, { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
                           { required: true, data: { plan_setup_target: "birthYear", person: "you", plan_setup_life_target: "birthYear", action: "change->plan-setup-life#draw" } } %>
+        <%= render "planning/setups/birth_month", person: person %>
         <% unless setup.first_plan? %><p class="text-xs text-secondary"><%= t("planning.setups.steps.people.birth_year_everywhere") %></p><% end %>
       <% end %>
     <% end %>
@@ -23,6 +24,7 @@
         <%= person.text_field :name, label: t("planning.setups.steps.people.name"), placeholder: t("planning.setups.partner"), maxlength: RetirementPlan::PERSON_NAME_LIMIT, autocomplete: "off", data: { plan_setup_target: "partnerName", action: "plan-setup-life#draw" } %>
         <%= person.select :birth_year, years, { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
                           { required: true, data: { plan_setup_target: "birthYear", person: "partner", plan_setup_life_target: "birthYear", action: "change->plan-setup-life#draw" } } %>
+        <%= render "planning/setups/birth_month", person: person %>
       <% end %>
     <% end %>
 
@@ -33,6 +35,7 @@
           <%= person.text_field :name, label: t("planning.setups.steps.people.name"), placeholder: t("planning.setups.child"), maxlength: RetirementPlan::PERSON_NAME_LIMIT, autocomplete: "off", data: { action: "plan-setup-life#draw" } %>
           <%= person.select :birth_year, child_years, { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
                             { required: true, data: { action: "change->plan-setup-life#draw" } } %>
+          <%= render "planning/setups/birth_month", person: person %>
         <% end %>
       <% end %>
     <% end %>
