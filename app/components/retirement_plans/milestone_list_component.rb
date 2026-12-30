@@ -4,7 +4,13 @@
 # those never reached, and those switched off. Retirement and the end of the
 # plan are among them, set in the plan's settings.
 class RetirementPlans::MilestoneListComponent < ViewComponent::Base
-  Entry = Data.define(:milestone, :key, :name, :icon, :year)
+  Entry = Data.define(:milestone, :key, :name, :icon, :year, :month) do
+    def initialize(month: nil, **) = super
+
+    def date
+      month ? I18n.l(Date.new(year, month, 1), format: :short_month_year) : year.to_s
+    end
+  end
 
   attr_reader :plan, :as_of, :currency
 
@@ -39,9 +45,9 @@ class RetirementPlans::MilestoneListComponent < ViewComponent::Base
     return if entry.year.nil? || (behind?(entry) && entry.year == as_of.year)
 
     if plan.birth_year && entry.year >= plan.birth_year
-      t("retirement_plans.planner.milestones.in_year", year: entry.year, age: entry.year - plan.birth_year)
+      t("retirement_plans.planner.milestones.in_year", year: entry.date, age: entry.year - plan.birth_year)
     else
-      entry.year.to_s
+      entry.date
     end
   end
 
@@ -61,23 +67,24 @@ class RetirementPlans::MilestoneListComponent < ViewComponent::Base
     end
 
     def entries
-      @entries ||= (custom + built_in).sort_by.with_index { |entry, index| [ entry.year || Float::INFINITY, index ] }
+      @entries ||= (custom + built_in).sort_by.with_index { |entry, index| [ entry.year || Float::INFINITY, entry.month || 0, index ] }
     end
 
     def custom
       plan.custom_milestones.includes(criteria: :other_milestone).map do |milestone|
-        Entry.new(milestone: milestone, key: milestone.id, name: milestone.name, icon: milestone.icon, year: @moments[milestone.id]&.year)
+        moment = @moments[milestone.id]
+        Entry.new(milestone: milestone, key: milestone.id, name: milestone.name, icon: milestone.icon, year: moment&.year, month: moment&.month)
       end
     end
 
     def built_in
       [
-        Entry.new(milestone: nil, key: "retirement", name: t("planning.milestones.retirement"), icon: "tree-palm", year: retirement_year),
+        Entry.new(milestone: nil, key: "retirement", name: t("planning.milestones.retirement"), icon: "tree-palm", year: retirement&.year, month: retirement&.month),
         Entry.new(milestone: nil, key: "end", name: t("planning.milestones.end_of_plan"), icon: "calendar-check", year: plan.birth_year && plan.birth_year + plan.end_age)
       ].select { |entry| entry.key == "retirement" || entry.year }
     end
 
-    def retirement_year
-      @moments[RetirementPlan::Timeline::RETIREMENT]&.year || (plan.retirement_date&.year if plan.mode != "fire")
+    def retirement
+      @moments[RetirementPlan::Timeline::RETIREMENT] || (plan.retirement_date if plan.mode != "fire")
     end
 end

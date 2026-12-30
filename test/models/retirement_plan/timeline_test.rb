@@ -175,7 +175,7 @@ class RetirementPlan::TimelineTest < ActiveSupport::TestCase
     inputs = { as_of: AS_OF, current_assets: 100_000, annual_contribution: 10_000, expected_annual_return: 0, inflation_rate: 0, birth_year: 1980, end_age: 90,
                milestones: [ metric("rich", "reaches", 130_000) ], wealth: nil, streams: [ spending(5_000), spending(1_000, start_link: [ "rich", "from", 0 ]) ] }
     solution = RetirementPlan::Solver.new(**inputs).call
-    run = RetirementPlan::MonteCarlo.new(simulation_inputs: inputs, retirement_year: solution.retirement_year, annual_income: 50_000, savings_rate: "0.2",
+    run = RetirementPlan::MonteCarlo.new(simulation_inputs: inputs, retirement_year: solution.retirement_year, retirement_on: solution.retirement_on, annual_income: 50_000, savings_rate: "0.2",
                                          volatility: 0, seed: 1, paths: 1)
 
     assert solution.retirement_year

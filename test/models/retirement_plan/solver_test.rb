@@ -13,11 +13,26 @@ class RetirementPlan::SolverTest < ActiveSupport::TestCase
   #   2029: 50,000 vs 8 years × 10,000 = 80,000  -> runs out
   #   2030: 60,000 vs 70,000                     -> runs out
   #   2031: 70,000 vs 60,000                     -> lasts
-  test "the earliest year is the first whose retirement lasts to the end age" do
+  # Of 2030, five months of saving leave 64,166.67 against 65,833.33 for the
+  # other 79, and six leave 65,000 against 65,000: it lasts from 1 July.
+  test "the earliest month is the first whose retirement lasts to the end age" do
     result = solve(current_assets: 20_000)
 
-    assert_equal 2031, result.retirement_year
-    assert_equal 55, result.retirement_age
+    assert_equal [ 2030, Date.new(2030, 7, 1), 54 ], [ result.retirement_year, result.retirement_on, result.retirement_age ]
+  end
+
+  # 60,050 on 1 January 2031 for the 60,000 left, and 59,216.67 a month before
+  # that for 60,833.33.
+  test "a year that lasts only as it starts gives its January" do
+    result = solve(current_assets: 10_050)
+
+    assert_equal [ 2031, Date.new(2031, 1, 1) ], [ result.retirement_year, result.retirement_on ]
+  end
+
+  # 60,000 on 15 August for the 76.5 months left. By 1 November 62,083.33 has to
+  # pay for 61,666.67.
+  test "months already past are not tried" do
+    assert_equal Date.new(2030, 11, 1), solve(as_of: Date.new(2030, 8, 15), current_assets: 60_000).retirement_on
   end
 
   test "the year before the answer runs out, which is what makes it the earliest" do
@@ -31,7 +46,7 @@ class RetirementPlan::SolverTest < ActiveSupport::TestCase
   test "a plan that can already retire gets this year" do
     result = solve(current_assets: 1_000_000)
 
-    assert_equal AS_OF.year, result.retirement_year
+    assert_equal [ AS_OF.year, nil ], [ result.retirement_year, result.retirement_on ]
   end
 
   test "a plan that never lasts gets no year, and the age the money runs out at the latest start" do
