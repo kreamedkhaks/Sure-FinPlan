@@ -28,11 +28,25 @@ class Planning::EstatesControllerTest < ActionDispatch::IntegrationTest
 
     get edit_planning_estate_path(plan_id: other.id)
     assert_response :success
+    assert_select "#plan-estate-form"
 
     patch planning_estate_path(plan_id: other.id), params: { retirement_plan: { estate_heirs_tax_rate_percent: "30", estate_stepped_up_basis: "0" } }
     assert_redirected_to planning_assets_path
     assert_equal [ BigDecimal("0.3"), false ], other.reload.then { |plan| [ plan.estate_heirs_tax_rate, plan.estate_stepped_up_basis ] }
     assert_equal BigDecimal("0.25"), @plan.reload.estate_heirs_tax_rate
+  end
+
+  test "a preview shows what the rates would leave, and saves nothing" do
+    patch preview_planning_estate_path(plan_id: @plan.id), params: { retirement_plan: { estate_charity_rate_percent: "10" } }
+
+    assert_response :success
+    assert_select "turbo-frame##{RetirementPlans::SectionOutlookComponent::FRAME} [data-estate=to_heirs]"
+    assert_equal 0, @plan.reload.estate_charity_rate
+
+    patch preview_planning_estate_path(plan_id: @plan.id), params: { retirement_plan: { estate_charity_rate_percent: "150" } }
+    assert_response :success
+    assert_select "[data-estate=to_heirs]", count: 0
+    assert_select "[data-estate=net]"
   end
 
   test "says what is wrong with a rate" do

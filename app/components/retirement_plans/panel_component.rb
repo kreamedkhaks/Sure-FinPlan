@@ -36,8 +36,10 @@ class RetirementPlans::PanelComponent < ViewComponent::Base
   # @param added [Boolean] whether the item is still to be added, and so has
   #   nothing saved to go back to
   # @param not_added_text [String, nil] what is said over the way to add it
+  # @param not_saved_text [String, nil] what is said over the way to keep a
+  #   change, where no chart shows the saved plan as dashes
   # @param errors [Array<String>] why it was not saved
-  def initialize(icon:, color:, back_text:, back_href:, save_text:, added: false, not_added_text: nil, errors: [])
+  def initialize(icon:, color:, back_text:, back_href:, save_text:, added: false, not_added_text: nil, not_saved_text: nil, errors: [])
     @icon = icon
     @color = color
     @back_text = back_text
@@ -45,6 +47,7 @@ class RetirementPlans::PanelComponent < ViewComponent::Base
     @save_text = save_text
     @added = added
     @not_added_text = not_added_text
+    @not_saved_text = not_saved_text
     @errors = errors
   end
 
@@ -57,7 +60,7 @@ class RetirementPlans::PanelComponent < ViewComponent::Base
   end
 
   def status_text
-    added? ? @not_added_text || t("planning.panel.not_added") : t("planning.panel.not_saved")
+    added? ? @not_added_text || t("planning.panel.not_added") : @not_saved_text || t("planning.panel.not_saved")
   end
 
   # Whether what is in the fields differs from what is saved, before any change.

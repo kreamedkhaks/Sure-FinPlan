@@ -219,6 +219,7 @@ en:
       title: Your estate
       body: "What you'd leave behind if your plan ends at %{age}, in today's money."
       change: Change rates
+      breakdown: How it adds up
       note: An estimate, not tax advice. State estate taxes, trusts and tax on a home's gain are left out.
       lines:
         gross: Everything you own
