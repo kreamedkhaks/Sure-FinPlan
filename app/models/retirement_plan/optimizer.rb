@@ -49,6 +49,18 @@ class RetirementPlan::Optimizer
     @current ||= try(@plan.attributes.slice(*RetirementPlan::TaxStrategies::STRATEGY_ATTRIBUTES), @plan.withdrawal_sources)
   end
 
+  # The same without its strategy; nil when it has none.
+  def without_strategy
+    @without_strategy ||= try({}, @plan.withdrawal_sources) if current.strategy?
+  end
+
+  # What is owned and owed beside the savings, which no strategy changes.
+  def others
+    @others ||= outlook.net_worth(balance_sheet: @balance_sheet).at_end.then do |row|
+      { property: row.property, other: row.vehicles + row.other, debts: row.debts }
+    end
+  end
+
   # The best first, without those that come to the same as a simpler one.
   def ranked
     @ranked ||= begin
@@ -92,13 +104,6 @@ class RetirementPlan::Optimizer
       blank = { "strategy_bracket" => nil, "strategy_converts" => false, "strategy_shields" => false, "conversions_from_age" => nil, "conversions_until_age" => nil,
                 "conversions_yearly_cap" => nil }
       blank.merge(strategy, "withdrawal_order" => sources == RetirementPlan::AccountPool::SOURCES ? [] : sources.map(&:to_s))
-    end
-
-    # What is owned and owed beside the savings, which no strategy changes.
-    def others
-      @others ||= outlook.net_worth(balance_sheet: @balance_sheet).at_end.then do |row|
-        { property: row.property, other: row.vehicles + row.other, debts: row.debts }
-      end
     end
 
     # Ruby's sort isn't stable, so the place breaks a tie: simpler ones come first.

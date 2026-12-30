@@ -1,0 +1,27 @@
+<%= render layout: "planning/sections/page", locals: { section: :optimize, plan: @retirement_plan, outlook: @outlook } do %>
+  <% if !@retirement_plan.bracket_taxes? %>
+    <%= render DS::EmptyState.new(icon: "receipt-text", title: t("planning.optimizations.show.needs_taxes"), description: t("planning.optimizations.show.needs_taxes_body")) do |empty| %>
+      <% empty.with_action do %>
+        <%= render DS::Link.new(text: t("planning.optimizations.show.set_up_taxes"), variant: "primary", href: retirement_plan_path) %>
+      <% end %>
+    <% end %>
+  <% elsif @outlook.simulation %>
+    <section class="space-y-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <h2 class="text-sm font-semibold text-primary"><%= t("planning.optimizations.show.aim_for") %></h2>
+        <%= render DS::SegmentedControl.new(aria_label: t("planning.optimizations.show.aim_for"), class: "max-w-full overflow-x-auto") do |control| %>
+          <% RetirementPlan::Optimizer::GOALS.each_key do |goal| %>
+            <% control.with_segment(t("planning.optimizations.show.goals.#{goal}"), active: goal == @goal, href: planning_optimization_path(goal: goal, plan_id: params[:plan_id])) %>
+          <% end %>
+        <% end %>
+      </div>
+
+      <%= turbo_frame_tag "optimizer-frame", src: results_planning_optimization_path(goal: @goal, plan_id: @retirement_plan.id), loading: :lazy, target: "_top" do %>
+        <p class="text-sm text-secondary" role="status"><%= t("planning.optimizations.show.searching") %></p>
+      <% end %>
+    </section>
+
+    <%= render "planning/optimizations/own", plan: @retirement_plan %>
+    <%= render RetirementPlans::ConversionsComponent.new(plan: @retirement_plan, simulation: @outlook.simulation) %>
+  <% end %>
+<% end %>

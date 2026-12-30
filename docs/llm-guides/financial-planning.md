@@ -13,7 +13,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 
 | Area | Built | Not built |
 | --- | --- | --- |
-| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading | One shared panel for editing an expense, income, asset or account |
+| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Optimize, Compare) under one heading | One shared panel for editing an expense, income, asset or account |
 | Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
@@ -22,7 +22,8 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Milestones | By date, age, another milestone, or an amount, including one account's balance | |
 | Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time | Bonds |
 | Withdrawals | An order by type of money that the user can change, and a chosen account for savings | Savings priorities, a cash reserve |
-| Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, for plans in dollars | Roth conversions, other countries' brackets |
+| Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, for plans in dollars | Other countries' brackets |
+| Optimizer | Roth conversions and pre-tax withdrawals held to a federal bracket, a search over them and the withdrawal order by estate, tax or net worth, tried as a What If | Income limits in dollars, Medicare and marketplace insurance limits, gain harvesting, tax that follows each simulated market |
 | Estate | What is left at the end of the plan after debts, heirs' tax, costs, charity and federal estate tax, and in the comparison of two plans | State estate tax, trusts, tax on a home's gain |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
 
@@ -88,6 +89,8 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `account_roles.rb`, `net_worth.rb`, `account_projection.rb`: the part each account plays, and the path by account.
 - `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
 - `withdrawal_order.rb`: which type of money pays first.
+- `tax_strategy.rb`: a bracket to stay within and what is done up to it; `tax_strategies.rb` a plan's own. `AccountLedger` carries it out, inside the year that settles its tax.
+- `optimizer.rb`: searches for the best one; `optimizer_cache.rb` keeps the answer.
 - `estate.rb`: what the plan leaves behind; `estate_terms.rb` the rates a plan takes off it.
 - `account_cost.rb`: how much of an investment account is cost, from its holdings.
 - `required_withdrawals.rb`: what has to come out of pre-tax accounts, by age.
@@ -192,6 +195,11 @@ shared by all their plans.
   whatever the order. Locked ones are not drawn on until they open. A new type
   of money goes in `SOURCES` and in `AccountSuggestion#source`; saved orders
   take it last.
+- **A strategy counts in whole years.** `AccountLedger` first takes out what the
+  year needs, then converts what is left of the bracket as the year ends, and
+  the conversion's tax goes back into what the year needs. A year already begun
+  has none. Simulated markets carry the tax of the expected path, so they don't
+  repeat the conversions themselves.
 - **Brackets need dollars.** `bracket_taxes?` is true only for a family whose
   currency is USD. Otherwise each income carries its own rate. An income with
   `own_tax_rate`, and any one-off, keeps its rate either way.

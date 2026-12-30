@@ -28,6 +28,7 @@ en:
         planning_assets: Assets
         planning_flows: Flows
         planning_compare: Compare
+        planning_optimize: Optimize
         planning_accounts: Accounts
         planning_retirement: Retirement
         planning_plans: Plans

@@ -75,6 +75,9 @@ en:
         at_retirement: At retirement
         at_end: "At %{age}"
         owed: Owed today
+      optimize:
+        title: Optimize
+        subtitle: Use low-tax years to keep more of your money.
       flows:
         title: Flows
         subtitle: Where the money you save goes, and which accounts you live on later.
@@ -124,6 +127,37 @@ en:
         empty_title: Set up your plan
         empty_body: Add your year of birth and when you want to retire. Your balances, income and spending come from your accounts.
         set_up: Set up
+    optimizations:
+      show:
+        needs_taxes: Work out your tax first
+        needs_taxes_body: The optimizer goes by U.S. tax brackets. Turn them on under Taxes on the Retirement page.
+        set_up_taxes: Open your plan
+        aim_for: Aim for
+        goals:
+          estate: Largest estate
+          taxes: Lowest tax
+          net_worth: Highest net worth
+        searching: Trying about 60 strategies on your whole plan…
+      own:
+        title: Set your own
+        body: Trying a strategy opens it as a What If. Your plan stays as it is until you keep it.
+        bracket: Stay within
+        no_bracket: No limit
+        bracket_option: "The %{rate}% federal bracket"
+        bracket_hint: Deductions and taxed Social Security count toward it.
+        converts: Convert to a Roth
+        converts_hint: Moves pre-tax money to a Roth each year, up to the limit.
+        shields: Hold back pre-tax withdrawals
+        shields_hint: Spends tax-free money once pre-tax withdrawals reach the limit.
+        from_age: Convert from age
+        until_age: Convert until age
+        yearly_cap: "Most a year (%{currency})"
+        any: Any
+        try: Try it
+      update:
+        success: You're trying this strategy as a What If. Keep or discard it on any of your plan's pages.
+      results:
+        nothing: There's nothing to optimize yet. Choose accounts that fund your plan first.
     estates:
       edit:
         title: Estate rates

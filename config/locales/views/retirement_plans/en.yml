@@ -243,6 +243,39 @@ en:
         net: What your estate keeps
         charity: To charity
         to_heirs: To your heirs
+    new_roth: Converted to a Roth
+    conversions:
+      title: What you convert each year
+      body: Money moved from pre-tax accounts to a Roth, and all the tax you pay that year. In today's money.
+      converted: Converted
+      taxes: Tax that year
+    optimizer:
+      strategies: Tax strategies
+      strategy: Strategy
+      current: Your plan now
+      no_strategy: No tax strategy
+      nothing_better: Nothing we tried beats your plan as it is.
+      lasts: The best strategy makes your money last to the end of your plan.
+      better:
+        estate: "The best strategy adds %{amount} to what your estate keeps."
+        taxes: "The best strategy saves %{amount} of tax over your plan."
+        net_worth: "The best strategy leaves %{amount} more net worth at the end."
+      runs_out: "Money runs out in %{year}"
+      until_age: "Stops converting at %{age}"
+      yearly_cap: "Converts at most %{amount} a year"
+      usual_order: Uses the usual withdrawal order
+      order: "Spends in this order: %{order}"
+      names:
+        converts: "Convert to a Roth, up to the %{rate}% bracket"
+        shields: "Keep pre-tax withdrawals within the %{rate}% bracket"
+        both: "Convert to a Roth and keep pre-tax withdrawals within the %{rate}% bracket"
+      columns:
+        net_estate: Your estate keeps
+        taxes: Lifetime tax
+        net_worth: Net worth at the end
+      try: Try it
+      try_this: "Try it: %{name}"
+      note: Amounts are in today's money, on your plan's expected growth. This is an estimate, not tax advice. Check your chance of success after you choose one.
     withdrawal_order:
       title: Withdrawal order
       body: When a year costs more than it brings in, the money comes from these, top to bottom. Drag them to change the order. Amounts are in today's money.

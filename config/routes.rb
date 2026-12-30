@@ -538,6 +538,9 @@ Rails.application.routes.draw do
     # The steps of a plan that are a list beside a chart.
     resource :income, :expenses, :assets, :flows, only: :show
     resource :comparison, only: :show
+    resource :optimization, only: %i[show update] do
+      get :results
+    end
   end
 
   # Family-wide investment hub, built on the Reports section framework.
