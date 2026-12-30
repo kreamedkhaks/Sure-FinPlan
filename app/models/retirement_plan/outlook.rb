@@ -50,6 +50,15 @@ class RetirementPlan::Outlook
     )
   end
 
+  # The same path account by account; nil without one, or without accounts.
+  def account_projection
+    return if simulation.blank?
+
+    plan.account_pool(as_of: as_of)&.then do |accounts|
+      RetirementPlan::AccountProjection.new(simulation: simulation, pool: accounts.pool, balances: accounts.balances)
+    end
+  end
+
   # Whether the retirement the page shows has spending to fund. Spending
   # left out for want of a rate that would count from the retirement year
   # on is not missing: the page says it waits on the rate instead of asking

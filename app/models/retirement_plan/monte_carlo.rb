@@ -35,6 +35,10 @@ class RetirementPlan::MonteCarlo
 
   ACCOUNT_PATHS = 2_000
 
+  def self.paths_for(paths, accounts:)
+    accounts ? [ paths, ACCOUNT_PATHS ].min : paths
+  end
+
   # Standard normals by the Box-Muller transform, two per pair of uniforms.
   def self.normals(rng, count)
     Array.new((count + 1) / 2) do
@@ -75,7 +79,7 @@ class RetirementPlan::MonteCarlo
     @volatility = volatility
     @sigma = volatility.to_f
     @seed = seed
-    @paths = simulation_inputs[:accounts] ? [ paths, ACCOUNT_PATHS ].min : paths
+    @paths = self.class.paths_for(paths, accounts: simulation_inputs[:accounts])
   end
 
   def success_rate(retirement_year: nil)

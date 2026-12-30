@@ -9,7 +9,8 @@
 # Heights are pixels worked out here, against a plot of a given height.
 #
 # A year can also carry the range its simulated markets fall in, shaded, and
-# another plan's portfolio, as a dash. The axis makes room for both.
+# another plan's portfolio, as a dash. The axis makes room for both. Given its
+# parts, a column is them stacked, the first at the bottom.
 class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   PLOT_HEIGHT = 256
   BADGE = 24
@@ -19,17 +20,22 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   MAX_AGE_LABELS = 17
   MAX_NARROW_AGE_LABELS = 6
 
-  attr_reader :simulation, :currency, :id, :compared_name, :plot_height
+  attr_reader :simulation, :currency, :id, :compared_name, :plot_height, :parts
 
   Badge = Data.define(:marker, :left, :bottom)
+
+  # A part of every column: `color` is a CSS color, and `amounts` its amount in
+  # today's money by year.
+  Part = Data.define(:name, :color, :opacity, :amounts)
 
   # @param range [Hash, nil] `low:` and `high:`, each with an amount a year in
   #   today's money (RetirementPlan::MonteCarloCache.range)
   # @param compared [RetirementPlan::Simulation, nil] the plan drawn as dashes
   # @param compared_name [String, nil] what the legend calls it
+  # @param parts [Array<Part>] what the columns are made up of
   # @param plot_height [Integer] in pixels
   # @param name [String, nil] what the legend calls the plan the columns show
-  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_name: nil, name: nil, plot_height: PLOT_HEIGHT)
+  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_name: nil, name: nil, parts: [], plot_height: PLOT_HEIGHT)
     @simulation = simulation
     @markers = markers
     @currency = currency
@@ -38,11 +44,17 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
     @compared = compared
     @compared_name = compared_name
     @name = name
+    @parts = parts
     @plot_height = plot_height
   end
 
   def name
     @name || t("retirement_plans.planner.legend.expected")
+  end
+
+  # The parts with anything in them that year, the first at the bottom.
+  def parts_in(row)
+    parts.select { |part| part.amounts.fetch(row.year).positive? }
   end
 
   def range?

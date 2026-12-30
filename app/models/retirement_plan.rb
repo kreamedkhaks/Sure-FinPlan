@@ -197,6 +197,11 @@ class RetirementPlan < ApplicationRecord
 
   MONTE_CARLO_PATHS = 5_000
 
+  # How many simulated markets answer for the plan.
+  def monte_carlo_paths(as_of:)
+    RetirementPlan::MonteCarlo.paths_for(MONTE_CARLO_PATHS, accounts: simulated_accounts(as_of: as_of))
+  end
+
   # Fixed by the user, so the same inputs give the same answer on every visit
   # and two plans being compared meet the same markets: a difference between
   # them comes from the plans, not from the draw.

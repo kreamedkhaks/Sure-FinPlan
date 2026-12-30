@@ -55,5 +55,7 @@
         <% end %>
       </div>
     </div>
+
+    <%= render RetirementPlans::AccountBalancesComponent.new(projection: @account_projection, groups: @account_roles.groups, currency: Current.family.currency) %>
   <% end %>
 </div>

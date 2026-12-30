@@ -43,6 +43,22 @@ class Planning::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-planning-account='#{accounts(:loan).id}'][data-role='repayments']", text: /#{year}/
   end
 
+  test "a plan with a retirement to run to shows each account over time" do
+    get planning_accounts_url
+    assert_select "#account-balances", count: 0
+
+    plan = RetirementPlan.create!(user: @user, birth_year: Date.current.year - 40, retirement_date: 20.years.from_now)
+    plan.streams.create!(kind: "expense", source: "manual", name: "Living", annual_amount: 1200)
+    plan.account_setting_for(accounts(:depository)).update!(growth_rate: "0.01")
+    get planning_accounts_url
+
+    funding = plan.eligible_funding_accounts.pluck(:name)
+    legend = css_select("#account-balances-chart [data-chart-legend] li").map { |item| item.text.strip }
+    assert_includes legend, accounts(:depository).name
+    assert_empty legend - funding
+    assert_select "#account-balances-table tbody tr", count: plan.end_age - 40 + 1
+  end
+
   test "switching an account off leaves the others funding the plan" do
     assert_difference "RetirementPlan.count", 1 do
       patch planning_account_url(accounts(:crypto)), params: { funds: "0" }
