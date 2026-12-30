@@ -516,6 +516,9 @@ Rails.application.routes.draw do
     root to: "overviews#show"
     resource :mode, only: %i[show update]
     resources :accounts, only: %i[index update]
+    # By the account's id.
+    resources :account_settings, only: %i[create edit update destroy]
+    resource :savings_account, only: :update
     resources :plans, only: %i[index new create edit update destroy] do
       resource :selection, only: :update, controller: "plan_selections"
       resource :what_if, only: %i[create update destroy]

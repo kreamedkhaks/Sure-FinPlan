@@ -1,9 +1,8 @@
 # A plan's savings by how money taken out of them is taxed, so a withdrawal can
 # be told apart into what is taxed as income, what is a gain and what is free.
 #
-# A plan has one pot, so this draws on each kind in proportion to what it holds.
-# Once a plan draws on its accounts one by one, their order takes this one's
-# place: a projection only asks #income_share and #gain_share of a withdrawal.
+# One pot, which draws on each kind in proportion to what it holds.
+# RetirementPlan::TaxedAccounts keeps one of these for each account.
 class RetirementPlan::TaxedSavings
   # `taxable` was taxed before it went in and owes tax on its gains, `basis` is
   # what was paid for it, `deferred` is taxed as it comes out, and `free` never.
@@ -13,8 +12,22 @@ class RetirementPlan::TaxedSavings
     end
   end
 
-  def initialize(mix)
+  # `alike` as in #add.
+  def initialize(mix, alike: false)
+    @alike = alike
     @taxable, @basis, @deferred, @free = [ mix.taxable, mix.basis, mix.deferred, mix.free ].map { |amount| [ amount, 0.0 ].max }
+  end
+
+  # What of an amount withdrawn now is taxed as income, and what is a gain.
+  def taxed_part(amount, _year = nil)
+    [ amount.to_f * income_share, amount.to_f * gain_share ]
+  end
+
+  # Takes the pot through a RetirementPlan::TaxedFlows::Year.
+  def pass(year, withdrawal:, contribution:)
+    withdraw(withdrawal)
+    grow(year.growth)
+    add(contribution, untaxed: year.untaxed)
   end
 
   def total
@@ -44,7 +57,7 @@ class RetirementPlan::TaxedSavings
   # `untaxed` of it goes into a workplace plan before tax, and the rest is
   # invested after it. With `alike` it goes in as the savings are split now, for
   # a plan that doesn't say where its savings go.
-  def add(amount, untaxed: 0, alike: false)
+  def add(amount, untaxed: 0, alike: @alike)
     amount = amount.to_f
     if alike && total.positive?
       taxable = amount * @taxable / total
@@ -57,6 +70,15 @@ class RetirementPlan::TaxedSavings
     end
     @taxable += taxable
     @basis += taxable
+  end
+
+  # Money that will be taxed as an account of a kind is, whatever is in it.
+  def add_as(kind, amount)
+    case kind
+    when :deferred then @deferred += amount.to_f
+    when :free then @free += amount.to_f
+    else add(amount, alike: false)
+    end
   end
 
   private

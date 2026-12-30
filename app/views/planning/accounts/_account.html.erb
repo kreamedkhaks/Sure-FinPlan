@@ -1,4 +1,4 @@
-<%# locals: (row:, plan:) %>
+<%# locals: (row:, plan:, setting: nil) %>
 <% account = row.account %>
 <%= tag.div class: "flex items-center gap-3 py-3", data: { planning_account: account.id, role: row.role } do %>
   <%= render "accounts/logo", account: account, size: "md" %>
@@ -12,11 +12,21 @@
       <% end %>
     </div>
     <p id="planning-account-<%= account.id %>-role" class="text-xs text-secondary"><%= planning_role_text(row) %></p>
+    <% if row.role == :funds && setting && !setting.default? %>
+      <p class="text-xs text-primary mt-0.5" data-account-terms><%= account_terms_text(setting) %></p>
+    <% end %>
   </div>
 
   <p class="text-sm <%= row.role == :switched_off ? "text-subdued" : "text-primary" %> tabular-nums whitespace-nowrap privacy-sensitive"><%= format_money(account.balance_money) %></p>
 
-  <%# The empty slot keeps the balances in one line across the groups. %>
+  <%# The empty slots keep the balances in one line across the groups. %>
+  <div class="w-9 shrink-0">
+    <% if row.role == :funds %>
+      <%= render DS::Link.new(variant: "icon", icon: "settings-2", href: edit_planning_account_setting_path(account, plan_id: plan.id), frame: :modal,
+                              "aria-label": t("planning.accounts.index.edit_terms", account: account.name)) %>
+    <% end %>
+  </div>
+
   <div class="w-9 shrink-0">
     <% if row.switchable? %>
       <%= form_with url: planning_account_path(account, plan_id: plan.id), method: :patch, data: { controller: "auto-submit-form" } do %>

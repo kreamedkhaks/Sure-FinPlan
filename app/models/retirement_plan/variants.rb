@@ -58,6 +58,7 @@ module RetirementPlan::Variants
         { "retirement_plan_id" => copy.id, "start_milestone_id" => ids[row["start_milestone_id"]], "end_milestone_id" => ids[row["end_milestone_id"]] }
       end
       copy_rows(funding_links) { { "retirement_plan_id" => copy.id } }
+      copy_rows(account_settings) { { "retirement_plan_id" => copy.id } }
       copy
     end
   end
@@ -82,9 +83,10 @@ module RetirementPlan::Variants
       plan.update!(attributes.except(*OWN_ATTRIBUTES))
       plan.streams.destroy_all
       plan.funding_links.destroy_all
+      plan.account_settings.destroy_all
       plan.send(:clear_milestone_criteria)
       plan.custom_milestones.destroy_all
-      [ streams, funding_links, custom_milestones.reorder(nil) ].each { |rows| rows.update_all(retirement_plan_id: plan.id) }
+      [ streams, funding_links, account_settings, custom_milestones.reorder(nil) ].each { |rows| rows.update_all(retirement_plan_id: plan.id) }
       self.class.find(id).destroy!
       plan
     end

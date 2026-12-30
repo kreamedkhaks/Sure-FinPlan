@@ -431,15 +431,57 @@ en:
         empty_title: Nothing to compare yet
         empty_body: Copy your plan or try a What If first.
         see_plans: Your plans
+    account_settings:
+      create:
+        success:
+          one: Suggested settings added to 1 account.
+          other: "Suggested settings added to %{count} accounts."
+        none: Your accounts have nothing to add. The ones you've set stay as they are.
+      update:
+        success: "%{account} updated."
+      destroy:
+        success: "%{account} is back on your plan's rate."
+      edit:
+        subtitle: How your plan treats this account
+        growth_rate: Growth a year (%)
+        growth_rate_hint: "Before inflation, dividends included. Leave blank for your plan's %{rate}."
+        fee_rate: Yearly fee (%)
+        fee_rate_hint: Taken from the balance at the end of each year.
+        access: When your plan can use it
+        accesses:
+          open: Any time
+          penalty: Any time, with a penalty before an age
+          locked: Only from an age
+          never: Never
+        access_age: Your age
+        access_age_hint: Counts from the start of the year you reach it.
+        penalty_rate: Early withdrawal penalty (%)
+        penalty_rate_hint: Usually 10% for U.S. retirement accounts and 20% for an HSA.
+        save: Save
+        reset: Go back to your plan's rate
     accounts:
       index:
         title: Accounts in your plan
         subtitle: Your plan starts from these balances. Switch off cash, investment or crypto accounts you don't want it to use.
         funding_total: Funds your plan
+        edit_terms: "Growth and access of %{account}"
         net_worth_only: Also in your net worth
         repayments: Counted through repayments
         empty_title: No accounts yet
         empty_body: Accounts you count in your finances appear here.
+      terms:
+        title: Growth and access
+        body: "Every account grows at your plan's %{rate} a year until you give it its own rate, fee or access age."
+        savings_account: Money left over each year goes to
+        first_cash_account: Your first cash account
+        suggest: Use suggested settings
+        suggest_hint: Keeps cash level with inflation, and charges the usual penalty for using U.S. retirement accounts early. Accounts you've already set stay as they are.
+      terms_text:
+        growth: "Grows %{rate} a year"
+        fee: "%{rate} yearly fee"
+        penalty: "%{rate} penalty before %{age}"
+        locked: "Locked until %{age}"
+        never: Never used
       update:
         last_account: At least one account has to fund your plan, so this one stays on.
       roles:

@@ -21,6 +21,10 @@
 # replayed here in Float, which is what makes thousands of paths affordable.
 # Milestones that wait on money are settled there too, on the expected return,
 # so every path starts and ends what is tied to them in the same years.
+# A plan with settings of its own for its accounts is replayed account by
+# account, each around its own rate, by RetirementPlan::AccountReplay. That
+# takes many times longer, so fewer paths answer for it.
+#
 # The normals are drawn once per run and shared by every question asked of
 # it: the success rate, the confident year, and every heatmap cell (common
 # random numbers), so answers differ only by their inputs.
@@ -28,6 +32,8 @@ class RetirementPlan::MonteCarlo
   PERCENTILES = [ 10, 25, 50, 75, 90 ].freeze
   RETURN_STEPS = [ -0.02, -0.01, 0, 0.01, 0.02 ].freeze
   SAVINGS_STEPS = [ -0.10, -0.05, 0, 0.05, 0.10 ].freeze
+
+  ACCOUNT_PATHS = 2_000
 
   # Standard normals by the Box-Muller transform, two per pair of uniforms.
   def self.normals(rng, count)
@@ -69,7 +75,7 @@ class RetirementPlan::MonteCarlo
     @volatility = volatility
     @sigma = volatility.to_f
     @seed = seed
-    @paths = paths
+    @paths = simulation_inputs[:accounts] ? [ paths, ACCOUNT_PATHS ].min : paths
   end
 
   def success_rate(retirement_year: nil)
@@ -124,6 +130,7 @@ class RetirementPlan::MonteCarlo
         rate = (@savings_rate + savings_step.to_d).clamp(0, 1)
         sim = simulation(
           expected_annual_return: @inputs.fetch(:expected_annual_return).to_d + return_step.to_d,
+          accounts: @inputs[:accounts]&.with_return_step(return_step.to_d),
           annual_contribution: @annual_income * (@own_income ? rate - @savings_rate : rate), savings: savings_at(rate)
         )
         { return_step: return_step, savings_step: savings_step, success_rate: run(sim)[:success_rate] }
@@ -168,18 +175,15 @@ class RetirementPlan::MonteCarlo
     end
 
     def run(sim, keep_values: false, worst_first: false)
+      return run_accounts(sim, keep_values:, worst_first:) if sim.accounts
+
       flows = sim.yearly_flows.map { |c, w| [ c.to_f, w.to_f ] }
       # A return of -100% or worse leaves nothing: the heatmap's lower steps
       # can take a valid return past it, and a negative factor would flip
       # the portfolio's sign rather than empty it.
       base = [ 1 + sim.return_rate.to_f, 0.0 ].max
-      # Retired before the reference year, every modelled year is retired.
-      split = (sim.retirement_year - first_year).clamp(0, year_count)
       fraction = sim.first_year_fraction.to_f
-      # A part-year first year draws a fraction of a year's shock, so the
-      # worst-first order starts at the first whole year: placed in the part
-      # year, the worst draw would barely move the path.
-      sorted_from = fraction < 1 ? [ split, 1 ].max.clamp(0, year_count) : split
+      sorted_from = worst_first_from(sim)
       survived = 0
       values = [] if keep_values
 
@@ -188,6 +192,41 @@ class RetirementPlan::MonteCarlo
         # Sorting the draws, not the factors, keeps the first year's factor
         # a fraction of a year's.
         lasted &&= replay(sim.current_assets.to_f, flows, growth_factors(z[0...sorted_from] + z[sorted_from..].sort, base, fraction)).first if worst_first
+
+        survived += 1 if lasted
+        values << path_values if keep_values
+      end
+
+      { success_rate: survived.fdiv(@paths), values: values }
+    end
+
+    # A part-year first year draws a fraction of a year's shock, so the
+    # worst-first order starts at the first whole year: placed in the part
+    # year, the worst draw would barely move the path. Retired before the
+    # reference year, every modelled year is retired.
+    def worst_first_from(sim)
+      split = (sim.retirement_year - first_year).clamp(0, year_count)
+      sim.first_year_fraction < 1 ? [ split, 1 ].max.clamp(0, year_count) : split
+    end
+
+    # What the markets did to each year on top of the expected rate depends on
+    # the draws alone, so it is worked out once for every question.
+    def markets
+      @markets ||= draws.map { |z| growth_factors(z, 1.0, base_simulation.first_year_fraction.to_f) }
+    end
+
+    def run_accounts(sim, keep_values:, worst_first:)
+      replay = RetirementPlan::AccountReplay.new(sim)
+      sorted_from = worst_first_from(sim)
+      survived = 0
+      values = [] if keep_values
+
+      markets.each_with_index do |market, path|
+        lasted, path_values = replay.call(market, keep_values:)
+        if lasted && worst_first
+          z = draws[path]
+          lasted = replay.call(growth_factors(z[0...sorted_from] + z[sorted_from..].sort, 1.0, sim.first_year_fraction.to_f)).first
+        end
 
         survived += 1 if lasted
         values << path_values if keep_values

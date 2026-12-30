@@ -205,7 +205,7 @@ class RetirementPlan::Stream < ApplicationRecord
     kept, treatment = taxed_by_bracket? ? [ 1 + employer_rate, RetirementPlan::Taxes::Treatment.for(self) ] : [ kept_share, nil ]
     RetirementPlan::Simulation::Stream.new(kind:, annual_amount: amount * kept, treatment:, start_year:, end_year:, indexed:,
                                            valued_on:, seeded: source != "manual" && kind == "expense", growth_rate:, every_years:,
-                                           repayment: repayment?, start_link:, end_link:,
+                                           repayment: repayment?, start_link:, end_link:, workplace_share: (contribution_rate + employer_rate) / kept,
                                            part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to) if part_time?))
   end
 

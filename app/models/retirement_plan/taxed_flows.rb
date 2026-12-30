@@ -14,12 +14,12 @@ class RetirementPlan::TaxedFlows
   # on the last one's increase.
   ROUNDS = 60
 
-  # `alike` as in RetirementPlan::TaxedSavings#add.
-  def initialize(years, taxes:, mix:, alike:)
+  # `savings` is what the plan draws on: a RetirementPlan::TaxedAccounts, or a
+  # RetirementPlan::TaxedSavings for a plan with one pot.
+  def initialize(years, taxes:, savings:)
     @years = years
     @taxes = taxes
-    @savings = RetirementPlan::TaxedSavings.new(mix)
-    @alike = alike
+    @savings = savings
   end
 
   # Each year's [contribution, withdrawal].
@@ -52,16 +52,12 @@ class RetirementPlan::TaxedFlows
       withdrawal, bill = cover(year, bill, recurring, one_off) if recurring + one_off > 0
       withdrawal ||= BigDecimal("0")
 
-      @savings.withdraw(withdrawal)
-      @savings.grow(year.growth)
-      @savings.add(contribution, untaxed: year.untaxed, alike: @alike)
+      @savings.pass(year, withdrawal: withdrawal, contribution: contribution)
       [ [ contribution, withdrawal ], bill ]
     end
 
     def cover(year, on_income, recurring, one_off)
       needed = recurring + one_off
-      return [ needed, on_income ] if @savings.income_share.zero? && @savings.gain_share.zero?
-
       withdrawal = needed
       bill = on_income
       ROUNDS.times do
@@ -78,15 +74,17 @@ class RetirementPlan::TaxedFlows
     # Part of a year is taxed as its share of a whole one. A one-off comes
     # whole, so its tax is what it adds.
     def bill_with(year, recurring, one_off)
-      regular = drawing(whole_year(year), recurring / year.share)
+      income, gains = @savings.taxed_part(recurring, year.year)
+      regular = drawing(whole_year(year), income / year.share.to_f, gains / year.share.to_f)
       bill = @taxes.bill(year.year, regular)
       return bill * year.share if one_off.zero?
 
-      bill * year.share + (@taxes.bill(year.year, drawing(regular, one_off)) - bill)
+      with_one_off = @savings.taxed_part(recurring + one_off, year.year)
+      bill * year.share + (@taxes.bill(year.year, drawing(regular, with_one_off.first - income, with_one_off.last - gains)) - bill)
     end
 
-    def drawing(income, amount)
-      income.with(withdrawals: income.withdrawals + (amount * @savings.income_share).to_f, gains: income.gains + (amount * @savings.gain_share).to_f)
+    def drawing(income, withdrawals, gains)
+      income.with(withdrawals: income.withdrawals + withdrawals, gains: income.gains + gains)
     end
 
     def whole_year(year)

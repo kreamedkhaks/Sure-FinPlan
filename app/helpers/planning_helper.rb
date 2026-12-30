@@ -24,6 +24,25 @@ module PlanningHelper
     end
   end
 
+  # A plan's rate, without zeros it does not need: 7%, 0.1%.
+  def plan_percentage(rate)
+    number_to_percentage(rate * 100, precision: 2, strip_insignificant_zeros: true)
+  end
+
+  # A percent for a field to hold. What was typed and is no number stays as is.
+  def plain_percent(percent)
+    percent.is_a?(BigDecimal) ? number_with_precision(percent, precision: 2, strip_insignificant_zeros: true, delimiter: "", locale: :en) : percent
+  end
+
+  # How an account is treated in the plan, where it is not as any other.
+  def account_terms_text(setting)
+    parts = []
+    parts << t("planning.accounts.terms_text.growth", rate: plan_percentage(setting.growth_rate)) if setting.growth_rate
+    parts << t("planning.accounts.terms_text.fee", rate: plan_percentage(setting.fee_rate)) if setting.fee_rate.positive?
+    parts << t("planning.accounts.terms_text.#{setting.access}", age: setting.access_age, rate: plan_percentage(setting.penalty_rate)) unless setting.access == "open"
+    parts.join(" · ")
+  end
+
   # An amount to three figures, such as $1.21M or $395K: a plan's amounts are
   # estimates, and cents or even hundreds would read as more certain.
   def short_money(money)

@@ -68,17 +68,21 @@ class RetirementPlan::BracketTaxesTest < ActiveSupport::TestCase
     assert_not RetirementPlan.new(user: @user, tax_by_bracket: true).bracket_taxes?
   end
 
-  test "savings are split by how each account is taxed and add up to what funds the plan" do
-    plan = RetirementPlan.create!(user: @user, tax_by_bracket: true)
+  test "each account is taxed by what it is, and together they are what funds the plan" do
+    plan = RetirementPlan.create!(user: @user, tax_by_bracket: true, birth_year: 1987)
     as_of = Date.current
-    accounts(:investment).balances.create!(date: as_of, balance: 10_000, currency: "USD")
-    mix = plan.savings_mix(as_of: as_of)
-    assert_in_delta plan.projection(as_of: as_of).current_assets, mix.taxable + mix.deferred + mix.free, 0.01
+    invested = accounts(:investment)
+    invested.balances.create!(date: as_of, balance: 10_000, currency: "USD")
+    pot = -> { RetirementPlan.find(plan.id).account_pool(as_of: as_of).pool.pots.find { |one| one.id == invested.id } }
+    assert_equal [ :taxable, 0.5.to_d ], [ pot.call.tax, pot.call.basis_share ]
 
-    accounts(:investment).accountable.update!(subtype: "401k")
-    moved = RetirementPlan.find(plan.id).savings_mix(as_of: as_of)
-    assert_equal 10_000, moved.deferred
-    assert_in_delta mix.taxable, moved.taxable + moved.deferred, 0.01
+    { "401k" => :deferred, "roth_ira" => :free, "hsa" => :free }.each do |subtype, tax|
+      invested.accountable.update!(subtype: subtype)
+      assert_equal tax, pot.call.tax, subtype
+    end
+
+    accounts = RetirementPlan.find(plan.id).simulated_accounts(as_of: as_of)
+    assert_in_delta plan.projection(as_of: as_of).current_assets, accounts.balances.values.sum, 0.01
   end
 
   test "where someone lives is part of what a run is cached under" do

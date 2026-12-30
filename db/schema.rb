@@ -2404,6 +2404,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_050000) do
     t.index ["outflow_transaction_id"], name: "index_rejected_transfers_on_outflow_transaction_id"
   end
 
+  create_table "retirement_plan_account_settings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "retirement_plan_id", null: false
+    t.uuid "account_id", null: false
+    t.decimal "growth_rate", precision: 6, scale: 4
+    t.decimal "fee_rate", precision: 5, scale: 4, default: "0.0", null: false
+    t.string "access", default: "open", null: false
+    t.integer "access_age"
+    t.decimal "penalty_rate", precision: 5, scale: 4, default: "0.0", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_retirement_plan_account_settings_on_account_id"
+    t.index ["retirement_plan_id", "account_id"], name: "idx_retirement_plan_account_settings_unique", unique: true
+    t.check_constraint "(access::text <> ALL (ARRAY['penalty'::character varying, 'locked'::character varying]::text[])) OR access_age IS NOT NULL", name: "chk_retirement_plan_account_settings_access_age"
+    t.check_constraint "access::text = ANY (ARRAY['open'::character varying, 'penalty'::character varying, 'locked'::character varying, 'never'::character varying]::text[])", name: "chk_retirement_plan_account_settings_access"
+    t.check_constraint "fee_rate >= 0::numeric AND fee_rate <= 0.2", name: "chk_retirement_plan_account_settings_fee_rate"
+    t.check_constraint "growth_rate IS NULL OR growth_rate > '-1'::integer::numeric AND growth_rate <= 1::numeric", name: "chk_retirement_plan_account_settings_growth_rate"
+    t.check_constraint "penalty_rate >= 0::numeric AND penalty_rate < 1::numeric", name: "chk_retirement_plan_account_settings_penalty_rate"
+  end
+
   create_table "retirement_plan_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "account_id", null: false
     t.datetime "created_at", null: false
@@ -2532,6 +2551,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_050000) do
     t.string "tax_state"
     t.string "tax_place"
     t.decimal "tax_local_rate", precision: 6, scale: 5
+    t.uuid "savings_account_id"
+    t.index ["savings_account_id"], name: "index_retirement_plans_on_savings_account_id"
     t.index ["user_id", "name"], name: "index_retirement_plans_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_retirement_plans_on_user_id", unique: true, where: "main"
     t.index ["what_if_of_id"], name: "index_retirement_plans_on_what_if_of_id", unique: true
@@ -3645,6 +3666,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_050000) do
   add_foreign_key "redbark_items", "families"
   add_foreign_key "rejected_transfers", "transactions", column: "inflow_transaction_id", on_delete: :cascade
   add_foreign_key "rejected_transfers", "transactions", column: "outflow_transaction_id", on_delete: :cascade
+  add_foreign_key "retirement_plan_account_settings", "accounts", on_delete: :cascade
+  add_foreign_key "retirement_plan_account_settings", "retirement_plans", on_delete: :cascade
   add_foreign_key "retirement_plan_accounts", "accounts", on_delete: :cascade
   add_foreign_key "retirement_plan_accounts", "retirement_plans", on_delete: :cascade
   add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "milestone_id", on_delete: :cascade
@@ -3654,6 +3677,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_050000) do
   add_foreign_key "retirement_plan_streams", "retirement_plan_milestones", column: "end_milestone_id"
   add_foreign_key "retirement_plan_streams", "retirement_plan_milestones", column: "start_milestone_id"
   add_foreign_key "retirement_plan_streams", "retirement_plans", on_delete: :cascade
+  add_foreign_key "retirement_plans", "accounts", column: "savings_account_id", on_delete: :nullify
   add_foreign_key "retirement_plans", "retirement_plans", column: "what_if_of_id", on_delete: :cascade
   add_foreign_key "retirement_plans", "users", on_delete: :cascade
   add_foreign_key "rule_actions", "rules"

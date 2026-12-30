@@ -8,7 +8,7 @@
 class RetirementPlan::MonteCarloCache
   # Part of the key: raise it when the result's shape or the engine changes,
   # so a result cached by older code is not read back.
-  VERSION = 5
+  VERSION = 6
   EXPIRES_IN = 1.day
 
   class << self
@@ -59,7 +59,10 @@ class RetirementPlan::MonteCarloCache
         income: projection.annual_income, expenses: projection.annual_expenses, living_costs: projection.annual_living_costs,
         milestones: plan.milestone_inputs(as_of: as_of).then { |inputs| [ inputs[:milestones].map { |m| [ m.id, m.criteria.map(&:to_h) ] }, inputs[:wealth].to_h ] },
         repayments: plan.loan_repayments(as_of: as_of).map(&:to_h).sort_by(&:to_json),
-        funding: projection.current_assets, savings_mix: (plan.savings_mix(as_of: as_of).to_h if plan.bracket_taxes?),
+        funding: projection.current_assets,
+        accounts: plan.simulated_accounts(as_of: as_of)&.then { |accounts|
+          [ accounts.pool.pots.map(&:to_h), accounts.balances, accounts.pool.savings_to, accounts.pool.retirement_savings_to ]
+        },
         streams: plan.converted_streams(as_of: as_of).map(&:to_h).sort_by(&:to_json)
       }
       "retirement_plan/monte_carlo/v#{VERSION}/#{Digest::SHA256.hexdigest(fingerprint.to_json)}"

@@ -171,7 +171,7 @@ en:
       retired: "%{year}, retired"
       no_state: Add the state you live in to count state and local tax.
       settings: Tax settings
-      assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from your accounts in proportion to their balances, and half of a taxable investment account is taken to be gain. Early withdrawal penalties, required withdrawals, yearly tax on interest and dividends, and tax credits aren't counted."
+      assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from cash first, then crypto, taxable and retirement accounts, and half of a taxable investment account is taken to be gain. Required withdrawals, yearly tax on interest and dividends, and tax credits aren't counted."
     planner:
       add_spending: Add spending
       settings: Settings

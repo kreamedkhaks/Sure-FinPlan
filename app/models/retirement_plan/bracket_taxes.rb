@@ -41,17 +41,6 @@ module RetirementPlan::BracketTaxes
                                               joint: tax_joint, place: tax_place, local_rate: tax_local_rate)
   end
 
-  # What funds the plan, by how taking it out is taxed.
-  def savings_mix(as_of:)
-    @savings_mix ||= {}
-    @savings_mix[as_of] ||= begin
-      held = funding_by_treatment(as_of)
-      invested = held[:taxable]
-      RetirementPlan::TaxedSavings::Mix.new(taxable: held[nil] + invested, basis: held[nil] + invested * ASSUMED_BASIS, deferred: held[:tax_deferred],
-                                            free: held[:tax_exempt] + held[:tax_advantaged])
-    end
-  end
-
   private
     # Everyone with an income of their own, and a partner taxed with the user.
     def tax_birth_years(as_of)
@@ -70,17 +59,13 @@ module RetirementPlan::BracketTaxes
       self.tax_local_rate = nil unless RetirementPlan::Taxes::Tables.elsewhere?(tax_place)
     end
 
-    # Cash has no treatment and no gain. Balances with no rate into the family's
-    # currency are left out, as they are of the total.
-    def funding_by_treatment(as_of)
-      linked = linked_funding_accounts
-      accounts = linked.exists? ? linked : finance_accounts
-      treatments = finance_accounts.where(accountable_type: RetirementPlan::LIQUID_AND_INVESTMENT_TYPES).includes(:accountable).to_h { |account| [ account.id, account.tax_treatment ] }
-
-      latest_balances(as_of, accounts).each_with_object(Hash.new(0)) do |row, held|
-        held[treatments[row.account_id]] += Money.new(row.balance, row.currency).exchange_to(user.family.currency, date: as_of).amount
-      rescue Money::ConversionError
-        next
+    # How taking money out of an account is taxed, for a
+    # RetirementPlan::AccountPool::Pot. Cash has no gain.
+    def tax_terms(account)
+      case account.tax_treatment
+      when :tax_deferred then { tax: :deferred }
+      when :tax_exempt, :tax_advantaged then { tax: :free }
+      else { tax: :taxable, basis_share: account.accountable_type == "Depository" ? 1 : ASSUMED_BASIS }
       end
     end
 end
