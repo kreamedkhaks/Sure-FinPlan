@@ -9,7 +9,8 @@ class RetirementPlan::AccountReplay
   SLACK = 0.005
 
   def initialize(simulation)
-    pool, balances = simulation.accounts.pool.merged(simulation.accounts.balances)
+    accounts = simulation.accounts
+    pool, balances = accounts.pool.merged(accounts.balances)
     index = pool.pots.each_with_index.to_h { |pot, i| [ pot.id, i ] }
     fraction = simulation.first_year_fraction.to_f
 
@@ -17,6 +18,8 @@ class RetirementPlan::AccountReplay
     @needs = simulation.yearly_flows.map { |_, withdrawal| withdrawal.to_f }
     @workplace = simulation.workplace_savings.map(&:to_f)
     @savings = simulation.yearly_flows.each_with_index.map { |(contribution, _), n| contribution.to_f - @workplace[n] }
+    # What was paid into each, which a layered one hands over first.
+    @paid_in = pool.pots.map { |pot| accounts.paid_in.fetch(pot.id, 0).to_f }
     @savings_to = index.fetch(pool.savings_to)
     @workplace_to = index.fetch(pool.retirement_savings_to)
     @steady = pool.pots.map(&:steady)
@@ -27,7 +30,7 @@ class RetirementPlan::AccountReplay
     # each unit taken out.
     @orders = @needs.each_index.map do |n|
       year = simulation.first_year + n
-      pool.order_in(year).map { |pot| [ index.fetch(pot.id), 1 - pot.penalty_in(year).to_f ] }
+      pool.draws_in(year).map { |draw| [ index.fetch(draw.pot.id), draw.kept.to_f, draw.paid_in ] }
     end
   end
 
@@ -35,6 +38,7 @@ class RetirementPlan::AccountReplay
   # `market` is what the markets did to each year on top of the expected rate.
   def call(market, keep_values: false)
     balances = @opening.dup
+    paid_in = @paid_in.dup
     count = balances.size
     lasted = true
     values = [] if keep_values
@@ -43,18 +47,17 @@ class RetirementPlan::AccountReplay
     while n < @needs.size
       need = @needs[n]
       if need > 0
-        @orders[n].each do |i, kept|
+        @orders[n].each do |i, kept, from_paid_in|
           available = balances[i]
+          available = paid_in[i] if from_paid_in && paid_in[i] < available
           next if available <= 0
 
-          if available * kept <= need
-            need -= available * kept
-            balances[i] = 0.0
-          else
-            balances[i] = available - need / kept
-            need = 0.0
-            break
-          end
+          emptied = available * kept <= need
+          taken = emptied ? available : need / kept
+          balances[i] -= taken
+          paid_in[i] -= taken if from_paid_in
+          need = emptied ? need - available * kept : 0.0
+          break unless emptied
         end
         if need > SLACK
           lasted = false
@@ -71,6 +74,8 @@ class RetirementPlan::AccountReplay
       end
       balances[@savings_to] += @savings[n]
       balances[@workplace_to] += @workplace[n]
+      paid_in[@savings_to] += @savings[n]
+      paid_in[@workplace_to] += @workplace[n]
       values << balances.sum if keep_values
       n += 1
     end

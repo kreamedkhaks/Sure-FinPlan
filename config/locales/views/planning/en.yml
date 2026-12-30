@@ -464,8 +464,8 @@ en:
     account_settings:
       create:
         success:
-          one: Suggested settings added to 1 account.
-          other: "Suggested settings added to %{count} accounts."
+          one: Suggested growth added to 1 account.
+          other: "Suggested growth added to %{count} accounts."
         none: Your accounts have nothing to add. The ones you've set stay as they are.
       update:
         success: "%{account} updated."
@@ -487,6 +487,21 @@ en:
         access_age_hint: Counts from the start of the year you reach it.
         penalty_rate: Early withdrawal penalty (%)
         penalty_rate_hint: Usually 10% for U.S. retirement accounts and 20% for an HSA.
+        usual_access:
+          open: The usual rules (any time)
+          penalty: "The usual rules (%{rate} penalty before %{age})"
+        owner: Whose account it is
+        owner_hint: Early withdrawal rules go by this person's age.
+        owners:
+          you: Yours
+          partner: Your partner's
+          both: Both of yours
+        paid_in:
+          roth: What you've put into it
+          taxable: What you paid for what's in it
+        paid_in_hint:
+          roth: You can take this part out at any age, without tax or a penalty. Leave blank to count half the balance.
+          taxable: Only the growth above this is taxed. Leave blank to use the cost Sure has for your holdings, or half the balance if it has none.
         save: Save
         reset: Go back to your plan's rate
     homes:
@@ -527,13 +542,12 @@ en:
         empty_body: Accounts you count in your finances appear here.
       terms:
         title: Growth and access
-        body: "Every account grows at your plan's %{rate} a year until you give it its own rate, fee or access age."
-        body_by_type: Accounts grow at the rate your plan has for their type. You can give any of them its own rate, fee or access age.
+        body: "Every account grows at your plan's %{rate} a year until you give it its own rate. U.S. retirement accounts and HSAs have their usual early withdrawal penalties unless you change them."
+        body_by_type: Accounts grow at the rate your plan has for their type until you give them their own. U.S. retirement accounts and HSAs have their usual early withdrawal penalties unless you change them.
         savings_account: Money left over each year goes to
         first_cash_account: Your first cash account
-        suggest: Use suggested settings
-        suggest_hint_by_type: Charges the usual penalty for using U.S. retirement accounts early. Growth stays at the rate your plan has for each type.
-        suggest_hint: Keeps cash level with inflation, and charges the usual penalty for using U.S. retirement accounts early. Accounts you've already set stay as they are.
+        suggest: Use suggested growth
+        suggest_hint: Keeps cash level with inflation. Accounts you've already set stay as they are.
       terms_text:
         growth: "Grows %{rate} a year"
         fee: "%{rate} yearly fee"

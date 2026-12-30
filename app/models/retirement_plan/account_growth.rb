@@ -3,6 +3,10 @@
 module RetirementPlan::AccountGrowth
   extend ActiveSupport::Concern
 
+  # The part of a balance taken to be paid in, for a Roth or an investment that
+  # doesn't say.
+  ASSUMED_PAID_IN = BigDecimal("0.5")
+
   included do
     has_many :account_settings, class_name: "RetirementPlan::AccountSetting", dependent: :destroy
     # Where what a year saves goes; the first cash account without one.
@@ -37,9 +41,10 @@ module RetirementPlan::AccountGrowth
   # the same terms, when one pot at the plan's rate gives the same answer. Not
   # so with tax, which goes by the accounts the money comes out of.
   def simulated_accounts(as_of:)
-    return if birth_year.nil? || (!bracket_taxes? && !growth_by_type? && funding_settings(as_of).all?(&:default?))
+    return if birth_year.nil?
 
-    account_pool(as_of: as_of)
+    accounts = account_pool(as_of: as_of)
+    accounts unless !bracket_taxes? && accounts&.pool&.pots&.all? { |pot| pot.plain?(expected_annual_return, year: as_of.year) }
   end
 
   private
@@ -47,10 +52,15 @@ module RetirementPlan::AccountGrowth
       held = funding_assets(as_of).balances
       return if held.empty?
 
-      settings = funding_settings(as_of).index_by(&:account_id)
+      saved = funding_settings(as_of).index_by(&:account_id)
       accounts = user.family.accounts.where(id: held.keys).includes(:accountable).order(:name, :id)
-      pool = RetirementPlan::AccountPool.new(accounts.map { |account| pot_for(account, settings[account.id]) }, savings_to: savings_account_id)
-      RetirementPlan::Simulation::Accounts.new(pool: pool, balances: without_overdrafts(held, pool, as_of))
+      settings = accounts.index_by(&:id).transform_values do |account|
+        (saved[account.id] || RetirementPlan::AccountSetting.new).tap { |setting| setting.account = account }
+      end
+      pool = RetirementPlan::AccountPool.new(settings.values.map { |setting| pot_for(setting) }, savings_to: savings_account_id)
+      balances = without_overdrafts(held, pool, as_of)
+      paid_in = pool.pots.select(&:layered).to_h { |pot| [ pot.id, balances.fetch(pot.id) * paid_in_share(settings.fetch(pot.id)).clamp(0, 1) ] }
+      RetirementPlan::Simulation::Accounts.new(pool: pool, balances: balances, paid_in: paid_in)
     end
 
     def funding_settings(as_of)
@@ -60,22 +70,33 @@ module RetirementPlan::AccountGrowth
 
     # Cash with a rate, its own or its type's, holds steady while the markets
     # move.
-    def pot_for(account, setting)
-      suggestion = RetirementPlan::AccountSuggestion.new(account)
-      terms = if setting
-        { fee_rate: setting.fee_rate, penalty_rate: setting.penalty_rate, locked: setting.access.in?(%w[locked never]),
-          access_year: access_year_of(setting) }
-      end
-      RetirementPlan::AccountPool::Pot.new(id: account.id, kind: suggestion.kind, growth_rate: setting&.growth_rate || usual_growth_rate(account),
-                                             steady: suggestion.steady? && (setting&.growth_rate || type_growth_rate(account)).present?,
-                                             **terms.to_h, **(bracket_taxes? ? tax_terms(account) : {}))
+    def pot_for(setting)
+      account = setting.account
+      suggestion = setting.suggestion
+      access = setting.access_terms
+      owner = setting.owner&.to_sym || suggestion.owner(user: user)
+      RetirementPlan::AccountPool::Pot.new(id: account.id, kind: suggestion.kind, growth_rate: setting.growth_rate || usual_growth_rate(account),
+                                           steady: suggestion.steady? && (setting.growth_rate || type_growth_rate(account)).present?,
+                                           fee_rate: setting.fee_rate, penalty_rate: access.penalty_rate, locked: access.kind.in?(%w[locked never]),
+                                           access_year: access_year_of(access, owner), layered: suggestion.layered?, owner: owner,
+                                           **(bracket_taxes? ? tax_terms(setting) : {}))
     end
 
     # One that never opens would only do so after the plan's last year.
-    def access_year_of(setting)
-      return if setting.access == "open" || birth_year.nil?
+    def access_year_of(access, owner)
+      return if access.kind == "open" || birth_year.nil?
+      return birth_year + end_age + 1 if access.kind == "never"
 
-      birth_year + (setting.access == "never" ? end_age + 1 : setting.access_age)
+      ((partner_birth_year if owner == :partner) || birth_year) + access.age
+    end
+
+    # The part of an account's balance that was paid in, as the user or Sure's
+    # holdings have it.
+    def paid_in_share(setting)
+      account = setting.account
+      return setting.paid_in / account.balance if setting.paid_in && account.balance.positive?
+
+      setting.suggestion.layered? ? ASSUMED_PAID_IN : RetirementPlan::AccountCost.new(account, assumed: ASSUMED_PAID_IN).share
     end
 
     # An overdraft is owed out of the other accounts, so the total stays what

@@ -10,6 +10,10 @@
 # grows, and savings go in last. The yearly fee is taken from the grown
 # balance, before savings. With every account on one rate, without fees or
 # limits on access, the total is the Simulation's.
+#
+# What was paid into a `layered` account, a Roth, comes out before its growth
+# and without a penalty. How much of that is left is handed in and out as
+# `paid_in`, beside the balances.
 class RetirementPlan::AccountPool
   # What a withdrawal draws on first. Accounts of one kind go in the order
   # given.
@@ -22,18 +26,21 @@ class RetirementPlan::AccountPool
   #
   # `tax` is how a withdrawal is taxed: :taxable on its gains, :deferred as
   # income, :free not at all, or nil when the plan does not work tax out.
-  # `basis_share` is the part of a taxable balance that is not a gain.
-  Pot = Data.define(:id, :kind, :growth_rate, :fee_rate, :access_year, :penalty_rate, :locked, :steady, :tax, :basis_share) do
-    def initialize(id:, kind:, growth_rate:, fee_rate: 0, access_year: nil, penalty_rate: 0, locked: false, steady: false, tax: nil, basis_share: 1)
+  # `basis_share` is the part of a taxable balance that is not a gain, and
+  # `owner` whose it is: :you, :partner or :both.
+  Pot = Data.define(:id, :kind, :growth_rate, :fee_rate, :access_year, :penalty_rate, :locked, :steady, :tax, :basis_share, :layered, :owner) do
+    def initialize(id:, kind:, growth_rate:, fee_rate: 0, access_year: nil, penalty_rate: 0, locked: false, steady: false, tax: nil, basis_share: 1, layered: false, owner: :both)
       raise ArgumentError, "unknown kind of account #{kind}" unless KINDS.include?(kind)
       raise ArgumentError, "a penalty takes less than everything" unless penalty_rate >= 0 && penalty_rate < 1
 
       super
     end
 
-    # Everything but which account it is: pots alike in this can be one.
+    # Everything but which account it is and whose: pots alike in this can be
+    # one. Not layered ones, as one can fall below what was paid into it while
+    # another doesn't.
     def settings
-      [ kind, growth_rate, fee_rate, access_year, penalty_rate, locked, steady, tax, basis_share ]
+      [ kind, growth_rate, fee_rate, access_year, penalty_rate, locked, steady, tax, basis_share, (id if layered) ]
     end
 
     def free_in?(year)
@@ -47,12 +54,32 @@ class RetirementPlan::AccountPool
     def penalty_in(year)
       free_in?(year) ? 0 : penalty_rate
     end
+
+    # Whether what was paid in comes out on other terms than the rest.
+    def layered_in?(year)
+      layered && !locked && !free_in?(year)
+    end
+
+    # Whether an account on these terms is just a part of one pot that grows
+    # at `rate`, for a plan that doesn't work tax out.
+    def plain?(rate, year:)
+      growth_rate == rate && fee_rate.zero? && !steady && free_in?(year)
+    end
   end
+
+  # One place money comes out of in a year: an account, or a layer of one.
+  # `kept` is what it hands over of each dollar taken.
+  Draw = Data.define(:pot, :kept, :paid_in)
 
   # Hashes are by account id. `withdrawals` are what left each account, the
   # `penalty` included, and `shortfall` is what was needed and could not be
-  # taken out, with `locked` still in accounts out of reach.
-  Year = Data.define(:balances, :withdrawals, :penalty, :growth, :fees, :shortfall, :locked) do
+  # taken out, with `locked` still in accounts out of reach. `paid_in` is what
+  # is left of it at the year's end, `penalties` the penalty of each account.
+  Year = Data.define(:balances, :withdrawals, :penalties, :growth, :fees, :shortfall, :locked, :paid_in) do
+    def penalty
+      penalties.values.sum
+    end
+
     def total
       balances.values.sum
     end
@@ -89,23 +116,29 @@ class RetirementPlan::AccountPool
 
   # The accounts money comes out of in a year, in turn: what is free to take
   # first, by kind, then what has a penalty, the smallest penalty first. Of
-  # one kind, what comes out free of tax is kept longest.
-  def order_in(year)
-    (@orders ||= {})[year] ||= pots.each_with_index
+  # one kind, what comes out free of tax is kept longest. A layered account
+  # comes twice while its growth has a penalty.
+  def draws_in(year)
+    (@draws ||= {})[year] ||= pots.each_with_index
       .reject { |pot, _| pot.locked_in?(year) }
-      .sort_by { |pot, index| [ pot.penalty_in(year), KINDS.index(pot.kind), pot.tax == :free ? 1 : 0, index ] }
+      .flat_map { |pot, index| layers_of(pot, year).map { |draw| [ draw, index ] } }
+      .sort_by { |draw, index| [ -draw.kept, KINDS.index(draw.pot.kind), draw.pot.tax == :free ? 1 : 0, index ] }
       .map(&:first)
   end
 
+  def order_in(year)
+    draws_in(year).map(&:pot).uniq
+  end
+
   # What comes out of each account, by id, to hand over `amount` in a year.
-  def drawn(balances, amount, year:)
-    withdraw(balances, amount, year).first
+  def drawn(balances, amount, year:, paid_in: {})
+    withdraw(balances, amount, year, paid_in).first
   end
 
   # `fraction` is the part of the year that counts, and `market` what
   # the markets did to a year's growth on top of the expected rate.
-  def advance(balances, year:, withdrawal: 0, savings: 0, retirement_savings: 0, fraction: 1, market: 1)
-    withdrawals, penalty, shortfall = withdraw(balances, withdrawal, year)
+  def advance(balances, year:, withdrawal: 0, savings: 0, retirement_savings: 0, fraction: 1, market: 1, paid_in: {})
+    withdrawals, penalties, shortfall = withdraw(balances, withdrawal, year, paid_in)
     growth = {}
     fees = {}
 
@@ -120,7 +153,8 @@ class RetirementPlan::AccountPool
     closing[@retirement_savings_to] += retirement_savings
 
     locked = shortfall.positive? ? pots.select { |pot| pot.locked_in?(year) }.sum { |pot| balances.fetch(pot.id) } : 0
-    Year.new(balances: closing, withdrawals: withdrawals, penalty: penalty, growth: growth, fees: fees, shortfall: shortfall, locked: locked)
+    Year.new(balances: closing, withdrawals: withdrawals, penalties: penalties, growth: growth, fees: fees, shortfall: shortfall, locked: locked,
+             paid_in: paid_in_after(paid_in, withdrawals, savings, retirement_savings))
   end
 
   private
@@ -132,18 +166,32 @@ class RetirementPlan::AccountPool
       id if pots.any? { |pot| pot.id == id }
     end
 
+    def layers_of(pot, year)
+      whole = Draw.new(pot: pot, kept: 1 - pot.penalty_in(year), paid_in: false)
+      pot.layered_in?(year) ? [ Draw.new(pot: pot, kept: 1, paid_in: true), whole ] : [ whole ]
+    end
+
+    def paid_in_after(paid_in, withdrawals, savings, retirement_savings)
+      pots.select(&:layered).to_h do |pot|
+        added = (pot.id == @savings_to ? savings : 0) + (pot.id == @retirement_savings_to ? retirement_savings : 0)
+        [ pot.id, [ paid_in.fetch(pot.id, 0) - withdrawals.fetch(pot.id, 0), 0 ].max + added ]
+      end
+    end
+
     # Takes what is needed from each account in turn. One with a penalty gives
     # up more than it hands over.
-    def withdraw(balances, needed, year)
+    def withdraw(balances, needed, year, paid_in)
       withdrawals = {}
-      penalty = 0
-      return [ withdrawals, penalty, needed ] unless needed.positive?
+      penalties = {}
+      return [ withdrawals, penalties, needed ] unless needed.positive?
 
-      order_in(year).each do |pot|
-        available = balances.fetch(pot.id)
+      draws_in(year).each do |draw|
+        id = draw.pot.id
+        available = balances.fetch(id) - withdrawals.fetch(id, 0)
+        available = [ available, paid_in.fetch(id, 0) ].min if draw.paid_in
         next unless available.positive?
 
-        kept = 1 - pot.penalty_in(year)
+        kept = draw.kept
         # Decided on what the account can hand over, so that emptying it
         # leaves nothing behind and nothing still needed.
         if available * kept <= needed
@@ -153,12 +201,12 @@ class RetirementPlan::AccountPool
           taken = needed / kept
           needed = 0
         end
-        withdrawals[pot.id] = taken
-        penalty += taken * (1 - kept)
+        withdrawals[id] = withdrawals.fetch(id, 0) + taken
+        penalties[id] = penalties.fetch(id, 0) + taken * (1 - kept)
         break if needed.zero?
       end
 
-      [ withdrawals, penalty, needed ]
+      [ withdrawals, penalties, needed ]
     end
 
     # A factor over a part of a year. BigDecimal#** is exact only for whole

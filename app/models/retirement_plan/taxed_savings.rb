@@ -20,7 +20,7 @@ class RetirementPlan::TaxedSavings
 
   # What of an amount withdrawn now is taxed as income, and what is a gain.
   def taxed_part(amount, _year = nil)
-    [ amount.to_f * income_share, amount.to_f * gain_share ]
+    RetirementPlan::Taxes::Drawn.new(income: amount.to_f * income_share, gain: amount.to_f * gain_share)
   end
 
   # Takes the pot through a RetirementPlan::TaxedFlows::Year.

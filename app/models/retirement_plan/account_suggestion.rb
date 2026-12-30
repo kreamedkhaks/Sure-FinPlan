@@ -1,15 +1,23 @@
 # How an account that funds a plan is treated, going by what it is: which kind
-# of money it holds, and the settings suggested for it. Suggestions are only
-# offered; a plan uses the ones its user takes.
+# of money it holds, whose it is, the rules on using it early and the growth
+# suggested for it.
 #
-# Access ages and penalties are the United States' rules, so accounts of other
-# countries get none.
+# A plan goes by the rules unless its user says otherwise. The growth is only
+# offered. Access ages and penalties are the United States' rules, so accounts
+# of other countries get none.
 class RetirementPlan::AccountSuggestion
   # The first whole year after 59 and a half, as a plan works in whole years.
   RETIREMENT_ACCESS_AGE = 60
   RETIREMENT_PENALTY = BigDecimal("0.10")
   HSA_ACCESS_AGE = 65
   HSA_PENALTY = BigDecimal("0.20")
+
+  # Plans that open once their owner has left the employer, without a penalty.
+  PENALTY_FREE = %w[457b].freeze
+
+  # When an account's money can be used: one of AccountSetting::ACCESSES but
+  # "usual", with the age and the penalty where it has them.
+  Access = Data.define(:kind, :age, :penalty_rate)
 
   def initialize(account)
     @account = account
@@ -33,21 +41,43 @@ class RetirementPlan::AccountSuggestion
     inflation_rate if steady?
   end
 
+  def access
+    Access.new(kind: access_age ? "penalty" : "open", age: access_age, penalty_rate: penalty_rate)
+  end
+
   def access_age
     return HSA_ACCESS_AGE if hsa?
 
-    RETIREMENT_ACCESS_AGE if us_retirement?
+    RETIREMENT_ACCESS_AGE if early_penalty?
   end
 
   def penalty_rate
     return HSA_PENALTY if hsa?
 
-    us_retirement? ? RETIREMENT_PENALTY : BigDecimal("0")
+    early_penalty? ? RETIREMENT_PENALTY : BigDecimal("0")
+  end
+
+  def hsa?
+    @account.subtype == "hsa"
+  end
+
+  # A Roth: what was paid in can come out at any time, and its growth has to
+  # wait.
+  def layered?
+    us_retirement? && @account.tax_treatment == :tax_exempt
+  end
+
+  # An account of another member of the family is the partner's. A retirement
+  # account has one owner, and any other may be shared.
+  def owner(user:)
+    return :partner if @account.owner_id && @account.owner_id != user.id
+
+    kind == :retirement ? :you : :both
   end
 
   private
-    def hsa?
-      @account.subtype == "hsa"
+    def early_penalty?
+      us_retirement? && PENALTY_FREE.exclude?(@account.subtype)
     end
 
     def retirement?

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2409,17 +2409,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_090000) do
     t.uuid "account_id", null: false
     t.decimal "growth_rate", precision: 6, scale: 4
     t.decimal "fee_rate", precision: 5, scale: 4, default: "0.0", null: false
-    t.string "access", default: "open", null: false
+    t.string "access", default: "usual", null: false
     t.integer "access_age"
     t.decimal "penalty_rate", precision: 5, scale: 4, default: "0.0", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "owner"
+    t.decimal "paid_in", precision: 19, scale: 4
     t.index ["account_id"], name: "index_retirement_plan_account_settings_on_account_id"
     t.index ["retirement_plan_id", "account_id"], name: "idx_retirement_plan_account_settings_unique", unique: true
     t.check_constraint "(access::text <> ALL (ARRAY['penalty'::character varying, 'locked'::character varying]::text[])) OR access_age IS NOT NULL", name: "chk_retirement_plan_account_settings_access_age"
-    t.check_constraint "access::text = ANY (ARRAY['open'::character varying, 'penalty'::character varying, 'locked'::character varying, 'never'::character varying]::text[])", name: "chk_retirement_plan_account_settings_access"
+    t.check_constraint "access::text = ANY (ARRAY['usual'::character varying, 'open'::character varying, 'penalty'::character varying, 'locked'::character varying, 'never'::character varying]::text[])", name: "chk_retirement_plan_account_settings_access"
     t.check_constraint "fee_rate >= 0::numeric AND fee_rate <= 0.2", name: "chk_retirement_plan_account_settings_fee_rate"
     t.check_constraint "growth_rate IS NULL OR growth_rate > '-1'::integer::numeric AND growth_rate <= 1::numeric", name: "chk_retirement_plan_account_settings_growth_rate"
+    t.check_constraint "owner IS NULL OR (owner::text = ANY (ARRAY['you'::character varying, 'partner'::character varying, 'both'::character varying]::text[]))", name: "chk_retirement_plan_account_settings_owner"
+    t.check_constraint "paid_in IS NULL OR paid_in >= 0::numeric", name: "chk_retirement_plan_account_settings_paid_in"
     t.check_constraint "penalty_rate >= 0::numeric AND penalty_rate < 1::numeric", name: "chk_retirement_plan_account_settings_penalty_rate"
   end
 

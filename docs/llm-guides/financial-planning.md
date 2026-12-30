@@ -20,7 +20,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
 | Income and spending | Raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
 | Milestones | By date, age, another milestone, or an amount, including one account's balance | |
-| Accounts | Growth rates by account type, then growth, fee, access age and penalty for each account, and its balance over time | Dividends and bonds |
+| Accounts | Growth rates by account type, then growth, fee, access rules, owner and amount paid in for each account, and its balance over time | Dividends and bonds |
 | Withdrawals | One fixed order, and a chosen account for savings | An order the user can change, savings priorities, a cash reserve |
 | Taxes | U.S. federal, payroll, state and local brackets, for plans in dollars | Roth conversions, required withdrawals, other countries' brackets |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
@@ -67,6 +67,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `type_growth.rb`, `account_growth.rb`, `account_pool.rb`, `account_setting.rb`, `account_suggestion.rb`: accounts on their own terms.
 - `account_roles.rb`, `net_worth.rb`, `account_projection.rb`: the part each account plays, and the path by account.
 - `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
+- `account_cost.rb`: how much of an investment account is cost, from its holdings.
 - `account_ledger.rb`: one record a year of what each account gave, how it was taxed and what was left.
 - `taxed_flows.rb`, `taxed_savings.rb`: tax on what leaves the accounts.
 - `stream.rb`: a line of income or spending.
@@ -106,7 +107,7 @@ Locales are in `config/locales/views/planning/`, `views/retirement_plans/` and
 | `retirement_plan_streams` | Its income and spending lines |
 | `retirement_plan_milestones`, `retirement_plan_milestone_criteria` | Milestones and the conditions that make them happen |
 | `retirement_plan_accounts` | The accounts chosen to fund it. No rows means every eligible one. |
-| `retirement_plan_account_settings` | An account's growth, fee and access. No row means its type's rate, no fee, always open. |
+| `retirement_plan_account_settings` | An account's growth, fee, access, owner and what was paid in. No row means its type's rate, no fee and the usual access rules of its kind. |
 
 Plans belong to a user, not a family, because they are built from the accounts
 that user counts in their finances. Balances and the user's year of birth are
@@ -137,12 +138,21 @@ shared by all their plans.
 - **One record a year.** With accounts, a year's withdrawals, tax and balances
   come from its `AccountLedger::Record`. Don't work any of them out again from
   the yearly flows.
-- **Accounts are pooled only when it matters.** While every account is on the
-  default settings and the plan has neither growth rates by type nor brackets,
-  the simulation uses one pot. Both routes must give the same total.
+- **Accounts are pooled only when it matters.** While every account grows at the
+  plan's rate, moves with the markets, has no fee and is open, and the plan has
+  no brackets, the simulation uses one pot. Both routes must give the same total.
+- **Early access rules apply by default.** A setting's `access` is `usual`, which
+  `AccountSuggestion#access` works out: 10% before 60 for U.S. retirement
+  accounts, 20% before 65 for an HSA, and none for a 457(b). It goes by the
+  owner's year of birth.
+- **A Roth has two layers.** What was paid in comes out first, free of tax and
+  penalty. Its growth is income with a penalty until the account opens. The pool
+  takes and returns what is left of the first as `paid_in`, beside the balances.
+- **Tax goes by owner.** Partners who file apart are each taxed on what comes out
+  of their own accounts (`Taxes::Drawn`), and half each of a shared one.
 - **Withdrawals follow `AccountPool#order_in`.** Money free of penalty comes
   first: cash, crypto, taxable, then retirement accounts. Within a kind, tax-free
-  accounts go last. Then come accounts with a penalty, the smallest first.
+  accounts go last, what was paid into a Roth among them. Then come accounts with a penalty, the smallest first.
   Locked ones are not drawn on until they open.
 - **Brackets need dollars.** `bracket_taxes?` is true only for a family whose
   currency is USD. Otherwise each income carries its own rate. An income with
@@ -156,10 +166,12 @@ Know these before comparing a plan with another tool:
 
 - Taxes leave out credits, itemized deductions, required withdrawals, Medicare
   surcharges, and the yearly tax on interest and dividends.
-- Half of a taxable investment account is taken to be cost (`ASSUMED_BASIS`),
-  as what was paid is not always recorded.
-- Tax-free accounts are free whatever is taken out. Roth contributions and
-  growth are not told apart.
+- Where neither the user nor a holding's cost basis says what was paid in, half
+  of the balance is taken to be (`ASSUMED_PAID_IN`), for a Roth as well.
+- A Roth has no conversion layer, as a plan can't convert yet. A Roth 401(k) is
+  treated as a Roth IRA, and the five years a Roth has to be open are left out.
+- HSA withdrawals are all taxed as income, as a plan doesn't say which spending
+  is medical.
 - Social Security is estimated as if today's pay were earned over a whole career.
 - In net worth, property grows at its own rate, else the plan's property rate,
   or keeps pace with inflation without either, and vehicles lose 15% a year. Neither funds the plan.

@@ -25,7 +25,8 @@ class RetirementPlan::AccountGrowthTest < ActiveSupport::TestCase
 
   test "accounts on the plan's rate add up to the one pot" do
     one_pot = @plan.simulation(as_of: AS_OF).rows
-    set @invested, growth_rate: "0.07"
+    # A rate of its own keeps cash steady, so the accounts are told apart.
+    set @cash, growth_rate: "0.07"
 
     by_account = reloaded.simulation(as_of: AS_OF)
 
@@ -143,6 +144,54 @@ class RetirementPlan::AccountGrowthTest < ActiveSupport::TestCase
     assert_equal run.success_rate, run.heatmap[2][2][:success_rate]
   end
 
+  test "a retirement account goes by its usual rules until its setting says otherwise" do
+    retirement = add_account("401(k)", "401k", 1)
+    pot = -> { reloaded.account_pool(as_of: AS_OF).pool.pots.find { |one| one.id == retirement.id } }
+
+    assert reloaded.simulated_accounts(as_of: AS_OF)
+    assert_equal [ 1985 + 60, "0.1".to_d ], [ pot.call.access_year, pot.call.penalty_rate ]
+
+    set retirement, access: "open"
+    assert_nil pot.call.access_year
+    assert_nil reloaded.simulated_accounts(as_of: AS_OF)
+  end
+
+  test "a partner's account opens by the partner's age" do
+    retirement = add_account("401(k)", "401k", 1)
+    pot = -> { reloaded.account_pool(as_of: AS_OF).pool.pots.find { |one| one.id == retirement.id } }
+    @plan.update!(partner_birth_year: 1975)
+    assert_equal [ :you, 2045 ], [ pot.call.owner, pot.call.access_year ]
+
+    set retirement, owner: "partner"
+    assert_equal [ :partner, 2035 ], [ pot.call.owner, pot.call.access_year ]
+  end
+
+  test "what was paid into a Roth is what the user says, or half of it" do
+    roth = add_account("Roth", "roth_ira", 10_000)
+    paid_in = -> { reloaded.account_pool(as_of: AS_OF).paid_in }
+    assert_equal({ roth.id => 5_000 }, paid_in.call)
+
+    set roth, paid_in: 2_000
+    assert_equal({ roth.id => 2_000 }, paid_in.call)
+
+    set roth, paid_in: 12_000
+    assert_equal({ roth.id => 10_000 }, paid_in.call)
+  end
+
+  test "simulated markets that do not move take a Roth's layers as the projection does" do
+    hold({ @cash => 1_000, @invested => 5_000 })
+    roth = add_account("Roth", "roth_ira", 60_000)
+    set roth, paid_in: 20_000
+    @plan.streams.destroy_all
+    @plan.streams.create!(kind: "expense", source: "manual", name: "Living", annual_amount: 3_000, valued_on: AS_OF)
+    simulation = reloaded.simulation(as_of: AS_OF, retirement_year: 2027)
+    lasted, values = RetirementPlan::AccountReplay.new(simulation).call([ 1.0 ] * simulation.rows.size, keep_values: true)
+
+    assert_operator simulation.records.sum { |record| record.accounts.penalty }, :>, 0
+    assert_equal simulation.survives?, lasted
+    simulation.rows.zip(values) { |row, value| assert_in_delta row.end_value.to_f, value, 0.01, row.year }
+  end
+
   test "suggestions leave the accounts already set as they are" do
     retirement = add_account("401(k)", "401k", 1)
     set @cash, growth_rate: "0.01"
@@ -150,8 +199,8 @@ class RetirementPlan::AccountGrowthTest < ActiveSupport::TestCase
     @plan.suggest_account_settings!
 
     assert_equal BigDecimal("0.01"), @plan.account_setting_for(@cash).growth_rate
-    setting = @plan.account_setting_for(retirement)
-    assert_equal [ "penalty", 60, BigDecimal("0.1") ], [ setting.access, setting.access_age, setting.penalty_rate ]
+    # Its usual penalty needs no setting.
+    assert @plan.account_setting_for(retirement).new_record?
     assert @plan.account_setting_for(@invested).new_record?
     assert_equal 0, @plan.suggest_account_settings!
   end
@@ -172,6 +221,7 @@ class RetirementPlan::AccountGrowthTest < ActiveSupport::TestCase
 
     assert_not setting.tap { |s| s.assign_attributes(growth_rate_percent: "lots", access: "locked", access_age: nil) }.valid?
     assert_equal %i[access_age growth_rate_percent], setting.errors.attribute_names.sort
+    assert_not setting.dup.tap { |s| s.assign_attributes(growth_rate_percent: "", access: "open", owner: "a neighbour", paid_in: -1) }.valid?
     assert_not RetirementPlan::AccountSetting.new(retirement_plan: @plan, account: accounts(:vehicle)).valid?
     assert_not RetirementPlan::AccountSetting.new(retirement_plan: @plan, account: accounts(:property), access: "never").valid?
 

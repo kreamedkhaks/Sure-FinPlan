@@ -12,8 +12,12 @@
                      { label: t(".savings_account"), include_blank: t(".first_cash_account"), selected: plan.savings_account_id },
                      { data: { auto_submit_form_target: "auto" } } %>
       <% end %>
-      <%= render DS::Button.new(text: t(".suggest"), icon: "sparkles", variant: "secondary", href: planning_account_settings_path(plan_id: plan.id), method: :post) %>
+      <% unless plan.growth_by_type? %>
+        <%= render DS::Button.new(text: t(".suggest"), icon: "sparkles", variant: "secondary", href: planning_account_settings_path(plan_id: plan.id), method: :post) %>
+      <% end %>
     </div>
-    <p class="text-xs text-secondary"><%= t(plan.growth_by_type? ? ".suggest_hint_by_type" : ".suggest_hint") %></p>
+    <% unless plan.growth_by_type? %>
+      <p class="text-xs text-secondary"><%= t(".suggest_hint") %></p>
+    <% end %>
   </section>
 <% end %>

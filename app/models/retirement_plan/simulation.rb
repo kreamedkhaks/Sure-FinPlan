@@ -159,7 +159,12 @@ class RetirementPlan::Simulation
   attr_reader :moments
   attr_reader :accounts
 
-  Accounts = Data.define(:pool, :balances) do
+  # `paid_in` is what was paid into each layered account, as the pool takes it.
+  Accounts = Data.define(:pool, :balances, :paid_in) do
+    def initialize(pool:, balances:, paid_in: {})
+      super
+    end
+
     def with_return_step(step)
       with(pool: pool.with_return_step(step))
     end
@@ -313,7 +318,8 @@ class RetirementPlan::Simulation
     net = saving_net(retirement_year, n, share) - tax_before_retirement(share)
     spent = [ -net, 0 ].max + [ -net_one_offs(retirement_year), 0 ].max
     value = if accounts
-      accounts.pool.advance(records.fetch(n).opening, year: retirement_year, withdrawal: spent, savings: [ net, 0 ].max, fraction: share).total
+      record = records.fetch(n)
+      accounts.pool.advance(record.opening, paid_in: record.paid_in, year: retirement_year, withdrawal: spent, savings: [ net, 0 ].max, fraction: share).total
     else
       [ rows.fetch(n).start_value - spent, 0 ].max * (1 + @return_rate).power(share, 20) + [ net, 0 ].max
     end
