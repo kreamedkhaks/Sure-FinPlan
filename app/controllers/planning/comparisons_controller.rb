@@ -5,7 +5,7 @@ class Planning::ComparisonsController < ApplicationController
   before_action :set_plans
 
   def show
-    @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.retirement_plans"), planning_plans_path ], [ t("breadcrumbs.compare"), nil ] ]
+    @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.compare"), nil ] ]
     return if @second.nil?
 
     @comparison = RetirementPlan::Comparison.new(@first, @second, balance_sheet: Current.family.balance_sheet, as_of: Date.current)

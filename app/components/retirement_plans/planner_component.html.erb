@@ -29,7 +29,7 @@
         <h2 class="text-sm font-medium text-secondary mb-2"><%= t("retirement_plans.planner.chart") %></h2>
         <%# The frame brings the same chart with its range, which takes a run of every simulated market. %>
         <%= helpers.turbo_frame_tag "retirement-planner-chart-frame", loading: :lazy, src: chart_src do %>
-          <%= render RetirementPlans::ProjectionChartComponent.new(id: "retirement-planner-chart", simulation: simulation, markers: markers, currency: currency, adjustable: draggable?,
+          <%= render RetirementPlans::ProjectionChartComponent.new(id: "retirement-planner-chart", simulation: simulation, markers: markers, currency: currency, adjustable: draggable?, plot_height: plot_height,
                                                                    compared: compared, compared_name: t("retirement_plans.inputs.saved_plan"), name: (t("retirement_plans.inputs.with_changes") if compared)) %>
         <% end %>
         <% if draggable? %>

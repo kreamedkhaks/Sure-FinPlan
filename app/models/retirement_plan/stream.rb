@@ -117,6 +117,12 @@ class RetirementPlan::Stream < ApplicationRecord
     (1 - contribution_rate) * (1 - tax_rate) + contribution_rate + employer_rate
   end
 
+  # What the simulation counts of each unit of the amount: with brackets, all of
+  # it and the employer's part, as they take the tax out.
+  def simulated_share
+    taxed_by_bracket? ? 1 + employer_rate : kept_share
+  end
+
   # Whether its tax comes from the plan's brackets rather than a rate of its own.
   # A one-off keeps its rate, as an inheritance is taxed unlike anything earned.
   def taxed_by_bracket?
@@ -217,8 +223,9 @@ class RetirementPlan::Stream < ApplicationRecord
   # expense again.
   def to_simulation_stream(currency:, date:)
     amount = Money.new(current_annual_amount, self.currency).exchange_to(currency, date: date).amount
-    kept, treatment = taxed_by_bracket? ? [ 1 + employer_rate, RetirementPlan::Taxes::Treatment.for(self) ] : [ kept_share, nil ]
-    RetirementPlan::Simulation::Stream.new(kind:, annual_amount: amount * kept, treatment:, start_year:, end_year:, indexed:,
+    kept = simulated_share
+    treatment = RetirementPlan::Taxes::Treatment.for(self) if taxed_by_bracket?
+    RetirementPlan::Simulation::Stream.new(id:, kind:, annual_amount: amount * kept, treatment:, start_year:, end_year:, indexed:,
                                            valued_on: follows_home? ? date : valued_on, seeded: source != "manual" && kind == "expense", growth_rate: simulated_growth_rate, every_years:,
                                            repayment: repayment?, start_link:, end_link:, workplace_share: (contribution_rate + employer_rate) / kept,
                                            part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to) if part_time?))

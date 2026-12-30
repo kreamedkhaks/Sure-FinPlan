@@ -13,12 +13,35 @@
   <ul class="space-y-1">
     <% nav_items.each do |item| %>
       <li>
-        <%= link_to item[:path],
-              class: class_names("flex items-center gap-3.5 px-3.5 py-2.5 rounded-lg text-sm focus-ring transition-colors",
-                                 item[:active] ? "bg-planning/10 text-planning font-semibold" : "text-secondary font-medium hover:text-primary hover:bg-container-inset-hover"),
-              aria: { current: ("page" if item[:active]) } do %>
-          <%= icon(item[:icon], color: "current", custom: item[:icon_custom]) %>
-          <%= item[:name] %>
+        <% if item[:children] %>
+          <%= render DS::Disclosure.new(variant: :inline, open: true, body_class: "mt-1", id: "planning-steps", data: { controller: "persisted-disclosure", persisted_disclosure_key_value: "planning-steps" },
+                                        summary_class: "flex items-center gap-3.5 px-3.5 py-2.5 rounded-lg text-sm text-primary font-semibold list-none cursor-pointer focus-ring transition-colors hover:bg-container-inset-hover") do |plan| %>
+            <% plan.with_summary_content do %>
+              <span class="flex items-center gap-3.5">
+                <%= icon(item[:icon], color: "current", custom: item[:icon_custom]) %>
+                <span class="grow"><%= item[:name] %></span>
+                <%= disclosure_chevron %>
+              </span>
+            <% end %>
+            <ul class="ml-6 border-l border-secondary space-y-0.5">
+              <% item[:children].each do |step| %>
+                <li>
+                  <%= link_to step[:name], step[:path],
+                        class: class_names("block -ml-px pl-6 pr-3.5 py-2 border-l-2 rounded-r-lg text-sm focus-ring transition-colors",
+                                           step[:active] ? "border-planning text-planning font-semibold" : "border-transparent text-secondary font-medium hover:text-primary hover:bg-container-inset-hover"),
+                        aria: { current: ("page" if step[:active]) } %>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
+        <% else %>
+          <%= link_to item[:path],
+                class: class_names("flex items-center gap-3.5 px-3.5 py-2.5 rounded-lg text-sm focus-ring transition-colors",
+                                   item[:active] ? "bg-planning/10 text-planning font-semibold" : "text-secondary font-medium hover:text-primary hover:bg-container-inset-hover"),
+                aria: { current: ("page" if item[:active]) } do %>
+            <%= icon(item[:icon], color: "current", custom: item[:icon_custom]) %>
+            <%= item[:name] %>
+          <% end %>
         <% end %>
       </li>
     <% end %>

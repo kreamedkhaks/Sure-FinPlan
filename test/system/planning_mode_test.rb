@@ -37,7 +37,7 @@ class PlanningModeTest < ApplicationSystemTestCase
     click_button I18n.t("planning.plans.bar.try_what_if")
     assert_selector "#what-if"
 
-    click_link I18n.t("planning.plans.bar.compare")
+    within("#what-if") { click_link I18n.t("planning.plans.bar.compare") }
     assert_selector "#plan-comparison"
 
     visit planning_root_path
@@ -48,6 +48,39 @@ class PlanningModeTest < ApplicationSystemTestCase
     assert_no_selector "#what-if"
     assert_selector "#plan-bar", text: "Earlier"
     assert_equal "Earlier", RetirementPlan.selected_for(@user.reload).name
+  end
+
+  test "the menu goes through the plan's steps, and an expense added on its step stays there" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(Date.current.year + 15, 1, 1), streams_seeded_on: Date.current)
+    plan.streams.create!(kind: "expense", name: "Living", annual_amount: 10_000)
+    visit planning_root_path
+
+    within("#planning-steps") { click_link I18n.t("layouts.application.nav.planning_expenses") }
+    assert_selector "#planning-steps a[aria-current=page]", text: I18n.t("layouts.application.nav.planning_expenses")
+    click_link I18n.t("planning.sections.add.living")
+    fill_in I18n.t("retirement_plans.streams.form.name"), with: "Travel"
+    fill_in "retirement_plan_stream[amount]", with: "5000"
+    click_button I18n.t("retirement_plans.streams.form.save")
+
+    assert_selector "#plan-spending [data-section-item]", text: "Travel"
+    assert_current_path planning_expenses_path
+
+    find("#planning-steps > summary").click
+    assert_no_link I18n.t("layouts.application.nav.planning_flows")
+    visit planning_accounts_path
+    assert_selector "#planning-steps > summary"
+    assert_no_link I18n.t("layouts.application.nav.planning_flows")
+  end
+
+  test "on a phone the plan's steps are in a drop-down" do
+    page.current_window.resize_to(390, 844)
+    visit planning_income_path
+
+    within("#planning-steps-menu") do
+      find("button[aria-label='#{I18n.t("planning.sections.menu", name: I18n.t("layouts.application.nav.planning_income"))}']").click
+      click_link I18n.t("layouts.application.nav.planning_flows")
+    end
+    assert_current_path planning_flows_path
   end
 
   test "on a phone one button switches modes" do

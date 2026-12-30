@@ -1,0 +1,25 @@
+<%# locals: (plan:, outlook:, account_roles:, net_worth:, active:) %>
+<%# What the plan is made of, a tab a step, each item opening on its settings. %>
+<div id="planning-steps-cards">
+  <%= render DS::Tabs.new(active_tab: active, url_param_key: "tab") do |tabs| %>
+    <% tabs.with_nav(classes: "max-w-2xl") do |nav| %>
+      <% %w[accounts income expenses assets flows].each do |step| %>
+        <% nav.with_btn(id: step, label: t("planning.overviews.show.tabs.#{step}")) %>
+      <% end %>
+    <% end %>
+    <% tabs.with_panel(tab_id: "accounts") do %>
+      <%= render RetirementPlans::AccountsSectionComponent.new(plan: plan, account_roles: account_roles) %>
+    <% end %>
+    <% { income: "income", spending: "expenses" }.each do |side, step| %>
+      <% tabs.with_panel(tab_id: step) do %>
+        <%= render RetirementPlans::LinesSectionComponent.new(side: side, plan: plan, outlook: outlook, currency: Current.family.currency, cards: true) %>
+      <% end %>
+    <% end %>
+    <% tabs.with_panel(tab_id: "assets") do %>
+      <%= render RetirementPlans::AssetsSectionComponent.new(plan: plan, account_roles: account_roles, net_worth: net_worth, outlook: outlook, currency: Current.family.currency, cards: true) %>
+    <% end %>
+    <% tabs.with_panel(tab_id: "flows") do %>
+      <%= render RetirementPlans::FlowsSectionComponent.new(plan: plan, outlook: outlook, currency: Current.family.currency, cards: true) %>
+    <% end %>
+  <% end %>
+</div>

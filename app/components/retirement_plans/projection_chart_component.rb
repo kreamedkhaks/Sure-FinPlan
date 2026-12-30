@@ -10,9 +10,13 @@
 #
 # A year can also carry the range its simulated markets fall in, shaded, and
 # another plan's portfolio, as a dash. The axis makes room for both. Given its
-# parts, a column is them stacked, the first at the bottom.
+# parts, a column is them stacked, the first at the bottom. Given a `measure`
+# too, the columns show what the parts add up to instead of the portfolio, or
+# the `amounts` given for it.
 class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   PLOT_HEIGHT = 256
+  # Where the chart is what the page is about.
+  LARGE_PLOT_HEIGHT = 400
   BADGE = 24
   BADGE_GAP = 6
   # The width of the plot on a narrow phone, where badges sit closest.
@@ -20,7 +24,11 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   MAX_AGE_LABELS = 17
   MAX_NARROW_AGE_LABELS = 6
 
-  attr_reader :simulation, :currency, :id, :compared_name, :plot_height, :parts
+  # Parts of one color are told apart by each being paler than the one before.
+  FADE = 0.2
+  PALEST = 0.3
+
+  attr_reader :simulation, :currency, :id, :compared_name, :plot_height, :parts, :measure
 
   Badge = Data.define(:marker, :left, :bottom)
 
@@ -28,16 +36,25 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   # today's money by year.
   Part = Data.define(:name, :color, :opacity, :amounts)
 
+  # The opacity of the nth part of one color, from 0.
+  def self.fade(index)
+    [ 1 - index * FADE, PALEST ].max.round(2)
+  end
+
   # @param range [Hash, nil] `low:` and `high:`, each with an amount a year in
   #   today's money (RetirementPlan::MonteCarloCache.range)
   # @param compared [RetirementPlan::Simulation, nil] the plan drawn as dashes
   # @param compared_name [String, nil] what the legend calls it
   # @param parts [Array<Part>] what the columns are made up of
+  # @param measure [String, nil] what the parts add up to, where that isn't the
+  #   portfolio, such as "Income"
+  # @param amounts [Hash, nil] the measure's amount by year, in today's money
+  # @param breakdown [Hash] by year, the [ label, amount ] pairs its tooltip lists
   # @param plot_height [Integer] in pixels
   # @param name [String, nil] what the legend calls the plan the columns show
   # @param adjustable [Boolean] make retirement a handle to drag along the
   #   years, for the `plan-inputs` controller around the chart
-  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_name: nil, name: nil, parts: [], plot_height: PLOT_HEIGHT, adjustable: false)
+  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_name: nil, name: nil, parts: [], measure: nil, amounts: nil, breakdown: {}, plot_height: PLOT_HEIGHT, adjustable: false)
     @simulation = simulation
     @markers = markers
     @currency = currency
@@ -47,6 +64,9 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
     @compared_name = compared_name
     @name = name
     @parts = parts
+    @measure = measure
+    @amounts = amounts
+    @breakdown = breakdown
     @plot_height = plot_height
     @adjustable = adjustable
   end
@@ -120,7 +140,18 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   end
 
   def value(row)
-    [ row.end_value_real, 0 ].max
+    [ headline(row), 0 ].max
+  end
+
+  # The figure a year's tooltip leads with, which can be below zero.
+  def headline(row)
+    return row.end_value_real unless measure
+
+    @amounts ? @amounts.fetch(row.year) : parts_in(row).sum(BigDecimal("0")) { |part| part.amounts.fetch(row.year) }
+  end
+
+  def headline_label
+    measure || t("retirement_plans.planner.columns.end_value_real")
   end
 
   def height(row)
@@ -164,7 +195,7 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
 
   def summary
     highest = rows.max_by { |row| value(row) }
-    t("retirement_plans.planner.chart_summary",
+    t(measure ? "retirement_plans.planner.measure_summary" : "retirement_plans.planner.chart_summary", measure: measure,
       from: helpers.short_money(money(value(rows.first))), from_age: rows.first.age,
       peak: helpers.short_money(money(value(highest))), peak_age: highest.age,
       to: helpers.short_money(money(value(rows.last))), to_age: rows.last.age)
@@ -174,8 +205,13 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
     Money.new(amount, currency)
   end
 
+  # What a year's tooltip lists under its headline, by label. Parts have their own.
   def tooltip_figures(row)
+    return @breakdown.fetch(row.year, []) if measure
+    return [] if parts.any?
+
     { end_value: row.end_value, contribution: row.contribution, withdrawal: row.withdrawal, growth: row.growth }
+      .map { |column, amount| [ t("retirement_plans.planner.columns.#{column}"), amount ] }
   end
 
   private

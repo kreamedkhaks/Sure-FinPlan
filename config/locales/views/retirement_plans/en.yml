@@ -273,6 +273,7 @@ en:
         years: There are no years to plan. Check your year of birth, the age you plan to and the age you retire at.
       chart: Portfolio at each year end, in today's money
       chart_summary: "Portfolio by age: %{from} at %{from_age}, %{peak} at its highest at %{peak_age}, and %{to} at %{to_age}."
+      measure_summary: "%{measure} by age: %{from} at %{from_age}, %{peak} at its highest at %{peak_age}, and %{to} at %{to_age}."
       legend:
         expected: Expected returns
         range: Likely range
