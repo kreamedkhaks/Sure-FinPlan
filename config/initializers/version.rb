@@ -1,4 +1,8 @@
 module Sure
+  # Where people using this app can get its source code, which the AGPL requires
+  # a modified version to offer them.
+  SOURCE_URL = "https://github.com/kreamedkhaks/sure-finplan"
+
   class << self
     def version
       Calver.new(version_string)

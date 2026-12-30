@@ -25,6 +25,7 @@ en:
       version: Version
       settings: Settings
       changelog: Changelog
+      source_code: Source code
       feedback: Feedback
       contact: Contact
       log_out: Log out

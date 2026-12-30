@@ -884,6 +884,13 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-controller='release-highlight']", count: 0
   end
 
+  test "account menu links the source code of this version" do
+    get root_path
+
+    assert_response :ok
+    assert_select "a[href='#{Sure::SOURCE_URL}']", text: I18n.t("users.user_menu.source_code")
+  end
+
   test "changelog" do
     VCR.use_cassette("git_repository_provider/fetch_latest_release_notes") do
       get changelog_path
