@@ -178,8 +178,8 @@ en:
     optimizations:
       show:
         needs_taxes: Work out your tax first
-        needs_taxes_body: The optimizer goes by U.S. tax brackets. Turn them on under Taxes on the Retirement page.
-        set_up_taxes: Open your plan
+        needs_taxes_body: The optimizer goes by U.S. tax brackets. Turn them on under Taxes.
+        set_up_taxes: Open Taxes
         aim_for: Aim for
         goals:
           estate: Largest estate

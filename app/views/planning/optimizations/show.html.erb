@@ -2,7 +2,7 @@
   <% if !@retirement_plan.bracket_taxes? %>
     <%= render DS::EmptyState.new(icon: "receipt-text", title: t("planning.optimizations.show.needs_taxes"), description: t("planning.optimizations.show.needs_taxes_body")) do |empty| %>
       <% empty.with_action do %>
-        <%= render DS::Link.new(text: t("planning.optimizations.show.set_up_taxes"), variant: "primary", href: retirement_plan_path) %>
+        <%= render DS::Link.new(text: t("planning.optimizations.show.set_up_taxes"), variant: "primary", href: planning_taxes_path) %>
       <% end %>
     <% end %>
   <% elsif @outlook.simulation %>
