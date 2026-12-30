@@ -1,0 +1,14 @@
+<section id="plan-estate" class="@container space-y-4">
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <h2 class="text-sm font-semibold text-primary"><%= t("retirement_plans.estate.title") %></h2>
+      <p class="text-sm text-secondary mt-1"><%= t("retirement_plans.estate.body", age: plan.end_age) %></p>
+    </div>
+    <%= render DS::Link.new(text: t("retirement_plans.estate.change"), variant: "secondary", size: "sm", class: "shrink-0", frame: RetirementPlans::SectionComponent::FRAME,
+                            href: helpers.edit_planning_estate_path(plan_id: plan.id)) %>
+  </div>
+
+  <%= render RetirementPlans::EstateLinesComponent.new(estate: estate, currency: plan.user.family.currency) %>
+
+  <p class="text-xs text-subdued"><%= t("retirement_plans.estate.note") %></p>
+</section>
