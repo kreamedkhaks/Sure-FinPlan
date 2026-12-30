@@ -64,6 +64,12 @@ class FooterTest < ActionDispatch::IntegrationTest
     assert_select "footer span", text: "•", count: 0
   end
 
+  test "offers the source code to people who are not signed in" do
+    get new_session_path
+
+    assert_select "footer a[href='#{Sure::SOURCE_URL}']", text: I18n.t("layouts.shared.footer.source_code")
+  end
+
   test "legal pages still render their placeholder when no URL is configured" do
     with_env_overrides("LEGAL_PRIVACY_URL" => nil, "LEGAL_TERMS_URL" => nil) do
       Rails.application.reload_routes!
