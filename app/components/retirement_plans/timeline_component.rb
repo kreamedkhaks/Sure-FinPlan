@@ -18,7 +18,7 @@ class RetirementPlans::TimelineComponent < ViewComponent::Base
     retirement = Mark.new(id: RetirementPlan::Timeline::RETIREMENT, name: name, icon: "tree-palm", year: simulation.retirement_year, from: simulation.retirement_year)
     [ retirement ] + plan.custom_milestones.filter_map do |milestone|
       moment = moments[milestone.id]
-      Mark.new(id: milestone.id, name: milestone.name, icon: milestone.icon, year: moment.year, from: moment.from) if moment
+      Mark.new(id: milestone.id, name: milestone.name, icon: milestone.icon, year: moment.year, from: moment.next_year) if moment
     end
   end
 

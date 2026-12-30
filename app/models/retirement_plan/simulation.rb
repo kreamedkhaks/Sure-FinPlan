@@ -337,9 +337,36 @@ class RetirementPlan::Simulation
     end
   end
 
-  # What prices have grown by from the reference date to a year's end.
-  def inflation_to_end_of(year)
-    inflation_factor(years_elapsed(year - first_year))
+  # What prices have grown by from the reference date to the end of a year, or
+  # of a month of it.
+  def inflation_to_end_of(year, month = 12)
+    whole = (@inflation_to_end ||= {})[year] ||= inflation_factor(years_elapsed(year - first_year))
+    return whole if month == 12
+
+    # Costly to work out, and the same every year.
+    whole * ((@inflation_after ||= {})[month] ||= (1 + @inflation_rate).power(BigDecimal(month - 12) / 12, 20))
+  end
+
+  # The savings at the end of a month, in today's money, with what the year has
+  # set aside by then for spending still to come. Rounded, as a twelfth has no
+  # exact decimal.
+  def real_value_in(year, month)
+    ends = (@month_ends ||= {})[year] ||= month_ends_of(year)
+    (ends.fetch(month) / inflation_to_end_of(year, month)).round(10)
+  end
+
+  # Takes something through a year's stretches month by month. The block is
+  # given them, and a list to add what it has after each to. Returns that by
+  # month, from the first the plan has. A retirement date inside a month can leave the parts
+  # around it a month short, which then has what the one before it does.
+  def by_month(year)
+    months = stretches.fetch(year - first_year).flat_map(&:by_month)
+    ended = []
+    yield months, ended
+
+    found = months.map(&:month).zip(ended).to_h
+    found[12] = ended.last
+    (months.first.month..12).each_with_object({}) { |month, all| all[month] = found.fetch(month) { all[month - 1] } }
   end
 
   # The part of the first year left from the reference date, that day
@@ -376,6 +403,21 @@ class RetirementPlan::Simulation
   end
 
   private
+    def month_ends_of(year)
+      n = year - first_year
+      by_month(year) do |months, ended|
+        if accounts
+          record = records.fetch(n)
+          left = months.each
+          accounts.pool.advance(record.opening, paid_in: record.paid_in, year: year, stretches: months) { |balances| ended << balances.values.sum + left.next.held }
+        else
+          months.reduce(rows.fetch(n).start_value) do |value, month|
+            month.through(value, growth_over(month.share)).closing.round(VALUE_PLACES).tap { |closing| ended << closing + month.held }
+          end
+        end
+      end
+    end
+
     def build_rows
       return build_account_rows if accounts
 

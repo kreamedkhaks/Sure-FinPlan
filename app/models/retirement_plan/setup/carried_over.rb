@@ -61,7 +61,9 @@ class RetirementPlan::Setup::CarriedOver
       return if pay.nil?
       return @plan.retirement_date&.year if pay.end_at_retirement?
 
-      pay.end_milestone ? pay.end_milestone.criteria.first&.year : pay.end_year&.+(1)
+      return pay.end_milestone.criteria.first&.year if pay.end_milestone
+
+      pay.end_year && Date.new(pay.end_year, pay.end_month || 12, 1).next_month.year
     end
 
     def salary(earner)
