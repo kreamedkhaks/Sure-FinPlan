@@ -87,8 +87,7 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
     nil
   end
 
-  # FIRE retires on 1 January of the year it finds, as does a plan whose date
-  # is past.
+  # Retiring now is on 1 January of this year, as is a date that is past.
   def retirement_on
     simulation.retirement_on || Date.new(simulation.retirement_year, 1, 1)
   end
@@ -153,7 +152,7 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
     t("retirement_plans.planner.milestones.fire_before_fi_number",
       multiple: helpers.number_with_precision(1 / rate, precision: 1, strip_insignificant_zeros: true),
       rate: helpers.number_to_percentage(rate * 100, precision: 2, strip_insignificant_zeros: true),
-      year: solution.retirement_year, end_age: plan.end_age)
+      year: l(retirement_on, format: :month_year), end_age: plan.end_age)
   end
 
   def milestone_name(milestone)

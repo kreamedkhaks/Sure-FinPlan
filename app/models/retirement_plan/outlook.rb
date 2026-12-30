@@ -20,7 +20,7 @@ class RetirementPlan::Outlook
     return @simulation if defined?(@simulation)
 
     @simulation = if fire?
-      solution&.retirement_year && plan.simulation(as_of: as_of, retirement_year: solution.retirement_year)
+      solution&.retirement_year && plan.simulation(as_of: as_of, retirement_year: solution.retirement_year, retirement_on: solution.retirement_on)
     else
       plan.simulation(as_of: as_of)
     end

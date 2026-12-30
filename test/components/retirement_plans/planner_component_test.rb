@@ -27,9 +27,18 @@ class RetirementPlans::PlannerComponentTest < ViewComponent::TestCase
     render_planner(solution: solved(2036), fi_100: Milestone.new(key: "fi_100", year: nil, age: nil, reached_already: false))
 
     assert_selector "[data-milestone='fi_100']", text: I18n.t("retirement_plans.planner.milestones.not_reached")
-    assert_selector "[data-fire-before-fi-number]", text: /25 times a year of spending, the 4% rule\. Retiring in 2036 .* last to 90/
+    assert_selector "[data-fire-before-fi-number]", text: /25 times a year of spending, the 4% rule\. Retiring in January 2036 .* last to 90/
     # The FI number leaves loan payments out, so a loan ending is not why.
     assert_selector "[data-fire-before-fi-number]", text: /counting income such as a pension, so it can come before/
+  end
+
+  test "each milestone and retirement show the month they come in" do
+    @plan.assign_attributes(mode: "traditional", retirement_date: Date.new(2036, 7, 1))
+    render_rows(retirement_on: Date.new(2036, 7, 1), milestones: [ Milestone.new(key: "fi_50", year: 2036, month: 9, age: 51, reached_already: false),
+                                                                   Milestone.new(key: "coast", year: 2028, month: 3, age: 43, reached_already: false) ])
+
+    assert_equal [ "March 2028, at 43", "July 2036, at 51", "September 2036, at 51" ],
+                 page.all("#retirement-planner-milestones li p.tabular-nums").map(&:text)
   end
 
   test "no explanation when the FI number is reached within the plan" do
@@ -74,7 +83,7 @@ class RetirementPlans::PlannerComponentTest < ViewComponent::TestCase
     assert_selector "#retirement-planner-table tbody tr[data-year='2026'][data-retired]"
   end
 
-  # FIRE retires on 1 January of the solved year, whatever the saved date.
+  # The saved date is ignored.
   test "in FIRE mode the solved year's row is retired" do
     @plan.assign_attributes(retirement_date: Date.new(2036, 7, 1))
     render_rows(solution: solved(2036))

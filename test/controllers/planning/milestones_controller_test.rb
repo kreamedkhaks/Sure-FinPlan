@@ -90,7 +90,7 @@ class Planning::MilestonesControllerTest < ActionDispatch::IntegrationTest
       patch preview_planning_milestone_url(house), params: { milestone: { criteria_attributes: {
         "0" => { id: house.criteria.first.id, _destroy: "1" }, "1" => { subject: "age", operator: "in", age: "45" }
       } } }
-      assert_select "turbo-frame#plan-section-outlook", text: /#{@year + 5}, at 45\s+Was #{@year + 10}, at 50/
+      assert_select "turbo-frame#plan-section-outlook", text: /January #{@year + 5}, at 45\s+Was January #{@year + 10}, at 50/
 
       post preview_planning_milestones_url, params: { milestone: { name: "", preset: "custom", criteria_attributes: { "0" => { subject: "age", operator: "in", age: "48" } } } }
       assert_select "turbo-frame#plan-section-outlook", text: /#{@year + 8}, at 48/

@@ -46,7 +46,7 @@ class RetirementPlan::MonteCarloCacheTest < ActiveSupport::TestCase
   # A result cached by older code is not read back under a changed shape or
   # engine. A literal, so a change that forgets to raise it fails here.
   test "the key carries the cache's version" do
-    assert key.start_with?("retirement_plan/monte_carlo/v12/"), key
+    assert key.start_with?("retirement_plan/monte_carlo/v13/"), key
   end
 
   test "the key is the same for the same inputs, and changes with each input the run reads" do
@@ -92,6 +92,21 @@ class RetirementPlan::MonteCarloCacheTest < ActiveSupport::TestCase
 
     assert_equal 0, plan.unconverted_stream_count(as_of: @as_of), "the rate must now convert it"
     assert_not_equal before, key
+  end
+
+  # Moments depend on what is owned and owed beside the savings.
+  test "the key changes with what a net worth milestone counts" do
+    @plan.custom_milestones.create!(name: "Rich", criteria_attributes: [ { subject: "metric", operator: "reaches", metric: "net_worth", target: "today", amount: 5_000_000 } ])
+    owned, owed = 100_000, 20_000
+    wealth = RetirementPlan::Timeline::Wealth.new(other: ->(_) { owned }, debts: ->(_) { owed })
+    RetirementPlan.any_instance.stubs(:wealth_as_of).returns(wealth)
+    before = key
+    assert_equal before, key
+
+    owned = 90_000
+    assert_not_equal before, after_property = key
+    owed = 10_000
+    assert_not_equal after_property, key
   end
 
   # Streams are converted at the stored rate for `as_of`, and a stored rate is
