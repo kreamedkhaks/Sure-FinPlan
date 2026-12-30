@@ -18,7 +18,7 @@
 # Every month is a twelfth of a year, and a part of a month its days' share of
 # that. The first year counts only the part of it left from the reference date,
 # the date itself included. A one-off is a single payment: it comes whole, as
-# the year starts.
+# its month starts, or as the year does without one.
 #
 # Before retirement the contribution is what the user saves after today's
 # spending (`savings`, a RetirementPlan::Savings, works it out year by year
@@ -50,8 +50,10 @@
 # RetirementPlan::TaxedFlows. W and C are then what is left to move once it is
 # paid.
 class RetirementPlan::Simulation
-  # A calendar-year span of spending or income. `start_year` nil runs from the
-  # reference year; `end_year` nil runs to the end age. A one-off, paid or
+  # A span of spending or income. `start_year` nil runs from the
+  # reference year; `end_year` nil runs to the end age. It runs from the start
+  # of `start_month` to the end of `end_month`, the whole of both years when
+  # they are nil. A one-off, paid or
   # received, falls in its start year, and with `every_years` again each time
   # that many years have passed, up to its end year. `seeded` marks a stream
   # seeded from today's spending and loans, which the contribution already
@@ -67,11 +69,11 @@ class RetirementPlan::Simulation
   # marks income that stops the day its owner retires: of a retirement year
   # split at a date, it is paid for the days before it. `treatment` says how
   # income is taxed when its amount is before tax.
-  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working, :treatment, :workplace_share) do
+  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working, :treatment, :workplace_share, :start_month, :end_month) do
     def initialize(kind:, annual_amount:, start_year: nil, end_year: nil, indexed: true, valued_on: nil, seeded: false, growth_rate: 0, every_years: nil,
-                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false, treatment: nil, workplace_share: 0)
+                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false, treatment: nil, workplace_share: 0, start_month: nil, end_month: nil)
       super(kind: kind.to_s, annual_amount: annual_amount.to_d, start_year:, end_year:, indexed:, valued_on:, seeded:, growth_rate: growth_rate.to_d, every_years:,
-            repayment:, start_link:, end_link:, part_time:, working:, treatment:, workplace_share:)
+            repayment:, start_link:, end_link:, part_time:, working:, treatment:, workplace_share:, start_month:, end_month:)
     end
 
     def linked?
@@ -82,12 +84,38 @@ class RetirementPlan::Simulation
       kind.in?(%w[one_off one_off_income])
     end
 
+    # Whether any of a year has it.
     def active_in?(year, first_year)
       from = start_year || (first_year if one_off?)
       return false if (from && year < from) || (end_year && year > end_year)
       return true unless one_off?
+      return year == from unless every_years
 
-      every_years ? ((year - from) % every_years).zero? : year == from
+      ((year - from) % every_years).zero? && (year != end_year || (start_month || 1) <= (end_month || 12))
+    end
+
+    # Whether a month of a year it is active in has it. A one-off is asked for
+    # its year alone.
+    def covers?(year, month)
+      (year != start_year || month >= (start_month || 1)) && (year != end_year || month <= (end_month || 12))
+    end
+
+    # The months of a year that it changes in, but for the first.
+    def changes_in(year)
+      return [ start_month ].compact - [ 1 ] if one_off?
+
+      months = [ (start_month if year == start_year), (end_month + 1 if end_month && year == end_year) ]
+      months.push((part_time.from_month if year == part_time.from), (part_time.to_month + 1 if part_time.to_month && year == part_time.to)) if part_time
+      months.compact.uniq - [ 1, 13 ]
+    end
+
+    # The part of a year it is active in that has it.
+    def share_of(year)
+      return 1 if one_off?
+
+      from = year == start_year ? start_month || 1 : 1
+      to = year == end_year ? end_month || 12 : 12
+      BigDecimal([ to - from + 1, 0 ].max) / 12
     end
 
     # What the amount grows by a year.
@@ -123,6 +151,7 @@ class RetirementPlan::Simulation
     return stream.start_year unless stream.every_years
 
     until_year = [ stream.end_year || last_year, last_year ].min
+    until_year -= 1 if until_year == stream.end_year && !stream.covers?(until_year, stream.start_month || 1)
     until_year - (until_year - stream.start_year) % stream.every_years
   end
   private_class_method :last_payment_year
@@ -157,6 +186,8 @@ class RetirementPlan::Simulation
   VALUE_PLACES = 16
   # Parts of a year closer than this differ only by rounding.
   SAME_TIME = BigDecimal("0.000000001")
+  # A `share` of a year, from its `month`, all of it `retired` or none.
+  Span = Data.define(:share, :retired, :month)
 
   Row = Data.define(:year, :age, :start_value, :contribution, :withdrawal, :growth, :end_value, :end_value_real)
 
@@ -272,7 +303,7 @@ class RetirementPlan::Simulation
   # repayments, which end when the loan does.
   def living_costs_in(year)
     costs = @streams.select { |stream| stream.kind.in?(%w[expense one_off]) && !stream.repayment && stream.active_in?(year, first_year) }
-    costs.sum(BigDecimal("0")) { |stream| amount_in(stream, year) } / growth_to_year(year - first_year)
+    costs.sum(BigDecimal("0")) { |stream| amount_in(stream, year) * stream.share_of(year) } / growth_to_year(year - first_year)
   end
 
   # What prices have grown by from the reference date to a year's end.
@@ -303,7 +334,7 @@ class RetirementPlan::Simulation
     return if retirement_on.nil? || (share = retirement_shares.first).zero?
 
     n = retirement_year - first_year
-    saving = stretches.fetch(n).first(parts_of(retirement_year).count { |_, retired| !retired })
+    saving = stretches.fetch(n).first(spans_of(retirement_year).count { |span| !span.retired })
     value = if accounts
       record = records.fetch(n)
       accounts.pool.advance(record.opening, paid_in: record.paid_in, year: retirement_year, stretches: saving).total
@@ -363,14 +394,14 @@ class RetirementPlan::Simulation
     def years
       @years ||= (first_year..last_year).map do |year|
         n = year - first_year
-        parts = parts_of(year)
-        received = parts.map { |share, retired| amounts(year, "income", share, retired: retired) }
+        spans = spans_of(year)
+        received = spans.map { |span| amounts(year, "income", span) }
         taxed = received.flatten(1).select { |stream, _| stream.treatment }.map { |stream, amount| [ stream.treatment, amount ] }
 
         RetirementPlan::TaxedFlows::Year.new(
-          year: year, share: part_of_year(n), one_offs: net_one_offs(year), growth: growth_over(part_of_year(n)),
-          parts: parts.zip(received).map { |(share, retired, month), income|
-            RetirementPlan::Stretch::Part.new(share: share, month: month, net: retired ? net_income(year, share, retired: true) : saving_net(year, n, share),
+          year: year, share: part_of_year(n), growth: growth_over(part_of_year(n)),
+          parts: spans.zip(received, one_offs_in(year, spans)).map { |span, income, one_offs|
+            RetirementPlan::Stretch::Part.new(share: span.share, month: span.month, one_offs: one_offs, net: span.retired ? net_income(year, span) : saving_net(year, n, span),
                                               workplace: income.sum(BigDecimal("0")) { |stream, amount| amount * stream.workplace_share })
           },
           untaxed: taxed.sum(BigDecimal("0")) { |treatment, amount| amount * (1 - treatment.counted_share + treatment.untaxed_share) },
@@ -379,10 +410,10 @@ class RetirementPlan::Simulation
       end
     end
 
-    # The parts a year is in, as [ share of the year, whether it is retired, the
-    # month it starts in ]: it is split at the retirement date, and where an
-    # account opens.
-    def parts_of(year)
+    # The spans of a year that nothing changes in: it is split at the retirement
+    # date, where a stream starts, stops or is paid once, and where an account
+    # opens.
+    def spans_of(year)
       starts = year == first_year ? position_in_year(as_of) : 0
       parts = if year == retirement_year && @retirement_on
         retirement_shares.zip([ false, true ]).reject { |share, _| share.zero? }
@@ -392,14 +423,16 @@ class RetirementPlan::Simulation
 
       parts.flat_map do |share, retired|
         ends = starts + share
-        cuts = openings_in(year).select { |cut| cut - starts > SAME_TIME && ends - cut > SAME_TIME }
-        [ starts, *cuts, ends ].each_cons(2).map { |from, to| [ to - from, retired, (from * 12 + SAME_TIME).floor + 1 ] }.tap { starts = ends }
+        cuts = changes_in(year).select { |cut| cut - starts > SAME_TIME && ends - cut > SAME_TIME }
+        [ starts, *cuts, ends ].each_cons(2).map { |from, to| Span.new(share: to - from, retired: retired, month: (from * 12 + SAME_TIME).floor + 1) }.tap { starts = ends }
       end
     end
 
-    # Where in the year accounts open, as shares of it.
-    def openings_in(year)
-      accounts ? accounts.pool.openings_in(year).map { |month| BigDecimal(month - 1) / 12 } : []
+    # As shares of the year.
+    def changes_in(year)
+      months = @streams.select { |stream| stream.active_in?(year, first_year) }.flat_map { |stream| stream.changes_in(year) }
+      months.concat(accounts.pool.openings_in(year)) if accounts
+      months.uniq.sort.map { |month| BigDecimal(month - 1) / 12 }
     end
 
     # Income from transactions doesn't say where savings go, so a contribution
@@ -415,12 +448,19 @@ class RetirementPlan::Simulation
       end
     end
 
-    def net_one_offs(year)
-      total(year, "one_off_income", 1) - total(year, "one_off", 1)
+    # What one-offs come to in each of a year's spans, in the first for those
+    # without a month. One whose month the first year has behind it has been
+    # paid already.
+    def one_offs_in(year, spans)
+      payments = @streams.select { |stream| stream.one_off? && stream.active_in?(year, first_year) }
+      placed = payments.group_by { |stream| stream.start_month ? spans.index { |span| span.month == stream.start_month } : 0 }
+      spans.each_index.map do |n|
+        placed.fetch(n, []).sum(BigDecimal("0")) { |stream| amount_in(stream, year) * (stream.kind == "one_off" ? -1 : 1) }
+      end
     end
 
-    def saving_net(year, n, share)
-      contribution_for(n, share) + net_income(year, share, seeded: false)
+    def saving_net(year, n, span)
+      contribution_for(n, span.share) + net_income(year, span, seeded: false)
     end
 
     # Below zero in a year whose pay does not cover its spending.
@@ -431,8 +471,8 @@ class RetirementPlan::Simulation
       @savings.in_year(first_year + n, inflation: growth_to_year(n), pay_growth: pay_growth) * share
     end
 
-    def net_income(year, share, **streams)
-      total(year, "income", share, **streams) - total(year, "expense", share, **streams)
+    def net_income(year, span, **streams)
+      total(year, "income", span, **streams) - total(year, "expense", span, **streams)
     end
 
     # The parts of the retirement year before the date and from it on, counted
@@ -448,25 +488,25 @@ class RetirementPlan::Simulation
       self.class.year_position(date) - date.year
     end
 
-    # A one-off is paid whole; a recurring stream only for its `share` of the
-    # year: the part of the first year left, or a part of a split retirement
-    # year. `seeded` keeps the seeded streams or the manual ones only.
-    def total(year, kind, share, **streams)
-      amounts(year, kind, share, **streams).sum(BigDecimal("0")) { |_, amount| amount }
+    # A recurring stream's part of a span of the year. `seeded` keeps the seeded
+    # streams or the manual ones only.
+    def total(year, kind, span, **streams)
+      amounts(year, kind, span, **streams).sum(BigDecimal("0")) { |_, amount| amount }
     end
 
     # Work stops on the retirement date, so none of it is paid in the `retired`
     # part of that year.
-    def amounts(year, kind, share, seeded: nil, retired: false)
-      stopped = retired && year == retirement_year && @retirement_on.present?
+    def amounts(year, kind, span, seeded: nil)
+      stopped = span.retired && year == retirement_year && @retirement_on.present?
       @streams
-        .select { |stream| stream.kind == kind && stream.active_in?(year, first_year) && (seeded.nil? || stream.seeded == seeded) && !(stopped && stream.working) }
-        .map { |stream| [ stream, amount_in(stream, year) * share ] }
+        .select { |stream| stream.kind == kind && stream.active_in?(year, first_year) && stream.covers?(year, span.month) && (seeded.nil? || stream.seeded == seeded) && !(stopped && stream.working) }
+        .map { |stream| [ stream, amount_in(stream, year, span.month) * span.share ] }
     end
 
-    def amount_in(stream, year)
+    # A year of it, at the rate of a month when it changes along the way.
+    def amount_in(stream, year, month = nil)
       amount = stream.annual_amount
-      amount *= stream.part_time.share_in(year) if stream.part_time
+      amount *= stream.part_time.share_in(year, month) if stream.part_time
       return amount unless stream.indexed
 
       rate = stream.yearly_growth(@inflation_rate)

@@ -462,6 +462,47 @@ class RetirementPlan::SimulationTest < ActiveSupport::TestCase
     end
   end
 
+  # At 0% growth and inflation, so that a year's flows are its months.
+  test "a line runs from the start of one month to the end of another" do
+    sim = month_simulation(Stream.new(kind: "expense", annual_amount: 12_000, start_year: 2027, start_month: 4, end_year: 2028, end_month: 2))
+
+    assert_equal [ 9_000, 2_000, 0 ], [ 2027, 2028, 2029 ].map { |year| withdrawn(sim, year) }
+    assert_equal [ 1, 4 ], sim.stretches[1].map(&:month)
+    assert_equal 9_000, sim.living_costs_in(2027).round(6)
+  end
+
+  test "a line that stopped before the reference date is over, and one that starts later this year waits" do
+    sim = month_simulation(Stream.new(kind: "expense", annual_amount: 12_000, end_year: 2026, end_month: 2),
+                           Stream.new(kind: "expense", annual_amount: 24_000, start_year: 2026, start_month: 11), as_of: Date.new(2026, 7, 1))
+
+    assert_equal [ 4_000, 24_000 ], [ 2026, 2027 ].map { |year| withdrawn(sim, year) }
+  end
+
+  test "a one-off is paid in its month, each time it comes round, and not once that is behind the plan" do
+    car = Stream.new(kind: "one_off", annual_amount: 10_000, start_year: 2026, start_month: 5, every_years: 2, end_year: 2030, end_month: 3)
+    paid = ->(as_of) { (2026..2030).map { |year| withdrawn(month_simulation(car, as_of: as_of), year) } }
+
+    assert_equal [ 10_000, 0, 10_000, 0, 0 ], paid.(Date.new(2026, 1, 1))
+    assert_equal [ 10_000, 0, 10_000, 0, 0 ], paid.(Date.new(2026, 5, 20))
+    assert_equal [ 0, 0, 10_000, 0, 0 ], paid.(Date.new(2026, 6, 1))
+    assert_equal 2028, RetirementPlan::Simulation.last_spending_year([ car ], 2040, first_year: 2026)
+  end
+
+  test "a one-off in July leaves the money to grow until then" do
+    sim = month_simulation(Stream.new(kind: "one_off", annual_amount: 10_000, start_year: 2026, start_month: 7, indexed: false), expected_annual_return: "0.05".to_d)
+
+    assert_in_delta (100_000 * 1.05**0.5 - 10_000) * 1.05**0.5, sim.rows.first.end_value, 0.001
+  end
+
+  test "a part-time stretch of work changes pay in its months" do
+    part_time = RetirementPlan::Savings::PartTime.new(share: "0.5".to_d, from: 2027, to: 2028, from_month: 10, to_month: 3)
+    pay = Stream.new(kind: "income", annual_amount: 12_000, part_time: part_time)
+    sim = month_simulation(pay)
+
+    assert_equal [ 12_000, 10_500, 10_500, 12_000 ], (0..3).map { |n| sim.yearly_flows[n].first.round(6) }
+    assert_equal "0.875".to_d, part_time.share_in(2027)
+  end
+
   # Four years at 0% save 80,000, and six months of 2030 save 10,000. The
   # seeded living costs start on the date.
   test "the value at retirement is what has been saved by the date" do
@@ -495,6 +536,15 @@ class RetirementPlan::SimulationTest < ActiveSupport::TestCase
     def dated_simulation(retirement_on, retirement_year: retirement_on.year, **overrides)
       simulation(current_assets: 500_000, annual_contribution: 20_000, retirement_year: retirement_year, retirement_on: retirement_on,
                  streams: [ Stream.new(kind: "expense", annual_amount: 40_000, seeded: true) ], **overrides)
+    end
+
+    # Retired from the start, so that spending comes out of the savings.
+    def month_simulation(*streams, as_of: Date.new(2026, 1, 1), **overrides)
+      simulation(as_of: as_of, annual_contribution: 0, retirement_year: 2026, streams: streams, **overrides)
+    end
+
+    def withdrawn(sim, year)
+      sim.yearly_flows.fetch(year - sim.first_year).last.round(6)
     end
 
     def simulation(**overrides)
