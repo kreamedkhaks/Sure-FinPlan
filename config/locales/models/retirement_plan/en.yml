@@ -55,7 +55,7 @@ en:
         property_growth_rate_percent: Real estate growth
       retirement_plan/account_setting:
         owner: Owner
-        paid_in: Amount paid in
+        paid_in: Cost basis
       retirement_plan/stream:
         tax_rate: Estimated tax
         tax_rate_percent: Estimated tax

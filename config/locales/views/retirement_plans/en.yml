@@ -242,7 +242,7 @@ en:
       retired: "%{year}, retired"
       no_state: Add the state you live in to count state and local tax.
       settings: Change taxes
-      assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from cash first, then crypto, taxable and retirement accounts. An investment account's gain goes by what was paid for it, or half its balance when that isn't known. Interest and dividends are taxed each year. Required withdrawals from pre-tax accounts start at 73, or 75 if you were born in 1960 or later. Tax credits aren't counted."
+      assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from cash first, then crypto, taxable and retirement accounts. An investment account's gain goes by its cost basis, or half its balance when that isn't known. Interest and dividends are taxed each year. Required withdrawals from pre-tax accounts start at 73, or 75 if you were born in 1960 or later. Tax credits aren't counted."
     planner:
       add_spending: Add spending
       settings: Open the plan's inputs
