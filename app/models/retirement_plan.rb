@@ -4,7 +4,7 @@
 # accounts its user can see (see #projection), so a family-level plan would
 # project a different set of accounts for each member who opened it.
 class RetirementPlan < ApplicationRecord
-  include Variants, AccountGrowth, TypeGrowth, Homes, BracketTaxes, WithdrawalOrder, EstateTerms
+  include Variants, AccountGrowth, TypeGrowth, Homes, BracketTaxes, WithdrawalOrder, EstateTerms, TaxStrategies
 
   belongs_to :user
   has_many :streams, class_name: "RetirementPlan::Stream", dependent: :destroy
