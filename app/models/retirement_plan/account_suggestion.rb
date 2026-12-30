@@ -12,6 +12,7 @@ class RetirementPlan::AccountSuggestion
   HSA_ACCESS_AGE = 65
   HSA_PENALTY = BigDecimal("0.20")
 
+  DIVIDEND_RATE = BigDecimal("0.015")
   # Plans that open once their owner has left the employer, without a penalty.
   PENALTY_FREE = %w[457b].freeze
 
@@ -65,6 +66,17 @@ class RetirementPlan::AccountSuggestion
   # wait.
   def layered?
     us_retirement? && @account.tax_treatment == :tax_exempt
+  end
+
+  # Whether some of it has to come out each year from an age.
+  def required_withdrawals?
+    RetirementPlan::RequiredWithdrawals::SUBTYPES.include?(@account.subtype)
+  end
+
+  # The part of an investment account taken to be paid out as dividends a year,
+  # about what a fund of the whole stock market pays over the long run.
+  def dividend_rate
+    @account.accountable_type == "Investment" && kind == :taxable && !@account.tax_advantaged? ? DIVIDEND_RATE : BigDecimal("0")
   end
 
   # An account of another member of the family is the partner's. A retirement

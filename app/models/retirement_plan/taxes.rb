@@ -14,8 +14,8 @@
 # Security starts being taxed, the 3.8% on investment income and the 0.9% extra
 # for Medicare. Nor do the amounts states leave out of retirement income.
 #
-# Left out: credits, itemized deductions, required withdrawals, Medicare's
-# surcharges, penalties, and the yearly tax on interest and dividends.
+# Left out: credits, itemized deductions, Medicare's surcharges and penalties.
+# States tax dividends as they do gains.
 class RetirementPlan::Taxes
   # Of one person. `untaxed_pay` is the part of their pay put into a workplace
   # plan before tax, and `other` is taxed as income without payroll tax.
@@ -34,22 +34,24 @@ class RetirementPlan::Taxes
     end
   end
 
-  # What comes out of the accounts: the part taxed as income, as from a 401(k)
-  # or an IRA, and the long-term gain on investments sold, with how much of each
-  # is the partner's. That is half when nothing says whose it is.
-  Drawn = Data.define(:income, :gain, :partner_income, :partner_gain) do
-    def self.of(owner, income:, gain:)
+  # What the accounts bring in: the part taxed as income, as from a 401(k) or an
+  # IRA, the long-term gain on investments sold with dividends taxed like it, and
+  # interest. With how much of each is the partner's, half when nothing says
+  # whose it is.
+  Drawn = Data.define(:income, :gain, :interest, :partner_income, :partner_gain, :partner_interest) do
+    def self.of(owner, income: 0.0, gain: 0.0, interest: 0.0)
       share = { you: 0.0, partner: 1.0, both: 0.5 }.fetch(owner)
-      new(income: income, gain: gain, partner_income: income * share, partner_gain: gain * share)
+      new(income: income, gain: gain, interest: interest, partner_income: income * share, partner_gain: gain * share, partner_interest: interest * share)
     end
 
-    def initialize(income: 0.0, gain: 0.0, partner_income: income / 2, partner_gain: gain / 2)
+    def initialize(income: 0.0, gain: 0.0, interest: 0.0, partner_income: income / 2, partner_gain: gain / 2, partner_interest: interest / 2)
       super
     end
 
     def +(other)
-      self.class.new(income: income + other.income, gain: gain + other.gain,
-                     partner_income: partner_income + other.partner_income, partner_gain: partner_gain + other.partner_gain)
+      self.class.new(income: income + other.income, gain: gain + other.gain, interest: interest + other.interest,
+                     partner_income: partner_income + other.partner_income, partner_gain: partner_gain + other.partner_gain,
+                     partner_interest: partner_interest + other.partner_interest)
     end
 
     def -(other)
@@ -57,30 +59,31 @@ class RetirementPlan::Taxes
     end
 
     def *(factor)
-      self.class.new(income: income * factor, gain: gain * factor, partner_income: partner_income * factor, partner_gain: partner_gain * factor)
+      self.class.new(**to_h.transform_values { |amount| amount * factor })
     end
   end
 
-  # A household's year. `withdrawals` and `gains` are a Drawn's income and gain,
-  # with the partner's part of each.
-  Income = Data.define(:people, :withdrawals, :gains, :partner_withdrawals, :partner_gains) do
-    def initialize(people: [], withdrawals: 0, gains: 0, partner_withdrawals: withdrawals.to_f / 2, partner_gains: gains.to_f / 2)
-      super(people:, withdrawals: withdrawals.to_f, gains: gains.to_f, partner_withdrawals:, partner_gains:)
+  # A household's year. `withdrawals`, `gains` and `interest` are a Drawn's
+  # income, gain and interest, with the partner's part of each.
+  Income = Data.define(:people, :withdrawals, :gains, :interest, :partner_withdrawals, :partner_gains, :partner_interest) do
+    def initialize(people: [], withdrawals: 0, gains: 0, interest: 0, partner_withdrawals: withdrawals.to_f / 2, partner_gains: gains.to_f / 2,
+                   partner_interest: interest.to_f / 2)
+      super(people:, withdrawals: withdrawals.to_f, gains: gains.to_f, interest: interest.to_f, partner_withdrawals:, partner_gains:, partner_interest:)
     end
 
     # With what comes out of the accounts added.
     def drawing(drawn)
-      with(withdrawals: withdrawals + drawn.income, gains: gains + drawn.gain,
-           partner_withdrawals: partner_withdrawals + drawn.partner_income, partner_gains: partner_gains + drawn.partner_gain)
+      with(withdrawals: withdrawals + drawn.income, gains: gains + drawn.gain, interest: interest + drawn.interest,
+           partner_withdrawals: partner_withdrawals + drawn.partner_income, partner_gains: partner_gains + drawn.partner_gain,
+           partner_interest: partner_interest + drawn.partner_interest)
     end
 
     def total
-      people.sum(&:total) + withdrawals + gains
+      people.sum(&:total) + withdrawals + gains + interest
     end
 
     def scaled(factor)
-      self.class.new(people: people.map { |person| person.scaled(factor) }, withdrawals: withdrawals * factor, gains: gains * factor,
-                     partner_withdrawals: partner_withdrawals * factor, partner_gains: partner_gains * factor)
+      self.class.new(people: people.map { |person| person.scaled(factor) }, **to_h.except(:people).transform_values { |amount| amount * factor })
     end
   end
 
@@ -168,37 +171,37 @@ class RetirementPlan::Taxes
 
   # Kept, as the search for a retirement year asks about the same years again.
   def bill(year, income)
-    @bills[[ year, income ]] ||= returns(income).map { |people, withdrawals, gains| owed_on(year, people, withdrawals, gains) }.sum(Bill.zero)
+    @bills[[ year, income ]] ||= returns(income).map { |people, *amounts| owed_on(year, people, *amounts) }.sum(Bill.zero)
   end
 
   private
     # Who files together, with their share of what comes out of the accounts.
     def returns(income)
       people = @birth_years.each_with_index.map { |birth_year, index| [ income.people[index] || Person.new, birth_year ] }
-      return [ [ people, income.withdrawals, income.gains ] ] if @couple || people.one?
+      return [ [ people, income.withdrawals, income.gains, income.interest ] ] if @couple || people.one?
 
       yours, theirs = people
-      [ [ [ yours ], income.withdrawals - income.partner_withdrawals, income.gains - income.partner_gains ],
-        [ [ theirs ], income.partner_withdrawals, income.partner_gains ] ]
+      [ [ [ yours ], income.withdrawals - income.partner_withdrawals, income.gains - income.partner_gains, income.interest - income.partner_interest ],
+        [ [ theirs ], income.partner_withdrawals, income.partner_gains, income.partner_interest ] ]
     end
 
-    def owed_on(year, people, withdrawals, gains)
+    def owed_on(year, people, withdrawals, gains, interest)
       self_employment_tax = people.sum { |person, _| self_employment_tax(year, person) }
       earned = people.sum { |person, _| person.pay + person.self_employment - person.untaxed_pay } - self_employment_tax / 2
-      ordinary = earned + people.sum { |person, _| person.pension + person.other } + withdrawals
+      ordinary = earned + people.sum { |person, _| person.pension + person.other } + withdrawals + interest
       benefits = taxed_benefits(people.sum { |person, _| person.social_security }, ordinary + gains)
       gross = ordinary + gains + benefits
       ages = people.map { |_, birth_year| year - birth_year }
 
       state, state_taxable = state_tax(year, people, ages, ordinary:, withdrawals:, gains:, benefits:, gross:)
       amounts = {
-        federal: federal_tax(year, ages, gross, gains), payroll: self_employment_tax + payroll_tax(year, people),
-        state: state, local: local_tax(year, people, gains, state, state_taxable)
+        federal: federal_tax(year, ages, gross, gains, interest), payroll: self_employment_tax + payroll_tax(year, people),
+        state: state, local: local_tax(year, people, gains + interest, state, state_taxable)
       }
       Bill.new(**amounts.transform_values { |amount| amount.round(2).to_d })
     end
 
-    def federal_tax(year, ages, gross, gains)
+    def federal_tax(year, ages, gross, gains, interest)
       table = Tables::FEDERAL.fetch(@filing)
       level = level(year, Tables::FEDERAL_YEAR)
       seniors = ages.count { |age| age >= SENIOR_AGE }
@@ -206,7 +209,7 @@ class RetirementPlan::Taxes
 
       taxable = [ gross - deduction, 0 ].max
       taxed_gains = [ gains, taxable ].min
-      on_investments = [ gains, gross - INVESTMENT_INCOME[:over][@column] ].min.clamp(0..) * INVESTMENT_INCOME[:rate]
+      on_investments = [ gains + interest, gross - INVESTMENT_INCOME[:over][@column] ].min.clamp(0..) * INVESTMENT_INCOME[:rate]
 
       # Gains sit on top of other income, which decides the rate they start at.
       brackets(table[:brackets], taxable - taxed_gains, level) + on_investments +
@@ -303,7 +306,7 @@ class RetirementPlan::Taxes
       benefits * rule.fetch(:share, 1) * taxed_for
     end
 
-    def local_tax(year, people, gains, state_tax, state_taxable)
+    def local_tax(year, people, investment_income, state_tax, state_taxable)
       return 0.0 if @local.nil?
 
       earned = people.sum { |person, _| person.pay + person.self_employment }
@@ -313,7 +316,7 @@ class RetirementPlan::Taxes
       when "pay" then earned
       when "state" then state_taxable
       when "state_tax" then state_tax
-      when "income" then [ earned - people.sum { |person, _| person.untaxed_pay } + gains - @local[:exemption] * people.size, 0 ].max
+      when "income" then [ earned - people.sum { |person, _| person.untaxed_pay } + investment_income - @local[:exemption] * people.size, 0 ].max
       end
       @local[:brackets] ? brackets(@local[:brackets], base, level(year, Tables::STATES_YEAR)) : base * @local[:rate] / 100
     end

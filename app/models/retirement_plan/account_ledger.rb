@@ -28,11 +28,12 @@ class RetirementPlan::AccountLedger
     @records = []
   end
 
-  # What of an amount needed in a year is taxed as income, and what is a gain,
-  # with what an early withdrawal loses to its penalty.
+  # What a RetirementPlan::TaxedFlows::Year is taxed on when it needs an amount
+  # from the accounts, with what an early withdrawal loses to its penalty, what
+  # has to come out anyway, and the interest and dividends of the year.
   def taxed_part(amount, year)
-    @pool.drawn(@balances, amount, year: year, paid_in: @paid_in).reduce(RetirementPlan::Taxes::Drawn.new) do |sum, (id, taken)|
-      sum + drawn_from(id, taken, year)
+    @pool.drawn(@balances, amount, year: year.year, fraction: year.share, paid_in: @paid_in).reduce(earned_in(year)) do |sum, (id, taken)|
+      sum + drawn_from(id, taken, year.year)
     end
   end
 
@@ -44,7 +45,7 @@ class RetirementPlan::AccountLedger
 
     @records << Record.new(year: year.year, opening: opening, paid_in: @paid_in, contribution: contribution, workplace: workplace, withdrawal: withdrawal,
                            accounts: passed, sources: sources_of(passed, year.year, taxed: bill), bill: bill)
-    carry(passed, opening, contribution - workplace, workplace) if bill
+    carry(passed, opening, contribution - workplace, workplace, year.share) if bill
     @balances = passed.balances
     @paid_in = passed.paid_in
   end
@@ -53,7 +54,7 @@ class RetirementPlan::AccountLedger
     def sources_of(passed, year, taxed:)
       passed.withdrawals.map do |id, amount|
         drawn = drawn_from(id, amount, year) if taxed
-        Source.new(account_id: id, amount: amount, income: drawn&.income, gain: drawn&.gain, penalty: passed.penalties.fetch(id))
+        Source.new(account_id: id, amount: amount, income: drawn&.income, gain: drawn&.gain, penalty: passed.penalties.fetch(id, 0))
       end
     end
 
@@ -66,14 +67,34 @@ class RetirementPlan::AccountLedger
       RetirementPlan::Taxes::Drawn.of(pot.owner, income: income, gain: drawn.gain)
     end
 
+    # Interest and dividends go by what the accounts hold as the year starts, as
+    # what is left once it is paid for depends on the tax on them.
+    def earned_in(year)
+      return @earned.last if @earned && @earned.first == year.year
+
+      earned = @pool.pots.reduce(RetirementPlan::Taxes::Drawn.new) do |sum, pot|
+        next sum if pot.interest_rate.zero? && pot.dividend_rate.zero?
+
+        held = @balances.fetch(pot.id).to_f * year.share.to_f
+        sum + RetirementPlan::Taxes::Drawn.of(pot.owner, interest: held * pot.interest_rate.to_f, gain: held * pot.dividend_rate.to_f)
+      end
+      @earned = [ year.year, earned ]
+      earned
+    end
+
     # Moves what is known of each account's money along with its balance.
-    def carry(passed, opening, saved, workplace)
+    def carry(passed, opening, saved, workplace, share)
       @pool.pots.each do |pot|
         left = opening.fetch(pot.id) - passed.withdrawals.fetch(pot.id, 0)
         savings = @savings.fetch(pot.id)
         savings.withdraw(passed.withdrawals.fetch(pot.id, 0))
-        savings.grow((left + passed.growth.fetch(pot.id) - passed.fees.fetch(pot.id)) / left) if left.positive?
+        next unless left.positive?
+
+        savings.grow((left + passed.growth.fetch(pot.id) - passed.fees.fetch(pot.id)) / left)
+        # Taxed already, so it isn't a gain when it comes out.
+        savings.add_basis(left * (pot.interest_rate + pot.dividend_rate) * share)
       end
+      @savings.fetch(@pool.reinvested_to).add_as(:taxable, passed.reinvested)
       @savings.fetch(@pool.savings_to).add_as(pot(@pool.savings_to).tax, saved)
       # Paid in before tax, so it is taxed when it comes out wherever it goes.
       @savings.fetch(@pool.retirement_savings_to).add_as(:deferred, workplace)

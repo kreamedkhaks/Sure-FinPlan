@@ -46,6 +46,6 @@ class Planning::AccountSettingsController < ApplicationController
     end
 
     def setting_params
-      params.require(:retirement_plan_account_setting).permit(:growth_rate_percent, :fee_rate_percent, :access, :access_age, :penalty_rate_percent, :owner, :paid_in)
+      params.require(:retirement_plan_account_setting).permit(:growth_rate_percent, :fee_rate_percent, :access, :access_age, :penalty_rate_percent, :owner, :paid_in, :dividend_rate_percent)
     end
 end

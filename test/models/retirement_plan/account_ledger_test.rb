@@ -61,6 +61,50 @@ class RetirementPlan::AccountLedgerTest < ActiveSupport::TestCase
     assert_operator tax.call(:both), :<, tax.call(:you)
   end
 
+  test "what has to come out is taxed whether it is spent or not" do
+    ira = pot("ira", :retirement, tax: :deferred, required_born: 1954)
+    simulation = simulate({ pot("cash", :cash, tax: :taxable) => 100_000, ira => 2_650_000 }, spending: 20_000)
+    record = simulation.records.first
+
+    assert_equal 100_000, record.sources.sole.income
+    assert_in_delta taxes.bill(2027, RetirementPlan::Taxes::Income.new(withdrawals: 100_000)).total, record.bill.total, 0.02
+    assert_in_delta 80_000 - record.bill.total, record.accounts.reinvested, 0.02
+    assert_in_delta 180_000 - record.bill.total, record.accounts.balances["cash"], 0.02
+    row = simulation.rows.first
+    assert_in_delta row.start_value - row.withdrawal, row.end_value, 0.02
+    # Taxed once: it is no gain when it comes out of cash later.
+    assert_equal 0, record.sources.sum(&:gain)
+  end
+
+  test "simulated markets that do not move take what has to come out as the projection does" do
+    simulation = simulate({ pot("cash", :cash, tax: :taxable, interest_rate: 0.04.to_d) => 100_000, pot("ira", :retirement, tax: :deferred, required_born: 1954) => 900_000 },
+                          spending: 60_000, growth: 0.04.to_d, as_of: Date.new(2027, 7, 2))
+    lasted, values = RetirementPlan::AccountReplay.new(simulation).call([ 1.0 ] * simulation.rows.size, keep_values: true)
+
+    assert_equal simulation.survives?, lasted
+    simulation.rows.zip(values) { |row, value| assert_in_delta row.end_value.to_f, value, 0.05, row.year }
+  end
+
+  test "interest is taxed as income each year, and isn't a gain afterwards" do
+    cash = pot("cash", :cash, tax: :taxable, interest_rate: 0.05.to_d)
+    simulation = simulate({ cash => 2_000_000 }, spending: 50_000, growth: 0.05.to_d)
+
+    owed = taxes.bill(2027, RetirementPlan::Taxes::Income.new(interest: 100_000)).total
+    assert_operator owed, :>, 5_000
+    assert_in_delta owed, simulation.taxes_in(2027).total, 0.02
+    assert_in_delta 0, simulation.records.second.sources.sum(&:gain), 0.01
+  end
+
+  test "dividends are taxed like gains, and raise what an investment has cost" do
+    paying, holding = [ 0.04, 0 ].map do |rate|
+      simulate({ pot("broker", :taxable, tax: :taxable, dividend_rate: rate.to_d) => 5_000_000 }, spending: 50_000, growth: 0.04.to_d)
+    end
+
+    assert_operator paying.taxes_in(2027).total, :>, holding.taxes_in(2027).total
+    assert_in_delta 0, paying.records.last.sources.sum(&:gain), 0.01
+    assert_operator holding.records.last.sources.sum(&:gain), :>, 10_000
+  end
+
   test "pay put into a workplace plan comes out taxed, and other savings do not" do
     treatment = RetirementPlan::Taxes::Treatment.new(kind: :pay, earner: 0, counted_share: 1.to_d, untaxed_share: 0.1.to_d)
     salary = RetirementPlan::Simulation::Stream.new(kind: "income", annual_amount: 100_000, end_year: 2036, treatment: treatment, workplace_share: 0.1.to_d)

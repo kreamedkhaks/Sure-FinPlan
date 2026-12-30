@@ -195,6 +195,18 @@ class RetirementPlan::TaxesTest < ActiveSupport::TestCase
     Tables::LOCAL.each { |code, rules| assert_includes %w[pay state state_tax income], rules[:base], code }
   end
 
+  test "interest is income that also counts for the tax on investments, but not as retirement income" do
+    income = ->(**amounts) { RetirementPlan::Taxes::Income.new(**amounts) }
+    single = taxes(birth_years: [ 1980 ])
+
+    assert_equal single.bill(2027, income.call(withdrawals: 100_000)).federal, single.bill(2027, income.call(interest: 100_000)).federal
+    over = single.bill(2027, income.call(interest: 300_000)).federal - single.bill(2027, income.call(withdrawals: 300_000)).federal
+    assert_in_delta 100_000 * 0.038, over, 0.02
+
+    alabama = taxes(birth_years: [ 1950 ], state: "AL")
+    assert_operator alabama.bill(2027, income.call(interest: 50_000)).state, :>, alabama.bill(2027, income.call(withdrawals: 50_000)).state
+  end
+
   private
     def taxes(birth_years: [ 1980 ], **options)
       RetirementPlan::Taxes.new(birth_years: birth_years, **options)
