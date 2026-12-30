@@ -34,7 +34,7 @@ class RetirementPlan::Setup
 
   Child = Struct.new(:name, :birth_year, :birth_month)
   # A dated milestone the plan gets when it is saved.
-  Moment = Data.define(:name, :icon, :year)
+  Moment = Data.define(:name, :icon, :year, :month)
 
   attr_reader :user, :as_of, :you, :partner, :children
 
@@ -316,12 +316,12 @@ class RetirementPlan::Setup
       return unless with_partner && partner.birth_year && plan.streams.any? { |line| line.earner == "partner" && line.work? }
 
       name = partner.name.presence || I18n.t("planning.setups.partner")
-      Moment.new(name: I18n.t("planning.setups.moments.stops", name: name), icon: "sun", year: partner.stop_year)
+      Moment.new(name: I18n.t("planning.setups.moments.stops", name: name), icon: "sun", year: partner.stop_year, month: partner.birth_month)
     end
 
     def grown(child)
       name = child["name"] || I18n.t("planning.setups.child")
-      Moment.new(name: I18n.t("planning.setups.moments.grown", name: name, age: GROWN_AGE), icon: "graduation-cap", year: child["birth_year"] + GROWN_AGE)
+      Moment.new(name: I18n.t("planning.setups.moments.grown", name: name, age: GROWN_AGE), icon: "graduation-cap", year: child["birth_year"] + GROWN_AGE, month: child["birth_month"])
     end
 
     # A partner's pay follows their milestone, so moving that moves the pay.
@@ -329,7 +329,7 @@ class RetirementPlan::Setup
       stops = partner_stops
       moments.each do |moment|
         milestone = plan.custom_milestones.new(name: moment.name, icon: moment.icon, preset: "custom")
-        milestone.criteria.build(subject: "year", operator: "in", year: moment.year)
+        milestone.criteria.build(subject: "year", operator: "in", year: moment.year, month: moment.month)
         milestone.save!
         next unless moment == stops
 

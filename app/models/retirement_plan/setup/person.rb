@@ -145,10 +145,10 @@ class RetirementPlan::Setup::Person
 
   private
     def pay_lines
-      # The plan's retirement is its user's own; a partner's is a year here,
+      # The plan's retirement is its user's own; a partner's is a month here,
       # and a milestone once the plan is saved.
-      span = partner? ? { end_year: stop_year - 1 } : { end_anchor: RetirementPlan::Timeline::RETIREMENT }
-      return [] if partner? ? stop_year <= as_of.year : stop_date <= as_of
+      span = partner? ? { end_year: stop_date.prev_day.year, end_month: stop_date.prev_day.month } : { end_anchor: RetirementPlan::Timeline::RETIREMENT }
+      return [] if stop_date <= as_of
 
       if on_break?
         # Nothing to go back to once retired.

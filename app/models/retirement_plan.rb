@@ -438,8 +438,8 @@ class RetirementPlan < ApplicationRecord
     return simulation.moments if simulation
     return {} if birth_year.nil?
 
-    RetirementPlan::Timeline::Calendar.new(milestones: timeline_milestones, retirement_year: planned_retirement_year(as_of: as_of),
-                                           first_year: as_of.year, last_year: birth_year + end_age).moments
+    RetirementPlan::Timeline::Calendar.new(milestones: timeline_milestones, first_year: as_of.year, first_month: as_of.month, last_year: birth_year + end_age,
+                                           **retirement_on_calendar(planned_retirement_year(as_of: as_of))).moments
   end
 
   # Whether dates alone place a milestone, so its year is known ahead.
@@ -499,6 +499,10 @@ class RetirementPlan < ApplicationRecord
       retirement_date if mode != "fire" && retirement_date&.year == year
     end
 
+    def retirement_on_calendar(year)
+      { retirement_year: year, retirement_month: retirement_day_in(year)&.month || 1 }
+    end
+
     # Called only for a plannable plan, so `solve` always answers. A FIRE
     # plan that never lasts is run retiring in the last year the solver
     # tried, the last with spending to fund.
@@ -538,7 +542,7 @@ class RetirementPlan < ApplicationRecord
 
     def last_spending_year(streams, as_of:, retirement_year:)
       RetirementPlan::Timeline.last_spending_year(streams, birth_year + end_age, first_year: as_of.year,
-                                                  milestones: timeline_milestones, retirement_year: retirement_year)
+                                                  milestones: timeline_milestones, **retirement_on_calendar(retirement_year))
     end
 
     def timeline_milestones
@@ -556,8 +560,11 @@ class RetirementPlan < ApplicationRecord
         )
         groups = RetirementPlan::AccountRoles.new(self, balance_sheet: user.family.balance_sheet(user: user), as_of: as_of).groups
         net_worth = RetirementPlan::NetWorth.new(simulation: balances, groups: groups, property_rate: property_growth_rate, own_rates: home_growth_rates)
-        years = { today: net_worth.today, **net_worth.rows.index_by(&:year) }
-        RetirementPlan::Timeline::Wealth.new(other: years.transform_values { |row| row.total - row.savings }, debts: years.transform_values(&:debts))
+        now = net_worth.today
+        # Worked out as they are asked for: a plan has hundreds of months.
+        months = Hash.new { |known, at| known[at] = net_worth.beside_savings_in(*RetirementPlan::Timeline.date_of(at).values) }
+        months[:today] = [ now.total - now.savings, now.debts ]
+        RetirementPlan::Timeline::Wealth.new(other: ->(at) { months[at].first }, debts: ->(at) { months[at].last })
       end
     end
 
@@ -611,7 +618,7 @@ class RetirementPlan < ApplicationRecord
     def own_figures(as_of)
       year = as_of.year
       retirement_year = planned_retirement_year(as_of: as_of) unless mode == "fire"
-      moments = RetirementPlan::Timeline::Calendar.new(milestones: timeline_milestones, retirement_year: retirement_year, first_year: year,
+      moments = RetirementPlan::Timeline::Calendar.new(milestones: timeline_milestones, **retirement_on_calendar(retirement_year), first_year: year, first_month: as_of.month,
                                                        last_year: [ year, *(birth_year + end_age if birth_year) ].max).moments
       lines = RetirementPlan::Timeline.settle(streams_as_of(as_of).streams, moments, splits_retirement: retirement_day_in(year).present?)
       lines = RetirementPlan::Simulation.value_streams_on(lines, as_of: as_of, inflation_rate: inflation_rate).select { |line| line.active_in?(year, year) && (line.one_off? || line.covers?(year, as_of.month)) }

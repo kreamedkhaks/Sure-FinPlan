@@ -31,6 +31,14 @@ class RetirementPlan::AccountProjectionTest < ActiveSupport::TestCase
     assert_not projection.survives?
   end
 
+  test "an account can be read at any month's end, and a December is its year's" do
+    projection = project(cash: pot(:cash, growth_rate: "0.01".to_d), ira: pot(:retirement))
+    row = projection.rows.third
+
+    assert_in_delta projection.real_balance(row, :ira), projection.real_balance_in(row.year, 12, :ira), 1e-6
+    assert_operator projection.real_balance_in(row.year, 6, :ira), :>, projection.real_balance_in(row.year, 3, :ira)
+  end
+
   test "needs a balance for each account" do
     pool = RetirementPlan::AccountPool.new([ RetirementPlan::AccountPool::Pot.new(id: :cash, kind: :cash, growth_rate: 0) ])
 

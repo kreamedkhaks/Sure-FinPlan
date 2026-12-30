@@ -142,6 +142,30 @@ class RetirementPlan::MilestoneTest < ActiveSupport::TestCase
     assert_equal before, simulation.rows.map(&:end_value)
   end
 
+  test "what was tied to a deleted milestone keeps its month" do
+    house = create_milestone("House", subject: "year", operator: "in", year: 2030, month: 5)
+    sell = create_milestone("Sell", subject: "milestone", operator: "at", other_anchor: house.id, offset_years: 5)
+    upkeep = @plan.streams.create!(kind: "expense", name: "Upkeep", annual_amount: 5_000, start_anchor: house.id)
+    @living.update!(end_anchor: house.id)
+    before = simulation.rows.map(&:end_value)
+
+    assert house.remove(moments)
+
+    @plan = RetirementPlan.find(@plan.id)
+    assert_equal [ 2030, 5, 2030, 4 ], [ *upkeep.reload.values_at(:start_year, :start_month), *@living.reload.values_at(:end_year, :end_month) ]
+    assert_equal [ 2035, 5 ], sell.criteria.reload.first.values_at(:year, :month)
+    assert_equal before, simulation.rows.map(&:end_value)
+  end
+
+  test "an age comes in the month of birth, and only a year has a month of its own" do
+    @plan.update!(birth_month: 9)
+    fifty = create_milestone("Fifty", subject: "age", operator: "in", age: 50, month: 3)
+
+    assert_nil fifty.criteria.first.month
+    assert_equal [ @plan.birth_year + 50, 9 ], moments[fifty.id].then { [ _1.year, _1.month ] }
+    assert_raises(ActiveRecord::RecordInvalid) { create_milestone("Odd", subject: "year", operator: "in", year: 2030, month: 13) }
+  end
+
   test "one never reached is kept while something waits to start with it" do
     never = create_milestone("Never", subject: "year", operator: "in", year: 2150)
     trip = @plan.streams.create!(kind: "expense", name: "Trip", annual_amount: 5_000, start_anchor: never.id)

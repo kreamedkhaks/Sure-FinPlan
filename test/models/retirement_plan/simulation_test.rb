@@ -520,6 +520,27 @@ class RetirementPlan::SimulationTest < ActiveSupport::TestCase
     assert_in_delta (100_000 * 1.05**0.5 - 10_000) * 1.05**0.5, sim.rows.first.end_value, 0.001
   end
 
+  test "the savings can be read at any month's end, and a December is its year's" do
+    sim = month_simulation(Stream.new(kind: "expense", annual_amount: 12_000), inflation_rate: "0.03".to_d, as_of: Date.new(2026, 4, 1))
+
+    # 1,000 a month in April's money, without any growth of the savings.
+    assert_in_delta (100_000 - 3_000) / 1.03**0.25, sim.real_value_in(2026, 6), 0.01
+    assert_equal sim.rows.first(3).map { |row| row.end_value_real.round(6) }, (2026..2028).map { |year| sim.real_value_in(year, 12).round(6) }
+  end
+
+  test "what a year sets aside for its later months counts until it is spent" do
+    sim = month_simulation(Stream.new(kind: "income", annual_amount: 24_000, start_year: 2027, end_year: 2027, end_month: 6), Stream.new(kind: "expense", annual_amount: 12_000))
+
+    assert_equal [ 88_000, 91_000, 94_000, 91_000, 88_000 ], [ [ 2026, 12 ], [ 2027, 3 ], [ 2027, 6 ], [ 2027, 9 ], [ 2027, 12 ] ].map { |month| sim.real_value_in(*month).round(6) }
+  end
+
+  test "a retirement date inside a month leaves no month without a figure" do
+    sim = month_simulation(Stream.new(kind: "expense", annual_amount: 12_000, start_year: 2026), retirement_year: 2027, retirement_on: Date.new(2027, 7, 20), annual_contribution: 12_000)
+
+    assert_equal (1..12).map { |month| [ 2027, month ] }.size, (1..12).filter_map { |month| sim.real_value_in(2027, month) }.size
+    assert_equal sim.rows.second.end_value.round(6), sim.real_value_in(2027, 12).round(6)
+  end
+
   test "a part-time stretch of work changes pay in its months" do
     part_time = RetirementPlan::Savings::PartTime.new(share: "0.5".to_d, from: 2027, to: 2028, from_month: 10, to_month: 3)
     pay = Stream.new(kind: "income", annual_amount: 12_000, part_time: part_time)
