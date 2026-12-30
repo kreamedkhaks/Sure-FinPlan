@@ -13,12 +13,11 @@ class RetirementPlan::Setup
   # The rates and assumptions a new plan takes from the user's current one, so
   # that comparing the two compares their choices.
   ASSUMPTIONS = %w[expected_annual_return inflation_rate safe_withdrawal_rate return_volatility success_target].freeze
-  LIMITS = { tax_rate_percent: 0..50, monthly_spending: 0..10_000_000 }.freeze
+  # Property someone can own and still pay rent for their home.
+  NOT_A_HOME = %w[investment_property second_home plot commercial agri_land].freeze
+  LIMITS = { tax_rate_percent: 0..50 }.freeze
+  EXPENSE_LIMIT = 0..10_000_000
 
-  # Average U.S. spending a month for one person and for two (Bureau of Labor
-  # Statistics, Consumer Expenditure Survey, 2024), rounded.
-  TYPICAL_SPENDING = 4_050
-  TYPICAL_SPENDING_OF_TWO = 6_700
   TYPICAL_TAX_ON_PAY = 22
   TYPICAL_TAX_IN_RETIREMENT = 10
   # Social Security and Medicare, which pay owes and other income does not.
@@ -40,8 +39,16 @@ class RetirementPlan::Setup
   attribute :with_partner, :boolean, default: false
   attribute :married, :boolean, default: true
 
+  # Leaves every expense out of the plan, for the screens before the one that
+  # asks about them. Never set on a plan that is saved.
+  attr_accessor :before_spending
+
   # Which accounts fund the plan, as switches send them: "0" or "1" by id.
   attr_accessor :accounts
+
+  # A month of each expense by the key of its line; blank counts as the line's
+  # estimate.
+  attr_writer :expenses
 
   validates :state, inclusion: { in: ->(_) { RetirementPlan::IncomeTax.states.map(&:last) } }, allow_blank: true
   validate :people_are_valid
@@ -50,7 +57,7 @@ class RetirementPlan::Setup
   def initialize(user:, as_of:, you: {}, partner: {}, children: [], **attributes)
     @user = user
     @as_of = as_of
-    @you = Person.new("you", setup: self, **you, name: user.first_name, birth_year: base.birth_year || you[:birth_year])
+    @you = Person.new("you", setup: self, **you, name: user.first_name, birth_year: you[:birth_year] || base.birth_year)
     @partner = Person.new("partner", setup: self, **partner)
     @children = clean_children(children)
     super(**attributes)
@@ -97,10 +104,35 @@ class RetirementPlan::Setup
 
   # What a blank answer counts as; nil when there is nothing to go by.
   def estimate(name)
-    case name
-    when :tax_rate_percent then anyone_works? ? tax_on_pay : TYPICAL_TAX_IN_RETIREMENT
-    when :monthly_spending then usual_spending || typical_spending
-    end
+    (anyone_works? ? tax_on_pay : TYPICAL_TAX_IN_RETIREMENT) if name == :tax_rate_percent
+  end
+
+  delegate :lines, :basis, :budget, to: :starting_expenses, prefix: :expense
+
+  # What was answered for one of the expense lines; nil when it was left blank.
+  def expense_answer(line)
+    ActiveModel::Type::Decimal.new.cast((@expenses || {})[line.key.to_sym].presence)
+  end
+
+  def expense_figure(line)
+    (expense_answer(line) || line.estimate || 0).clamp(EXPENSE_LIMIT)
+  end
+
+  # What the spending screen adds up to a month.
+  def spending_total
+    expense_lines.sum { |line| expense_figure(line) }
+  end
+
+  # Everyone the plan's spending covers.
+  def household_size
+    people.size + children.count { |child| child["birth_year"] + GROWN_AGE > as_of.year }
+  end
+
+  # Someone without a home among their accounts pays rent.
+  def owns_home?
+    return @owns_home if defined?(@owns_home)
+
+    @owns_home = base.homes.any? { |account| NOT_A_HOME.exclude?(account.subtype) }
   end
 
   # The tax rate asked for is on pay. Other income owes no payroll tax.
@@ -114,6 +146,11 @@ class RetirementPlan::Setup
 
   def loans
     @loans ||= base.loan_lines(as_of: as_of)
+  end
+
+  # The plan so far, year by year; nil when there is nothing to project.
+  def simulation
+    @simulation ||= plan.simulation(as_of: as_of, without_spending: before_spending)
   end
 
   # What the plan's income and spending come to this year.
@@ -140,7 +177,8 @@ class RetirementPlan::Setup
     return false if invalid?
 
     RetirementPlan.transaction do
-      base.update!(birth_year: you.birth_year) if base.persisted? && base.birth_year.nil?
+      # The same person in every plan, so a year put right is put right in all.
+      user.retirement_plans.where("birth_year IS DISTINCT FROM ?", you.birth_year).each { |other| other.update!(birth_year: you.birth_year) }
       plan.save!
       save_moments
     end
@@ -151,15 +189,8 @@ class RetirementPlan::Setup
   end
 
   private
-    def typical_spending
-      (with_partner ? TYPICAL_SPENDING_OF_TWO : TYPICAL_SPENDING) if in_dollars?
-    end
-
-    def usual_spending
-      return @usual_spending if defined?(@usual_spending)
-
-      monthly = (base.living_costs_to_start_from(as_of: as_of) / 12).round
-      @usual_spending = (monthly if monthly.positive?)
+    def starting_expenses
+      @starting_expenses ||= Expenses.new(self)
     end
 
     # One rate for everyone's pay: together for a married couple, otherwise
@@ -179,7 +210,7 @@ class RetirementPlan::Setup
         **base.attributes.slice(*ASSUMPTIONS), birth_year: you.birth_year, **household, **span
       )
       funding_ids.each { |id| plan.funding_links.build(account_id: id) }
-      [ *people.flat_map(&:income_lines), spending_line, *loans ].compact.each { |line| plan.streams.build(**line, valued_on: as_of) }
+      [ *people.flat_map(&:income_lines), *(before_spending ? [] : [ *spending_lines, *loans ]) ].each { |line| plan.streams.build(**line, valued_on: as_of) }
       plan.streams.each(&:valid?)
       plan
     end
@@ -207,11 +238,10 @@ class RetirementPlan::Setup
       (eligible - chosen).empty? ? [] : chosen
     end
 
-    def spending_line
-      amount = figure(:monthly_spending)
-      return unless amount.positive?
-
-      { kind: "expense", name: I18n.t("retirement_plans.streams.seeded.living_costs"), amount: amount.to_s, amount_period: "month" }
+    def spending_lines
+      expense_lines.select { |line| expense_figure(line).positive? }.map do |line|
+        { kind: "expense", name: line.name, amount: expense_figure(line).to_s, amount_period: "month" }
+      end
     end
 
     # A slot of the form nobody filled in has no year of birth.

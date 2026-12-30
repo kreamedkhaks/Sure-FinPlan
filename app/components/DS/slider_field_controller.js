@@ -14,9 +14,8 @@ export default class extends Controller {
   };
 
   connect() {
-    for (const tick of this.ticksTarget.children) {
-      tick.textContent = this.#format(Number(tick.dataset.value), true);
-    }
+    this.scale = Number(this.rangeTarget.max);
+    this.#showTicks();
     this.#showBox();
     this.#showRange();
   }
@@ -53,9 +52,10 @@ export default class extends Controller {
   }
 
   // The field or its estimate was given a number from outside, which sends a
-  // `change` event to the field to say so.
+  // `change` event to the field to say so. A number being typed is left alone.
   restore() {
-    this.#showBox();
+    if (document.activeElement === this.boxTarget) this.#showPlaceholder();
+    else this.#showBox();
     this.#showRange();
   }
 
@@ -70,6 +70,10 @@ export default class extends Controller {
   #showBox() {
     const { value } = this.fieldTarget;
     this.boxTarget.value = value === "" ? "" : this.#format(Number(value));
+    this.#showPlaceholder();
+  }
+
+  #showPlaceholder() {
     this.boxTarget.placeholder =
       this.estimateValue === "" ? "" : this.#format(Number(this.estimateValue));
   }
@@ -78,12 +82,28 @@ export default class extends Controller {
     const number = Number(
       this.fieldTarget.value || this.estimateValue || this.rangeTarget.min,
     );
-    if (number > Number(this.rangeTarget.max)) {
-      this.rangeTarget.max = Math.ceil(number);
-    }
+    if (number > Number(this.rangeTarget.max)) this.#grow(number);
     this.rangeTarget.value = number;
     this.rangeTarget.setAttribute("aria-valuetext", this.#format(number));
     this.#paint();
+  }
+
+  // In whole multiples of the scale, so that the numbers under it stay round.
+  #grow(number) {
+    const max = Math.ceil(number / this.scale) * this.scale;
+    const min = Number(this.rangeTarget.min);
+    const ticks = [...this.ticksTarget.children];
+    this.rangeTarget.max = max;
+    ticks.forEach((tick, index) => {
+      tick.dataset.value = min + ((max - min) * index) / (ticks.length - 1);
+    });
+    this.#showTicks();
+  }
+
+  #showTicks() {
+    for (const tick of this.ticksTarget.children) {
+      tick.textContent = this.#format(Number(tick.dataset.value), true);
+    }
   }
 
   #paint() {

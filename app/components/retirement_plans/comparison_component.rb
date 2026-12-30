@@ -15,7 +15,6 @@ class RetirementPlans::ComparisonComponent < ViewComponent::Base
   def lines
     [
       line(:retirement, difference: years(comparison.difference(:retirement_year))) { |side| retirement(side) },
-      line(:lasts, difference: years(comparison.difference(:depletion_age))) { |side| lasts(side) },
       line(:at_retirement, difference: change(comparison.difference(:at_retirement))) { |side| money(side.at_retirement) },
       line(:at_end, difference: change(comparison.difference(:at_end))) { |side| money(side.at_end) }
     ]
@@ -60,13 +59,6 @@ class RetirementPlans::ComparisonComponent < ViewComponent::Base
 
     def retirement(side)
       side.retirement_year ? t("retirement_plans.comparison.year_at_age", year: side.retirement_year, age: side.retirement_age) : none
-    end
-
-    def lasts(side)
-      return none if side.simulation.nil?
-      return t("retirement_plans.comparison.to_end", age: side.plan.end_age) if side.depletion_age.nil?
-
-      t("retirement_plans.comparison.runs_out", age: side.depletion_age)
     end
 
     def years(count)

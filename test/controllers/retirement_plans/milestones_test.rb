@@ -58,11 +58,12 @@ class RetirementPlans::MilestonesTest < ActionDispatch::IntegrationTest
     assert_select "[data-milestone='coast']", count: 0
   end
 
-  test "without spending there is no FI number, and no milestones" do
+  test "without spending there is no FI number, and the only milestone is retirement" do
     IncomeStatement.any_instance.stubs(:median_expense).returns(BigDecimal("0"))
 
     get retirement_plan_url
 
-    assert_select "#retirement-planner-milestones", count: 0
+    assert_select "#retirement-planner-milestones li", count: 1
+    assert_select "#retirement-planner-milestones [data-marker=retirement]"
   end
 end

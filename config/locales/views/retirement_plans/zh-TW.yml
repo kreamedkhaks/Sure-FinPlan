@@ -81,23 +81,14 @@ zh-TW:
       add_spending: 新增支出
       settings: 設定
       needs:
+        retirement_year: 沒有任何退休年份能支應您的支出至計畫結束。請檢查您的支出、儲蓄與規劃至年齡。
         birth_year: 請在設定中新增您的出生年份，以逐年查看您的計畫。
         retirement_date: 請在設定中新增退休日期，或改為在資金允許時盡早退休。
         retirement_spending: 請新增退休後需要支應的支出，以查看資金能撐多久。如果沒有任何支出，任何一年退休都可以。
         spending_unconverted: 您的退休支出正在等待換算成您幣別的匯率，因此目前還沒有可以規劃的內容。
         years: 依您的設定，沒有可規劃的年份。請檢查您的出生年份、規劃至年齡與退休日期。
-      headline:
-        fire_html: 您可以在 %{age} 歲時退休。
-        fire_unreachable_html: 沒有任何退休年份能讓資金撐到 %{age} 歲。
-        lasts_html: 您的資金能撐到 %{age} 歲。
-        runs_out_html: 您的資金會在 %{age} 歲時用完。
-      retiring: "%{date}退休，屆時 %{age} 歲，計畫至 %{end_age} 歲。"
-      outcome:
-        fire_unreachable: 以預期報酬率計算，沒有任何退休年份能讓資金撐到 %{end_age} 歲。若在最後一個仍有支出需要支應的年份退休，資金會在 %{age} 歲時用完。
-      assumptions: 以預期報酬率計算，並非預測。皆為稅前金額。所有資金來源帳戶都採用同一個年成長率。
       chart: 每年年底的投資組合，以今日幣值計
       chart_summary: 依年齡顯示的投資組合：%{from_age} 歲時為 %{from}，%{peak_age} 歲時達到最高的 %{peak}，%{to_age} 歲時為 %{to}。
-      runs_out_at: "%{age} 歲時用完"
       table_label: 您的逐年計畫
       columns:
         year: 年份
@@ -116,7 +107,6 @@ zh-TW:
           fi_100: 財務自由
           coast: Coast FI（滑行財務自由）
           retirement: 退休
-          depletion: 資金用完
         reached: 已達成
         in_year: '%{year} 年，%{age} 歲'
         not_reached: 計畫期間內未達成
@@ -159,10 +149,6 @@ zh-TW:
         success: 已刪除
     monte_carlo:
       unavailable: 無法模擬這個計畫。請檢查您的出生年份、規劃至年齡與退休日期。
-      success_rate: 資金足夠的機率
-      success_rate_hint: 在 %{paths} 次市場模擬中，於 %{year} 年退休且資金能撐到計畫結束的比例。
-      stress: 如果最差的年份先發生
-      stress_hint: 相同的報酬，但將每次模擬中最差的年份排在退休初期。
       confident_year: '%{target} 信心水準下的最早退休年份'
       at_age: '%{age} 歲'
       no_confident_year: 在 %{end_age} 歲之前，沒有任何退休年份能達到目標。

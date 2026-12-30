@@ -14,14 +14,6 @@
           <div class="absolute inset-x-0 border-t border-dashed border-tertiary" style="bottom: <%= bottom_of(tick) %>px"></div>
         <% end %>
 
-        <% if depletion_left %>
-          <div class="absolute inset-y-0 right-0 rounded-lg" data-chart-depleted style="left: <%= depletion_left %>%; background-image: <%= hatching %>">
-            <% if warning_label? %>
-              <p class="hidden @xl:block px-4 py-3 text-sm font-medium text-warning"><%= t("retirement_plans.planner.runs_out_at", age: simulation.depletion_age) %></p>
-            <% end %>
-          </div>
-        <% end %>
-
         <div class="absolute inset-0 flex items-end">
           <% rows.each do |row| %>
             <div class="grow basis-0 h-full relative flex items-end px-px data-active:bg-container-inset-hover" data-projection-chart-target="column" data-year="<%= row.year %>">

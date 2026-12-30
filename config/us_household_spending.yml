@@ -1,0 +1,18 @@
+# What U.S. households of one to five or more people spend a month, for a plan
+# to start from when there is nothing better. Averages for 2025 from the Bureau
+# of Labor Statistics' Consumer Expenditure Survey, divided by twelve and
+# rounded to tens.
+#
+# Rent is what renters pay on average. Home upkeep is what homeowners without a
+# mortgage pay for their home: property tax, insurance and repairs.
+shared:
+  rent: [1460, 1460, 1460, 1460, 1460]
+  home_upkeep: [730, 730, 730, 730, 730]
+  groceries: [280, 520, 640, 740, 1000]
+  eating_out: [230, 420, 440, 570, 550]
+  household: [530, 870, 990, 1120, 1220]
+  transport: [590, 1170, 1370, 1550, 1700]
+  health: [350, 650, 550, 610, 640]
+  shopping: [130, 250, 320, 340, 430]
+  fun: [260, 510, 650, 490, 670]
+  other: [360, 500, 640, 630, 650]

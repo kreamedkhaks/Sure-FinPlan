@@ -5,7 +5,7 @@ const LABEL_WIDTH = 110;
 // How old everyone is, and the line from today to the end of the plan, placed
 // by the user's year of birth.
 export default class extends Controller {
-  static targets = ["birthYear", "age", "child", "line", "point"];
+  static targets = ["birthYear", "age", "initial", "child", "line", "point"];
   static values = {
     thisYear: Number,
     endAge: Number,
@@ -23,6 +23,14 @@ export default class extends Controller {
       const born = Number(text.parentElement.querySelector("select").value);
       const age = Math.max(this.thisYearValue - born, 0);
       text.textContent = born ? this.ageTextValue.replace("AGE", age) : "";
+    }
+
+    for (const initial of this.initialTargets) {
+      const name = initial.parentElement.querySelector("input[type=text]");
+      if (!name) continue;
+
+      const [first] = name.value.trim() || name.placeholder;
+      initial.querySelector("span").textContent = first.toUpperCase();
     }
 
     const born = Number(this.birthYearTarget.value);

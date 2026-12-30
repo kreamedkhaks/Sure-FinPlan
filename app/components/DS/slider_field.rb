@@ -44,12 +44,13 @@ class DS::SliderField < DesignSystemComponent
     value || estimate || min
   end
 
+  # Grown in whole multiples, so that the numbers under it stay round.
   def scale_max
-    [ max, shown.to_f.ceil ].max
+    max * [ (shown / max.to_d).ceil, 1 ].max
   end
 
   def ticks
-    @ticks || Array.new(TICKS) { |index| min + (max - min) * index / (TICKS - 1).to_f }
+    @ticks || Array.new(TICKS) { |index| min + (scale_max - min) * index / (TICKS - 1).to_f }
   end
 
   def range_style

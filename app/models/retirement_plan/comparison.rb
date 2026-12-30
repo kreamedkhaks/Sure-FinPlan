@@ -4,7 +4,6 @@ class RetirementPlan::Comparison
   Side = Data.define(:plan, :outlook, :simulation, :net_worth) do
     def retirement_year = simulation&.retirement_year
     def retirement_age = retirement_year && retirement_year - plan.birth_year
-    def depletion_age = simulation&.depletion_age
     def at_retirement = net_worth&.at_retirement&.total
     def at_end = net_worth&.at_end&.total
   end

@@ -12,7 +12,7 @@
           <%= render "accounts/logo", account: row.account, size: "sm" %>
           <div class="min-w-0 grow">
             <p class="text-sm font-medium text-primary truncate"><%= row.account.name %></p>
-            <p class="text-xs text-secondary"><%= row.switchable? ? row.account.long_subtype_label || row.account.accountable.class.display_name : planning_role_text(row) %></p>
+            <p class="text-xs text-secondary"><%= row.switchable? || row.role == :repayments ? row.account.long_subtype_label || row.account.accountable.class.display_name : planning_role_text(row) %></p>
           </div>
           <p class="text-sm font-medium text-primary tabular-nums whitespace-nowrap privacy-sensitive"><%= Money.new(row.account.balance * (owed ? -1 : 1), row.account.currency).format(precision: 0) %></p>
           <% if row.switchable? %>

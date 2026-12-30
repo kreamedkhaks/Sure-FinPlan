@@ -1,7 +1,7 @@
 <% content_for :title, t(".title") %>
 <% solo, beside_plan = RetirementPlan::Setup::STEPS.partition { |step| step.in?(%w[people work taxes]) } %>
 <%= styled_form_with model: @setup, scope: :setup, url: planning_setup_path, method: :post, class: "h-full flex flex-col", html: { novalidate: true },
-                     data: { controller: "plan-setup", plan_setup_steps_value: RetirementPlan::Setup::STEPS.to_json, plan_setup_draft_value: "plan-setup:#{Current.user.id}:#{@setup.first_plan? ? "first" : "later"}",
+                     data: { controller: "plan-setup", plan_setup_steps_value: RetirementPlan::Setup::STEPS.to_json, plan_setup_draft_value: "plan-setup-answers:#{Current.user.id}:#{@setup.first_plan? ? "first" : "later"}",
                              plan_setup_filled_in_value: @setup.filled_in?,
                              action: "input->plan-setup#changed change->plan-setup#changed keydown.enter->plan-setup#enter turbo:submit-start->plan-setup#submitting turbo:submit-end->plan-setup#submitted" } do |f| %>
   <header class="grid grid-cols-[1fr_auto_1fr] items-center gap-3 h-16 px-4 lg:px-6 shrink-0">
@@ -68,6 +68,7 @@
     </div>
   </div>
 
+  <input type="hidden" name="before_spending" value="1" data-plan-setup-target="beforeSpending">
   <input type="hidden" name="compact" value="0" data-plan-setup-target="compact">
   <button type="submit" class="hidden" tabindex="-1" aria-hidden="true" formnovalidate formaction="<%= preview_planning_setup_path %>"
           data-turbo-frame="plan-setup-preview" data-plan-setup-target="previewButton"></button>

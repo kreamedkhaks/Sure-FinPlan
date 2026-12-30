@@ -2,7 +2,7 @@
 
 # The portfolio at each year end, in today's money: a column a year, with the
 # plan's markers standing on the years they fall in. Columns are paler once
-# retired, and the years after the money runs out are hatched.
+# retired.
 #
 # Drawn as HTML, so it is there before any script runs and follows the theme;
 # the `projection-chart` controller adds only the figures under the pointer.
@@ -18,8 +18,6 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   NARROW_PLOT = 330
   MAX_AGE_LABELS = 17
   MAX_NARROW_AGE_LABELS = 6
-  # Fewer years than this share of the plan leave no room for the words.
-  WARNING_LABEL_SHARE = 0.2
 
   attr_reader :simulation, :currency, :id, :compared_name, :plot_height
 
@@ -122,14 +120,6 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
     [ (badges.map(&:bottom).max || 0) + BADGE - plot_height, 0 ].max.ceil + 4
   end
 
-  def depletion_left
-    percent(simulation.depletion_year - simulation.first_year) if simulation.depletion_year
-  end
-
-  def warning_label?
-    depletion_left && 100 - depletion_left >= WARNING_LABEL_SHARE * 100
-  end
-
   def summary
     highest = rows.max_by { |row| value(row) }
     t("retirement_plans.planner.chart_summary",
@@ -144,10 +134,6 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
 
   def tooltip_figures(row)
     { end_value: row.end_value, contribution: row.contribution, withdrawal: row.withdrawal, growth: row.growth }
-  end
-
-  def hatching
-    "repeating-linear-gradient(-45deg, color-mix(in oklab, var(--color-warning) 16%, transparent) 0 4px, transparent 4px 10px)"
   end
 
   private

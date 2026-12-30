@@ -528,9 +528,7 @@ Rails.application.routes.draw do
       get :delete, on: :member
       post :duplicate, on: :member
     end
-    resource :comparison, only: :show do
-      get :success
-    end
+    resource :comparison, only: :show
   end
 
   # Family-wide investment hub, built on the Reports section framework.

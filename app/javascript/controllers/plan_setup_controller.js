@@ -37,6 +37,7 @@ export default class extends Controller {
     "lastAccount",
     "year",
     "estimates",
+    "beforeSpending",
     "compact",
     "previewButton",
   ];
@@ -100,6 +101,7 @@ export default class extends Controller {
 
   next() {
     if (!this.#complete()) return;
+    if (this.step === "work" && !this.#workChosen) return;
     if (this.index === this.stepsValue.length - 1) return this.finish();
 
     this.#go(this.index + 1);
@@ -237,8 +239,10 @@ export default class extends Controller {
     this.skippingTarget.hidden = !this.skipping;
     this.soloTarget.hidden = !alone;
     this.besidePlanTarget.hidden = alone;
-    // Choosing a card is the answer there, so there is nothing to press.
-    this.soloFooterTarget.hidden = this.skipping || this.step === "work";
+    // Choosing a card is the answer and moves on, so there is nothing to press
+    // until one was chosen on an earlier visit.
+    this.soloFooterTarget.hidden =
+      this.skipping || (this.step === "work" && !this.#workChosen);
 
     const last = this.index === this.stepsValue.length - 1;
     this.nextTarget.hidden = last;
@@ -268,10 +272,12 @@ export default class extends Controller {
   // their ages fall in.
   #fitQuestions() {
     const two = this.withPartnerTarget.value === "1";
-    const work = Object.fromEntries(
-      this.workStatusTargets.map((one) => [one.dataset.person, one.value]),
-    );
-    if (!two) work.partner = undefined;
+    const chosen = this.#chosenWork;
+    // Someone who has not said counts as working.
+    const work = {
+      you: chosen.you || "working",
+      partner: two ? chosen.partner || "working" : undefined,
+    };
     const applies = ({ dataset }) => {
       if (dataset.household && (dataset.household === "two") !== two) {
         return false;
@@ -308,7 +314,7 @@ export default class extends Controller {
       const { you, partner } = choice.dataset;
       choice.setAttribute(
         "aria-pressed",
-        you === work.you && (!partner || partner === work.partner),
+        you === chosen.you && (!partner || partner === chosen.partner),
       );
     }
     for (const question of this.questionTargets) {
@@ -339,6 +345,20 @@ export default class extends Controller {
     }
   }
 
+  // What was chosen for each person; blank for one who has not been asked.
+  get #chosenWork() {
+    return Object.fromEntries(
+      this.workStatusTargets.map((one) => [one.dataset.person, one.value]),
+    );
+  }
+
+  get #workChosen() {
+    const { you, partner } = this.#chosenWork;
+    return (
+      you !== "" && (partner !== "" || this.withPartnerTarget.value !== "1")
+    );
+  }
+
   #peopleChanged(card = null) {
     this.changed();
     this.dispatch("people");
@@ -359,6 +379,9 @@ export default class extends Controller {
     if (this.drawing || this.creating) return;
 
     this.drawing = true;
+    // Expenses stay out of the plan until its screen for them was reached.
+    this.beforeSpendingTarget.value =
+      this.reached < this.stepsValue.indexOf("spending") ? "1" : "0";
     this.compactTarget.value = this.phone.matches ? "1" : "0";
     this.element.requestSubmit(this.previewButtonTarget);
   };
