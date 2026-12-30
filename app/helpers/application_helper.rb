@@ -190,15 +190,27 @@ module ApplicationHelper
     )
   end
 
-  # Planning mode's own entries, in place of the everyday ones.
+  # Planning mode's own entries, in place of the everyday ones. The first is the
+  # plan, whose steps are its children.
   def planning_nav_items
+    steps = planning_step_items
     [
-      { name: t("layouts.application.nav.planning_overview"), path: planning_root_path, icon: "telescope", icon_custom: false, active: current_page?(planning_root_path), accent: true },
+      { name: t("layouts.application.nav.planning_plan"), path: planning_root_path, icon: "map", icon_custom: false, active: steps.any? { |step| step[:active] }, accent: true, children: steps },
       { name: t("layouts.application.nav.planning_accounts"), path: planning_accounts_path, icon: "landmark", icon_custom: false, active: page_active?(planning_accounts_path), accent: true },
       { name: t("layouts.application.nav.planning_retirement"), path: retirement_plan_path, icon: "sunrise", icon_custom: false, active: page_active?(retirement_plan_path), accent: true },
-      { name: t("layouts.application.nav.planning_milestones"), path: planning_milestones_path, icon: "flag", icon_custom: false, active: page_active?(planning_milestones_path), accent: true },
-      { name: t("layouts.application.nav.planning_plans"), path: planning_plans_path, icon: "copy", icon_custom: false, active: page_active?(planning_plans_path) || page_active?(planning_comparison_path), accent: true }
+      { name: t("layouts.application.nav.planning_plans"), path: planning_plans_path, icon: "copy", icon_custom: false, active: page_active?(planning_plans_path), accent: true }
     ]
+  end
+
+  # The steps of a plan, in the order they are gone through.
+  def planning_step_items
+    {
+      overview: [ planning_root_path, "telescope" ], milestones: [ planning_milestones_path, "flag" ], income: [ planning_income_path, "banknote" ],
+      expenses: [ planning_expenses_path, "shopping-bag" ], assets: [ planning_assets_path, "house" ], flows: [ planning_flows_path, "arrow-left-right" ],
+      compare: [ planning_comparison_path, "scale" ]
+    }.map do |step, (path, icon)|
+      { name: t("layouts.application.nav.planning_#{step}"), path: path, icon: icon, active: step == :overview ? current_page?(path) : page_active?(path) }
+    end
   end
 
   # Wrapper around I18n.l to support custom date formats

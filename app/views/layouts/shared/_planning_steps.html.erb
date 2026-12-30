@@ -1,0 +1,14 @@
+<%# locals: (steps:) %>
+<%# The steps of the plan on a phone, where the menu they are in on a wide screen
+    has no room for them. Shown on the steps themselves. %>
+<% if (current = steps.find { |step| step[:active] }) %>
+  <nav id="planning-steps-menu" class="lg:hidden mb-4" aria-label="<%= t("layouts.application.nav.planning_plan") %>">
+    <%= render DS::Menu.new(variant: "button", placement: "bottom-start") do |menu| %>
+      <% menu.with_button(text: current[:name], variant: "secondary", icon: "chevron-down", icon_position: :right, full_width: true,
+                          aria: { label: t("planning.sections.menu", name: current[:name]) }) %>
+      <% steps.each do |step| %>
+        <% menu.with_item(variant: "link", text: step[:name], icon: step[:active] ? "check" : step[:icon], href: step[:path]) %>
+      <% end %>
+    <% end %>
+  </nav>
+<% end %>

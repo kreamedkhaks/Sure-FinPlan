@@ -17,19 +17,38 @@
       </div>
     <% end %>
 
-    <div id="planning-retirement">
-      <%= render RetirementPlans::PlannerComponent.new(
-        plan: @retirement_plan, simulation: @outlook.simulation, solution: @outlook.solution,
-        currency: Current.family.currency, as_of: @as_of, spending: @outlook.spending,
-        milestones: @outlook.milestones, fi_number: (@outlook.fi_number if @outlook.milestones.any?),
-        sections: %i[chart milestones], heading: :h1
-      ) do %>
-        <%= figures %>
-      <% end %>
-
-      <div class="mt-8">
-        <%= render DS::Link.new(text: t(".open_planner"), variant: "secondary", size: "sm", icon: "table-2", href: retirement_plan_path) %>
+    <% planner = { plan: @retirement_plan, simulation: @outlook.simulation, solution: @outlook.solution, currency: Current.family.currency,
+                   as_of: @as_of, spending: @outlook.spending, milestones: @outlook.milestones, fi_number: (@outlook.fi_number if @outlook.milestones.any?) } %>
+    <div class="space-y-10">
+      <div id="planning-retirement">
+        <% if @projected_net_worth && @outlook.simulation.rows.size >= 2 %>
+          <h1 class="sr-only"><%= t(".title") %></h1>
+          <%= render DS::Tabs.new(active_tab: "net_worth") do |charts| %>
+            <% charts.with_nav(classes: "max-w-64") do |nav| %>
+              <% nav.with_btn(id: "net_worth", label: t(".charts.net_worth")) %>
+              <% nav.with_btn(id: "savings", label: t(".charts.savings")) %>
+            <% end %>
+            <% charts.with_panel(tab_id: "net_worth") do %>
+              <%= render RetirementPlans::NetWorthChartComponent.new(
+                    net_worth: @projected_net_worth, simulation: @outlook.simulation, currency: Current.family.currency,
+                    markers: RetirementPlans::Marker.all(simulation: @outlook.simulation, milestones: [], fi_number: nil, own: @retirement_plan.custom_milestones)) %>
+            <% end %>
+            <% charts.with_panel(tab_id: "savings") do %>
+              <%= render RetirementPlans::PlannerComponent.new(**planner, sections: %i[chart], large: true) %>
+            <% end %>
+          <% end %>
+        <% else %>
+          <%= render RetirementPlans::PlannerComponent.new(**planner, sections: %i[chart], heading: :h1) %>
+        <% end %>
       </div>
+
+      <%= render "planning/overviews/steps", plan: @retirement_plan, outlook: @outlook, account_roles: @account_roles, net_worth: @projected_net_worth,
+                 active: params[:tab].presence_in(%w[accounts income expenses assets flows]) || "accounts" %>
+
+      <%= figures %>
+
+      <%= render RetirementPlans::PlannerComponent.new(**planner, sections: %i[milestones]) %>
+      <%= render DS::Link.new(text: t(".open_planner"), variant: "secondary", size: "sm", icon: "table-2", href: retirement_plan_path) %>
     </div>
 
     <% if @projected_net_worth %>

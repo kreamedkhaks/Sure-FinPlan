@@ -18,7 +18,7 @@ module PlanningHelper
     if row.role == :repayments && row.until_year
       t("planning.accounts.roles.repayments_until", year: row.until_year)
     elsif row.role == :net_worth
-      net_worth_role_text(row.account, plan)
+      t("planning.accounts.roles.net_worth", terms: net_worth_terms_text(row.account, plan).downcase_first)
     else
       t("planning.accounts.roles.#{row.role}")
     end
@@ -103,17 +103,16 @@ module PlanningHelper
     end
   end
 
-  private
-    # How RetirementPlan::NetWorth projects an account the plan does not fund from.
-    def net_worth_role_text(account, plan)
-      case account.accountable_type
-      when "Property"
-        rate = plan.home_growth_rate(account.id)
-        rate ? t("planning.accounts.roles.property_growing", rate: plan_percentage(rate)) : t("planning.accounts.roles.property")
-      when "Vehicle"
-        t("planning.accounts.roles.vehicle", rate: number_to_percentage(RetirementPlan::NetWorth::VEHICLE_DEPRECIATION * 100, precision: 0))
-      when "Loan" then t("planning.accounts.roles.unpaid_loan")
-      else t("planning.accounts.roles.steady")
-      end
+  # How RetirementPlan::NetWorth projects an account the plan does not fund from.
+  def net_worth_terms_text(account, plan)
+    case account.accountable_type
+    when "Property"
+      rate = plan.home_growth_rate(account.id)
+      rate ? t("planning.accounts.net_worth_terms.property_growing", rate: plan_percentage(rate)) : t("planning.accounts.net_worth_terms.property")
+    when "Vehicle"
+      t("planning.accounts.net_worth_terms.vehicle", rate: number_to_percentage(RetirementPlan::NetWorth::VEHICLE_DEPRECIATION * 100, precision: 0))
+    when "Loan" then t("planning.accounts.net_worth_terms.unpaid_loan")
+    else t("planning.accounts.net_worth_terms.steady")
     end
+  end
 end

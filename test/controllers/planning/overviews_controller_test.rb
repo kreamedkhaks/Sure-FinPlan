@@ -42,6 +42,33 @@ class Planning::OverviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#projected-net-worth-table tbody tr", count: plan.birth_year + plan.end_age - Date.current.year + 2
   end
 
+  test "leads with a large net worth chart, and shows each step's items as cards under it" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(Date.current.year + 15, 1, 1), streams_seeded_on: Date.current)
+    living = plan.streams.create!(kind: "expense", name: "Living", annual_amount: 10_000, source: "manual")
+
+    get planning_root_url(tab: "expenses")
+
+    outlook = RetirementPlan::Outlook.new(plan, as_of: Date.current)
+    final = outlook.net_worth(balance_sheet: @user.family.balance_sheet(user: @user)).at_end
+    assert_select "#net-worth-chart [data-year='#{final.year}'] template", text: /#{Regexp.escape(Money.new(final.total, "USD").format(precision: 0))}/
+    assert_select "#planning-steps-cards [role=tab][aria-selected=true]", text: I18n.t("planning.overviews.show.tabs.expenses")
+    assert_select "#plan-spending a[data-section-item='#{living.id}']", text: /Living/
+    assert_select "#plan-accounts [data-section-item='#{accounts(:depository).id}'][href*='account_settings']"
+    assert_select "#plan-assets [data-section-item='#{accounts(:property).id}']"
+    assert_operator response.body.index("net-worth-chart"), :<, response.body.index("planning-net-worth")
+  end
+
+  test "an item changed from a card goes back to its tab" do
+    stream = RetirementPlan.create!(user: @user).streams.create!(kind: "expense", name: "Living", annual_amount: 10_000)
+    page = planning_root_url(tab: "expenses")
+
+    patch retirement_plan_stream_url(stream), params: { retirement_plan_stream: { name: "Rent" } }, headers: { "Referer" => page }
+    assert_redirected_to page
+
+    patch planning_account_setting_url(accounts(:depository)), params: { retirement_plan_account_setting: { growth_rate_percent: "2" } }, headers: { "Referer" => page }
+    assert_redirected_to page
+  end
+
   test "a plan with nothing to project yet shows no projected net worth" do
     RetirementPlan.create!(user: @user, streams_seeded_on: Date.current)
 
@@ -57,6 +84,6 @@ class Planning::OverviewsControllerTest < ActionDispatch::IntegrationTest
 
     get planning_root_url
 
-    assert_select "#planning-retirement [data-marker='retirement']"
+    assert_select "#retirement-planner-milestones [data-marker='retirement']"
   end
 end

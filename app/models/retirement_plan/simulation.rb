@@ -68,12 +68,13 @@ class RetirementPlan::Simulation
   # `part_time` is a stretch of years on a share of the amount, and `working`
   # marks income that stops the day its owner retires: of a retirement year
   # split at a date, it is paid for the days before it. `treatment` says how
-  # income is taxed when its amount is before tax.
-  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working, :treatment, :workplace_share, :start_month, :end_month) do
+  # income is taxed when its amount is before tax. `id` is the plan's line it
+  # comes from.
+  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working, :treatment, :workplace_share, :start_month, :end_month, :id) do
     def initialize(kind:, annual_amount:, start_year: nil, end_year: nil, indexed: true, valued_on: nil, seeded: false, growth_rate: 0, every_years: nil,
-                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false, treatment: nil, workplace_share: 0, start_month: nil, end_month: nil)
+                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false, treatment: nil, workplace_share: 0, start_month: nil, end_month: nil, id: nil)
       super(kind: kind.to_s, annual_amount: annual_amount.to_d, start_year:, end_year:, indexed:, valued_on:, seeded:, growth_rate: growth_rate.to_d, every_years:,
-            repayment:, start_link:, end_link:, part_time:, working:, treatment:, workplace_share:, start_month:, end_month:)
+            repayment:, start_link:, end_link:, part_time:, working:, treatment:, workplace_share:, start_month:, end_month:, id:)
     end
 
     def linked?
@@ -306,6 +307,16 @@ class RetirementPlan::Simulation
     costs.sum(BigDecimal("0")) { |stream| amount_in(stream, year) * stream.share_of(year) } / growth_to_year(year - first_year)
   end
 
+  # What each line comes to over a whole year, in today's money, by its id. The
+  # reference year counts whole too, so it reads as a yearly amount. A line that
+  # starts or stops partway through a year counts for its part of it, and work
+  # up to the retirement date.
+  def line_amounts_in(year)
+    @streams.select { |stream| stream.id && stream.active_in?(year, first_year) }.to_h do |stream|
+      [ stream.id, amount_in(stream, year) * paid_part_of(year, stream) / growth_to_year(year - first_year) ]
+    end
+  end
+
   # What prices have grown by from the reference date to a year's end.
   def inflation_to_end_of(year)
     inflation_factor(years_elapsed(year - first_year))
@@ -501,6 +512,14 @@ class RetirementPlan::Simulation
       @streams
         .select { |stream| stream.kind == kind && stream.active_in?(year, first_year) && stream.covers?(year, span.month) && (seeded.nil? || stream.seeded == seeded) && !(stopped && stream.working) }
         .map { |stream| [ stream, amount_in(stream, year, span.month) * span.share ] }
+    end
+
+    # The part of a calendar year a stream is paid in.
+    def paid_part_of(year, stream)
+      return stream.share_of(year) unless stream.working && year == retirement_year && @retirement_on
+
+      retired = 1 - BigDecimal(@retirement_on.yday - 1) / @retirement_on.end_of_year.yday
+      [ stream.share_of(year) - retired, 0 ].max
     end
 
     # A year of it, at the rate of a month when it changes along the way.

@@ -1,0 +1,77 @@
+<% if cards? %>
+  <%= tag.div id: id, class: "@container bg-container-inset rounded-xl p-3 space-y-3" do %>
+    <% if groups.flat_map(&:items).empty? %>
+      <p class="text-sm text-secondary p-3"><%= empty_text || t("planning.sections.none_yet") %></p>
+    <% else %>
+      <ul class="grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 gap-3">
+        <% groups.each do |group| %>
+          <% group.items.each do |item| %>
+            <li><%= render_item(item, group) %></li>
+          <% end %>
+        <% end %>
+      </ul>
+    <% end %>
+    <div class="flex flex-wrap items-center gap-2">
+      <% groups.filter_map(&:add).each do |add| %>
+        <%= render DS::Link.new(text: add.text, variant: "ghost", size: "sm", icon: "plus", href: add.href, frame: add.frame) %>
+      <% end %>
+      <% if href %>
+        <%= render DS::Link.new(text: t("planning.sections.open"), variant: "ghost", size: "sm", icon: "arrow-right", icon_position: :right, href: href, class: "ml-auto") %>
+      <% end %>
+    </div>
+  <% end %>
+<% else %>
+<%= tag.div id: id, class: "grid grid-cols-1 @4xl:grid-cols-[24rem_minmax(0,1fr)] gap-x-10 gap-y-8 items-start" do %>
+  <%# First on a phone, as on a wide screen it is always in view. %>
+  <% if figures.any? || chart? %>
+    <div class="@container min-w-0 bg-container-inset rounded-xl p-4 @4xl:p-6 space-y-6 @4xl:order-last @4xl:sticky @4xl:top-20" data-section-outlook>
+      <% if figures.any? %>
+        <div class="flex flex-wrap gap-x-10 gap-y-4">
+          <% figures.each do |figure| %>
+            <%= render DS::Stat.new(label: figure.label, value: figure.value, hint: figure.hint, prominent: true, value_class: "privacy-sensitive") %>
+          <% end %>
+        </div>
+      <% end %>
+      <% if chart? %>
+        <div>
+          <% if chart_title %>
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-2">
+              <h2 class="text-sm font-medium text-primary"><%= chart_title %></h2>
+              <% if chart_hint %><p class="text-xs text-secondary"><%= chart_hint %></p><% end %>
+            </div>
+          <% end %>
+          <%= chart %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <div class="min-w-0 space-y-8">
+    <% if groups.empty? && empty_text %>
+      <p class="text-sm text-secondary"><%= empty_text %></p>
+    <% end %>
+
+    <% groups.each do |group| %>
+      <%= tag.section data: { section_group: group.key } do %>
+        <div class="flex items-baseline justify-between gap-3 mb-2">
+          <h2 class="text-sm font-semibold text-primary"><%= group.name %></h2>
+          <% if group.total %><p class="text-sm font-semibold text-primary tabular-nums privacy-sensitive" data-group-total><%= group.total %></p><% end %>
+        </div>
+        <% if group.weight %>
+          <%= render DS::SegmentedBar.new(track: true, legend: false, class: "mb-2", segments: [ { label: group.name, weight: group.weight, color: group.color } ]) %>
+        <% end %>
+
+        <% group.items.each do |item| %>
+          <%= render_item(item, group) %>
+        <% end %>
+
+        <% if group.add %>
+          <%= render DS::Link.new(text: group.add.text, variant: "ghost", size: "sm", icon: "plus", href: group.add.href, frame: group.add.frame, data: { section_add: group.key }) %>
+        <% end %>
+      <% end %>
+    <% end %>
+
+    <%= footer %>
+  </div>
+<% end %>
+<% end %>

@@ -32,6 +32,32 @@ class RetirementPlan::SimulationTest < ActiveSupport::TestCase
     assert_equal %w[111871.02 123972.54 136309.04], rows.map { |r| r.end_value_real.round(2).to_s("F") }
   end
 
+  test "each line's amount is a whole year of it in today's money, and pay stops on the retirement date" do
+    lines = [
+      Stream.new(id: "pay", kind: "income", annual_amount: 100_000, end_year: 2030, working: true),
+      Stream.new(id: "rent", kind: "expense", annual_amount: 12_000, start_year: 2028),
+      Stream.new(id: "fixed", kind: "expense", annual_amount: 1_000, indexed: false)
+    ]
+    sim = simulation(as_of: Date.new(2026, 12, 30), inflation_rate: BigDecimal("0.03"), retirement_year: 2030, retirement_on: Date.new(2030, 7, 2), streams: lines)
+
+    assert_equal({ "pay" => 100_000, "fixed" => 1_000 }, sim.line_amounts_in(2026).transform_values { |amount| amount.round.to_i })
+    assert_equal 12_000, sim.line_amounts_in(2028).fetch("rent").round
+    assert_operator sim.line_amounts_in(2028).fetch("fixed"), :<, 1_000
+    assert_equal (100_000 * 182 / 365.0).round, sim.line_amounts_in(2030).fetch("pay").round
+    assert_not_includes sim.line_amounts_in(2031), "pay"
+  end
+
+  test "a line's amount in a year it starts or stops in is for its months" do
+    lines = [
+      Stream.new(id: "school", kind: "expense", annual_amount: 12_000, start_year: 2027, start_month: 9, end_year: 2028, end_month: 6),
+      Stream.new(id: "job", kind: "income", annual_amount: 12_000, start_year: 2030, start_month: 4, end_year: 2030, working: true)
+    ]
+    sim = simulation(retirement_year: 2030, retirement_on: Date.new(2030, 7, 1), streams: lines)
+
+    assert_equal [ 4_000, 6_000 ], [ 2027, 2028 ].map { |year| sim.line_amounts_in(year).fetch("school").round }
+    assert_in_delta 12_000 * (181 / 365.0 - 3 / 12.0), sim.line_amounts_in(2030).fetch("job"), 0.01
+  end
+
   # A twelfth of the 40,000 leaves as each month starts, so what is left keeps
   # growing: taken out whole on 1 January it would leave 63,000.
   test "a withdrawal comes out a month at a time, before that month's growth" do

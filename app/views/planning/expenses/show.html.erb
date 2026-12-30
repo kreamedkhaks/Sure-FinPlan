@@ -1,0 +1,3 @@
+<%= render layout: "planning/sections/page", locals: { section: :spending, plan: @retirement_plan, outlook: @outlook } do %>
+  <%= render RetirementPlans::LinesSectionComponent.new(side: :spending, plan: @retirement_plan, outlook: @outlook, currency: Current.family.currency) %>
+<% end %>
