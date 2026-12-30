@@ -1,0 +1,203 @@
+# Working with financial planning
+
+Reference for changes to planning mode and the retirement planner behind it.
+Covers what is built, how a plan becomes a projection, the rules that hold it
+together, and the figures that go out of date.
+
+Update this guide in the same pull request as the change it describes,
+[Current status](#current-status) included.
+
+## Current status
+
+Everything here is behind the [preview-feature gate](gating-a-preview-feature.md).
+
+| Area | Built | Not built |
+| --- | --- | --- |
+| Planning mode | Everyday/Planning switch, its own menu and pages | |
+| Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan, and a home's running costs |
+| Plans | Several named plans, copies, a What If draft, two plans compared | |
+| Setup | People, work, taxes, accounts, income, spending and retirement, one screen each | Growth rates by account type |
+| Income and spending | Raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
+| Milestones | By date, age, another milestone, or an amount, including one account's balance | |
+| Accounts | Growth, fee, access age and penalty for each, and its balance over time | Dividends and bonds |
+| Withdrawals | One fixed order, and a chosen account for savings | An order the user can change, savings priorities, a cash reserve |
+| Taxes | U.S. federal, payroll, state and local brackets, for plans in dollars | Roth conversions, required withdrawals, other countries' brackets |
+| Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
+
+There is no API endpoint or assistant function for plans.
+
+## How a plan is calculated
+
+```text
+RetirementPlan::Setup                     answers from the setup screens → a saved plan
+        ↓
+RetirementPlan                            settings, streams, milestones, funding accounts
+  #simulation_inputs                      reads the database, converts currencies
+        ↓
+RetirementPlan::Timeline.simulate         settles when milestones happen, earliest first
+        ↓
+RetirementPlan::Simulation                one row per calendar year to the end age
+  ├─ Savings                              what a year puts away, for a plan without its own income
+  ├─ AccountPool                          which account money leaves, grows in, goes into
+  └─ TaxedFlows → Taxes                   the year's tax, withdrawals included
+        ↓
+RetirementPlan::Outlook                   what a page shows, for one reference date
+  ├─ NetWorth, AccountProjection          the same path as whole net worth, or by account
+  └─ Milestones                           progress to the FI number, and Coast FI
+
+RetirementPlan::MonteCarlo                replays the simulation's flows under random returns
+  └─ MonteCarloCache                      keeps the result under a digest of every input
+```
+
+Within a year, withdrawals come out first, what is left grows, fees come off,
+and savings go in last. The first year counts only the part of it left from the
+reference date.
+
+A traditional plan (`mode: "traditional"`) retires on its date. A FIRE plan
+(`mode: "fire"`) asks `RetirementPlan::Solver` for the earliest year the money
+lasts to the end age.
+
+## Key files
+
+Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan.rb`:
+
+- `simulation.rb`, `timeline.rb`, `savings.rb`, `solver.rb`: the yearly projection.
+- `account_growth.rb`, `account_pool.rb`, `account_setting.rb`, `account_suggestion.rb`: accounts on their own terms.
+- `account_roles.rb`, `net_worth.rb`, `account_projection.rb`: the part each account plays, and the path by account.
+- `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
+- `taxed_flows.rb`, `taxed_accounts.rb`, `taxed_savings.rb`: tax on what leaves the accounts.
+- `stream.rb`: a line of income or spending.
+- `milestone.rb`, `milestone_criterion.rb`: milestones the user adds. `milestones.rb` is the built-in FI ones.
+- `monte_carlo.rb`, `account_replay.rb`, `monte_carlo_cache.rb`: simulated markets.
+- `variants.rb`, `comparison.rb`: several plans and What If drafts.
+- `setup.rb`, `setup/`: the new-plan screens.
+- `social_security.rb`: the benefit estimate.
+
+Controllers and routes:
+
+- `app/controllers/planning/`: overview, accounts, account settings, milestones, plans, What If, comparison and setup.
+- `app/controllers/retirement_plans_controller.rb`, `retirement_plans/streams_controller.rb`: the planner page and its lines.
+- `app/controllers/concerns/planning_modeable.rb`: which mode a page shows in.
+- `app/controllers/concerns/retirement_plan_scoped.rb`: which plan a page works on.
+- `config/routes.rb`: `resource :retirement_plan` and `namespace :planning`.
+
+Views and JavaScript:
+
+- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets.
+- `app/views/planning/`, `app/views/retirement_plans/`.
+- `app/views/layouts/shared/_mode_switch.html.erb`, `_planning_sidebar.html.erb`; `ApplicationHelper#planning_nav_items` for the menu.
+- `app/javascript/controllers/`: `plan_setup*`, `projection_chart`, `milestone_form`, `account_setting_form`, `retirement_stream_form` and `tax_home` controllers.
+
+Tests mirror these paths, with system tests in `test/system/planning_mode_test.rb`,
+`planning_milestones_test.rb` and `retirement_plans_test.rb`.
+
+Locales are in `config/locales/views/planning/`, `views/retirement_plans/` and
+`models/retirement_plan/`.
+
+## Data model
+
+| Table | Holds |
+| --- | --- |
+| `retirement_plans` | A plan's settings. A user has one `main` plan; a What If draft has `what_if_of_id`. |
+| `retirement_plan_streams` | Its income and spending lines |
+| `retirement_plan_milestones`, `retirement_plan_milestone_criteria` | Milestones and the conditions that make them happen |
+| `retirement_plan_accounts` | The accounts chosen to fund it. No rows means every eligible one. |
+| `retirement_plan_account_settings` | An account's growth, fee and access. No row means the plan's rate, no fee, always open. |
+
+Plans belong to a user, not a family, because they are built from the accounts
+that user counts in their finances. Balances and the user's year of birth are
+shared by all their plans.
+
+## Rules to keep
+
+- **Calculations are pure.** `Simulation`, `AccountPool`, `Taxes`, `MonteCarlo`
+  and the classes around them are handed every input, the reference date among
+  them. Only `RetirementPlan` and its concerns read the database.
+- **One reference date a page.** Take `Date.current` once in the controller and
+  pass it as `as_of`.
+- **Opening a page writes no plan.** `RetirementPlan.for` returns an unsaved one.
+- **Amounts carry a date.** A stream's amount is in the money of its
+  `valued_on`. Rows are in the money of their year; `end_value_real` is in
+  today's.
+- **A missing exchange rate is reported.** The stream or account is left out,
+  counted in `Outlook#unconverted`, and the page says so.
+- **Two sources of savings.** With `own_income`, as every plan from the setup
+  has, savings are the plan's own income less its own spending. Without it, they
+  come from the last 12 whole months of transactions.
+- **Accounts are pooled only when it matters.** While every account is on the
+  default settings and the plan does not use brackets, the simulation uses one
+  pot. Both routes must give the same total.
+- **Withdrawals follow `AccountPool#order_in`.** Money free of penalty comes
+  first: cash, crypto, taxable, then retirement accounts. Within a kind, tax-free
+  accounts go last. Then come accounts with a penalty, the smallest first.
+  Locked ones are not drawn on until they open.
+- **Brackets need dollars.** `bracket_taxes?` is true only for a family whose
+  currency is USD. Otherwise each income carries its own rate. An income with
+  `own_tax_rate`, and any one-off, keeps its rate either way.
+- **An early milestone stays put.** The timeline settles milestones one at a
+  time, and what one starts changes only later years.
+
+## Simplifications
+
+Know these before comparing a plan with another tool:
+
+- Taxes leave out credits, itemized deductions, required withdrawals, Medicare
+  surcharges, and the yearly tax on interest and dividends.
+- Half of a taxable investment account is taken to be cost (`ASSUMED_BASIS`),
+  as what was paid is not always recorded.
+- Tax-free accounts are free whatever is taken out. Roth contributions and
+  growth are not told apart.
+- Social Security is estimated as if today's pay were earned over a whole career.
+- Property keeps pace with inflation and vehicles lose 15% a year in net worth.
+  Neither funds the plan.
+- Simulated markets replay the yearly flows and tax of the expected path, so tax
+  does not change with the market.
+- Access ages work in whole years, so 59½ is 60.
+
+## Figures that go out of date
+
+Review these every year. Each file names its sources.
+
+| File | Figures | Now from |
+| --- | --- | --- |
+| `config/us_income_tax.yml` | Federal brackets, deductions and gains | 2027 |
+| `config/us_income_tax.yml` | State brackets | 2026 |
+| `config/us_state_retirement_tax.yml` | State rules for retirement income | 2026, some 2025 |
+| `config/us_local_tax.yml` | City, county and school district taxes | December 2026 |
+| `config/us_household_spending.yml` | Typical spending | 2025 |
+| `social_security.rb` | Benefit formula, pay limit and average benefit | 2027 |
+| `setup/person.rb` | Typical pay and workplace contributions | 2026 |
+
+`taxes.rb` also holds amounts fixed in law, including a deduction for people of
+65 and over that ends after 2028. Change `year` and `states_year` with the
+tables: brackets grow with inflation from those years.
+
+## Common tasks
+
+### Adding an input that changes the projection
+
+1. Migration, with a database check that mirrors the validation.
+2. Pass it through `RetirementPlan#simulation_inputs`. Keep the calculation pure.
+3. Add it to the fingerprint in `MonteCarloCache.key`, or a change to it will
+   show an old result. If the engine or the result's shape changes, raise
+   `VERSION`.
+4. Copies take every column of a plan except `Variants::OWN_ATTRIBUTES`. A new
+   table needs adding to both `copy!` and `keep_what_if!`.
+5. If the setup asks for it, add it to `RetirementPlan::Setup`, and to
+   `Setup::CarriedOver` so a later plan starts from it.
+6. Test the calculation on its own, then the page.
+
+### Adding a planning page
+
+1. Gate it with `require_preview_features!`.
+2. Call `enter_planning_mode` before the page itself, not before frames or saves.
+3. Use `RetirementPlanScoped`, and name the plan in forms and links with
+   `plan_id`, so a page left open saves to the plan it shows.
+4. Add it to `planning_nav_items` if it belongs in the menu.
+
+### Changing the simulated markets
+
+Runs use 5,000 paths, or 2,000 when accounts are replayed one by one
+(`MonteCarlo::ACCOUNT_PATHS`). The seed comes from the user, so two plans meet
+the same markets. The result loads in its own lazy frame; keep it out of the
+page's own render.
