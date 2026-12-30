@@ -29,7 +29,7 @@
         <h2 class="text-sm font-medium text-secondary mb-2"><%= t("retirement_plans.planner.chart") %></h2>
         <%# The frame brings the same chart with its range, which takes a run of every simulated market. %>
         <%= helpers.turbo_frame_tag "retirement-planner-chart-frame", loading: :lazy, src: chart_src do %>
-          <%= render RetirementPlans::ProjectionChartComponent.new(id: "retirement-planner-chart", simulation: simulation, markers: markers, currency: currency, adjustable: draggable?, plot_height: plot_height,
+          <%= render RetirementPlans::ProjectionChartComponent.new(id: "retirement-planner-chart", simulation: simulation, markers: markers, currency: currency, adjustable: draggable?, plot_height: plot_height, months_path: months_path,
                                                                    compared: compared, compared_name: t("retirement_plans.inputs.saved_plan"), name: (t("retirement_plans.inputs.with_changes") if compared)) %>
         <% end %>
         <% if draggable? %>
@@ -56,7 +56,11 @@
                                label: t("retirement_plans.planner.table_label"),
                                row_class: ->(row) { row_class(row) }, row_opts: ->(row) { row_attributes(row) }) do |table| %>
         <% table.with_column(t("retirement_plans.planner.columns.year"), row_header: true) do |row| %>
-          <%= row.year %>
+          <% if months_path %>
+            <%= link_to row.year, months_path.call(row.year), class: "hover:underline focus-ring rounded-sm", title: t("retirement_plans.months.open"), data: { turbo_frame: :modal } %>
+          <% else %>
+            <%= row.year %>
+          <% end %>
           <% milestones_in(row.year).each do |milestone| %>
             <span class="text-xs text-secondary ml-1" data-row-milestone="<%= milestone.key %>"><%= milestone_name(milestone) %></span>
           <% end %>

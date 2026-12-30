@@ -1,7 +1,8 @@
 <%= turbo_frame_tag "retirement-planner-chart-frame" do %>
   <% if @outlook.simulation %>
     <%= render RetirementPlans::ProjectionChartComponent.new(
-          id: "retirement-planner-chart", simulation: @outlook.simulation, range: @range, adjustable: params[:adjustable] == "1", currency: Current.family.currency,
+          id: "retirement-planner-chart", simulation: @outlook.simulation, range: @range, adjustable: params[:adjustable] == "1",
+          months_path: ->(year) { months_retirement_plan_path(year: year, plan_id: @retirement_plan.id, as_of: @outlook.as_of.iso8601) }, currency: Current.family.currency,
           plot_height: params[:large] == "1" ? RetirementPlans::ProjectionChartComponent::LARGE_PLOT_HEIGHT : RetirementPlans::ProjectionChartComponent::PLOT_HEIGHT,
           markers: RetirementPlans::Marker.all(simulation: @outlook.simulation, milestones: @outlook.milestones, fi_number: @outlook.fi_number, own: @retirement_plan.custom_milestones)
         ) %>

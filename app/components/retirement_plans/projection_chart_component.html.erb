@@ -7,15 +7,15 @@
     </div>
 
     <div class="grow min-w-0">
-      <div class="relative touch-pan-y" style="height: <%= plot_height %>px" data-projection-chart-target="plot"
-           data-action="pointermove->projection-chart#show pointerdown->projection-chart#show pointerleave->projection-chart#hide">
+      <div class="relative touch-pan-y <%= "cursor-pointer" if months? %>" style="height: <%= plot_height %>px" data-projection-chart-target="plot"
+           data-action="pointermove->projection-chart#show pointerdown->projection-chart#show pointerleave->projection-chart#hide<%= " click->projection-chart#open" if months? %>">
         <% ticks.each do |tick| %>
           <div class="absolute inset-x-0 border-t border-dashed border-tertiary" style="bottom: <%= bottom_of(tick) %>px"></div>
         <% end %>
 
         <%= tag.div class: "absolute inset-0 flex items-end", **(adjustable? ? picture : {}) do %>
           <% rows.each do |row| %>
-            <div class="grow basis-0 h-full relative flex items-end px-px data-active:bg-container-inset-hover" data-projection-chart-target="column" data-year="<%= row.year %>">
+            <div class="grow basis-0 h-full relative flex items-end px-px data-active:bg-container-inset-hover" data-projection-chart-target="column" data-year="<%= row.year %>"<% if months? %> data-months-path="<%= months_path(row) %>"<% end %>>
               <% if parts.any? %>
                 <div class="w-full flex flex-col-reverse rounded-t-xs overflow-hidden" style="height: <%= height(row) %>px">
                   <% parts_in(row).each do |part| %>
@@ -61,6 +61,9 @@
                     </div>
                   <% end %>
                 </dl>
+                <% if months? %>
+                  <p class="text-xs text-subdued mt-2"><%= t("retirement_plans.months.choose") %></p>
+                <% end %>
               </template>
             </div>
           <% end %>
@@ -106,5 +109,11 @@
         </ul>
       <% end %>
     </div>
+  </div>
+<% end %>
+<%# For whoever can't choose a column: the chart is a picture to assistive tech. %>
+<% if months? %>
+  <div class="mt-3">
+    <%= render DS::Link.new(text: t("retirement_plans.months.open"), variant: "secondary", size: "sm", icon: "calendar-days", href: months_path(rows.first), frame: :modal) %>
   </div>
 <% end %>

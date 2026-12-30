@@ -81,6 +81,10 @@ month. `RetirementPlan::Timeline` counts months from the year 0 to compare and
 move them (`.month_at`, `.date_of`). Offsets are in years, and "the year after"
 is twelve months later.
 
+Rows are still years, for the chart and the table. `Simulation#months_in` gives a
+year's row month by month, which choosing the year in the savings chart shows
+(`RetirementPlansController#months`).
+
 The built-in FI milestones and Coast FI are checked at each month's end too
 (`Simulation#real_values`). Whole years remain for the year simulated markets
 reach the success target (`MonteCarlo#confident_year`), the ages a page shows (the one someone turns that year) and

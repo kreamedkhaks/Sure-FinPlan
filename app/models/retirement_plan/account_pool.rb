@@ -171,14 +171,15 @@ class RetirementPlan::AccountPool
 
   # `stretches` are the year's months, or a year of the amounts given: see
   # RetirementPlan::Stretch. `fraction` is the part of the year that counts then.
-  # Yields the balances after each stretch.
+  # Yields the balances after each stretch, with the shortfall and the penalties
+  # of the year so far.
   def advance(balances, year:, withdrawal: 0, savings: 0, retirement_savings: 0, fraction: 1, paid_in: {},
               stretches: [ RetirementPlan::Stretch.new(share: fraction, withdrawal:, savings:, workplace: retirement_savings) ])
     required = required_from(balances, year, stretches.sum(&:share))
     walk = Walk.new(self, balances, paid_in, year: year, required: required, share: stretches.sum(&:share))
     stretches.each do |stretch|
       walk.through(stretch)
-      yield walk.balances if block_given?
+      yield walk.balances, walk.shortfall, walk.penalties.values.sum if block_given?
     end
 
     locked = walk.shortfall.positive? ? pots.select { |pot| pot.locked_in?(year, stretches.first.month) }.sum { |pot| balances.fetch(pot.id) } : 0

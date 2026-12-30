@@ -541,6 +541,40 @@ class RetirementPlan::SimulationTest < ActiveSupport::TestCase
     assert_equal sim.rows.second.end_value.round(6), sim.real_value_in(2027, 12).round(6)
   end
 
+  # 1,000 a month until the car in May, which leaves April's 96,000 at 85,000.
+  test "a year month by month shows what each one pays, and adds up to the year" do
+    sim = month_simulation(Stream.new(kind: "expense", annual_amount: 12_000), Stream.new(kind: "one_off", annual_amount: 10_000, start_year: 2026, start_month: 5))
+    months = sim.months_in(2026)
+
+    assert_equal (1..12).to_a, months.map(&:month)
+    assert_equal [ [ 1_000, 96_000 ], [ 11_000, 85_000 ], [ 1_000, 84_000 ] ], months[3..5].map { |month| [ month.withdrawal.round(6), month.end_value.round(6) ] }
+    assert_months_add_up sim
+  end
+
+  test "months add up to their year with growth, part years, a retirement inside a month and money that runs out" do
+    spending = Stream.new(kind: "expense", annual_amount: 30_000, start_year: 2027)
+    [ Date.new(2027, 7, 1), Date.new(2027, 1, 20), Date.new(2027, 7, 20), Date.new(2027, 12, 30) ].each do |date|
+      sim = month_simulation(spending, retirement_year: 2027, retirement_on: date, annual_contribution: 12_000, as_of: Date.new(2026, 4, 10),
+                             expected_annual_return: "0.05".to_d, inflation_rate: "0.03".to_d)
+
+      assert_equal (4..12).to_a, sim.months_in(2026).map(&:month)
+      assert_equal (1..12).to_a, sim.months_in(2027).map(&:month)
+      assert sim.months_in(sim.depletion_year).any? { |month| month.short.positive? }
+      assert_months_add_up sim
+    end
+  end
+
+  # Taking the 401(k) out before it opens costs a tenth.
+  test "months on accounts count their fees and penalties" do
+    pots = [ RetirementPlan::AccountPool::Pot.new(id: "cash", kind: :cash, growth_rate: "0.01".to_d),
+             RetirementPlan::AccountPool::Pot.new(id: "401k", kind: :retirement, growth_rate: "0.05".to_d, fee_rate: "0.01".to_d, access_year: 2029, access_month: 7, penalty_rate: "0.1".to_d) ]
+    accounts = RetirementPlan::Simulation::Accounts.new(pool: RetirementPlan::AccountPool.new(pots), balances: { "cash" => 20_000.to_d, "401k" => 80_000.to_d })
+    sim = month_simulation(Stream.new(kind: "expense", annual_amount: 24_000), accounts: accounts)
+
+    assert_equal [ 2_000, 2_222.22 ], [ 1, 12 ].map { |month| sim.months_in(2026)[month - 1].withdrawal.round(2) }
+    assert_months_add_up sim
+  end
+
   test "a part-time stretch of work changes pay in its months" do
     part_time = RetirementPlan::Savings::PartTime.new(share: "0.5".to_d, from: 2027, to: 2028, from_month: 10, to_month: 3)
     pay = Stream.new(kind: "income", annual_amount: 12_000, part_time: part_time)
@@ -580,6 +614,14 @@ class RetirementPlan::SimulationTest < ActiveSupport::TestCase
   end
 
   private
+    def assert_months_add_up(sim)
+      sim.rows.each do |row|
+        months = sim.months_in(row.year)
+        %i[contribution withdrawal growth].each { |figure| assert_in_delta row.public_send(figure), months.sum(&figure), 0.001, "#{figure} in #{row.year}" }
+        %i[end_value end_value_real].each { |figure| assert_in_delta row.public_send(figure), months.last.public_send(figure), 0.001, "#{figure} in #{row.year}" }
+      end
+    end
+
     def dated_simulation(retirement_on, retirement_year: retirement_on.year, **overrides)
       simulation(current_assets: 500_000, annual_contribution: 20_000, retirement_year: retirement_year, retirement_on: retirement_on,
                  streams: [ Stream.new(kind: "expense", annual_amount: 40_000, seeded: true) ], **overrides)

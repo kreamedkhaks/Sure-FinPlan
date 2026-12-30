@@ -50,6 +50,17 @@ class RetirementPlansController < ApplicationController
     @range = RetirementPlan::MonteCarloCache.range(@retirement_plan, as_of: as_of) if @outlook.simulation
   end
 
+  # One year of the plan month by month, in a dialog.
+  def months
+    raise ActiveRecord::RecordNotFound unless @retirement_plan.persisted?
+
+    @as_of = frame_as_of
+    @outlook = outlook_of(@retirement_plan)
+    raise ActiveRecord::RecordNotFound unless @outlook.simulation
+
+    @year = params[:year].to_i.clamp(@outlook.simulation.first_year, @outlook.simulation.last_year)
+  end
+
   # The changes in the panel, kept. One refused leaves the page as it was
   # saved, and the panel puts back what was entered.
   def update

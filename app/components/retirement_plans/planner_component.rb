@@ -58,6 +58,13 @@ class RetirementPlans::PlannerComponent < ViewComponent::Base
     helpers.chart_retirement_plan_path(as_of: as_of.iso8601, plan_id: plan.id, adjustable: (1 if draggable?), large: (1 if @large))
   end
 
+  # The path to a year's months, of the saved plan as well.
+  def months_path
+    return if chart_src.nil?
+
+    ->(year) { helpers.months_retirement_plan_path(year: year, plan_id: plan.id, as_of: as_of.iso8601) }
+  end
+
   def plot_height
     @large ? RetirementPlans::ProjectionChartComponent::LARGE_PLOT_HEIGHT : RetirementPlans::ProjectionChartComponent::PLOT_HEIGHT
   end
