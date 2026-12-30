@@ -9,7 +9,13 @@
    simulation = outlook.simulation
    marks = simulation ? RetirementPlans::TimelineComponent.marks(outlook.plan, simulation: simulation, name: t("planning.milestones.retirement")) : []
    row = ->(field, form, **options, &block) { render(RetirementPlans::PanelRowComponent.new(field: form.field_id(field), **options), &block) }
-   number = ->(form, field, **options) { form.number_field(field, label: false, class: "form-field__input text-right", value: plan_number(stream.public_send(field)), **options) } %>
+   number = ->(form, field, **options) { form.number_field(field, label: false, class: "form-field__input text-right", value: plan_number(stream.public_send(field)), **options) }
+   follows = { action: "input->retirement-stream-form#update change->retirement-stream-form#update" }
+   month = ->(form, field, year, blank) do
+     tag.div(hidden: stream.public_send(year).blank?, data: { retirement_stream_form_target: "month", year: form.field_id(year) }) do
+       row.(field, form, label: t("#{scope}.month"), width: :wide) { form.select(field, retirement_stream_months, label: false, include_blank: blank) }
+     end
+   end %>
 <%= styled_form_with model: stream, scope: :retirement_plan_stream,
                      url: added ? retirement_plan_streams_path(params_of_plan) : retirement_plan_stream_path(stream, params_of_plan),
                      method: added ? :post : :patch, html: { novalidate: true, id: "plan-line-form" },
@@ -19,6 +25,7 @@
                                                 plan_timeline_first_value: simulation&.first_year || Date.current.year, plan_timeline_last_value: simulation&.last_year || Date.current.year,
                                                 plan_timeline_birth_year_value: outlook.plan.birth_year, plan_timeline_marks_value: marks.map(&:to_h).to_json,
                                                 plan_timeline_text_value: outlook.plan.birth_year ? t("retirement_plans.planner.milestones.in_year", year: "YEAR", age: "AGE") : "YEAR",
+                                                plan_timeline_months_value: (1..12).map { |number| stream_month(2000, number).sub("2000", "YEAR") }.to_json,
                                                 plan_timeline_never_value: t("retirement_plans.show.never_starts"),
                                                 action: "plan-timeline:changed->plan-panel#changed plan-timeline:settled->plan-panel#settled " \
                                                         "input->plan-timeline#show change->plan-timeline#show pointermove@window->plan-timeline#drag pointerup@window->plan-timeline#drop pointercancel@window->plan-timeline#drop") do |f| %>
@@ -70,10 +77,11 @@
         <%= f.select :start_anchor, [ [ t("#{scope}.in_a_year"), "" ], *milestone_anchor_options(stream.retirement_plan) ], { label: false },
                      { data: { retirement_stream_form_target: "startAnchor", action: "retirement-stream-form#update" } } %>
       <% end %>
-      <%= tag.div hidden: stream.start_anchor.present?, data: { retirement_stream_form_target: "startYear" } do %>
+      <%= tag.div hidden: stream.start_anchor.present?, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "startYear" } do %>
         <%= row.(:start_year, f, label: t("#{scope}.start_year")) do %>
-          <%= number.(f, :start_year, step: "1", placeholder: t("#{scope}.start_year_placeholder")) %>
+          <%= number.(f, :start_year, step: "1", placeholder: t("#{scope}.start_year_placeholder"), data: follows) %>
         <% end %>
+        <%= month.(f, :start_month, :start_year, t("#{scope}.start_of_year")) %>
       <% end %>
       <%= tag.div hidden: stream.start_anchor.blank?, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "startLink" } do %>
         <%= row.(:start_edge, f, label: t("#{scope}.start_edge"), width: :wide) do %>
@@ -94,10 +102,11 @@
           <%= f.select :end_anchor, [ [ t("#{scope}.in_a_year"), "" ], *milestone_anchor_options(stream.retirement_plan) ], { label: false },
                        { data: { retirement_stream_form_target: "endAnchor", action: "retirement-stream-form#update" } } %>
         <% end %>
-        <%= tag.div hidden: stream.end_anchor.present?, data: { retirement_stream_form_target: "endYearField" } do %>
+        <%= tag.div hidden: stream.end_anchor.present?, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "endYearField" } do %>
           <%= row.(:end_year, f, label: t("#{scope}.end_year")) do %>
-            <%= number.(f, :end_year, step: "1", placeholder: t("#{scope}.end_year_placeholder")) %>
+            <%= number.(f, :end_year, step: "1", placeholder: t("#{scope}.end_year_placeholder"), data: follows) %>
           <% end %>
+          <%= month.(f, :end_month, :end_year, t("#{scope}.end_of_year")) %>
         <% end %>
         <%= tag.div hidden: stream.end_anchor.blank?, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "endLink" } do %>
           <%= row.(:end_edge, f, label: t("#{scope}.end_edge"), width: :wide) do %>
@@ -155,11 +164,13 @@
           <%= number.(f, :part_time_share_percent, step: "0.01", min: "0", max: "99.99") %>
         <% end %>
         <%= row.(:part_time_from, f, label: t("#{scope}.part_time_from")) do %>
-          <%= number.(f, :part_time_from, step: "1") %>
+          <%= number.(f, :part_time_from, step: "1", data: follows) %>
         <% end %>
+        <%= month.(f, :part_time_from_month, :part_time_from, t("#{scope}.start_of_year")) %>
         <%= row.(:part_time_to, f, label: t("#{scope}.part_time_to")) do %>
-          <%= number.(f, :part_time_to, step: "1") %>
+          <%= number.(f, :part_time_to, step: "1", data: follows) %>
         <% end %>
+        <%= month.(f, :part_time_to_month, :part_time_to, t("#{scope}.end_of_year")) %>
       <% end %>
     <% end %>
   <% end %>

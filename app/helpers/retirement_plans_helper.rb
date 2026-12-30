@@ -19,6 +19,17 @@ module RetirementPlansHelper
     year && month ? l(Date.new(year, month, 1), format: :short_month_year) : year
   end
 
+  # The months a line can start or end in.
+  def retirement_stream_months
+    I18n.t("date.month_names").compact.each.with_index(1).to_a
+  end
+
+  # The years of a line's lower pay, and the share of pay it is.
+  def retirement_stream_part_time(stream)
+    t("retirement_plans.show.part_time", share: number_to_percentage(stream.part_time_share_percent, precision: 2, strip_insignificant_zeros: true),
+                                         from: stream_month(stream.part_time_from, stream.part_time_from_month), to: stream_month(stream.part_time_to, stream.part_time_to_month))
+  end
+
   # An income's type, and whose it is.
   def retirement_stream_kind(stream)
     type = t("retirement_plans.income_types.#{stream.income_type || "other"}")
@@ -81,7 +92,7 @@ module RetirementPlansHelper
       "change" => retirement_stream_change(stream),
       "tax" => stream.taxed_by_bracket? ? t("planning.panel.by_bracket") : (percent.(stream.tax_rate_percent) if stream.tax_rate&.positive?),
       "contributions" => (retirement_stream_contributions(stream) if stream.contribution_rate.to_d.positive?),
-      "part_time" => (t("retirement_plans.show.part_time", share: percent.(stream.part_time_share_percent), from: stream.part_time_from, to: stream.part_time_to) if stream.part_time?)
+      "part_time" => (retirement_stream_part_time(stream) if stream.part_time?)
     }.transform_values { |text| text&.upcase_first || t("planning.panel.none") }
   end
 
