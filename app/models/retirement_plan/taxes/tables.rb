@@ -7,6 +7,8 @@ module RetirementPlan::Taxes::Tables
 
   FEDERAL = INCOME[:federal]
   FEDERAL_YEAR = FEDERAL[:year]
+  ESTATE_EXEMPTION = FEDERAL[:estate][:exemption]
+  ESTATE_RATE = BigDecimal(FEDERAL[:estate][:rate]) / 100
   STATES_YEAR = INCOME[:states_year]
   # A place that is not in the tables, whose rate the user enters.
   ELSEWHERE = "elsewhere"

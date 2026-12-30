@@ -4,7 +4,7 @@
 # accounts its user can see (see #projection), so a family-level plan would
 # project a different set of accounts for each member who opened it.
 class RetirementPlan < ApplicationRecord
-  include Variants, AccountGrowth, TypeGrowth, Homes, BracketTaxes
+  include Variants, AccountGrowth, TypeGrowth, Homes, BracketTaxes, WithdrawalOrder, EstateTerms
 
   belongs_to :user
   has_many :streams, class_name: "RetirementPlan::Stream", dependent: :destroy
@@ -54,7 +54,7 @@ class RetirementPlan < ApplicationRecord
   end
 
   PERCENT_ATTRIBUTES = %i[safe_withdrawal_rate expected_annual_return savings_rate inflation_rate return_volatility success_target
-                          pay_growth_rate part_time_share].concat(TypeGrowth::STORED.map { |type| :"#{type}_growth_rate" }).freeze
+                          pay_growth_rate part_time_share].concat(EstateTerms::RATES, TypeGrowth::STORED.map { |type| :"#{type}_growth_rate" }).freeze
 
   # The form speaks in percent; the columns hold fractions. Blank stays blank,
   # which for the savings rate means "derive it". Input that is not a number
