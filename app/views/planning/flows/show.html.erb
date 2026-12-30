@@ -1,3 +1,5 @@
 <%= render layout: "planning/sections/page", locals: { section: :flows, plan: @retirement_plan, outlook: @outlook } do %>
-  <%= render RetirementPlans::FlowsSectionComponent.new(plan: @retirement_plan, outlook: @outlook, currency: Current.family.currency) %>
+  <% flows = RetirementPlans::FlowsSectionComponent.new(plan: @retirement_plan, outlook: @outlook, currency: Current.family.currency) %>
+  <%= render flows %>
+  <%= render RetirementPlans::WithdrawalOrderComponent.new(plan: @retirement_plan, projection: @outlook.account_projection, accounts: flows.savings_accounts) %>
 <% end %>

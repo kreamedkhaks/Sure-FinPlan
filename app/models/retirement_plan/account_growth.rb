@@ -57,7 +57,7 @@ module RetirementPlan::AccountGrowth
       settings = accounts.index_by(&:id).transform_values do |account|
         (saved[account.id] || RetirementPlan::AccountSetting.new).tap { |setting| setting.account = account }
       end
-      pool = RetirementPlan::AccountPool.new(settings.values.map { |setting| pot_for(setting) }, savings_to: savings_account_id)
+      pool = RetirementPlan::AccountPool.new(settings.values.map { |setting| pot_for(setting) }, savings_to: savings_account_id, sources: withdrawal_sources)
       balances = without_overdrafts(held, pool, as_of)
       paid_in = pool.pots.select(&:layered).to_h { |pot| [ pot.id, balances.fetch(pot.id) * paid_in_share(settings.fetch(pot.id)).clamp(0, 1) ] }
       RetirementPlan::Simulation::Accounts.new(pool: pool, balances: balances, paid_in: paid_in)
@@ -75,7 +75,7 @@ module RetirementPlan::AccountGrowth
       suggestion = setting.suggestion
       access = setting.access_terms
       owner = setting.owner&.to_sym || suggestion.owner(user: user)
-      RetirementPlan::AccountPool::Pot.new(id: account.id, kind: suggestion.kind, growth_rate: setting.growth_rate || usual_growth_rate(account),
+      RetirementPlan::AccountPool::Pot.new(id: account.id, kind: suggestion.kind, source: suggestion.source, growth_rate: setting.growth_rate || usual_growth_rate(account),
                                            steady: suggestion.steady? && (setting.growth_rate || type_growth_rate(account)).present?,
                                            fee_rate: setting.fee_rate, penalty_rate: access.penalty_rate, locked: access.kind.in?(%w[locked never]),
                                            **opening_of(access, owner), layered: suggestion.layered?, owner: owner,

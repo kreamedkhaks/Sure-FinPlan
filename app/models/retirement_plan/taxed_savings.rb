@@ -51,6 +51,13 @@ class RetirementPlan::TaxedSavings
     @basis = basis
   end
 
+  # What will be taxed as income when it comes out.
+  attr_reader :deferred
+
+  def gain
+    [ @taxable - @basis, 0 ].max
+  end
+
   def total
     @taxable + @deferred + @free
   end
@@ -62,7 +69,7 @@ class RetirementPlan::TaxedSavings
 
   # And what is a long-term gain.
   def gain_share
-    total.positive? ? [ @taxable - @basis, 0 ].max / total : 0.0
+    total.positive? ? gain / total : 0.0
   end
 
   # `untaxed` of it goes into a workplace plan before tax, and the rest is

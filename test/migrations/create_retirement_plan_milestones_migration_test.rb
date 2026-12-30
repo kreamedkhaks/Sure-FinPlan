@@ -4,7 +4,7 @@ require "test_helper"
 require Rails.root.join("db/migrate/20261229230000_create_retirement_plan_milestones")
 require Rails.root.join("db/migrate/20261230060000_add_account_to_retirement_plan_milestone_criteria")
 require Rails.root.join("db/migrate/20261230170000_add_month_to_retirement_plan_milestone_criteria")
-require Rails.root.join("db/migrate/20261230200000_add_part_time_milestones_to_retirement_plan_streams")
+require Rails.root.join("db/migrate/20261230220000_add_part_time_milestones_to_retirement_plan_streams")
 
 # Rolling back and forward again leaves the milestone tables and the streams'
 # links to them as they were. The changes roll back with the test.

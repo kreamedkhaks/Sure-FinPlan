@@ -283,6 +283,26 @@ class RetirementPlan::Simulation
     taxed_flows.bills.fetch(year - first_year) * (1 / growth_to_year(year - first_year)) if @taxes
   end
 
+  # All the plan pays in tax, in today's money; nil as in #taxes_in.
+  def lifetime_taxes
+    rows.sum(BigDecimal("0")) { |row| taxes_in(row.year).total } if @taxes
+  end
+
+  # And in penalties for taking money out early.
+  def lifetime_penalties
+    accounts ? records.sum(BigDecimal("0")) { |record| record.accounts.penalty / inflation_to_end_of(record.year) } : BigDecimal("0")
+  end
+
+  # What the accounts still hold at the end that was never taxed, in today's
+  # money: `income` as it comes out, and `gain`. Nil without both accounts and
+  # tax.
+  def untaxed_at_end
+    return unless accounts && @taxes
+
+    records
+    ledger.untaxed.transform_values { |amount| amount.to_d / inflation_to_end_of(last_year) }
+  end
+
   # The part of each year's contribution that goes into a workplace plan.
   def workplace_savings
     @workplace_savings ||= stretches.map { |year| year.sum(&:workplace) }

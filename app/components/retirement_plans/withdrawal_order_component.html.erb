@@ -1,0 +1,44 @@
+<section id="withdrawal-order" class="@container space-y-2">
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <h2 class="text-sm font-semibold text-primary"><%= t("retirement_plans.withdrawal_order.title") %></h2>
+      <p class="text-sm text-secondary mt-1"><%= t("retirement_plans.withdrawal_order.body") %></p>
+    </div>
+    <% unless plan.usual_withdrawal_order? %>
+      <%= render DS::Button.new(text: t("retirement_plans.withdrawal_order.reset"), variant: "secondary", size: "sm", class: "shrink-0",
+                                href: helpers.planning_withdrawal_order_path(plan_id: plan.id), method: :delete) %>
+    <% end %>
+  </div>
+
+  <%= tag.div role: "list", "aria-label": t("retirement_plans.withdrawal_order.title"),
+              data: { controller: "sortable-list", sortable_list_url_value: helpers.planning_withdrawal_order_path(plan_id: plan.id),
+                      sortable_list_param_value: "sources", sortable_list_refresh_value: true,
+                      action: "dragover->sortable-list#dragOver drop->sortable-list#drop turbo:before-visit@window->sortable-list#saveBeforeVisit" } do %>
+    <% rows.each do |row| %>
+      <div class="flex items-center gap-3 -mx-2 px-2 py-3 rounded-lg" draggable="true" role="listitem" aria-grabbed="false"
+           data-sortable-list-target="item" data-sortable-list-id="<%= row.source %>"
+           data-action="dragstart->sortable-list#dragStart dragend->sortable-list#dragEnd">
+        <%= render "shared/drag_handle", label: t("retirement_plans.withdrawal_order.move", name: name_of(row)) %>
+        <%= render DS::FilledIcon.new(icon: RetirementPlans::WithdrawalOrderComponent::ICONS.fetch(row.source), hex_color: RetirementPlans::FlowsSectionComponent::COLORS.fetch(:drawing), size: "lg", rounded: true) %>
+        <div class="min-w-0 grow flex flex-col @xl:flex-row @xl:items-center gap-x-6 gap-y-2">
+          <div class="min-w-0 @xl:w-2/5 @xl:shrink-0">
+            <p class="text-sm font-medium text-primary"><%= name_of(row) %></p>
+            <p class="text-xs text-secondary truncate"><%= row.accounts.to_sentence %></p>
+            <% if projection %>
+              <p class="text-xs text-primary mt-0.5 privacy-sensitive" data-withdrawal-years><%= usage(row) %></p>
+            <% end %>
+          </div>
+          <% if years.any? %>
+            <div class="grow min-w-0 flex items-end gap-px border-b border-subdued privacy-sensitive" style="height: <%= RetirementPlans::WithdrawalOrderComponent::CHART_HEIGHT %>px" aria-hidden="true">
+              <% years.each do |year| %>
+                <span class="grow basis-0 bg-planning" style="height: <%= height(row, year) %>px"></span>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  <% end %>
+
+  <p class="text-xs text-subdued"><%= t("retirement_plans.withdrawal_order.note") %></p>
+</section>

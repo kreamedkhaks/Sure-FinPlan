@@ -11,7 +11,7 @@ require Rails.root.join("db/migrate/20261230080000_add_home_costs_to_retirement_
 require Rails.root.join("db/migrate/20261230090000_add_home_rate_to_retirement_plan_streams")
 require Rails.root.join("db/migrate/20261230150000_add_months_to_retirement_plan_streams")
 require Rails.root.join("db/migrate/20261230180000_add_preset_to_retirement_plan_streams")
-require Rails.root.join("db/migrate/20261230200000_add_part_time_milestones_to_retirement_plan_streams")
+require Rails.root.join("db/migrate/20261230220000_add_part_time_milestones_to_retirement_plan_streams")
 
 # The migration owns five columns and four check constraints on
 # retirement_plans, and the retirement_plan_streams and retirement_plan_accounts
