@@ -1,24 +1,17 @@
 <%# locals: (plan:, simulation:, before_spending: false, markers: [], compact: false) %>
-<%# How long the money lasts, this year's figures and the chart. Before the
+<%# This year's figures, what is left at the end and the chart. Before the
     spending is known, only what is saved and comes in. %>
 <% currency = Current.family.currency %>
 <% if simulation.nil? %>
   <h2 class="text-xl lg:text-2xl font-semibold text-primary"><%= t("planning.setups.outcome.no_plan") %></h2>
 <% else %>
-  <% lasts = simulation.survives? %>
-  <h2 class="text-xl lg:text-2xl font-semibold text-primary" data-setup-outcome="<%= before_spending ? "income" : lasts ? "lasts" : "runs-out" %>">
-    <% if before_spending %>
-      <%= t("planning.setups.outcome.before_spending") %>
-    <% else %>
-      <%= t("planning.setups.outcome.#{lasts ? "lasts" : "runs_out"}_html", age: tag.span(lasts ? plan.end_age : simulation.depletion_age, class: lasts ? "text-success" : "text-warning")) %>
-    <% end %>
+  <h2 class="text-xl lg:text-2xl font-semibold text-primary" data-setup-outcome="<%= before_spending ? "income" : "plan" %>">
+    <%= before_spending ? t("planning.setups.outcome.before_spending") : t("planning.setups.outcome.plan", age: plan.end_age) %>
   </h2>
   <% unless compact %>
     <% projection = plan.projection(as_of: Date.current) %>
-    <% figures = { saved: simulation.current_assets, income: projection.annual_income, spending: (projection.annual_expenses unless before_spending) }.compact.transform_values { |amount| short_money(Money.new(amount, currency)) } %>
-    <% unless before_spending %>
-      <% figures[lasts ? :left : :short] = lasts ? short_money(Money.new(simulation.rows.last.end_value_real, currency)) : t("planning.setups.figures.years", count: simulation.last_year - simulation.depletion_year + 1) %>
-    <% end %>
+    <% figures = { saved: simulation.current_assets, income: projection.annual_income,
+                   **(before_spending ? {} : { spending: projection.annual_expenses, left: [ simulation.rows.last.end_value_real, 0 ].max }) }.transform_values { |amount| short_money(Money.new(amount, currency)) } %>
     <dl class="flex flex-wrap gap-x-8 gap-y-2 mt-4 mb-5" id="plan-setup-figures">
       <% figures.each do |figure, amount| %>
         <div class="flex flex-col">

@@ -247,6 +247,7 @@ en:
           remove_child: Remove this child
           birth_year: Year of birth
           choose_year: Choose a year
+          birth_year_everywhere: Changing this updates your other plans too.
           age: Age %{age}
           timeline: Your timeline, from today to age %{end}
           today: Today
@@ -297,12 +298,14 @@ en:
           title: What goes out?
           body: Leave out loan repayments, money you invest and tax.
           basis:
-            current: Grey numbers are based on your current expenses, from a typical month over your last 12 in Everyday.
-            average: Grey numbers are based on average U.S. spending, because Sure has no recent expenses of yours to go by.
-            main_plan: These numbers start from your main plan.
-            rent: They include rent, so any you enter above comes out of them.
-          split: Split it by category
-          one_number: Use one number
+            budget: "Grey numbers come from your budget in Sure for %{budget}. Change any of them here; your budget stays as it is."
+            main_plan: Grey numbers come from your main plan, as you have no budget set in Sure.
+            typical: "Grey numbers are typical for a U.S. household like yours, not your own. Change any of them, or set a budget in Sure and they'll start from that."
+            none: Enter about what you spend in a month.
+          left_out:
+            loan: Left at zero, as your loan repayments are already in your plan below.
+            saving: Left at zero, as money you save or invest isn't spent.
+            tax: Left at zero, as tax already comes off your income.
           total: Total
           loans: Already in your plan
           loan: "%{amount} a month, until %{year}"
@@ -336,30 +339,6 @@ en:
         social_security:
           label: Social Security
           hint: What you get, or expect to get, a month
-        monthly_spending:
-          label: Spending
-          hint: Everything else, a month
-        rent:
-          label: Rent
-          hint: What you pay for your home, a month
-        category_food:
-          label: Food
-          hint: Groceries and eating out
-        category_home:
-          label: Home and personal
-          hint: Utilities, phone and clothes
-        category_transport:
-          label: Getting around
-          hint: Fuel, insurance, repairs and transit
-        category_health:
-          label: Health
-          hint: Care and prescriptions
-        category_fun:
-          label: Travel and fun
-          hint: Trips, hobbies and going out
-        category_other:
-          label: Everything else
-          hint: Gifts, pets and education
         back_to_work_age:
           label: Back to work at
           hint: In %{year}
@@ -372,19 +351,47 @@ en:
         social_security_age:
           label: Social Security from
           hint: In %{year}
+      expenses:
+        unallocated:
+          label: Everything else in your budget
+        rent:
+          label: Rent
+          hint: What you pay for your home
+        home_upkeep:
+          label: Home upkeep
+          hint: Property tax, insurance and repairs
+        groceries:
+          label: Groceries
+          hint: Food and drink at home
+        eating_out:
+          label: Eating out
+          hint: Restaurants, coffee and bars
+        household:
+          label: Bills and household
+          hint: Utilities, phone, supplies, furniture and childcare
+        transport:
+          label: Getting around
+          hint: Fuel, insurance, repairs and replacing cars
+        health:
+          label: Health
+          hint: Insurance, care and prescriptions
+        shopping:
+          label: Clothes and personal care
+          hint: Clothing, haircuts and toiletries
+        fun:
+          label: Travel and fun
+          hint: Trips, hobbies and entertainment
+        other:
+          label: Everything else
+          hint: Gifts, education and life insurance
       figures:
         saved: Saved today
         income: Comes in this year, after tax
         spending: Goes out this year
         left: Left at the end
-        short: Short by
-        years:
-          one: "%{count} year"
-          other: "%{count} years"
       outcome:
-        lasts_html: Your money lasts to %{age}.
-        runs_out_html: Your money runs out at %{age}.
-        no_plan: Add your spending to see how long your money lasts.
+        plan: Your plan to %{age}
+        no_plan: Add your spending to see your plan.
         before_spending: What you'd have before any expenses
       ready:
         title: Your plan is ready
@@ -409,11 +416,6 @@ en:
         empty_title: Nothing to compare yet
         empty_body: Copy your plan or try a What If first.
         see_plans: Your plans
-      success:
-        unavailable: Not available
-        points:
-          one: "%{points} point"
-          other: "%{points} points"
     accounts:
       index:
         title: Accounts in your plan

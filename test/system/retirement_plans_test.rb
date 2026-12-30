@@ -23,7 +23,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     end
 
     assert_selector "#retirement-planner-table tr[data-year='2045'][data-retired]"
-    assert_selector "[data-planner-outcome]"
+    assert_selector "[data-planner-chart]"
   end
 
   # An unticked checkbox sends nothing, so unticking the last account must
@@ -90,7 +90,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     visit retirement_plan_path
     # The Monte Carlo section is a lazy frame: it loads once scrolled into view.
     scroll_to find("#retirement-plan-monte-carlo-frame")
-    assert_selector "#retirement-plan-monte-carlo [data-success-rate]"
+    assert_selector "#retirement-plan-monte-carlo #retirement-plan-heatmap"
 
     click_link I18n.t("retirement_plans.show.add_income")
     within("dialog") do
@@ -135,7 +135,8 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert plan.reload.own_income?
   end
 
-  test "spending can be split by category, with rent for someone without a home" do
+  test "expenses come filled in for someone who rents and has no budget" do
+    Budget.destroy_all
     accounts(:property).update!(subtype: "investment_property")
     visit planning_setup_path
     select "1985", from: "setup[you][birth_year]"
@@ -143,36 +144,35 @@ class RetirementPlansTest < ApplicationSystemTestCase
     click_button I18n.t("planning.setups.steps.work.working_html")
     3.times { click_button I18n.t("planning.setups.show.continue") }
 
-    fill_in_slider :rent, "1200"
-    fill_in_slider :monthly_spending, "3000"
-    click_button I18n.t("planning.setups.steps.spending.split")
-    assert_no_selector "#setup_monthly_spending"
-    assert_selector "[data-estimate-of='spending_total']", text: "$3,000/mo"
-    fill_in_slider :category_food, "1000"
-    assert_selector "[data-estimate-of='spending_total']", text: "$3,340/mo"
+    assert_selector "[data-spending-basis='typical']"
+    typical = RetirementPlan::Setup::Expenses::TYPICAL.except(:home_upkeep).transform_values(&:first)
+    total = typical.values.sum
+    assert_total total
+    fill_in "setup_expenses_rent", with: (typical[:rent] + 500).to_s
+    assert_total total + 500
 
     # A figure past the end of the scale takes the numbers under it along.
-    fill_in_slider :category_other, "5000"
-    assert_equal "6K", find("#setup_category_other").ancestor("[data-controller]", match: :first).all("[data-value]").last.text
-    fill_in_slider :category_other, "360"
+    fill_in "setup_expenses_other", with: "5000"
+    assert_equal "6K", find("#setup_expenses_other").ancestor("[data-controller]", match: :first).all("[data-value]").last.text
+    fill_in "setup_expenses_other", with: typical[:other].to_s
 
     # Figures that come back while someone types leave their box alone.
-    box = find("#setup_category_home")
+    box = find("#setup_expenses_health")
     box.click
     box.send_keys [ (RUBY_PLATFORM.include?("darwin") ? :command : :control), "a" ], "5"
-    assert_selector "[data-estimate-of='spending_total']", text: "$2,565/mo"
+    total += 500 - typical[:health] + 5
+    assert_total total
     assert_equal "5", box.value
-    fill_in_slider :category_home, "780"
 
-    # The split outlasts a reload too.
+    # The answers outlast a reload too.
     visit planning_setup_path
-    assert_selector "[data-estimate-of='spending_total']", text: "$3,340/mo"
+    assert_total total
     click_button I18n.t("planning.setups.show.continue")
     click_button I18n.t("planning.setups.show.create")
     assert_text I18n.t("planning.setups.ready.title")
 
     names = @user.retirement_plans.reload.sole.streams.where(kind: "expense", source: "manual").pluck(:name)
-    assert_equal %i[rent category_food category_home category_transport category_health category_fun category_other].map { |name| RetirementPlan::Setup.line_name(name) }.sort, names.sort
+    assert_equal typical.keys.map { |name| I18n.t("planning.setups.expenses.#{name}.label") }.sort, names.sort
   end
 
   test "no work card is chosen until one is, and the choice is kept" do
@@ -231,7 +231,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
     assert_selector "[data-spending-basis]"
     assert_text I18n.t("planning.setups.figures.spending")
-    fill_in_slider :monthly_spending, "3000"
+    fill_in "setup_expenses_unallocated", with: "3000"
     assert_selector "#plan-setup-figures"
 
     # Answers outlast a reload, at the same screen.
@@ -246,7 +246,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_text I18n.t("planning.setups.ready.title")
     fill_in I18n.t("planning.setups.ready.name"), with: "Ours"
     click_button I18n.t("planning.setups.ready.open")
-    assert_selector "#planning-retirement [data-planner-outcome]"
+    assert_selector "#planning-retirement [data-planner-chart]"
 
     plan = @user.retirement_plans.reload.sole
     assert_equal [ "Ours", 1985, Date.new(2045, 1, 1) ], [ plan.name, plan.birth_year, plan.retirement_date ]
@@ -340,6 +340,10 @@ class RetirementPlansTest < ApplicationSystemTestCase
   end
 
   private
+    def assert_total(amount)
+      assert_selector "[data-estimate-of='spending_total']", text: "#{Money.new(amount, "USD").format(precision: 0)}/mo"
+    end
+
     def fill_in_slider(name, number)
       box = find_field("setup_#{name}")
       box.send_keys([ :meta, "a" ], [ :control, "a" ], :backspace)

@@ -3,8 +3,7 @@ module PlanSetupHelper
   SCALES = {
     tax_rate_percent: { max: 50, step: 0.5 }, salary: { max: 250_000, step: 1_000 }, contribution_percent: { max: 25, step: 1 },
     match_percent: { max: 25, step: 0.5 }, bonus: { max: 50_000, step: 500 }, pension: { max: 5_000, step: 50 },
-    other_income: { max: 5_000, step: 50 }, social_security: { max: 5_000, step: 50 }, monthly_spending: { max: 15_000, step: 50 },
-    rent: { max: 5_000, step: 50 }, **RetirementPlan::Setup::CATEGORIES.transform_values { { max: 3_000, step: 10 } }
+    other_income: { max: 5_000, step: 50 }, social_security: { max: 5_000, step: 50 }
   }.freeze
   AGE_SCALES = {
     back_to_work_age: [ 30, 70 ], retirement_age: [ 40, 75 ], end_age: [ 75, 105 ], social_security_age: [ 62, 70 ]
@@ -22,6 +21,17 @@ module PlanSetupHelper
       name: setup_field_name(subject, name), label: t("planning.setups.fields.#{name}.label"), hint: t("planning.setups.fields.#{name}.hint"),
       value: subject.public_send(name), estimate: subject.estimate(name), max: scale[:max] * factor, step: scale[:step] * factor,
       limit: subject.class::LIMITS.fetch(name).end, unit: percent ? :percent : :money, currency: Current.family.currency, suffix: suffix
+    )
+  end
+
+  # A month of one of the expenses the plan starts from.
+  def setup_expense_slider(setup, line)
+    factor = Money::Currency.new(Current.family.currency).default_precision.positive? ? 1 : 100
+
+    render DS::SliderField.new(
+      name: setup_expense_name(line), label: line.name, hint: line.left_out ? t("planning.setups.steps.spending.left_out.#{line.left_out}") : line.hint,
+      value: setup.expense_answer(line), estimate: line.estimate, max: 3_000 * factor, step: 10 * factor,
+      limit: RetirementPlan::Setup::EXPENSE_LIMIT.end, unit: :money, currency: Current.family.currency, suffix: t("planning.setups.month_suffix")
     )
   end
 
@@ -50,8 +60,8 @@ module PlanSetupHelper
   # depends on other answers.
   def setup_estimates(setup)
     ages = setup.people.flat_map { |person| ESTIMATED_AGES.map { |name| [ setup_field_name(person, name), person.usual_age(name) ] } }
-    figures = [ :tax_rate_percent, :monthly_spending, *RetirementPlan::Setup::CATEGORIES.keys ].map { |name| [ setup_field_name(setup, name), setup.estimate(name)&.to_f ] }
-    (ages + figures).to_h
+    expenses = setup.expense_lines.map { |line| [ setup_expense_name(line), line.estimate&.to_f ] }
+    { **(ages + expenses).to_h, setup_field_name(setup, :tax_rate_percent) => setup.estimate(:tax_rate_percent)&.to_f }
   end
 
   # A plan's dated moments as the chart marks them, before they are saved.
@@ -64,6 +74,10 @@ module PlanSetupHelper
   end
 
   private
+    def setup_expense_name(line)
+      "setup[expenses][#{line.key}]"
+    end
+
     def setup_field_name(subject, name)
       subject.respond_to?(:earner) ? "setup[#{subject.earner}][#{name}]" : "setup[#{name}]"
     end

@@ -29,7 +29,7 @@ class Planning::SetupsControllerTest < ActionDispatch::IntegrationTest
     post planning_setup_url, params: { setup: fields }
     get planning_setup_url
     assert_select "form[data-plan-setup-filled-in-value=true]"
-    assert_select "select[name='setup[you][birth_year]'][disabled] option[selected]", text: "1986"
+    assert_select "select[name='setup[you][birth_year]'] option[selected]", text: "1986"
     assert_select "input[type=hidden][name='setup[you][salary]'][value='80000']"
   end
 
@@ -80,12 +80,12 @@ class Planning::SetupsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='setup[you][salary]'][value='80000']"
   end
 
-  test "does not let the form choose whose plan it is, or change a known year of birth" do
+  test "does not let the form choose whose plan it is, but takes a corrected year of birth" do
     RetirementPlan.create!(user: @user, birth_year: 1986, retirement_date: Date.new(2050, 1, 1), streams_seeded_on: Date.current)
 
     post planning_setup_url, params: { setup: fields(birth_year: 1950, user_id: users(:family_member).id) }
 
-    assert_equal 1986, @user.retirement_plans.find_by!(main: false).birth_year
+    assert_equal 1950, @user.retirement_plans.find_by!(main: false).birth_year
     assert_empty users(:family_member).retirement_plans
   end
 
@@ -119,7 +119,7 @@ class Planning::SetupsControllerTest < ActionDispatch::IntegrationTest
 
   test "the preview says when it needs spending" do
     accounts(:loan).destroy!
-    post preview_planning_setup_url, params: { setup: { **fields, monthly_spending: "0" } }
+    post preview_planning_setup_url, params: { setup: { **fields, expenses: { unallocated: "0" } } }
 
     assert_response :success
     assert_select "turbo-frame#plan-setup-preview", text: /#{I18n.t("planning.setups.outcome.no_plan")}/
@@ -141,6 +141,6 @@ class Planning::SetupsControllerTest < ActionDispatch::IntegrationTest
 
   private
     def fields(**you)
-      { tax_rate_percent: "20", monthly_spending: "3000", you: { birth_year: 1986, work_status: "working", salary: "80000", retirement_age: 60, end_age: 90, **you } }
+      { tax_rate_percent: "20", expenses: { unallocated: "3000" }, you: { birth_year: 1986, work_status: "working", salary: "80000", retirement_age: 60, end_age: 90, **you } }
     end
 end

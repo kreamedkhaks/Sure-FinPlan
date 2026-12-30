@@ -52,65 +52,122 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
   end
 
   test "an explicit zero is not replaced with an estimate" do
-    setup = build(salary: "0", monthly_spending: "0", match_percent: "0")
+    setup = build(salary: "0", expenses: { unallocated: "0" }, match_percent: "0")
 
     assert_nil salary_of(setup)
     assert_empty setup.plan.streams.select { |line| line.kind == "expense" && line.source == "manual" }
   end
 
-  test "spending split by category is a line for each, with blanks a share of the total" do
-    setup = build(split_spending: "1", monthly_spending: "3000", category_food: "900", category_fun: "0")
+  test "expenses start from the budget, a line for each category" do
+    budget_for(food_and_drink: 900, subcategory: 200, one: 300, total: 1_500)
+    setup = build(expenses: { categories(:one).id.to_sym => "450" })
 
-    assert_equal [ 900, 780, 0 ], %i[category_food category_home category_fun].map { |name| setup.figure(name) }
-    assert_equal 900 + 780 + 660 + 180 + 360, setup.spending_total
-
-    assert_equal 4_055, build(split_spending: "1", monthly_spending: "4055").spending_total
-
-    lines = spending_of(setup)
-    assert_equal 5, lines.size
-    assert_equal 900 * 12, lines.find { |line| line.name == RetirementPlan::Setup.line_name(:category_food) }.annual_amount
-    assert_equal 100, RetirementPlan::Setup::CATEGORIES.values.sum
+    assert_equal :budget, setup.expense_basis
+    assert_equal [ [ categories(:food_and_drink).name, 900 ], [ categories(:one).name, 300 ], [ I18n.t("planning.setups.expenses.unallocated.label"), 300 ] ],
+                 setup.expense_lines.map { |line| [ line.name, line.estimate ] }
+    assert_equal categories(:subcategory).name, setup.expense_lines.first.hint
+    assert_equal 900 + 450 + 300, setup.spending_total
+    assert_equal [ 900, 450, 300 ].map { |month| month * 12 }, spending_of(setup).map(&:annual_amount)
   end
 
-  test "rent is its own line, and comes out of estimated spending" do
-    owned = build(monthly_spending: nil, rent: "1000")
-    assert owned.owns_home?
-    assert_equal 1, spending_of(owned).size
+  test "a budget with only a total is one line" do
+    line = build(expenses: {}).expense_lines.sole
+
+    assert_equal [ I18n.t("retirement_plans.streams.seeded.living_costs"), 5_000 ], [ line.name, line.estimate ]
+  end
+
+  test "the budget is this month's, else the nearest one set" do
+    past, now, ahead = [ -2, 0, 1 ].map do |months|
+      start = @as_of + months.months
+      @user.family.budgets.create!(start_date: start, end_date: start.end_of_month, currency: "USD", budgeted_spending: 1_000)
+    end
+    assert_equal now, build.expense_budget
+
+    now.update!(budgeted_spending: nil)
+    assert_equal ahead, build.expense_budget
+
+    ahead.update!(currency: "EUR")
+    assert_equal past, build.expense_budget
+  end
+
+  test "a personal budget comes before the household's" do
+    @user.family.update!(personal_budgets: true)
+    own = @user.family.budgets.create!(user: @user, start_date: @as_of - 5.months, end_date: (@as_of - 5.months).end_of_month, currency: "USD", budgeted_spending: 1_000)
+    @user.family.budgets.create!(user: users(:family_member), start_date: @as_of, end_date: @as_of.end_of_month, currency: "USD", budgeted_spending: 2_000)
+    assert_equal own, build.expense_budget
+
+    own.destroy
+    assert_equal budgets(:one), build.expense_budget
+  end
+
+  test "budgeted loan repayments, saving and tax start at zero, and say why" do
+    categories(:subcategory).update!(name: "Rent/Mortgage")
+    categories(:one).update!(name: "Investments")
+    budget_for(food_and_drink: 2_000, subcategory: 1_600, one: 500, total: 2_500)
+
+    paid_off = build(expenses: {})
+    paid_off.stubs(:loans).returns([])
+    assert_equal [ 2_000, 0 ], paid_off.expense_lines.map(&:estimate)
+
+    owing = build(expenses: {})
+    owing.stubs(:loans).returns([ { account: stub(accountable: stub(subtype: "mortgage")) } ])
+    assert_equal [ [ categories(:food_and_drink).name, 400, nil ], [ "Rent/Mortgage", 0, :loan ], [ "Investments", 0, :saving ] ].to_set,
+                 owing.expense_lines.map { |line| [ line.name, line.estimate.to_i, line.left_out ] }.to_set
+  end
+
+  test "someone who rents is asked for rent the budget does not have" do
+    accounts(:property).update!(subtype: "investment_property")
+    budget_for(one: 500, total: 500)
+    assert_equal [ [ "rent", 0 ], [ categories(:one).id, 500 ] ], build.expense_lines.map { |line| [ line.key, line.estimate ] }
+
+    categories(:one).update!(name: "Rent")
+    assert_equal [ categories(:one).id ], build.expense_lines.map(&:key)
+  end
+
+  test "without a budget expenses are typical of the household" do
+    Budget.destroy_all
+    alone = build(expenses: { groceries: "300" })
+
+    assert_equal :typical, alone.expense_basis
+    keys = alone.expense_lines.map(&:key)
+    assert_includes keys, "home_upkeep"
+    assert_not_includes keys, "rent"
+    assert_equal 300, alone.expense_figure(alone.expense_lines.find { |line| line.key == "groceries" })
+    assert_equal keys.size, spending_of(alone).size
+
+    family = couple(expenses: {}, children: [ { birth_year: 2015 }, { birth_year: 1995 } ])
+    assert_equal 3, family.household_size
+    assert_operator family.spending_total, :>, build(expenses: {}).spending_total
 
     accounts(:property).update!(subtype: "investment_property")
-    without = build(monthly_spending: nil).figure(:monthly_spending)
-    setup = build(monthly_spending: nil, rent: "1000")
-
-    assert_not setup.owns_home?
-    assert_equal [ without - 1000, 0 ].max, setup.figure(:monthly_spending)
-    assert_equal 12_000, spending_of(setup).find { |line| line.name == RetirementPlan::Setup.line_name(:rent) }.annual_amount
-    assert_equal 3000, build(rent: "1000").figure(:monthly_spending)
-  end
-
-  test "says what blank spending is based on" do
-    IncomeStatement.any_instance.stubs(:median_expense).returns(2_000)
-    assert_equal :current, build.spending_basis
-
-    IncomeStatement.any_instance.stubs(:median_expense).returns(0)
-    assert_equal :average, build.spending_basis
-
-    assert build.save
-    assert_equal :main_plan, RetirementPlan::Setup.start(user: @user, as_of: @as_of).spending_basis
+    renting = build(expenses: {}).expense_lines.first
+    assert_equal "rent", renting.key
+    assert_operator renting.estimate, :>, 0
 
     @user.family.update!(currency: "EUR")
-    assert_nil build(monthly_spending: nil).spending_basis
+    assert_nil build.expense_basis
+    assert_empty build(expenses: {}).expense_lines.filter_map(&:estimate)
   end
 
-  test "a later plan starts from the spending of the main one" do
-    accounts(:property).update!(subtype: "investment_property")
-    assert build(rent: "1200").save
-    later = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
-    assert_equal [ 1200, 3000, false ], [ later.rent, later.monthly_spending, later.split_spending ]
+  test "without a budget a later plan starts from the main plan's lasting expenses" do
+    Budget.destroy_all
+    assert build(expenses: { groceries: "900" }).save
+    main = @user.retirement_plans.sole
+    main.streams.create!(kind: "expense", name: "Boat", annual_amount: 1_200, end_year: 2030, source: "manual")
 
-    RetirementPlan.where(user: @user).delete_all
-    assert build(split_spending: "1", category_food: "900", category_fun: "0").save
     later = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
-    assert_equal [ 900, 0, true ], [ later.category_food, later.category_fun, later.split_spending ]
+    assert_equal :main_plan, later.expense_basis
+    assert_equal 900, later.expense_lines.find { |line| line.name == I18n.t("planning.setups.expenses.groceries.label") }.estimate
+    assert_not_includes later.expense_lines.map(&:name), "Boat"
+  end
+
+  test "a year of birth put right in the setup is put right in every plan" do
+    assert build.save
+    later = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
+    assert_equal 1986, later.you.birth_year
+
+    assert RetirementPlan::Setup.new(user: @user, as_of: @as_of, you: { birth_year: "1988" }).save
+    assert_equal [ 1988, 1988 ], @user.retirement_plans.reload.map(&:birth_year)
   end
 
   test "brings answers out of range into it" do
@@ -303,21 +360,27 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
   end
 
   private
+    # This month's budget, with what each category gets.
+    def budget_for(total:, **amounts)
+      budget = @user.family.budgets.create!(start_date: @as_of, end_date: @as_of.end_of_month, currency: "USD", budgeted_spending: total)
+      amounts.each { |name, amount| budget.budget_categories.create!(category: categories(name), budgeted_spending: amount, currency: "USD") }
+    end
+
     def spending_of(setup)
       setup.plan.streams.select { |line| line.kind == "expense" && line.source == "manual" }
     end
 
-    HOUSEHOLD = [ :tax_rate_percent, :monthly_spending, :state, :accounts, :children, :rent, :split_spending, *RetirementPlan::Setup::CATEGORIES.keys ].freeze
+    HOUSEHOLD = %i[tax_rate_percent state accounts children expenses].freeze
 
     # Answers of the user's own, and of the household.
     def build(**answers)
-      household = { monthly_spending: "3000", **answers.slice(*HOUSEHOLD) }
+      household = { expenses: { unallocated: "3000" }, **answers.slice(*HOUSEHOLD) }
       RetirementPlan::Setup.new(user: @user, as_of: @as_of, **household, you: { birth_year: 1986, retirement_age: 60, end_age: 90, **answers.except(*HOUSEHOLD) })
     end
 
     def couple(you: {}, partner: {}, **household)
       RetirementPlan::Setup.new(
-        user: @user, as_of: @as_of, with_partner: "1", tax_rate_percent: "25", monthly_spending: "3000", **household,
+        user: @user, as_of: @as_of, with_partner: "1", tax_rate_percent: "25", expenses: { unallocated: "3000" }, **household,
         you: { birth_year: 1986, retirement_age: 60, end_age: 90, **you }, partner: { name: "Sam", birth_year: 1990, **partner }
       )
     end

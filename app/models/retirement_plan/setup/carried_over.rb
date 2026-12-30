@@ -13,28 +13,11 @@ class RetirementPlan::Setup::CarriedOver
     {
       you: person("you", @plan.birth_year), partner: person("partner", @plan.partner_birth_year).merge(name: @plan.partner_name),
       with_partner: @plan.partner_birth_year.present?, children: @plan.children,
-      tax_rate_percent: (salary("you") || salary("partner") || lines.find(&:income?))&.tax_rate_percent,
-      **spending
+      tax_rate_percent: (salary("you") || salary("partner") || lines.find(&:income?))&.tax_rate_percent
     }
   end
 
   private
-    # Lines keep the names the setup gave them. One the user renamed is not
-    # known here, and its answer goes back to an estimate.
-    def spending
-      rent, total = %i[rent monthly_spending].map { |answer| spent_on(answer) }
-      categories = RetirementPlan::Setup::CATEGORIES.keys.index_with { |answer| spent_on(answer) }
-      return { rent: rent, monthly_spending: total }.compact if categories.values.none?
-
-      # Left out of the plan is nothing spent, not an estimate.
-      { rent: rent, split_spending: true, monthly_spending: categories.values.compact.sum, **categories.transform_values { |amount| amount || 0 } }.compact
-    end
-
-    def spent_on(answer)
-      name = RetirementPlan::Setup.line_name(answer)
-      monthly(lines.find { |line| line.kind == "expense" && line.source == "manual" && line.name == name })
-    end
-
     def person(earner, born)
       return {} if born.nil?
 
