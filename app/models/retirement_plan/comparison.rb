@@ -1,11 +1,14 @@
 # Two of a user's plans side by side, from the same balances on the same date.
 # Differences are the second plan's figure less the first's.
 class RetirementPlan::Comparison
-  Side = Data.define(:plan, :outlook, :simulation, :net_worth) do
+  Side = Data.define(:plan, :outlook, :simulation, :net_worth, :estate) do
     def retirement_year = simulation&.retirement_year
     def retirement_age = retirement_year && retirement_year - plan.birth_year
     def at_retirement = net_worth&.at_retirement&.total
     def at_end = net_worth&.at_end&.total
+    def net_estate = estate&.net
+    def taxes = simulation&.lifetime_taxes
+    def penalties = simulation&.lifetime_penalties
   end
 
   # A year's end. A plan that has ended by then, or has nothing to project,
@@ -41,6 +44,7 @@ class RetirementPlan::Comparison
   private
     def side(plan, balance_sheet)
       outlook = RetirementPlan::Outlook.new(plan, as_of: as_of)
-      Side.new(plan: plan, outlook: outlook, simulation: outlook.simulation || nil, net_worth: outlook.net_worth(balance_sheet: balance_sheet))
+      Side.new(plan: plan, outlook: outlook, simulation: outlook.simulation || nil, net_worth: outlook.net_worth(balance_sheet: balance_sheet),
+               estate: outlook.estate(balance_sheet: balance_sheet))
     end
 end

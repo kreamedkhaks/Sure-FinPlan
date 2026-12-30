@@ -8,23 +8,25 @@ class RetirementPlans::AssetsSectionComponent < ViewComponent::Base
   # Which of them are columns of the net worth.
   COLUMNS = %i[property vehicles other].freeze
 
-  attr_reader :plan, :account_roles, :net_worth, :outlook, :currency
+  attr_reader :plan, :account_roles, :net_worth, :outlook, :currency, :estate
 
   # Given a block, that takes the list's place: what is being added or changed.
   #
   # @param net_worth [RetirementPlan::NetWorth, nil]
+  # @param estate [RetirementPlan::Estate, nil] said under the list
   # @param editing [Account, nil] the account of what is being changed
   # @param saved [RetirementPlan::NetWorth, nil] as the plan was saved, drawn as
   #   dashes, where `net_worth` has changes that aren't
   # @param preview [Boolean] only what they come to, for its Turbo frame
   # @param errors [Array<String>] why the changes can't be drawn
   # @param texts [Hash] what the panel's rows now say, by step
-  def initialize(plan:, account_roles:, net_worth:, outlook:, currency:, cards: false, editing: nil, saved: nil, preview: false, errors: [], texts: {})
+  def initialize(plan:, account_roles:, net_worth:, outlook:, currency:, estate: nil, cards: false, editing: nil, saved: nil, preview: false, errors: [], texts: {})
     @plan = plan
     @account_roles = account_roles
     @net_worth = net_worth
     @outlook = outlook
     @currency = currency
+    @estate = estate
     @cards = cards
     @editing = editing
     @saved = saved

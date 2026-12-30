@@ -21,8 +21,9 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Income and spending | Presets in groups, raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
 | Milestones | By date, age, another milestone, or an amount, including one account's balance | |
 | Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time | Bonds |
-| Withdrawals | One fixed order, and a chosen account for savings | An order the user can change, savings priorities, a cash reserve |
+| Withdrawals | An order by type of money that the user can change, and a chosen account for savings | Savings priorities, a cash reserve |
 | Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, for plans in dollars | Roth conversions, other countries' brackets |
+| Estate | What is left at the end of the plan after debts, heirs' tax, costs, charity and federal estate tax, and in the comparison of two plans | State estate tax, trusts, tax on a home's gain |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
 
 There is no API endpoint or assistant function for plans.
@@ -101,6 +102,8 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `type_growth.rb`, `account_growth.rb`, `account_pool.rb`, `account_setting.rb`, `account_suggestion.rb`: accounts on their own terms.
 - `account_roles.rb`, `net_worth.rb`, `account_projection.rb`: the part each account plays, and the path by account.
 - `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
+- `withdrawal_order.rb`: which type of money pays first.
+- `estate.rb`: what the plan leaves behind; `estate_terms.rb` the rates a plan takes off it.
 - `account_cost.rb`: how much of an investment account is cost, from its holdings.
 - `required_withdrawals.rb`: what has to come out of pre-tax accounts, by age.
 - `account_ledger.rb`: one record a year of what each account gave, how it was taxed and what was left.
@@ -199,10 +202,12 @@ shared by all their plans.
   count as cost once taxed.
 - **Tax goes by owner.** Partners who file apart are each taxed on what comes out
   of their own accounts (`Taxes::Drawn`), and half each of a shared one.
-- **Withdrawals follow `AccountPool#order_in`.** Money free of penalty comes
-  first: cash, crypto, taxable, then retirement accounts. Within a kind, tax-free
-  accounts go last, what was paid into a Roth among them. Then come accounts with a penalty, the smallest first.
-  Locked ones are not drawn on until they open.
+- **Withdrawals follow `AccountPool#draws_in`.** Money free of penalty comes
+  first, by type in the plan's `withdrawal_order`: an empty one is
+  `AccountPool::SOURCES`. Then come accounts with a penalty, the smallest first
+  whatever the order. Locked ones are not drawn on until they open. A new type
+  of money goes in `SOURCES` and in `AccountSuggestion#source`; saved orders
+  take it last.
 - **Brackets need dollars.** `bracket_taxes?` is true only for a family whose
   currency is USD. Otherwise each income carries its own rate. An income with
   `own_tax_rate`, and any one-off, keeps its rate either way.
@@ -244,6 +249,7 @@ Review these every year. Each file names its sources.
 | File | Figures | Now from |
 | --- | --- | --- |
 | `config/us_income_tax.yml` | Federal brackets, deductions and gains | 2027 |
+| `config/us_income_tax.yml` | Estate tax exemption and rate | 2027 |
 | `config/us_income_tax.yml` | State brackets | 2026 |
 | `config/us_state_retirement_tax.yml` | State rules for retirement income | 2026, some 2025 |
 | `config/us_local_tax.yml` | City, county and school district taxes | December 2026 |

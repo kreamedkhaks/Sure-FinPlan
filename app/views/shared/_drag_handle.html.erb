@@ -1,0 +1,14 @@
+<%# locals: (label:, list: "sortable-list", data: {}, class_name: nil) %>
+<%# What an item of a sortable list is moved by. %>
+<%= render DS::Button.new(
+  variant: :icon,
+  icon: "grip-vertical",
+  size: :sm,
+  class: class_names("shrink-0 cursor-grab active:cursor-grabbing", class_name),
+  aria_label: label,
+  data: {
+    **data,
+    action: %w[touchstart->touchStart touchmove->touchMove touchend->touchEnd touchcancel->touchCancel contextmenu->suppressContextMenu keydown->handleKeyDown]
+      .map { |binding| binding.sub("->", "->#{list}#") }.join(" ")
+  }
+) %>
