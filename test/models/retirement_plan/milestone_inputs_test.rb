@@ -36,7 +36,7 @@ class RetirementPlan::MilestoneInputsTest < ActiveSupport::TestCase
   end
 
   test "Coast FI measures to the plan's retirement date" do
-    RetirementPlan::Milestones.expects(:new).with(has_entries(retirement_year: 2046, first_year: 2026, birth_year: 1980))
+    RetirementPlan::Milestones.expects(:new).with(has_entries(retirement_on: Date.new(2046, 1, 1), as_of: AS_OF, birth_year: 1980))
                               .returns(stub(all: []))
 
     @plan.milestones(as_of: AS_OF)
@@ -47,7 +47,7 @@ class RetirementPlan::MilestoneInputsTest < ActiveSupport::TestCase
     @plan.update!(retirement_date: Date.new(2046, 7, 1))
     value = @plan.simulation(as_of: AS_OF).value_at_retirement
     assert_operator value, :>, 0
-    RetirementPlan::Milestones.expects(:new).with(has_entries(retirement_year: 2046, retirement_fraction: BigDecimal("0.5"), value_at_retirement: value))
+    RetirementPlan::Milestones.expects(:new).with(has_entries(retirement_on: Date.new(2046, 7, 1), path_retirement_on: Date.new(2046, 7, 1), value_at_retirement: value))
                               .returns(stub(all: []))
 
     @plan.milestones(as_of: AS_OF)
@@ -56,7 +56,7 @@ class RetirementPlan::MilestoneInputsTest < ActiveSupport::TestCase
   test "FIRE mode's Coast FI is measured to 1 January" do
     @plan.update!(mode: "fire", retirement_date: Date.new(2030, 7, 1))
     drawn = @plan.simulation(as_of: AS_OF, retirement_year: 2030)
-    RetirementPlan::Milestones.expects(:new).with(has_entries(retirement_year: 2030, retirement_fraction: 0, value_at_retirement: nil))
+    RetirementPlan::Milestones.expects(:new).with(has_entries(retirement_on: Date.new(2030, 1, 1), value_at_retirement: nil))
                               .returns(stub(all: []))
 
     @plan.milestones(as_of: AS_OF, simulation: drawn)
@@ -68,14 +68,14 @@ class RetirementPlan::MilestoneInputsTest < ActiveSupport::TestCase
     @plan.streams.create!(kind: "expense", name: "Living costs", annual_amount: 20_000, source: "seeded_living_costs")
     drawn = @plan.simulation(as_of: AS_OF, retirement_year: 2030)
     assert_not_equal drawn.rows, @plan.simulation(as_of: AS_OF).rows, "the drawn path must differ from the plan's own"
-    RetirementPlan::Milestones.expects(:new).with(has_entry(rows: drawn.rows)).returns(stub(all: []))
+    RetirementPlan::Milestones.expects(:new).with { |inputs| inputs[:values].to_a == drawn.real_values.to_a }.returns(stub(all: []))
 
     @plan.milestones(as_of: AS_OF, simulation: drawn)
   end
 
   test "Coast FI keeps measuring to the plan's retirement date when a drawn path retires earlier" do
     drawn = @plan.simulation(as_of: AS_OF, retirement_year: 2030)
-    RetirementPlan::Milestones.expects(:new).with(has_entries(rows: drawn.rows, retirement_year: 2046, path_retirement_year: 2030)).returns(stub(all: []))
+    RetirementPlan::Milestones.expects(:new).with(has_entries(retirement_on: Date.new(2046, 1, 1), path_retirement_on: Date.new(2030, 1, 1))).returns(stub(all: []))
 
     @plan.milestones(as_of: AS_OF, simulation: drawn)
   end

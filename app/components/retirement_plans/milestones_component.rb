@@ -1,20 +1,19 @@
 # frozen_string_literal: true
 
 # The plan's markers as a list, in the order they come: behind the user first,
-# then by year, then those the plan never reaches.
+# then by month, then those the plan never reaches.
 class RetirementPlans::MilestonesComponent < ViewComponent::Base
   PILL_TONES = { planning: :indigo, success: :success, warning: :warning, neutral: :neutral }.freeze
 
   renders_one :notes
 
-  def initialize(markers:, as_of:, retirement_on: nil)
+  def initialize(markers:, as_of:)
     @markers = markers
     @as_of = as_of
-    @retirement_on = retirement_on
   end
 
   def markers
-    @markers.sort_by.with_index { |marker, i| [ marker.reached_already ? 0 : (marker.year || Float::INFINITY), i ] }
+    @markers.sort_by.with_index { |marker, i| [ marker.reached_already ? 0 : (marker.year || Float::INFINITY), marker.month || 0, i ] }
   end
 
   def attributes(marker)
@@ -29,8 +28,7 @@ class RetirementPlans::MilestonesComponent < ViewComponent::Base
     elsif marker.year.nil?
       t("retirement_plans.planner.milestones.not_reached")
     else
-      date = marker.kind == :retirement && @retirement_on ? I18n.l(@retirement_on, format: :month_year) : marker.year
-      t("retirement_plans.planner.milestones.in_year", year: date, age: marker.age)
+      t("retirement_plans.planner.milestones.in_year", year: marker.date, age: marker.age)
     end
   end
 
