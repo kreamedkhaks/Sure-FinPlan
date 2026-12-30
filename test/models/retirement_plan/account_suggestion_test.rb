@@ -43,6 +43,13 @@ class RetirementPlan::AccountSuggestionTest < ActiveSupport::TestCase
     assert_equal :taxable, suggest(Investment.new(subtype: "brokerage")).kind
   end
 
+  test "each account's money has a type to be drawn on by" do
+    sources = %w[401k sipp hsa roth_ira isa brokerage].index_with { |subtype| suggest(Investment.new(subtype: subtype)).source }
+
+    assert_equal({ "401k" => :pretax, "sipp" => :pretax, "hsa" => :health, "roth_ira" => :tax_free, "isa" => :tax_free, "brokerage" => :taxable }, sources)
+    assert_equal :cash, suggest(Depository.new(subtype: "savings")).source
+  end
+
   test "a 457(b) has no early penalty, and only a Roth has layers" do
     assert_equal "open", suggest(Investment.new(subtype: "457b")).access.kind
     assert_equal %w[roth_401k roth_ira], %w[401k 457b hsa ira roth_401k roth_ira isa brokerage].select { |subtype| suggest(Investment.new(subtype: subtype)).layered? }
