@@ -82,6 +82,25 @@ class Planning::MilestonesControllerTest < ActionDispatch::IntegrationTest
     assert_select "option[value='#{account.id}'][selected]"
   end
 
+  test "a change is drawn with what is tied to it, and saved nowhere" do
+    house = create_milestone("House", @year + 10)
+    @living.update!(end_anchor: house.id)
+
+    assert_no_difference [ "RetirementPlan::Milestone.count", "RetirementPlan::MilestoneCriterion.count" ] do
+      patch preview_planning_milestone_url(house), params: { milestone: { criteria_attributes: {
+        "0" => { id: house.criteria.first.id, _destroy: "1" }, "1" => { subject: "age", operator: "in", age: "45" }
+      } } }
+      assert_select "turbo-frame#plan-section-outlook", text: /#{@year + 5}, at 45\s+Was #{@year + 10}, at 50/
+
+      post preview_planning_milestones_url, params: { milestone: { name: "", preset: "custom", criteria_attributes: { "0" => { subject: "age", operator: "in", age: "48" } } } }
+      assert_select "turbo-frame#plan-section-outlook", text: /#{@year + 8}, at 48/
+
+      patch preview_planning_milestone_url(house), params: { milestone: { active: "0" } }
+      assert_select "template[data-step=settings]", text: "Switched off"
+    end
+    assert_equal @year + 10, house.criteria.reload.sole.year
+  end
+
   test "a refused form says why" do
     post planning_milestones_url, params: { milestone: { name: "", preset: "custom", criteria_attributes: { "0" => { subject: "year", operator: "in", year: "" } } } }
 
@@ -113,7 +132,7 @@ class Planning::MilestonesControllerTest < ActionDispatch::IntegrationTest
     } } } }
 
     assert_response :unprocessable_entity
-    assert_select "dialog", text: /Living/
+    assert_select "#plan-milestone-form", text: /Living/
   end
 
   test "switches off, duplicates, and asks before deleting" do

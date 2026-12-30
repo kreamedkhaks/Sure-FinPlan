@@ -1,43 +1,51 @@
 <%# locals: (milestone:) %>
-<% plan = milestone.retirement_plan %>
-<%= styled_form_with model: milestone, scope: :milestone,
-                     url: milestone.persisted? ? planning_milestone_path(milestone, plan_id: plan.id) : planning_milestones_path(plan_id: plan.id),
-                     method: milestone.persisted? ? :patch : :post, class: "space-y-4",
-                     data: { controller: "milestone-form" } do |f| %>
-  <% if milestone.errors.any? %>
-    <%= render "shared/form_errors", model: milestone %>
-  <% end %>
-
+<%# A milestone, as the panel beside the plan's savings. %>
+<% scope = "planning.milestones.form"
+   params_of_plan = { plan_id: milestone.retirement_plan.id }
+   added = milestone.new_record?
+   texts = milestone_step_texts(milestone) %>
+<%= styled_form_with model: milestone, scope: :milestone, url: added ? planning_milestones_path(params_of_plan) : planning_milestone_path(milestone, params_of_plan),
+                     method: added ? :post : :patch, html: { novalidate: true, id: "plan-milestone-form" }, data: plan_panel_form_data(controller: "milestone-form", action: "milestone-form:changed->plan-panel#changed") do |f| %>
   <%= f.hidden_field :preset %>
-  <%= f.text_field :name, label: t(".name"), placeholder: t(".name_placeholder"), required: true, maxlength: RetirementPlan::Milestone::NAME_LIMIT %>
-
-  <fieldset class="space-y-3">
-    <legend class="text-sm font-medium text-primary mb-1"><%= t(".when") %></legend>
-    <div class="space-y-3" data-milestone-form-target="list">
-      <%= f.fields_for :criteria do |criterion| %>
-        <%= render "criterion", f: criterion, milestone: milestone %>
+  <%= render RetirementPlans::PanelComponent.new(icon: milestone.icon, color: "var(--color-planning)", added: added, errors: milestone.errors.full_messages,
+                                                 back_text: t("planning.sections.milestones.title"), back_href: planning_milestones_path, save_text: t("planning.panel.add")) do |panel| %>
+    <% panel.with_title do %>
+      <%= f.text_field :name, label: false, required: true, maxlength: RetirementPlan::Milestone::NAME_LIMIT, "aria-label": t("#{scope}.name"), placeholder: t("#{scope}.name_placeholder"),
+                       class: "form-field__input px-2 py-1.5 bg-transparent text-lg font-semibold rounded-md hover:bg-container-inset focus:bg-container-inset" %>
+    <% end %>
+    <% unless added %>
+      <% panel.with_actions do %>
+        <%= render DS::Link.new(variant: "icon", icon: "trash-2", frame: :modal, "aria-label": t("planning.milestones.list.delete"), href: delete_planning_milestone_path(milestone, params_of_plan)) %>
       <% end %>
-    </div>
-    <template data-milestone-form-target="template">
-      <%= f.fields_for :criteria, RetirementPlan::MilestoneCriterion.new(milestone: RetirementPlan::Milestone.new(retirement_plan: plan), subject: "year", operator: "in"), child_index: "NEW_INDEX" do |criterion| %>
-        <%= render "criterion", f: criterion, milestone: milestone %>
+    <% end %>
+
+    <fieldset class="space-y-3 pb-4">
+      <legend class="text-sm font-medium text-primary mb-2"><%= t("#{scope}.when") %></legend>
+      <div class="space-y-3" data-milestone-form-target="list">
+        <%= f.fields_for :criteria do |criterion| %>
+          <%= render "planning/milestones/criterion", f: criterion, milestone: milestone %>
+        <% end %>
+      </div>
+      <template data-milestone-form-target="template">
+        <%= f.fields_for :criteria, RetirementPlan::MilestoneCriterion.new(milestone: RetirementPlan::Milestone.new(retirement_plan: milestone.retirement_plan), subject: "year", operator: "in"), child_index: "NEW_INDEX" do |criterion| %>
+          <%= render "planning/milestones/criterion", f: criterion, milestone: milestone %>
+        <% end %>
+      </template>
+      <%= render DS::Button.new(text: t("#{scope}.add_condition"), variant: "ghost", size: "sm", icon: "plus", type: "button", data: { action: "milestone-form#add" }) %>
+      <p class="text-xs text-secondary"><%= t("#{scope}.order_hint") %></p>
+    </fieldset>
+
+    <% panel.with_step(key: "settings", icon: "settings-2", label: t("#{scope}.steps.settings"), summary: texts["settings"]) do %>
+      <% %i[active show_on_chart warn_if_never].each do |setting| %>
+        <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(setting), label: t("#{scope}.#{setting}"), width: :none) do %>
+          <%= f.toggle setting %>
+        <% end %>
       <% end %>
-    </template>
-    <%= render DS::Button.new(text: t(".add_condition"), variant: "secondary", size: "sm", icon: "plus", type: "button", data: { action: "milestone-form#add" }) %>
-    <p class="text-xs text-secondary"><%= t(".order_hint") %></p>
-  </fieldset>
-
-  <% %i[active show_on_chart warn_if_never].each do |setting| %>
-    <div class="flex items-center justify-between gap-3">
-      <%= f.label setting, t(".#{setting}"), class: "text-sm text-primary" %>
-      <%= f.toggle setting %>
-    </div>
+    <% end %>
+    <% panel.with_step(key: "look", icon: "notebook-pen", label: t("#{scope}.steps.look"), summary: texts["look"]) do %>
+      <div class="py-3"><%= f.text_area :notes, label: t("#{scope}.notes"), rows: 3, maxlength: RetirementPlan::Milestone::NOTES_LIMIT %></div>
+      <div class="py-3"><%= render DS::IconPicker.new(form: f, method: :icon, icons: RetirementPlan::Milestone::ICONS) %></div>
+    <% end %>
   <% end %>
-
-  <%= f.text_area :notes, label: t(".notes"), rows: 2, maxlength: RetirementPlan::Milestone::NOTES_LIMIT %>
-  <%= render DS::Disclosure.new(title: t(".icon")) do %>
-    <%= render DS::IconPicker.new(form: f, method: :icon, icons: RetirementPlan::Milestone::ICONS) %>
-  <% end %>
-
-  <%= f.submit t(".save") %>
+  <%= plan_panel_preview_button(added ? preview_planning_milestones_path(params_of_plan) : preview_planning_milestone_path(milestone, params_of_plan)) %>
 <% end %>

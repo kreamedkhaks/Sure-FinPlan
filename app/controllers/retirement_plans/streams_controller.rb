@@ -11,54 +11,86 @@ class RetirementPlans::StreamsController < ApplicationController
   def new
     @stream = @retirement_plan.streams.new(kind: params[:kind].presence_in(RetirementPlan::Stream::KINDS) || "expense", indexed: true)
     prefill_income(params[:income_type].presence_in(RetirementPlan::Stream::INCOME_TYPES) || "salary") if @stream.income?
+    set_page
   end
 
   def create
     if save_new_stream
       saved
     else
+      set_page
       render :new, status: :unprocessable_entity
     end
   end
 
   def edit
+    set_page
+  end
+
+  # The step's chart with the changes in the panel, saved nowhere, against the
+  # plan as it was saved. A change that can't be drawn leaves the saved one.
+  def preview
+    @stream = previewed_stream
+    @stream.assign_attributes(stream_params)
+    @stream.name = t("planning.panel.unnamed") if @stream.name.blank?
+    @saved = saved_outlook
+
+    if @stream.valid?
+      @outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: @saved.as_of)
+      @errors = []
+      # Put back as it was, there is nothing to draw beside it.
+      @saved = nil unless @stream.changed?
+    else
+      @errors = @stream.errors.full_messages
+      @outlook, @saved = @saved, nil
+    end
   end
 
   def update
     if save_stream { @stream.update(stream_params) }
       saved
     else
+      set_page
       render :edit, status: :unprocessable_entity
     end
   end
 
   def destroy
     @stream.destroy!
-    redirect_to planner_path, status: :see_other, notice: t(".success")
+    redirect_to step_path, status: :see_other, notice: t(".success")
   end
 
   private
-    # Saved from the modal: a refusal re-renders the form inside it, and a
-    # save sends the planner back to itself.
-    def saved
-      respond_to do |format|
-        format.html { redirect_to planner_path, notice: t(".success") }
-        format.turbo_stream do
-          flash[:notice] = t(".success")
-          render turbo_stream: turbo_stream.action(:redirect, planner_path)
-        end
-      end
+    # The line is open on its step's page, a planning page like any other.
+    def set_page
+      enter_planning_mode
+      @planning_step = step_path
+      @outlook = saved_outlook
+      side = @stream.taxed? ? "incomes" : "expenses"
+      @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.planning_#{side}"), step_path ], [ @stream.name_was || t("planning.panel.unnamed"), nil ] ]
     end
 
-    # Back to where the line was opened: the overview, the page of its side, or
-    # the planner with its panel open on that side.
-    def planner_path
-      side = @stream.taxed? ? :income : :spending
-      pages = { income: planning_income_path, spending: planning_expenses_path }
-      from = url_from(request.referer)&.then { |url| URI(url).path }
-      return url_from(request.referer) if from == planning_root_path
+    # Read again, so nothing entered here is in it.
+    def saved_outlook
+      plan = @retirement_plan.new_record? ? RetirementPlan.for(Current.user) : Current.user.retirement_plans.find(@retirement_plan.id)
+      RetirementPlan::Outlook.new(plan, as_of: Date.current)
+    end
 
-      from.in?(pages.values) ? pages.fetch(side) : retirement_plan_path(tab: side)
+    # One of the plan's own lines, so the plan is drawn with what is entered. A
+    # line still to be added needs an id to be told apart by.
+    def previewed_stream
+      return @retirement_plan.streams.new(id: SecureRandom.uuid, source: "manual") if params[:id].nil?
+
+      @retirement_plan.streams.load.find { |stream| stream.id == params[:id] } || raise(ActiveRecord::RecordNotFound)
+    end
+
+    def saved
+      redirect_to step_path, status: :see_other, notice: t(".success")
+    end
+
+    # The step of the plan the line is on, which its kind decides.
+    def step_path
+      @stream.taxed? ? planning_income_path : planning_expenses_path
     end
 
     # A plan reading income from transactions carries its raises and part-time
@@ -107,7 +139,15 @@ class RetirementPlans::StreamsController < ApplicationController
       @stream = @retirement_plan.streams.find(params[:id])
     end
 
+    # An amount sent back as it was shown is not a new one, which would be in
+    # the money of today: a share of a yearly amount is shown to the cent.
     def stream_params
+      entered = permitted_params
+      shown = @stream&.persisted? && helpers.plan_number(@stream.amount) == entered[:amount] && entered.fetch(:amount_period, @stream.amount_period) == @stream.amount_period
+      shown ? entered.except(:amount) : entered
+    end
+
+    def permitted_params
       params.require(:retirement_plan_stream).permit(:kind, :name, :amount, :amount_period, :annual_amount, :start_year, :end_year, :start_month, :end_month,
                                                       :start_anchor, :start_edge, :start_offset_years, :end_anchor, :end_edge, :end_offset_years, :every_years, :indexed, :growth_rate_percent,
                                                       :income_type, :earner, :tax_rate_percent, :chosen_tax_rate_percent,

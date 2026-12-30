@@ -48,6 +48,11 @@ class RetirementPlan::Timeline
     def at
       RetirementPlan::Timeline.month_at(year, month)
     end
+
+    # The first whole year from it on: its own when it comes in January.
+    def next_year
+      (from / 12.0).ceil
+    end
   end
 
   # What the user holds outside the plan's savings, and owes, in today's money:

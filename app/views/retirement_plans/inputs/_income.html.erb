@@ -19,7 +19,7 @@
     <%= render layout: "retirement_plans/inputs/group", locals: { title: t("retirement_plans.inputs.groups.part_time"), text_key: "part-time", text: t("retirement_plans.inputs.hints.part_time") } do %>
       <%= plan_input(names: part_time.map { |name| "retirement_plan[#{name}]" }, label: t("retirement_plans.inputs.groups.part_time"),
                      saved: plan.part_time? ? t("retirement_plans.show.part_time", share: number_to_percentage(plan.part_time_share_percent, precision: 2, strip_insignificant_zeros: true), from: plan.part_time_from, to: plan.part_time_to) : t("retirement_plans.inputs.not_set")) do %>
-        <%= f.number_field :part_time_share_percent, label: t("retirement_plans.inputs.fields.part_time_share_percent"), value: plain_percent(plan.part_time_share_percent), step: "0.01", min: "0", max: "99.99" %>
+        <%= f.number_field :part_time_share_percent, label: t("retirement_plans.inputs.fields.part_time_share_percent"), value: plan_number(plan.part_time_share_percent), step: "0.01", min: "0", max: "99.99" %>
         <div class="grid grid-cols-2 gap-3">
           <%= f.number_field :part_time_from, label: t("retirement_plans.inputs.fields.part_time_from"), step: "1" %>
           <%= f.number_field :part_time_to, label: t("retirement_plans.inputs.fields.part_time_to"), step: "1" %>

@@ -14,6 +14,7 @@ class RetirementPlan::TimelineTest < ActiveSupport::TestCase
     assert_equal [ 2030, 1, at(2030), false ], moments["house"].to_h.values
     assert_equal [ 2030, 5, at(2030, 5), false ], moments["move"].to_h.values
     assert_equal [ 2020, 1, at(2020), true ], moments["past"].to_h.values
+    assert_equal [ 2030, 2031 ], moments.values_at("house", "move").map(&:next_year)
     assert_equal 2050, moments["retirement"].year
   end
 

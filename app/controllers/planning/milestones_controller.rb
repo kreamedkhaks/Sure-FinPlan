@@ -4,21 +4,19 @@ class Planning::MilestonesController < ApplicationController
   include RetirementPlanScoped
 
   before_action :require_preview_features!
-  before_action :enter_planning_mode, only: :index
   before_action :set_retirement_plan
   before_action :require_saved_plan, except: :index
   before_action :set_milestone, only: %i[edit update delete destroy duplicate]
 
   def index
+    enter_planning_mode
     @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.milestones"), nil ] ]
-    return if @retirement_plan.new_record?
-
-    @as_of = Date.current
-    @moments = moments
+    @outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: Date.current) if @retirement_plan.persisted?
   end
 
   def new
     @milestone = RetirementPlan::Milestone.from_preset(@retirement_plan, params[:preset].to_s, year: Date.current.year + 1)
+    set_page
   end
 
   def create
@@ -27,17 +25,40 @@ class Planning::MilestonesController < ApplicationController
     if @milestone.save
       saved t(".success", name: @milestone.name)
     else
+      set_page
       render :new, status: :unprocessable_entity
     end
   end
 
   def edit
+    set_page
+  end
+
+  # The plan with the changes in the panel, saved nowhere, against the plan as it
+  # was saved. A change that can't be drawn leaves the saved one.
+  def preview
+    milestones = @retirement_plan.custom_milestones.load
+    @milestone = params[:id] ? milestones.find { |milestone| milestone.id == params[:id] } : milestones.build
+    raise ActiveRecord::RecordNotFound if @milestone.nil?
+
+    @milestone.assign_attributes(milestone_params)
+    @milestone.name = t("planning.panel.unnamed") if @milestone.name.blank?
+    @saved = saved_outlook
+
+    if @milestone.valid?
+      @outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: @saved.as_of)
+      @errors = []
+    else
+      @errors = @milestone.errors.full_messages
+      @outlook, @saved = @saved, nil
+    end
   end
 
   def update
     if @milestone.update(milestone_params)
       saved t(".success", name: @milestone.name)
     else
+      set_page
       render :edit, status: :unprocessable_entity
     end
   end
@@ -63,6 +84,19 @@ class Planning::MilestonesController < ApplicationController
   end
 
   private
+    # The milestone is open on the milestones' page, a planning page like any other.
+    def set_page
+      enter_planning_mode
+      @planning_step = planning_milestones_path
+      @outlook = saved_outlook
+      @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.milestones"), planning_milestones_path ], [ @milestone.name_was.presence || t("planning.panel.unnamed"), nil ] ]
+    end
+
+    # Read again, so nothing entered here is in it.
+    def saved_outlook
+      RetirementPlan::Outlook.new(Current.user.retirement_plans.find(@retirement_plan.id), as_of: Date.current)
+    end
+
     def moments
       @retirement_plan.milestone_moments(as_of: Date.current)
     end
@@ -75,7 +109,7 @@ class Planning::MilestonesController < ApplicationController
       @milestone = @retirement_plan.custom_milestones.find(params[:id])
     end
 
-    # The forms sit in a modal, whose frame a plain redirect would stay in.
+    # Deleting is asked in a modal, whose frame a plain redirect would stay in.
     def saved(notice)
       path = planning_milestones_path(plan_id: @retirement_plan.id)
       respond_to do |format|

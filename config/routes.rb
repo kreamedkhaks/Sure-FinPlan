@@ -508,7 +508,11 @@ Rails.application.routes.draw do
     patch :preview
     get :chart
     get :monte_carlo
-    resources :streams, only: %i[new create edit update destroy], controller: "retirement_plans/streams"
+    resources :streams, only: %i[new create edit update destroy], controller: "retirement_plans/streams" do
+      # The form's own method for each: a line still to be added has no id.
+      patch :preview, on: :member
+      post :preview, on: :collection
+    end
   end
 
   # Planning mode's own pages, and the switch between it and everyday mode.
@@ -517,9 +521,13 @@ Rails.application.routes.draw do
     resource :mode, only: %i[show update]
     resources :accounts, only: %i[index update]
     # By the account's id.
-    resources :account_settings, only: %i[create edit update destroy]
+    resources :account_settings, only: %i[create edit update destroy] do
+      patch :preview, on: :member
+    end
     # By the property account's id.
-    resources :homes, only: %i[edit update]
+    resources :homes, only: %i[edit update] do
+      patch :preview, on: :member
+    end
     resource :savings_account, only: :update
     resources :plans, only: %i[index new create edit update destroy] do
       resource :selection, only: :update, controller: "plan_selections"
@@ -532,9 +540,13 @@ Rails.application.routes.draw do
     resources :milestones, except: :show do
       get :delete, on: :member
       post :duplicate, on: :member
+      patch :preview, on: :member
+      post :preview, on: :collection
     end
     # The steps of a plan that are a list beside a chart.
     resource :income, :expenses, :assets, :flows, only: :show
+    # The planner, with only what one thing it takes for granted has to do with.
+    %w[chance taxes growth].each { |topic| get topic, to: "/retirement_plans#show", defaults: { topic: topic } }
     resource :comparison, only: :show
   end
 

@@ -1,6 +1,6 @@
 # The panel of a plan's inputs beside its chart.
 module PlanInputsHelper
-  TABS = %w[main income spending growth taxes].freeze
+  TABS = %w[main income spending].freeze
 
   # How far each slider reaches. A larger number can still be typed, up to the
   # limit, and one already past either end stretches the scale to it.
@@ -29,11 +29,6 @@ module PlanInputsHelper
   }.freeze
   # A year of a line's amount at the end of its scale.
   AMOUNT_SCALES = { "income" => 250_000, "expense" => 100_000, "one_off" => 200_000, "one_off_income" => 500_000 }.freeze
-
-  # The tabs of the panel: tax brackets are only known for U.S. dollars.
-  def plan_input_tabs
-    Current.family.currency == "USD" ? TABS : TABS - %w[taxes]
-  end
 
   # One of the plan's own settings as a slider. `place` tells apart one that is
   # on two tabs.
@@ -101,9 +96,7 @@ module PlanInputsHelper
     {
       **lines.to_h,
       "living-costs" => t("retirement_plans.inputs.living_costs_total", amount: Money.new(monthly_living_costs(plan, outlook), Current.family.currency).format(precision: 0)),
-      "less" => plan_text("less", born: plan.birth_year || t("retirement_plans.inputs.not_set"), rate: input_percentage(plan.safe_withdrawal_rate_percent)),
-      "types" => growth_types_text(plan),
-      "chance" => plan_text("chance", swing: input_percentage(plan.return_volatility_percent), target: input_percentage(plan.success_target_percent))
+      "less" => plan_text("less", born: plan.birth_year || t("retirement_plans.inputs.not_set"), rate: input_percentage(plan.safe_withdrawal_rate_percent))
     }
   end
 
@@ -190,14 +183,6 @@ module PlanInputsHelper
 
     def plan_text(key, **values)
       t("retirement_plans.inputs.summaries.#{key}", **values)
-    end
-
-    def growth_types_text(plan)
-      own = RetirementPlan::TypeGrowth::STORED.filter_map do |type|
-        rate = plan.public_send(:"#{type}_growth_rate_percent")
-        "#{t("retirement_plans.inputs.growth_types.#{type}")} #{input_percentage(rate)}" if rate
-      end
-      own.any? ? own.join(", ") : plan_text("types_same")
     end
 
     def monthly_living_costs(plan, outlook)

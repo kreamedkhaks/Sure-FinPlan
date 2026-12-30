@@ -21,31 +21,14 @@
     </div>
   <% end %>
 <% else %>
-<%= tag.div id: id, class: "grid grid-cols-1 @4xl:grid-cols-[24rem_minmax(0,1fr)] gap-x-10 gap-y-8 items-start" do %>
-  <%# First on a phone, as on a wide screen it is always in view. %>
-  <% if figures.any? || chart? %>
-    <div class="@container min-w-0 bg-container-inset rounded-xl p-4 @4xl:p-6 space-y-6 @4xl:order-last @4xl:sticky @4xl:top-20" data-section-outlook>
-      <% if figures.any? %>
-        <div class="flex flex-wrap gap-x-10 gap-y-4">
-          <% figures.each do |figure| %>
-            <%= render DS::Stat.new(label: figure.label, value: figure.value, hint: figure.hint, prominent: true, value_class: "privacy-sensitive") %>
-          <% end %>
-        </div>
-      <% end %>
-      <% if chart? %>
-        <div>
-          <% if chart_title %>
-            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-2">
-              <h2 class="text-sm font-medium text-primary"><%= chart_title %></h2>
-              <% if chart_hint %><p class="text-xs text-secondary"><%= chart_hint %></p><% end %>
-            </div>
-          <% end %>
-          <%= chart %>
-        </div>
-      <% end %>
-    </div>
-  <% end %>
+<%# One frame, so an item opens in place of the list with the chart beside it. %>
+<%= helpers.turbo_frame_tag FRAME, class: "block", target: "_top", data: { turbo_action: "advance" } do %>
+<%= tag.div id: id, class: "grid grid-cols-1 @4xl:grid-cols-[24rem_minmax(0,1fr)] gap-x-10 gap-y-8 items-start", data: ({ controller: "plan-panel" } if panel?) do %>
+  <%= outlook %>
 
+  <% if panel? %>
+    <div class="min-w-0"><%= panel %></div>
+  <% else %>
   <div class="min-w-0 space-y-8">
     <% if groups.empty? && empty_text %>
       <p class="text-sm text-secondary"><%= empty_text %></p>
@@ -73,5 +56,7 @@
 
     <%= footer %>
   </div>
+  <% end %>
+<% end %>
 <% end %>
 <% end %>

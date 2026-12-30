@@ -56,7 +56,7 @@ class RetirementPlan::Milestone < ApplicationRecord
   end
 
   def to_timeline
-    RetirementPlan::Timeline::Milestone.new(id: id, criteria: criteria.map(&:to_timeline))
+    RetirementPlan::Timeline::Milestone.new(id: id, criteria: kept_criteria.map(&:to_timeline))
   end
 
   def starting_streams

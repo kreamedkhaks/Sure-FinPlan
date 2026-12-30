@@ -14,6 +14,7 @@ class Planning::AccountSettingsControllerTest < ActionDispatch::IntegrationTest
   test "an account is set, and the list says how" do
     get edit_planning_account_setting_url(@account)
     assert_response :success
+    assert_select "#plan-account-form"
 
     patch planning_account_setting_url(@account), params: { retirement_plan_account_setting: {
       growth_rate_percent: "6.5", fee_rate_percent: "0.1", access: "penalty", access_age: "60", penalty_rate_percent: "10"
@@ -28,7 +29,8 @@ class Planning::AccountSettingsControllerTest < ActionDispatch::IntegrationTest
     @account.accountable.update!(subtype: "roth_ira")
     get edit_planning_account_setting_url(@account)
     assert_select "select[name*='[owner]']", count: 0
-    assert_select "option[selected][value='usual']", text: "The usual rules (10% penalty before 59½)"
+    assert_select "option[selected][value='usual']", text: "The usual rules"
+    assert_select "[data-step-text=access]", text: "10% penalty before 59½"
 
     @plan.update!(partner_birth_year: 1987, partner_name: "Sam")
     get edit_planning_account_setting_url(@account)
@@ -54,6 +56,30 @@ class Planning::AccountSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_select "input[value='lots']"
     assert_equal 0, @plan.account_settings.count
+  end
+
+  test "a change is drawn against the plan as it was saved, and saved nowhere" do
+    @plan.update!(retirement_date: Date.new(2045, 1, 1), own_income: true, streams_seeded_on: Date.current)
+    @plan.streams.create!(kind: "expense", name: "Living", annual_amount: 100)
+    @account.balances.create!(date: Date.yesterday, currency: "USD", balance: 10_000, start_cash_balance: 10_000, start_non_cash_balance: 0, cash_inflows: 0, cash_outflows: 0, flows_factor: 1)
+
+    get edit_planning_account_setting_url(@account)
+    assert_select "turbo-frame#plan-section-outlook [data-planner-chart]"
+
+    assert_no_difference [ "RetirementPlan.count", "RetirementPlan::AccountSetting.count" ] do
+      preview growth_rate_percent: "12", access: "penalty", access_age: "60", penalty_rate_percent: "10"
+    end
+    assert_response :success
+    assert_select "turbo-frame#plan-section-outlook [data-chart-compared]"
+    assert_select "turbo-frame#plan-section-outlook", text: /Was \$/
+    assert_select "template[data-step=access]", text: "10% penalty before 60"
+
+    preview growth_rate_percent: "", access: "usual"
+    assert_select "[data-chart-compared]", count: 0
+
+    preview growth_rate_percent: "lots"
+    assert_select "[data-chart-compared]", count: 0
+    assert_select "#plan-section-outlook", text: /is not a number/
   end
 
   test "an account goes back to the plan's rate" do
@@ -98,4 +124,9 @@ class Planning::AccountSettingsControllerTest < ActionDispatch::IntegrationTest
     patch planning_account_setting_url(@account, plan_id: theirs.id), params: { retirement_plan_account_setting: { growth_rate_percent: "1" } }
     assert_response :not_found
   end
+
+  private
+    def preview(**setting)
+      patch preview_planning_account_setting_url(@account), params: { retirement_plan_account_setting: setting }
+    end
 end

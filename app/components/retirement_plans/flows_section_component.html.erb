@@ -1,7 +1,8 @@
-<%= render RetirementPlans::SectionComponent.new(id: "plan-flows", groups: groups, figures: figures, chart_title: t("planning.sections.flows.chart"), chart_hint: t("planning.sections.chart_hint"),
-                                                 empty_text: t("planning.sections.flows.no_accounts"), cards: cards?, href: helpers.planning_flows_path) do |section| %>
-  <% if !cards? && chart? %>
-    <% section.with_chart { render chart } %>
+<%= render RetirementPlans::SectionComponent.new(id: "plan-flows", groups: groups, empty_text: t("planning.sections.flows.no_accounts"), cards: cards?, href: helpers.planning_flows_path) do |section| %>
+  <% unless cards? %>
+    <% section.with_outlook(figures: figures, chart_title: t("planning.sections.flows.chart"), chart_hint: t("planning.sections.chart_hint")) do |outlook_part| %>
+      <% outlook_part.with_chart { render chart } if chart? %>
+    <% end %>
   <% end %>
   <% if !cards? && savings_accounts.any? %>
     <% section.with_footer { helpers.render("planning/savings_accounts/form", plan: plan, accounts: savings_accounts) } %>
