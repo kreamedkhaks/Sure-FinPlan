@@ -155,6 +155,18 @@ class RetirementPlan::TimelineTest < ActiveSupport::TestCase
     assert_equal 0.0, run.success_rate(retirement_year: solution.retirement_year - 1)
   end
 
+  test "a milestone can follow what one account holds" do
+    pots = { "cash" => :cash, "401k" => :retirement }.map { |id, kind| RetirementPlan::AccountPool::Pot.new(id: id, kind: kind, growth_rate: 0.to_d) }
+    detail = RetirementPlan::Simulation::Accounts.new(pool: RetirementPlan::AccountPool.new(pots, savings_to: "401k"), balances: { "cash" => 60_000.to_d, "401k" => 40_000.to_d })
+    follows = ->(account_id, amount) { metric("m", "reaches", amount, metric: "account", account_id: account_id) }
+
+    # 10,000 a year goes into the 401(k), and none into cash.
+    assert_equal 2028, simulate(follows.call("401k", 70_000), account_detail: detail).moments["m"].year
+    assert simulate(follows.call("cash", 60_000), account_detail: detail).moments["m"].reached_already
+    assert_nil simulate(follows.call("cash", 60_001), account_detail: detail).moments["m"]
+    assert_nil simulate(follows.call("another", 0), account_detail: detail).moments["m"]
+  end
+
   private
     def criterion(subject, operator, **options)
       Criterion.new(subject: subject, operator: operator, **options)
@@ -168,8 +180,8 @@ class RetirementPlan::TimelineTest < ActiveSupport::TestCase
       Milestone.new(id: id, criteria: [ criterion("milestone", "at", milestone_id: other, offset: offset) ])
     end
 
-    def metric(id, operator, amount, metric: "savings", target: "today")
-      Milestone.new(id: id, criteria: [ criterion("metric", operator, metric: metric, target: target, amount: BigDecimal(amount)) ])
+    def metric(id, operator, amount, metric: "savings", target: "today", account_id: nil)
+      Milestone.new(id: id, criteria: [ criterion("metric", operator, metric: metric, target: target, amount: BigDecimal(amount), account_id: account_id) ])
     end
 
     def spending(amount, **options)

@@ -90,7 +90,7 @@ class Planning::MilestonesController < ApplicationController
     def milestone_params
       params.require(:milestone).permit(
         :name, :preset, :icon, :notes, :active, :show_on_chart, :warn_if_never,
-        criteria_attributes: %i[id _destroy joiner subject operator year age other_anchor offset_years metric target amount]
+        criteria_attributes: %i[id _destroy joiner subject operator year age other_anchor offset_years measure target amount]
       )
     end
 end

@@ -165,6 +165,32 @@ class RetirementPlan::MilestoneTest < ActiveSupport::TestCase
     assert_empty copy.ending_streams
   end
 
+  test "a milestone follows an account that can fund the plan" do
+    account = accounts(:depository)
+    account.balances.create!(date: AS_OF, balance: 5_000, currency: "USD")
+    milestone = create_milestone("Cash", subject: "metric", measure: account.id, operator: "reaches", target: "today", amount: 0)
+    assert_equal [ "account", account ], milestone.criteria.first.then { |criterion| [ criterion.metric, criterion.account ] }
+    assert moments[milestone.id].reached_already
+
+    [ accounts(:property).id, SecureRandom.uuid, "nonsense" ].each do |other|
+      criterion = milestone.criteria.first.tap { |one| one.measure = other }
+      assert_not criterion.valid?, other
+      assert criterion.errors.include?(:measure), other
+    end
+
+    milestone.criteria.first.update!(measure: "savings")
+    assert_nil milestone.criteria.first.account_id
+  end
+
+  test "a milestone whose account is deleted is not reached" do
+    account = @user.family.accounts.create!(name: "Old savings", balance: 500, currency: "USD", accountable: Depository.new, owner: @user)
+    milestone = create_milestone("Old", subject: "metric", measure: account.id, operator: "reaches", target: "today", amount: 0)
+    Account.where(id: account.id).delete_all
+
+    assert_nil milestone.criteria.reload.first.account_id
+    assert_nil moments[milestone.id]
+  end
+
   test "a change to a milestone runs the simulated markets again" do
     house = create_milestone("House", subject: "year", operator: "in", year: 2030)
     key = ->() { RetirementPlan::MonteCarloCache.key(RetirementPlan.find(@plan.id), as_of: AS_OF) }

@@ -5,6 +5,14 @@ module Planning::MilestonesHelper
       plan.custom_milestones.reject { |milestone| milestone == except || milestone.new_record? }.map { |milestone| [ milestone.name, milestone.id ] }
   end
 
+  # What an amount can be compared with, for a select: the plan's figures, and
+  # each account that funds it, with the one already chosen.
+  def milestone_measure_options(plan, criterion)
+    accounts = Current.family.accounts.where(id: plan.funding_account_ids).or(Current.family.accounts.where(id: criterion.account_id)).order(:name)
+    RetirementPlan::MilestoneCriterion::FIGURES.map { |figure| [ t("planning.milestones.metrics.#{figure}").upcase_first, figure ] } +
+      accounts.pluck(:name, :id).map { |name, id| [ t("planning.milestones.form.account_option", name: name), id ] }
+  end
+
   # What makes a milestone happen, in words, in the order it is read.
   def milestone_conditions(milestone, currency:)
     milestone.criteria.each_with_index.map do |criterion, index|
@@ -23,7 +31,7 @@ module Planning::MilestonesHelper
       after = criterion.operator == "after"
       t("#{scope}.milestone.#{after ? "at" : criterion.operator}", moment: milestone_offset(name, criterion.offset_years + (after ? 1 : 0)))
     else
-      t("#{scope}.metric.#{criterion.operator}", metric: t("planning.milestones.metrics.#{criterion.metric}"), target: milestone_target(criterion, currency: currency))
+      t("#{scope}.metric.#{criterion.operator}", metric: milestone_measure(criterion), target: milestone_target(criterion, currency: currency))
     end
   end
 
@@ -47,6 +55,12 @@ module Planning::MilestonesHelper
   end
 
   private
+    def milestone_measure(criterion)
+      return t("planning.milestones.metrics.#{criterion.metric}") unless criterion.metric == "account"
+
+      criterion.account&.name || t("planning.milestones.metrics.missing_account")
+    end
+
     def milestone_target(criterion, currency:)
       if criterion.target == "multiple"
         t("planning.milestones.targets.multiple", count: number_with_precision(criterion.amount, precision: 1, strip_insignificant_zeros: true))

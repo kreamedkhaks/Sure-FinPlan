@@ -34,7 +34,7 @@
   </div>
   <div class="space-y-3" data-subject="metric">
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <%= f.select :metric, RetirementPlan::MilestoneCriterion::METRICS.map { |metric| [ t("planning.milestones.metrics.#{metric}").upcase_first, metric ] }, { label: t("planning.milestones.form.metric") } %>
+      <%= f.select :measure, milestone_measure_options(milestone.retirement_plan, criterion), { label: t("planning.milestones.form.metric") } %>
       <%= f.select :operator, operators.("metric"), { label: t("planning.milestones.form.operator") } %>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

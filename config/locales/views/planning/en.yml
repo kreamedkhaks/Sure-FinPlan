@@ -45,6 +45,7 @@ en:
         savings: savings and investments
         debt: total debt
         spending: yearly spending
+        missing_account: an account that was deleted
       targets:
         multiple: "%{count} times your yearly spending"
         future: "%{amount} in the money of that year"
@@ -141,6 +142,7 @@ en:
           today: Today's money
           future: That year's money
           multiple: Times yearly spending
+        account_option: "%{name} (account)"
         metric_hint: Checked at the end of each year. Yearly spending is the average of the last 3 years, without loan repayments.
         add_condition: Add condition
         remove_condition: Remove condition

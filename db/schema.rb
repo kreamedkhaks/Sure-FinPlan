@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_050000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_060000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2449,6 +2449,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_050000) do
     t.decimal "amount", precision: 19, scale: 4
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "account_id"
+    t.index ["account_id"], name: "index_retirement_plan_milestone_criteria_on_account_id"
     t.index ["milestone_id"], name: "index_retirement_plan_milestone_criteria_on_milestone_id"
     t.index ["other_milestone_id"], name: "index_retirement_plan_milestone_criteria_on_other_milestone_id"
     t.check_constraint "joiner::text = ANY (ARRAY['and'::character varying, 'or'::character varying]::text[])", name: "chk_retirement_plan_milestone_criteria_joiner"
@@ -3670,6 +3672,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_050000) do
   add_foreign_key "retirement_plan_account_settings", "retirement_plans", on_delete: :cascade
   add_foreign_key "retirement_plan_accounts", "accounts", on_delete: :cascade
   add_foreign_key "retirement_plan_accounts", "retirement_plans", on_delete: :cascade
+  add_foreign_key "retirement_plan_milestone_criteria", "accounts", on_delete: :nullify
   add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "milestone_id", on_delete: :cascade
   add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "other_milestone_id"
   add_foreign_key "retirement_plan_milestones", "retirement_plans", on_delete: :cascade

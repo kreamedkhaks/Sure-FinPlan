@@ -25,6 +25,7 @@ en:
         age: Age
         amount: Amount
         metric: Figure
+        measure: Figure
         offset_years: Years after
         other_milestone: Milestone
       retirement_plan/milestone_criterion:
@@ -32,6 +33,7 @@ en:
         age: Age
         amount: Amount
         metric: Figure
+        measure: Figure
         offset_years: Years after
         other_milestone: Milestone
       retirement_plan/stream:
