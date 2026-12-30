@@ -21,7 +21,7 @@ class Planning::SetupsControllerTest < ActionDispatch::IntegrationTest
   test "a later plan comes filled in from the main one" do
     get planning_setup_url
     assert_response :success
-    assert_select "section[data-step]", 7
+    assert_select "section[data-step]", 8
     assert_select "form[data-plan-setup-filled-in-value=false]"
     assert_select "select[name='setup[you][birth_year]'][required]:not([disabled])"
     assert_select "input[type=checkbox][name='setup[accounts][#{accounts(:depository).id}]'][checked]"
@@ -46,6 +46,15 @@ class Planning::SetupsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "[data-setup-outcome]"
     plan.streams.each { |stream| assert_select "a[href=?]", edit_retirement_plan_stream_path(stream, plan_id: plan.id) }
+  end
+
+  test "asks what each type of account grows by" do
+    get planning_setup_url
+    assert_select "section[data-step=growth] [data-plan-setup-target=realGrowth]", RetirementPlan::TypeGrowth::TYPES.size
+
+    post planning_setup_url, params: { setup: fields.merge(brokerage_growth_percent: "6", cash_growth_percent: "", inflation_percent: "2.5") }
+    plan = @user.retirement_plans.sole
+    assert_equal [ 0.06, 0.001, 0.025 ], [ plan.expected_annual_return, plan.cash_growth_rate, plan.inflation_rate ].map(&:to_f)
   end
 
   test "names the plan last" do

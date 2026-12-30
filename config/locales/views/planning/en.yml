@@ -244,6 +244,7 @@ en:
           work: Work
           taxes: Taxes
           have: What you have
+          growth: Growth
           income: What comes in
           spending: What goes out
           retirement: When you stop
@@ -305,6 +306,15 @@ en:
           last_account: Your plan needs at least one account, so this one stays on.
           add: Something not in Sure
           empty: You have no accounts in Sure yet. You can add one now, or carry on without.
+        growth:
+          title: How fast will it grow?
+          body: Yearly growth before inflation. The note under each shows what is left after it.
+          real:
+            gain: "About %{rate} a year after inflation"
+            loss: "Loses about %{rate} a year after inflation"
+            level: Keeps up with inflation
+          others: Account types you don't have yet
+          note: These are starting points, not predictions. You can give one account its own rate later.
         income:
           title: What comes in?
           body: Rough numbers are fine. Grey ones are estimates, never taken from your transactions.
@@ -335,6 +345,21 @@ en:
         tax_rate_percent:
           label: Estimated tax
           hint: Income and payroll tax together. Change it if you know yours.
+        inflation_percent:
+          label: Inflation
+          hint: How much prices rise each year
+        cash_growth_percent:
+          label: Cash and checking
+        savings_growth_percent:
+          label: Savings, money market and CDs
+        brokerage_growth_percent:
+          label: Brokerage accounts
+        retirement_growth_percent:
+          label: 401(k), IRA, HSA and 529 investments
+        crypto_growth_percent:
+          label: Crypto
+        property_growth_percent:
+          label: Real estate
         salary:
           label: Salary
           hint: Pay or business profit a year, before tax
@@ -474,9 +499,11 @@ en:
       terms:
         title: Growth and access
         body: "Every account grows at your plan's %{rate} a year until you give it its own rate, fee or access age."
+        body_by_type: Accounts grow at the rate your plan has for their type. You can give any of them its own rate, fee or access age.
         savings_account: Money left over each year goes to
         first_cash_account: Your first cash account
         suggest: Use suggested settings
+        suggest_hint_by_type: Charges the usual penalty for using U.S. retirement accounts early. Growth stays at the rate your plan has for each type.
         suggest_hint: Keeps cash level with inflation, and charges the usual penalty for using U.S. retirement accounts early. Accounts you've already set stay as they are.
       terms_text:
         growth: "Grows %{rate} a year"
@@ -492,6 +519,7 @@ en:
         repayments: Repayments count to the end of your plan
         repayments_until: Repayments count until %{year}
         property: In your net worth, keeping its value after inflation
+        property_growing: "In your net worth, growing %{rate} a year"
         vehicle: In your net worth, losing %{rate} of its value a year
         unpaid_loan: In your net worth, staying owed because your plan has no repayments for it
         steady: In your net worth, staying at today's amount

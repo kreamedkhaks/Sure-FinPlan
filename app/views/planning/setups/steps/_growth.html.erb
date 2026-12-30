@@ -1,0 +1,18 @@
+<%# locals: (f:, setup:) %>
+<%= render "planning/setups/heading", title: t("planning.setups.steps.growth.title"), body: t("planning.setups.steps.growth.body") %>
+<% held, others = RetirementPlan::TypeGrowth::TYPES.partition { |type| setup.held_types.include?(type) } %>
+<% held, others = others, [] if held.empty? %>
+<div class="mt-5 space-y-4">
+  <%= render layout: "planning/setups/box" do %><%= setup_slider(setup, :inflation_percent) %><% end %>
+  <%= render layout: "planning/setups/box" do %>
+    <% held.each do |type| %><%= setup_growth_slider(setup, type) %><% end %>
+  <% end %>
+  <% if others.any? %>
+    <%= render DS::Disclosure.new(title: t("planning.setups.steps.growth.others")) do %>
+      <%= render layout: "planning/setups/box" do %>
+        <% others.each do |type| %><%= setup_growth_slider(setup, type) %><% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+  <p class="text-sm text-secondary"><%= t("planning.setups.steps.growth.note") %></p>
+</div>

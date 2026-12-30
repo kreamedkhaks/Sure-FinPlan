@@ -11,9 +11,10 @@
         <span class="shrink-0"><%= render "accounts/tax_treatment_badge", account: account %></span>
       <% end %>
     </div>
-    <p id="planning-account-<%= account.id %>-role" class="text-xs text-secondary"><%= planning_role_text(row) %></p>
-    <% if row.role == :funds && setting && !setting.default? %>
-      <p class="text-xs text-primary mt-0.5" data-account-terms><%= account_terms_text(setting) %></p>
+    <p id="planning-account-<%= account.id %>-role" class="text-xs text-secondary"><%= planning_role_text(row, plan: plan) %></p>
+    <% terms = account_terms_text(account, plan: plan, setting: setting) if row.role == :funds %>
+    <% if terms.present? %>
+      <p class="text-xs text-primary mt-0.5" data-account-terms><%= terms %></p>
     <% end %>
   </div>
 

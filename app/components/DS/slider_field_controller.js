@@ -144,7 +144,7 @@ export default class extends Controller {
     if (this.unitValue === "percent") {
       return new Intl.NumberFormat(this.localeValue, {
         style: "percent",
-        maximumFractionDigits: 1,
+        maximumFractionDigits: short ? 1 : 2,
       }).format(number / 100);
     }
     if (this.unitValue === "number") options.useGrouping = false;

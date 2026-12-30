@@ -9,14 +9,20 @@ class RetirementPlan::Setup
   include ActiveModel::Model
   include ActiveModel::Attributes
 
-  STEPS = %w[people work taxes have income spending retirement].freeze
-  # The rates and assumptions a new plan takes from the user's current one, so
-  # that comparing the two compares their choices.
-  ASSUMPTIONS = %w[expected_annual_return inflation_rate safe_withdrawal_rate return_volatility success_target].freeze
+  STEPS = %w[people work taxes have growth income spending retirement].freeze
+  # What a new plan takes from the user's current one without asking, so that
+  # comparing the two compares their choices.
+  ASSUMPTIONS = %w[safe_withdrawal_rate return_volatility success_target].freeze
+  # What each type of account grows by a year, and prices rise by, in percent
+  # and before inflation, until the user says otherwise.
+  STARTING_RATES = {
+    inflation_percent: 3, brokerage_growth_percent: 7, retirement_growth_percent: 7, savings_growth_percent: 3,
+    cash_growth_percent: BigDecimal("0.1"), crypto_growth_percent: 0, property_growth_percent: 3
+  }.freeze
   # Property someone can own and still pay rent for their home.
   NOT_A_HOME = %w[investment_property second_home plot commercial agri_land].freeze
   LOCAL_RATE_LIMIT = 10
-  LIMITS = { tax_rate_percent: 0..50 }.freeze
+  LIMITS = { tax_rate_percent: 0..50, **STARTING_RATES.transform_values { 0..50 } }.freeze
   EXPENSE_LIMIT = 0..10_000_000
 
   TYPICAL_TAX_ON_PAY = 22
@@ -114,7 +120,17 @@ class RetirementPlan::Setup
 
   # What a blank answer counts as; nil when there is nothing to go by.
   def estimate(name)
-    usual_tax if name == :tax_rate_percent
+    name == :tax_rate_percent ? usual_tax : STARTING_RATES[name]
+  end
+
+  # What a rate leaves once prices have risen, in percent.
+  def real_growth(name)
+    ((100 + figure(name).to_d) / (100 + figure(:inflation_percent).to_d) - 1) * 100
+  end
+
+  # The types of account the user has, which the growth screen puts first.
+  def held_types
+    @held_types ||= account_groups.flat_map(&:rows).filter_map { |row| RetirementPlan::TypeGrowth.type_of(row.account) }.uniq
   end
 
   delegate :lines, :basis, :budget, to: :starting_expenses, prefix: :expense
@@ -232,12 +248,17 @@ class RetirementPlan::Setup
     def build_plan
       plan = RetirementPlan.new(
         user: user, name: (free_name unless first_plan?), main: first_plan?, own_income: true, streams_seeded_on: as_of,
-        **base.attributes.slice(*ASSUMPTIONS), birth_year: you.birth_year, **household, **span, **tax_home
+        **base.attributes.slice(*ASSUMPTIONS), birth_year: you.birth_year, **household, **span, **tax_home, **rates
       )
       funding_ids.each { |id| plan.funding_links.build(account_id: id) }
       [ *people.flat_map(&:income_lines), *(before_spending ? [] : [ *spending_lines, *loans ]) ].each { |line| plan.streams.build(**line, valued_on: as_of) }
       plan.streams.each(&:valid?)
       plan
+    end
+
+    def rates
+      stored = RetirementPlan::TypeGrowth::STORED.to_h { |type| [ :"#{type}_growth_rate_percent", figure(:"#{type}_growth_percent") ] }
+      { inflation_rate_percent: figure(:inflation_percent), expected_annual_return_percent: figure(:brokerage_growth_percent), **stored }
     end
 
     def household
