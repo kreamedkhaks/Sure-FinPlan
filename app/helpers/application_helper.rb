@@ -198,7 +198,9 @@ module ApplicationHelper
       { name: t("layouts.application.nav.planning_plan"), path: planning_root_path, icon: "map", icon_custom: false, active: steps.any? { |step| step[:active] }, accent: true, children: steps },
       { name: t("layouts.application.nav.planning_accounts"), path: planning_accounts_path, icon: "landmark", icon_custom: false, active: page_active?(planning_accounts_path) || @planning_step == planning_accounts_path, accent: true },
       { name: t("layouts.application.nav.planning_retirement"), path: retirement_plan_path, icon: "sunrise", icon_custom: false, active: page_active?(retirement_plan_path) && @planning_step.nil?, accent: true },
-      { name: t("layouts.application.nav.planning_plans"), path: planning_plans_path, icon: "copy", icon_custom: false, active: page_active?(planning_plans_path), accent: true }
+      *planning_assumption_items.map { |item| item.merge(icon_custom: false, accent: true, desktop_only: true) },
+      # On a wide screen the plans are at the bottom of the menu.
+      { name: t("layouts.application.nav.planning_plans"), path: planning_plans_path, icon: "copy", icon_custom: false, active: page_active?(planning_plans_path), accent: true, mobile_only: true }
     ]
   end
 
@@ -212,6 +214,19 @@ module ApplicationHelper
     }.map do |step, (path, icon)|
       { name: t("layouts.application.nav.planning_#{step}"), path: path, icon: icon, active: step == :overview ? current_page?(path) : page_active?(path) || path == @planning_step }
     end
+  end
+
+  # What a plan takes for granted, each with a page of its own beside the steps.
+  # Tax brackets are only known for U.S. dollars.
+  def planning_assumption_items
+    items = { chance: [ planning_chance_path, "gauge" ], taxes: [ planning_taxes_path, "receipt" ], growth: [ planning_growth_path, "trending-up" ] }
+    items.delete(:taxes) unless Current.family.currency == "USD"
+    items.map { |topic, (path, icon)| { name: t("layouts.application.nav.planning_#{topic}"), path: path, icon: icon, active: page_active?(path) || path == @planning_step } }
+  end
+
+  # The plan the planning pages show.
+  def shown_retirement_plan
+    @retirement_plan&.persisted? ? @retirement_plan : RetirementPlan.selected_for(Current.user)
   end
 
   # Wrapper around I18n.l to support custom date formats

@@ -35,14 +35,9 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_button I18n.t("retirement_plans.inputs.put_back", value: 60)
     fill_in_number "main_retirement_plan_expected_annual_return_percent", "7"
 
-    # The same setting on another tab follows, and so do the types left blank.
-    click_button I18n.t("retirement_plans.inputs.tabs.growth")
-    assert_field "growth_retirement_plan_expected_annual_return_percent", with: "7%"
-    assert_selector "#retirement_plan_crypto_growth_rate_percent[placeholder='7%']", visible: :all
-
+    assert_field "main_retirement_plan_expected_annual_return_percent", with: "7%"
     click_button I18n.t("retirement_plans.inputs.undo"), exact: true
-    assert_field "growth_retirement_plan_expected_annual_return_percent", with: "5%"
-    click_button I18n.t("retirement_plans.inputs.tabs.main"), exact: true
+    assert_field "main_retirement_plan_expected_annual_return_percent", with: "5%"
     assert_field "retirement_plan_retirement_age", with: "57"
 
     # Not saved, but still there after a reload.
@@ -60,6 +55,17 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_retires_at 57
     assert_no_selector "[data-chart-compared]"
     assert_no_button keep
+  end
+
+  test "a type left blank follows the plan's growth" do
+    plan_with_spending
+    visit planning_growth_path
+    fill_in_number "retirement_plan_expected_annual_return_percent", "7"
+    assert_selector "#retirement_plan_crypto_growth_rate_percent[placeholder='7%']", visible: :all
+    assert_selector "[data-chart-compared]"
+    click_button keep
+    assert_text I18n.t("retirement_plans.update.success")
+    assert_current_path planning_growth_path
   end
 
   test "a home's growth and costs are set in its panel, and the planner lists them" do
@@ -165,11 +171,12 @@ class RetirementPlansTest < ApplicationSystemTestCase
     plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
     # Spending to fund, without which the plan has no Monte Carlo run.
     plan.streams.create!(kind: "expense", name: "Living costs", annual_amount: 30_000)
-    visit retirement_plan_path
+    visit planning_chance_path
     # The Monte Carlo section is a lazy frame: it loads once scrolled into view.
     scroll_to find("#retirement-plan-monte-carlo-frame")
     assert_selector "#retirement-plan-monte-carlo #retirement-plan-heatmap"
 
+    visit retirement_plan_path
     click_button I18n.t("retirement_plans.inputs.tabs.income")
     click_link I18n.t("retirement_plans.show.add_income")
     within("#plan-line-form") do
@@ -385,11 +392,8 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_selector "#planning-retirement [data-planner-chart]"
     assert_equal "OH/Columbus", @user.retirement_plans.sole.tax_place
 
-    visit retirement_plan_path
-    within("#retirement-plan-taxes") do
-      assert_text "Columbus"
-      click_link I18n.t("retirement_plans.taxes.settings")
-    end
+    visit planning_taxes_path
+    within("#retirement-plan-taxes") { assert_text "Columbus" }
     assert_select "retirement_plan[tax_place]", selected: "Columbus"
     select "Maryland", from: "retirement_plan[tax_state]"
     select "Baltimore City", from: "retirement_plan[tax_place]"

@@ -13,7 +13,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 
 | Area | Built | Not built |
 | --- | --- | --- |
-| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading; an expense, income, account, property or milestone opens beside its chart in a shared panel | |
+| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading, pages for Chance of success, Taxes, and Growth and inflation beside them, and the plans at the bottom; an expense, income, account, property or milestone opens beside its chart in a shared panel | |
 | Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
@@ -101,7 +101,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 Controllers and routes:
 
 - `app/controllers/planning/`: overview, income, expenses, assets, flows, accounts, account settings, milestones, plans, What If, comparison and setup.
-- `app/controllers/retirement_plans_controller.rb`, `retirement_plans/streams_controller.rb`: the planner page and its lines.
+- `app/controllers/retirement_plans_controller.rb`, `retirement_plans/streams_controller.rb`: the planner page and its lines. With a `topic`, the planner is the page for its chance of success, taxes or growth.
 - `app/controllers/concerns/planning_modeable.rb`: which mode a page shows in.
 - `app/controllers/concerns/retirement_plan_scoped.rb`: which plan a page works on.
 - `app/controllers/concerns/planning_section.rb`: a step with a list beside a chart.

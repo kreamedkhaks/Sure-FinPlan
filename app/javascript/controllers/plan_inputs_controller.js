@@ -266,7 +266,9 @@ export default class extends Controller {
       element.hidden = changed.size === 0;
     }
     this.changesTarget.textContent = [...labels.values()].join(", ");
-    this.chosenAgeTarget.hidden = this.values.get(MODE) === "fire";
+    if (this.hasChosenAgeTarget) {
+      this.chosenAgeTarget.hidden = this.values.get(MODE) === "fire";
+    }
   }
 
   get #changed() {

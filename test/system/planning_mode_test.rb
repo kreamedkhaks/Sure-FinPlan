@@ -33,7 +33,7 @@ class PlanningModeTest < ApplicationSystemTestCase
     plan.streams.create!(kind: "expense", name: "Living", annual_amount: 10_000)
     visit planning_root_path
 
-    within("#plan-bar") { click_button I18n.t("planning.plans.main") }
+    within("#plan-switcher") { click_button I18n.t("planning.plans.main") }
     click_button I18n.t("planning.plans.bar.try_what_if")
     assert_selector "#what-if"
 
@@ -46,7 +46,7 @@ class PlanningModeTest < ApplicationSystemTestCase
     click_button I18n.t("planning.plans.form.save")
 
     assert_no_selector "#what-if"
-    assert_selector "#plan-bar", text: "Earlier"
+    assert_selector "#plan-switcher", text: "Earlier"
     assert_equal "Earlier", RetirementPlan.selected_for(@user.reload).name
   end
 

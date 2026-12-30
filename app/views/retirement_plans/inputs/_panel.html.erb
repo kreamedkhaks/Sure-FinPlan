@@ -1,19 +1,24 @@
-<%# locals: (plan:, outlook:, texts:) %>
+<%# locals: (plan:, outlook:, texts:, topic: nil) %>
 <%# Everything the plan is worked out from, a tab for each kind. Only what was
-    changed is sent, to draw the plan again or, with "Keep changes", to save. %>
-<% tabs = plan_input_tabs %>
-<%= styled_form_with model: plan, scope: :retirement_plan, url: retirement_plan_path(plan_id: plan.id), method: :patch, id: "retirement-plan-inputs", html: { novalidate: true },
+    changed is sent, to draw the plan again or, with "Keep changes", to save. For
+    a `topic`, only its own. %>
+<% tabs = PlanInputsHelper::TABS %>
+<%= styled_form_with model: plan, scope: :retirement_plan, url: retirement_plan_path({ plan_id: plan.id, topic: topic }.compact), method: :patch, id: "retirement-plan-inputs", html: { novalidate: true },
                      class: "@4xl:sticky @4xl:top-0 @4xl:max-h-[calc(var(--app-height,100dvh)-5rem)] flex flex-col pt-4 bg-container-inset rounded-xl",
                      data: { plan_inputs_target: "form",
                              action: "input->plan-inputs#changed change->plan-inputs#settled keydown.enter->plan-inputs#enter toggle->plan-inputs#opened:capture formdata->plan-inputs#sendChanges turbo:submit-start->plan-inputs#submitting turbo:submit-end->plan-inputs#submitted" } do |f| %>
   <div class="grow min-h-0 @4xl:overflow-y-auto px-4 pb-2" data-plan-inputs-target="scroller">
-    <%= render DS::Tabs.new(active_tab: params[:tab].presence_in(tabs) || "main", url_param_key: "tab") do |panel| %>
-      <% panel.with_nav(classes: "@4xl:sticky @4xl:top-0 @4xl:z-10") do |nav| %>
-        <% tabs.each { |tab| nav.with_btn(id: tab, label: t("retirement_plans.inputs.tabs.#{tab}")) } %>
-      <% end %>
-      <% tabs.each do |tab| %>
-        <% panel.with_panel(tab_id: tab) do %>
-          <%= render "retirement_plans/inputs/#{tab}", f: f, plan: plan, outlook: outlook, texts: texts %>
+    <% if topic %>
+      <%= render "retirement_plans/inputs/#{topic}", f: f, plan: plan, outlook: outlook, texts: texts %>
+    <% else %>
+      <%= render DS::Tabs.new(active_tab: params[:tab].presence_in(tabs) || "main", url_param_key: "tab") do |panel| %>
+        <% panel.with_nav(classes: "@4xl:sticky @4xl:top-0 @4xl:z-10") do |nav| %>
+          <% tabs.each { |tab| nav.with_btn(id: tab, label: t("retirement_plans.inputs.tabs.#{tab}")) } %>
+        <% end %>
+        <% tabs.each do |tab| %>
+          <% panel.with_panel(tab_id: tab) do %>
+            <%= render "retirement_plans/inputs/#{tab}", f: f, plan: plan, outlook: outlook, texts: texts %>
+          <% end %>
         <% end %>
       <% end %>
     <% end %>
@@ -29,5 +34,5 @@
       <%= render DS::Button.new(text: t("retirement_plans.inputs.keep"), variant: "primary", type: "submit", full_width: true) %>
     </div>
   <% end %>
-  <%= tag.button type: "submit", hidden: true, formaction: preview_retirement_plan_path(plan_id: plan.id), data: { plan_inputs_target: "previewButton", turbo_frame: "retirement-plan-outlook" } %>
+  <%= tag.button type: "submit", hidden: true, formaction: preview_retirement_plan_path({ plan_id: plan.id, topic: topic }.compact), data: { plan_inputs_target: "previewButton", turbo_frame: "retirement-plan-outlook" } %>
 <% end %>

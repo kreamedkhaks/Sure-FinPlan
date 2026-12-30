@@ -114,6 +114,15 @@ en:
         at_retirement: At retirement
         at_end: "At %{age}"
         owed: Owed today
+      chance:
+        title: Chance of success
+        subtitle: How your plan holds up when markets don't move in a straight line.
+      taxes:
+        title: Taxes
+        subtitle: What your plan pays each year, and where you live and file.
+      growth:
+        title: Growth and inflation
+        subtitle: What your plan expects from each kind of account, and from prices.
       flows:
         title: Flows
         subtitle: Where the money you save goes, and which accounts you live on later.

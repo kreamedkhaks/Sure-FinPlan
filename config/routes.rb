@@ -545,6 +545,8 @@ Rails.application.routes.draw do
     end
     # The steps of a plan that are a list beside a chart.
     resource :income, :expenses, :assets, :flows, only: :show
+    # The planner, with only what one thing it takes for granted has to do with.
+    %w[chance taxes growth].each { |topic| get topic, to: "/retirement_plans#show", defaults: { topic: topic } }
     resource :comparison, only: :show
   end
 

@@ -1,9 +1,5 @@
 <section class="mt-10" id="retirement-plan-taxes">
-  <div class="flex items-center justify-between gap-2 mb-3">
-    <h2 class="text-sm font-medium text-secondary"><%= t("retirement_plans.taxes.title") %></h2>
-    <%= render DS::Link.new(text: t("retirement_plans.taxes.settings"), variant: "secondary", size: "sm", icon: "settings-2",
-                            href: helpers.retirement_plan_path(plan_id: plan.id, tab: "taxes")) %>
-  </div>
+  <h2 class="text-sm font-medium text-secondary mb-3"><%= t("retirement_plans.taxes.title") %></h2>
   <% if missing %>
     <div class="mb-3" data-local-tax-missing><%= render DS::Alert.new(message: missing) %></div>
   <% end %>

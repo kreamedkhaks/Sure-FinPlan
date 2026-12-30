@@ -1,15 +1,9 @@
 <%# locals: (f:, plan:, outlook:, texts:) %>
 <div class="divide-y divide-subdued">
-  <%= plan_setting_slider(plan, :expected_annual_return_percent, place: "growth") %>
+  <%= plan_setting_slider(plan, :expected_annual_return_percent) %>
   <%= plan_setting_slider(plan, :inflation_rate_percent) %>
-  <%= render layout: "retirement_plans/inputs/group", locals: { title: t("retirement_plans.inputs.groups.types"), text_key: "types", text: texts.fetch("types") } do %>
-    <p class="text-sm text-secondary pb-3"><%= t("retirement_plans.inputs.hints.types") %></p>
-    <% RetirementPlan::TypeGrowth::STORED.each do |type| %>
-      <%= plan_setting_slider(plan, :"#{type}_growth_rate_percent", estimate: type_growth_estimate(plan, type)) %>
-    <% end %>
-  <% end %>
-  <%= render layout: "retirement_plans/inputs/group", locals: { title: t("retirement_plans.inputs.groups.chance"), text_key: "chance", text: texts.fetch("chance") } do %>
-    <%= plan_setting_slider(plan, :return_volatility_percent) %>
-    <%= plan_setting_slider(plan, :success_target_percent) %>
+  <p class="text-sm text-secondary py-4"><%= t("retirement_plans.inputs.hints.types") %></p>
+  <% RetirementPlan::TypeGrowth::STORED.each do |type| %>
+    <%= plan_setting_slider(plan, :"#{type}_growth_rate_percent", estimate: type_growth_estimate(plan, type)) %>
   <% end %>
 </div>
