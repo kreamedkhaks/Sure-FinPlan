@@ -35,9 +35,8 @@
         <p class="text-xs text-secondary"><%= t(".owner_hint") %></p>
       <% end %>
       <% if @setting.paid_in_counts? %>
-        <% kind = @setting.suggestion.layered? ? "roth" : "taxable" %>
-        <%= f.money_field :paid_in, label: t(".paid_in.#{kind}"), default_currency: @account.currency, hide_currency: true, min: 0, placeholder: "" %>
-        <p class="text-xs text-secondary"><%= t(".paid_in_hint.#{kind}") %></p>
+        <%= f.money_field :paid_in, label: t(".paid_in"), default_currency: @account.currency, hide_currency: true, min: 0, placeholder: "" %>
+        <p class="text-xs text-secondary"><%= t(".paid_in_hint.#{@setting.suggestion.layered? ? "roth" : "taxable"}") %></p>
       <% end %>
 
       <%= f.submit t(".save") %>

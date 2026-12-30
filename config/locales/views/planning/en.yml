@@ -498,12 +498,10 @@ en:
           you: Yours
           partner: Your partner's
           both: Both of yours
-        paid_in:
-          roth: What you've put into it
-          taxable: What you paid for what's in it
+        paid_in: Cost basis
         paid_in_hint:
-          roth: You can take this part out at any age, without tax or a penalty. Leave blank to count half the balance.
-          taxable: Only the growth above this is taxed. Leave blank to use the cost Sure has for your holdings, or half the balance if it has none.
+          roth: What you've put in and not taken out. You can take this part out at any age, without tax or a penalty. Leave blank to count half the balance.
+          taxable: What you paid for the investments in it. Only the growth above this is taxed. Leave blank to use the cost Sure has for your holdings, or half the balance if it has none.
         save: Save
         reset: Go back to your plan's rate
     homes:
