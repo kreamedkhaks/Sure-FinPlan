@@ -113,6 +113,23 @@ class RetirementPlan::Stream < ApplicationRecord
     (1 - contribution_rate) * (1 - tax_rate) + contribution_rate + employer_rate
   end
 
+  # Whether its tax comes from the plan's brackets rather than a rate of its own.
+  # A one-off keeps its rate, as an inheritance is taxed unlike anything earned.
+  def taxed_by_bracket?
+    income? && !own_tax_rate && !!retirement_plan&.bracket_taxes?
+  end
+
+  # The rate typed for this income: none while the plan's brackets decide.
+  # Entering one makes it the income's own, and clearing it gives it back.
+  def chosen_tax_rate_percent
+    tax_rate_percent unless taxed_by_bracket?
+  end
+
+  def chosen_tax_rate_percent=(percent)
+    self.own_tax_rate = percent.present?
+    self.tax_rate_percent = percent.presence || (0 if retirement_plan&.bracket_taxes?)
+  end
+
   # Whether any part of a part-time stretch is filled in.
   def part_time?
     [ part_time_share, part_time_from, part_time_to ].any?
@@ -177,16 +194,18 @@ class RetirementPlan::Stream < ApplicationRecord
   end
 
   # The amount in `currency` at the rate on `date`, after tax and with
-  # what goes into a workplace plan. Raises
+  # what goes into a workplace plan; before tax when the plan's brackets are to
+  # tax it. Raises
   # Money::ConversionError when there is no rate. A seeded stream is today's
   # spending, which the contribution already nets before retirement; one the
   # user has given another type counts as their own line until it is an
   # expense again.
   def to_simulation_stream(currency:, date:)
     amount = Money.new(annual_amount, self.currency).exchange_to(currency, date: date).amount
-    RetirementPlan::Simulation::Stream.new(kind:, annual_amount: amount * kept_share, start_year:, end_year:, indexed:,
+    kept, treatment = taxed_by_bracket? ? [ 1 + employer_rate, RetirementPlan::Taxes::Treatment.for(self) ] : [ kept_share, nil ]
+    RetirementPlan::Simulation::Stream.new(kind:, annual_amount: amount * kept, treatment:, start_year:, end_year:, indexed:,
                                            valued_on:, seeded: source != "manual" && kind == "expense", growth_rate:, every_years:,
-                                           repayment: repayment?, start_link:, end_link:, workplace_share: (contribution_rate + employer_rate) / kept_share,
+                                           repayment: repayment?, start_link:, end_link:, workplace_share: (contribution_rate + employer_rate) / kept,
                                            part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to) if part_time?))
   end
 
@@ -232,6 +251,7 @@ class RetirementPlan::Stream < ApplicationRecord
       end
       unless taxed?
         self.tax_rate = 0
+        self.own_tax_rate = false
         percent_inputs.delete(:tax_rate)
       end
       self.tax_rate ||= 0

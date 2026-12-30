@@ -119,6 +119,13 @@ class RetirementPlan::Setup::Person
     works? ? figure(:salary) * figure(:contribution_percent) / 100 : 0
   end
 
+  # What the tax estimate is on: pay, or a retired household's other income.
+  def taxed_income
+    return RetirementPlan::Taxes::Person.new(pay: pay, untaxed_pay: untaxed_pay) if setup.anyone_works?
+
+    RetirementPlan::Taxes::Person.new(pension: figure(:pension) * 12, other: figure(:other_income) * 12, social_security: figure(:social_security) * 12)
+  end
+
   # Attributes for the plan's streams. What someone gets ends with them when
   # the plan runs on for somebody else.
   def income_lines

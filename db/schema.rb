@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_040000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_050000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2503,6 +2503,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_040000) do
     t.decimal "contribution_rate", precision: 5, scale: 4, default: "0.0", null: false
     t.decimal "match_rate", precision: 5, scale: 4, default: "0.0", null: false
     t.decimal "match_up_to", precision: 5, scale: 4, default: "0.0", null: false
+    t.boolean "own_tax_rate", default: false, null: false
     t.index ["account_id"], name: "index_retirement_plan_streams_on_account_id"
     t.index ["end_milestone_id"], name: "index_retirement_plan_streams_on_end_milestone_id"
     t.index ["retirement_plan_id"], name: "index_retirement_plan_streams_on_retirement_plan_id"
@@ -2545,6 +2546,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_040000) do
     t.string "partner_name"
     t.integer "partner_birth_year"
     t.jsonb "children", default: [], null: false
+    t.boolean "tax_by_bracket", default: false, null: false
+    t.boolean "tax_joint", default: false, null: false
+    t.string "tax_state"
+    t.string "tax_place"
+    t.decimal "tax_local_rate", precision: 6, scale: 5
     t.uuid "savings_account_id"
     t.index ["savings_account_id"], name: "index_retirement_plans_on_savings_account_id"
     t.index ["user_id", "name"], name: "index_retirement_plans_on_user_id_and_name", unique: true
@@ -2560,6 +2566,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_040000) do
     t.check_constraint "safe_withdrawal_rate > 0::numeric AND safe_withdrawal_rate <= 1::numeric", name: "chk_retirement_plans_safe_withdrawal_rate"
     t.check_constraint "savings_rate IS NULL OR savings_rate >= 0::numeric AND savings_rate <= 1::numeric", name: "chk_retirement_plans_savings_rate"
     t.check_constraint "success_target > 0::numeric AND success_target <= 1::numeric", name: "chk_retirement_plans_success_target"
+    t.check_constraint "tax_local_rate IS NULL OR tax_local_rate >= 0::numeric AND tax_local_rate < 1::numeric", name: "chk_retirement_plans_tax_local_rate"
     t.check_constraint "(num_nonnulls(part_time_share, part_time_from, part_time_to) = ANY (ARRAY[0, 3])) AND (part_time_from IS NULL OR part_time_from <= part_time_to)", name: "chk_retirement_plans_part_time_years"
     t.check_constraint "part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plans_part_time_share"
     t.check_constraint "pay_growth_rate >= '-0.2'::numeric AND pay_growth_rate <= 0.2", name: "chk_retirement_plans_pay_growth_rate"

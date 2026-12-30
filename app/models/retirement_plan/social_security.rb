@@ -5,6 +5,7 @@ module RetirementPlan::SocialSecurity
   # The Social Security Administration's figures for 2027: the monthly bend
   # points of the benefit formula, the most pay it counts, and the average
   # retired worker's benefit.
+  YEAR = 2027
   FIRST_BEND = 1_340
   SECOND_BEND = 8_077
   PAY_LIMIT = 192_300

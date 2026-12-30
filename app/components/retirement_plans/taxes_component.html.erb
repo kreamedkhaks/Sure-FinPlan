@@ -1,0 +1,18 @@
+<section class="mt-10" id="retirement-plan-taxes">
+  <div class="flex items-center justify-between gap-2 mb-3">
+    <h2 class="text-sm font-medium text-secondary"><%= t("retirement_plans.taxes.title") %></h2>
+    <%= render DS::Link.new(text: t("retirement_plans.taxes.settings"), variant: "secondary", size: "sm", icon: "settings-2",
+                            href: helpers.edit_retirement_plan_path(plan_id: plan.id), frame: :modal) %>
+  </div>
+  <% if missing %>
+    <div class="mb-3" data-local-tax-missing><%= render DS::Alert.new(message: missing) %></div>
+  <% end %>
+  <%= render DS::Table.new(rows: rows, id: "retirement-plan-taxes-table", label: t("retirement_plans.taxes.caption"),
+                           row_opts: ->(row) { { data: { tax: row.key } } }) do |table| %>
+    <% table.with_column(t("retirement_plans.taxes.kind"), row_header: true) { |row| row.name } %>
+    <% years.each do |year, retired| %>
+      <% table.with_column(year_label(year, retired), numeric: true, class: "privacy-sensitive") { |row| money(row.amounts.fetch(year)) } %>
+    <% end %>
+  <% end %>
+  <p class="text-xs text-subdued mt-2"><%= t("retirement_plans.taxes.caption") %>. <%= assumptions %></p>
+</section>

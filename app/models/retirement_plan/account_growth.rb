@@ -34,9 +34,10 @@ module RetirementPlan::AccountGrowth
   end
 
   # The pool the plan's years are worked out on: nil while every account is on
-  # the same terms, when one pot at the plan's rate gives the same answer.
+  # the same terms, when one pot at the plan's rate gives the same answer. Not
+  # so with tax, which goes by the accounts the money comes out of.
   def simulated_accounts(as_of:)
-    return if birth_year.nil? || funding_settings(as_of).all?(&:default?)
+    return if birth_year.nil? || (!bracket_taxes? && funding_settings(as_of).all?(&:default?))
 
     account_pool(as_of: as_of)&.then do |accounts|
       pool, balances = accounts.pool.merged(accounts.balances)
@@ -67,7 +68,8 @@ module RetirementPlan::AccountGrowth
         { fee_rate: setting.fee_rate, penalty_rate: setting.penalty_rate, locked: setting.access.in?(%w[locked never]),
           access_year: access_year_of(setting), steady: suggestion.steady? && setting.growth_rate.present? }
       end
-      RetirementPlan::AccountPool::Pot.new(id: account.id, kind: suggestion.kind, growth_rate: setting&.growth_rate || expected_annual_return, **terms.to_h)
+      RetirementPlan::AccountPool::Pot.new(id: account.id, kind: suggestion.kind, growth_rate: setting&.growth_rate || expected_annual_return,
+                                             **terms.to_h, **(bracket_taxes? ? tax_terms(account) : {}))
     end
 
     # One that never opens would only do so after the plan's last year.
