@@ -35,8 +35,9 @@ class RetirementPlan::Home
   # The expenses to take out because these costs count them, by id.
   attr_writer :replaced_ids
 
+  # Unless said otherwise, the ones whose cost has an amount to take over.
   def replaced_ids
-    @replaced_ids || replaceable.map(&:id)
+    @replaced_ids || (costed? ? [] : replaceable.select { |stream| starting_amount(cost_of(stream)) }.map(&:id))
   end
 
   # Whether any of its costs are in the plan.
@@ -44,9 +45,10 @@ class RetirementPlan::Home
     costs.any?
   end
 
-  # The plan's other expenses that look like a cost of a home.
+  # The plan's other expenses that look like a cost of a home, for as long as
+  # the plan runs, as these are.
   def replaceable
-    @replaceable ||= plan.streams.select { |stream| stream.kind == "expense" && stream.source == "manual" && RetirementPlan::HomeCosts.named(stream.name) }
+    @replaceable ||= plan.streams.select { |stream| stream.kind == "expense" && stream.source == "manual" && lasting?(stream) && cost_of(stream) }
   end
 
   # The mortgage repayments the plan counts beside these costs.
@@ -87,7 +89,23 @@ class RetirementPlan::Home
     def starting_amount(cost)
       return (costs[cost]&.annual_amount&./(12))&.round(2) if costed?
 
-      suggested[cost]
+      replaced_amounts[cost] || suggested[cost]
+    end
+
+    # A month of what the user already has for each cost, before any estimate.
+    # The setup's one line for a home is for all of them, so for none alone.
+    def replaced_amounts
+      @replaced_amounts ||= replaceable
+        .reject { |stream| stream.name == I18n.t("planning.setups.expenses.home_upkeep.label") || stream.currency != account.currency }
+        .group_by { |stream| cost_of(stream) }.transform_values { |streams| (streams.sum(&:annual_amount) / 12).round(2) }
+    end
+
+    def cost_of(stream)
+      RetirementPlan::HomeCosts.named(stream.name)
+    end
+
+    def lasting?(stream)
+      [ stream.start_year, stream.end_year, stream.start_anchor, stream.end_anchor ].none?
     end
 
     # Tracked spending has everything but what goes through the mortgage. Other

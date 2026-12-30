@@ -76,6 +76,20 @@ class RetirementPlan::HomeTest < ActiveSupport::TestCase
     assert_equal [ "Groceries", "Home upkeep", "Property tax", "Home insurance", "Repairs and upkeep" ].sort, @plan.streams.reload.map(&:name).sort
   end
 
+  test "an expense it replaces gives its cost the amount, and one with nothing to take it over stays" do
+    fees = @plan.streams.create!(kind: "expense", name: "HOA dues", annual_amount: 1_200)
+    assert_equal [ 100, [ fees.id ] ], [ home.association, home.replaced_ids ]
+
+    fees.update!(name: "Home upkeep")
+    assert_equal [ 458, nil ], [ home.upkeep, home.association ]
+
+    @account.update!(subtype: "plot")
+    assert_equal [ nil, [] ], [ home.upkeep, home.replaced_ids ]
+
+    fees.update!(end_year: 2030)
+    assert_empty home.replaceable
+  end
+
   test "a bad amount or rate saves nothing" do
     bad = home(property_tax: "lots", insurance: "-5", growth_rate_percent: "most")
 
