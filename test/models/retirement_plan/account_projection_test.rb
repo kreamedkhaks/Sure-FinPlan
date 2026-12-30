@@ -31,6 +31,18 @@ class RetirementPlan::AccountProjectionTest < ActiveSupport::TestCase
     assert_not projection.survives?
   end
 
+  test "says what each year took from each type of money" do
+    projection = project(cash: pot(:cash), ira: pot(:retirement))
+    drawn = projection.drawn_by_source
+
+    assert_equal projection.rows.map(&:year), drawn.keys
+    assert_empty drawn.fetch(2027)
+    assert_equal [ :cash ], drawn.fetch(2030).keys
+    assert_equal [ :pretax ], drawn.fetch(2060).keys
+    row = projection.rows.find { |candidate| candidate.year == 2060 }
+    assert_in_delta row.withdrawal / simulation.inflation_to_end_of(2060), drawn.fetch(2060).values.sum, 0.01
+  end
+
   test "needs a balance for each account" do
     pool = RetirementPlan::AccountPool.new([ RetirementPlan::AccountPool::Pot.new(id: :cash, kind: :cash, growth_rate: 0) ])
 

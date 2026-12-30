@@ -19,9 +19,13 @@
 # before anything else and pays for what the month needs. What is left of it
 # goes back in as the month ends, to an account that isn't for retirement.
 class RetirementPlan::AccountPool
-  # What a withdrawal draws on first. Accounts of one kind go in the order
-  # given.
   KINDS = %i[cash crypto taxable retirement].freeze
+
+  # The types of money a withdrawal can draw on, in the usual order. Accounts of
+  # one type go in the order given. `roth_paid_in` is what was paid into a
+  # `layered` account while the rest of it has a penalty, and `tax_free` a
+  # retirement account that owes nothing, a Roth among them.
+  SOURCES = %i[cash crypto taxable pretax health roth_paid_in tax_free].freeze
 
   # `access_year` is the first year the money is free to take out, nil when it
   # always is. Before it, a withdrawal loses `penalty_rate` of what comes out,
@@ -34,11 +38,13 @@ class RetirementPlan::AccountPool
   # `owner` whose it is: :you, :partner or :both. `required_born` is the year of
   # birth its required withdrawals go by, nil without any. `interest_rate` and
   # `dividend_rate` are the parts of its growth that are taxed each year.
+  # `source` is the one of SOURCES it goes by.
   Pot = Data.define(:id, :kind, :growth_rate, :fee_rate, :access_year, :penalty_rate, :locked, :steady, :tax, :basis_share, :layered, :owner,
-                    :required_born, :interest_rate, :dividend_rate) do
+                    :required_born, :interest_rate, :dividend_rate, :source) do
     def initialize(id:, kind:, growth_rate:, fee_rate: 0, access_year: nil, penalty_rate: 0, locked: false, steady: false, tax: nil, basis_share: 1, layered: false, owner: :both,
-                   required_born: nil, interest_rate: 0, dividend_rate: 0)
+                   required_born: nil, interest_rate: 0, dividend_rate: 0, source: kind == :retirement ? (tax == :free ? :tax_free : :pretax) : kind)
       raise ArgumentError, "unknown kind of account #{kind}" unless KINDS.include?(kind)
+      raise ArgumentError, "unknown source #{source}" unless SOURCES.include?(source)
       raise ArgumentError, "a penalty takes less than everything" unless penalty_rate >= 0 && penalty_rate < 1
 
       super
@@ -48,7 +54,7 @@ class RetirementPlan::AccountPool
     # one. Not layered ones, as one can fall below what was paid into it while
     # another doesn't.
     def settings
-      [ kind, growth_rate, fee_rate, access_year, penalty_rate, locked, steady, tax, basis_share, required_born, (id if layered) ]
+      [ kind, growth_rate, fee_rate, access_year, penalty_rate, locked, steady, tax, basis_share, required_born, source, (id if layered) ]
     end
 
     def free_in?(year)
@@ -83,7 +89,11 @@ class RetirementPlan::AccountPool
 
   # One place money comes out of in a year: an account, or a layer of one.
   # `kept` is what it hands over of each dollar taken.
-  Draw = Data.define(:pot, :kept, :paid_in)
+  Draw = Data.define(:pot, :kept, :paid_in) do
+    def source
+      paid_in ? :roth_paid_in : pot.source
+    end
+  end
 
   # Hashes are by account id. `withdrawals` are what left each account, the
   # `penalty` included, and `shortfall` is what was needed and could not be
@@ -101,15 +111,18 @@ class RetirementPlan::AccountPool
     end
   end
 
-  attr_reader :pots, :savings_to, :retirement_savings_to, :reinvested_to
+  attr_reader :pots, :savings_to, :retirement_savings_to, :reinvested_to, :sources
 
   # `savings_to` is the account that takes what a year saves: the first in
   # cash unless told otherwise. `retirement_savings_to` takes what is paid
   # into a workplace plan, and falls back to the first retirement account,
-  # one taxed on the way out before one that never is.
-  def initialize(pots, savings_to: nil, retirement_savings_to: nil)
+  # one taxed on the way out before one that never is. `sources` is every one of
+  # SOURCES in the order to draw on them.
+  def initialize(pots, savings_to: nil, retirement_savings_to: nil, sources: SOURCES)
     raise ArgumentError, "a pool needs an account" if pots.empty?
+    raise ArgumentError, "an order needs every source" unless sources.sort == SOURCES.sort
 
+    @sources = sources
     # Alike ones next to each other, so that #merged keeps the order.
     @pots = pots.group_by(&:settings).values.flatten
     @savings_to = known(savings_to) || pots.min_by.with_index { |pot, index| [ KINDS.index(pot.kind), index ] }.id
@@ -123,25 +136,25 @@ class RetirementPlan::AccountPool
   # totals are the same, for less work.
   def merged(balances)
     groups = pots.group_by(&:settings).values
-    pool = self.class.new(groups.map(&:first), savings_to: first_alike(savings_to, groups), retirement_savings_to: first_alike(retirement_savings_to, groups))
+    pool = self.class.new(groups.map(&:first), savings_to: first_alike(savings_to, groups), retirement_savings_to: first_alike(retirement_savings_to, groups), sources: sources)
     [ pool, groups.to_h { |alike| [ alike.first.id, alike.sum { |pot| balances.fetch(pot.id) } ] } ]
   end
 
   # The pool with the markets `step` a year better, or worse.
   def with_return_step(step)
     moved = pots.map { |pot| pot.steady ? pot : pot.with(growth_rate: [ pot.growth_rate + step, -1 ].max) }
-    self.class.new(moved, savings_to: savings_to, retirement_savings_to: retirement_savings_to)
+    self.class.new(moved, savings_to: savings_to, retirement_savings_to: retirement_savings_to, sources: sources)
   end
 
   # The accounts money comes out of in a year, in turn: what is free to take
-  # first, by kind, then what has a penalty, the smallest penalty first. Of
-  # one kind, what comes out free of tax is kept longest. A layered account
+  # first, by source, then what has a penalty, the smallest penalty first. Of
+  # one source, what comes out free of tax is kept longest. A layered account
   # comes twice while its growth has a penalty.
   def draws_in(year)
     (@draws ||= {})[year] ||= pots.each_with_index
       .reject { |pot, _| pot.locked_in?(year) }
       .flat_map { |pot, index| layers_of(pot, year).map { |draw| [ draw, index ] } }
-      .sort_by { |draw, index| [ -draw.kept, KINDS.index(draw.pot.kind), draw.pot.tax == :free ? 1 : 0, index ] }
+      .sort_by { |draw, index| [ -draw.kept, sources.index(draw.source), draw.pot.tax == :free ? 1 : 0, index ] }
       .map(&:first)
   end
 
