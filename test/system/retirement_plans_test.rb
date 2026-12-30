@@ -445,6 +445,20 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_in_delta estimate.to_f, slider.value.to_f, 0.5
   end
 
+  test "a line opened at the bottom of the panel is scrolled into view, under its tabs" do
+    plan = plan_with_spending
+    8.times { |i| plan.streams.create!(kind: "expense", name: "Line #{i}", amount: "100", amount_period: "month") }
+    page.current_window.resize_to(1400, 800)
+    visit retirement_plan_path(tab: "spending")
+
+    line = find("[data-stream-id='#{plan.streams.find_by!(name: "Line 7").id}']")
+    line.find("summary").click
+
+    panel = evaluate_script("document.querySelector('[data-plan-inputs-target=scroller]').getBoundingClientRect().toJSON()")
+    assert_operator line.find("[role=group], input[type=range]", match: :first).evaluate_script("this.getBoundingClientRect().bottom"), :<=, panel["bottom"]
+    assert_equal panel["top"].round, find("[role=tablist]", match: :first).evaluate_script("this.getBoundingClientRect().top").round
+  end
+
   private
     def keep
       I18n.t("retirement_plans.inputs.keep")

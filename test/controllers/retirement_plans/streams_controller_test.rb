@@ -57,7 +57,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
 
     get retirement_plan_url
 
-    assert_select "[data-stream-id='#{one_off.id}']", text: /#{Regexp.escape(I18n.t("retirement_plans.show.stream_once", year: 2030))}/
+    assert_select "[data-stream-id='#{one_off.id}']", text: /#{Regexp.escape(I18n.t("retirement_plans.show.stream_once", year: 2030).upcase_first)}/
     assert_select "[data-stream-id='#{one_off.id}']", text: /#{Regexp.escape(I18n.t("retirement_plans.show.end_age"))}/, count: 0
     assert_select "[data-stream-id='#{recurring.id}']", text: /2030 to #{Regexp.escape(I18n.t("retirement_plans.show.end_age"))}/
   end
@@ -112,10 +112,10 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
 
   test "each way to enter an amount is saved and listed" do
     {
-      { kind: "expense", amount: "2000", amount_period: "month", growth_rate_percent: "2" } => [ 24_000, "$2,000", "each month, now to end of plan", "inflation + 2%" ],
-      { kind: "one_off", amount: "30000", start_year: "2030", every_years: "8" } => [ 30_000, "$30,000", "every 8 years, 2030 to end of plan", nil ],
-      { kind: "one_off_income", amount: "150000", start_year: "2040" } => [ 150_000, "$150,000", "once, 2040", nil ],
-      { kind: "income", amount: "9000", growth_rate_percent: "-1.5" } => [ 9_000, "$9,000", "each year, now to end of plan", "inflation − 1.5%" ]
+      { kind: "expense", amount: "2000", amount_period: "month", growth_rate_percent: "2" } => [ 24_000, "$2,000", "Each month, now to end of plan", "inflation + 2%" ],
+      { kind: "one_off", amount: "30000", start_year: "2030", every_years: "8" } => [ 30_000, "$30,000", "Every 8 years, 2030 to end of plan", nil ],
+      { kind: "one_off_income", amount: "150000", start_year: "2040" } => [ 150_000, "$150,000", "Once, 2040", nil ],
+      { kind: "income", amount: "9000", growth_rate_percent: "-1.5" } => [ 9_000, "$9,000", "Other income · each year, now to end of plan", "inflation − 1.5%" ]
     }.each_with_index do |(entry, (yearly, shown, timing, growth)), index|
       post retirement_plan_streams_url, params: { retirement_plan_stream: entry.merge(name: "Line #{index}", indexed: "1") }
       assert_redirected_to retirement_plan_path(tab: entry[:kind].end_with?("income") ? "income" : "spending")

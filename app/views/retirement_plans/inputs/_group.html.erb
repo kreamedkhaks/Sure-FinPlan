@@ -1,6 +1,7 @@
 <%# locals: (title:, text:, text_key:, amount: nil, amount_key: nil, data: {}, open: false) %>
-<%# Inputs folded under what they come to, which follows them. %>
-<%= render DS::Disclosure.new(variant: :inline, body_class: "divide-y divide-subdued pl-3 pb-2", open: open, data: data) do |group| %>
+<%# Inputs folded under what they come to, which follows them. Scrolled to, they
+    stay clear of the tabs above and the unsaved changes below. %>
+<%= render DS::Disclosure.new(variant: :inline, class: "scroll-mt-16 scroll-mb-32", body_class: "divide-y divide-subdued pl-3 pb-2", open: open, data: data) do |group| %>
   <% group.with_summary_content do %>
     <div class="flex items-center gap-3 min-h-11 py-3">
       <div class="grow min-w-0">

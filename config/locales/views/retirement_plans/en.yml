@@ -69,7 +69,7 @@ en:
           start_year: Starts in
           end_year: Ends in
       hints:
-        retirement_age: You can drag it on the chart too
+        retirement_age: Or drag it on the chart
         safe_withdrawal_rate_percent: Sets your independence number
         expected_annual_return_percent: A year, before inflation
         inflation_rate_percent: A year
@@ -167,7 +167,7 @@ en:
       income: Income
       add_income: Add income
       income_explainer:
-        own: Until you retire, this plan saves what your income leaves after tax and the spending below.
+        own: Until you retire, this plan saves what your income leaves after tax and spending.
         tracked: This plan works out your savings from the income and spending in your transactions. Add your salary to have it use its own.
       no_income: No income added yet.
       spending: Spending

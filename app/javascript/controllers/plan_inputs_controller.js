@@ -9,6 +9,7 @@ const MODE = "retirement_plan[mode]";
 export default class extends Controller {
   static targets = [
     "form",
+    "scroller",
     "previewButton",
     "putBack",
     "unsaved",
@@ -97,6 +98,13 @@ export default class extends Controller {
     );
     tab.click();
     tab.focus();
+  }
+
+  // One opened at the bottom of the panel would unfold out of sight. On a
+  // phone the panel has no scroll of its own, and the chart is over the page.
+  opened({ target }) {
+    const scrolls = getComputedStyle(this.scrollerTarget).overflowY === "auto";
+    if (target.open && scrolls) target.scrollIntoView({ block: "nearest" });
   }
 
   putBack({ currentTarget }) {

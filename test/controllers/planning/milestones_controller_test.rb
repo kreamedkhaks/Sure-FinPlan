@@ -169,7 +169,7 @@ class Planning::MilestonesControllerTest < ActionDispatch::IntegrationTest
 
     get retirement_plan_url
     assert_response :success
-    assert_select "[data-stream-id='#{upkeep.id}']", text: /each year, 2 years after House to Retirement/
+    assert_select "[data-stream-id='#{upkeep.id}']", text: /Each year, 2 years after House to Retirement/
     assert_select "[data-never-starts]", count: 1
     assert_select "[data-chart-marker='#{house.id}']"
     assert_select "[data-chart-marker='#{hidden.id}']", count: 0
