@@ -197,6 +197,15 @@ export default class extends Controller {
     if (tab) formData.set("tab", tab);
   }
 
+  // A save waits for a drawing to be back. Both answers write the session, and
+  // the drawing's, coming second, would take the save's notice with it.
+  wait(event) {
+    if (!this.drawing || event.submitter === this.previewButtonTarget) return;
+
+    event.preventDefault();
+    this.waiting = event.submitter;
+  }
+
   // Nothing is drawn while the changes are kept: it would cancel that.
   submitting({ detail }) {
     this.keeping = detail.formSubmission.submitter !== this.previewButtonTarget;
@@ -205,7 +214,13 @@ export default class extends Controller {
   submitted({ detail }) {
     if (detail.formSubmission.submitter === this.previewButtonTarget) {
       this.drawing = false;
-      if (this.outdated) this.#preview();
+      if (this.waiting) {
+        const submitter = this.waiting;
+        this.waiting = null;
+        this.formTarget.requestSubmit(submitter);
+      } else if (this.outdated) {
+        this.#preview();
+      }
     } else if (detail.success) {
       this.#store((storage) => storage.removeItem(this.draftValue));
     } else {

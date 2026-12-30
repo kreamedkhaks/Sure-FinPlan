@@ -400,6 +400,31 @@ class RetirementPlansTest < ApplicationSystemTestCase
     click_button keep
     assert_text I18n.t("retirement_plans.update.success")
     within("#retirement-plan-taxes") { assert_text "Baltimore City" }
+    assert_select "retirement_plan[tax_place]", selected: "Baltimore City"
+  end
+
+  test "changes are kept only after the drawing before them is back" do
+    plan_with_spending.update!(tax_by_bracket: true, tax_state: "OH")
+    visit planning_taxes_path
+    assert_select "retirement_plan[tax_state]", selected: "Ohio"
+
+    # Both in one go, so the drawing is always on its way.
+    execute_script(<<~JS, find_field("retirement_plan[tax_state]"), find_button(keep, visible: :all))
+      const [state, keep] = arguments;
+      window.submits = [];
+      for (const name of ["turbo:submit-start", "turbo:submit-end"]) {
+        document.addEventListener(name, ({ detail }) => {
+          const kept = detail.formSubmission.submitter === keep;
+          window.submits.push(`${kept ? "keep" : "draw"} ${name.split("-").pop()}`);
+        });
+      }
+      state.value = "MD";
+      state.dispatchEvent(new Event("change", { bubbles: true }));
+      keep.click();
+    JS
+
+    assert_text I18n.t("retirement_plans.update.success")
+    assert_equal [ "draw start", "draw end", "keep start", "keep end" ], evaluate_script("window.submits")
   end
 
   test "a plan is set up for a couple with a child" do

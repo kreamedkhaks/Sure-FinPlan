@@ -83,6 +83,15 @@ export default class extends Controller {
     this.#putAll(this.saved);
   }
 
+  // A save waits for a drawing to be back. Both answers write the session, and
+  // the drawing's, coming second, would take the save's notice with it.
+  wait(event) {
+    if (!this.drawing || event.submitter === this.previewButtonTarget) return;
+
+    event.preventDefault();
+    this.waiting = event.submitter;
+  }
+
   // Nothing is drawn while the changes are kept: it would cancel that.
   submitting({ detail }) {
     this.keeping = detail.formSubmission.submitter !== this.previewButtonTarget;
@@ -94,7 +103,13 @@ export default class extends Controller {
       return;
     }
     this.drawing = false;
-    if (this.outdated) this.#preview();
+    if (this.waiting) {
+      const submitter = this.waiting;
+      this.waiting = null;
+      this.formTarget.requestSubmit(submitter);
+    } else if (this.outdated) {
+      this.#preview();
+    }
   }
 
   // On a phone the chart comes first, and would leave the item out of sight.
