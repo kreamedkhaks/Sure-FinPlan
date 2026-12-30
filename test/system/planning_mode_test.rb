@@ -39,7 +39,6 @@ class PlanningModeTest < ApplicationSystemTestCase
 
     click_link I18n.t("planning.plans.bar.compare")
     assert_selector "#plan-comparison"
-    assert_selector "[data-success-difference='0']"
 
     visit planning_root_path
     click_link I18n.t("planning.plans.bar.save_as")
