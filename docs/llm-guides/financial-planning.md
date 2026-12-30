@@ -20,7 +20,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
 | Income and spending | Raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
 | Milestones | By date, age, another milestone, or an amount, including one account's balance | |
-| Accounts | Growth rates by account type, then growth, fee, access rules, owner, amount paid in and dividends for each account, and its balance over time | Bonds |
+| Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time | Bonds |
 | Withdrawals | One fixed order, and a chosen account for savings | An order the user can change, savings priorities, a cash reserve |
 | Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, for plans in dollars | Roth conversions, other countries' brackets |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
@@ -122,7 +122,7 @@ Locales are in `config/locales/views/planning/`, `views/retirement_plans/` and
 | `retirement_plan_streams` | Its income and spending lines |
 | `retirement_plan_milestones`, `retirement_plan_milestone_criteria` | Milestones and the conditions that make them happen |
 | `retirement_plan_accounts` | The accounts chosen to fund it. No rows means every eligible one. |
-| `retirement_plan_account_settings` | An account's growth, fee, dividends, access, owner and what was paid in. No row means its type's rate, no fee and the usual access rules of its kind. |
+| `retirement_plan_account_settings` | An account's growth, fee, dividends, access, owner and cost basis (`paid_in`). No row means its type's rate, no fee and the usual access rules of its kind. |
 
 Plans belong to a user, not a family, because they are built from the accounts
 that user counts in their finances. Balances and the user's year of birth are
