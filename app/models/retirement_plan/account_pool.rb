@@ -88,8 +88,11 @@ class RetirementPlan::AccountPool
   end
 
   # One place money comes out of in a year: an account, or a layer of one.
-  # `kept` is what it hands over of each dollar taken.
-  Draw = Data.define(:pot, :kept, :paid_in) do
+  # `kept` is what it hands over of each dollar taken, and a `limited` one gives
+  # no more than the year's allowance.
+  Draw = Data.define(:pot, :kept, :paid_in, :limited) do
+    def initialize(pot:, kept:, paid_in:, limited: false) = super
+
     def source
       paid_in ? :roth_paid_in : pot.source
     end
@@ -159,6 +162,17 @@ class RetirementPlan::AccountPool
       .map(&:first)
   end
 
+  # The same with an allowance for what comes out untaxed so far: once that is
+  # used, everything free to take goes before any more of it. A penalty is still
+  # paid last.
+  def shielded_draws_in(year, month = 1)
+    (@shielded_draws ||= {})[year * 12 + month] ||= begin
+      free, early = draws_in(year, month).partition { |draw| draw.kept == 1 }
+      untaxed = free.select { |draw| draw.pot.tax == :deferred }
+      free.map { |draw| draw.with(limited: draw.pot.tax == :deferred) } + untaxed + early
+    end
+  end
+
   def order_in(year)
     draws_in(year).map(&:pot).uniq
   end
@@ -169,12 +183,24 @@ class RetirementPlan::AccountPool
     pots.select { |pot| pot.access_year == year && pot.access_month > 1 }.map(&:access_month).uniq.sort
   end
 
+  # The accounts whose money can move to a Roth, and the one it moves to: its
+  # owner's own.
+  def convertible
+    @convertible ||= pots.select { |pot| pot.source == :pretax && pot.tax == :deferred && !pot.locked && roth_for(pot) }
+  end
+
+  def roth_for(pot)
+    pots.find { |one| one.kind == :retirement && one.tax == :free && one.owner == pot.owner }
+  end
+
   # `stretches` are the year's months, or a year of the amounts given: see
   # RetirementPlan::Stretch. `fraction` is the part of the year that counts then.
-  def advance(balances, year:, withdrawal: 0, savings: 0, retirement_savings: 0, fraction: 1, paid_in: {},
+  # `allowance` is what the year may take out untaxed so far before it turns to
+  # other money, nil for any amount.
+  def advance(balances, year:, withdrawal: 0, savings: 0, retirement_savings: 0, fraction: 1, paid_in: {}, allowance: nil,
               stretches: [ RetirementPlan::Stretch.new(share: fraction, withdrawal:, savings:, workplace: retirement_savings) ])
     required = required_from(balances, year, stretches.sum(&:share))
-    walk = Walk.new(self, balances, paid_in, year: year, required: required, share: stretches.sum(&:share))
+    walk = Walk.new(self, balances, paid_in, year: year, required: required, share: stretches.sum(&:share), allowance: allowance)
     stretches.each { |stretch| walk.through(stretch) }
 
     locked = walk.shortfall.positive? ? pots.select { |pot| pot.locked_in?(year, stretches.first.month) }.sum { |pot| balances.fetch(pot.id) } : 0

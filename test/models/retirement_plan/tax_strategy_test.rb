@@ -1,0 +1,104 @@
+require "test_helper"
+
+class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
+  Pot = RetirementPlan::AccountPool::Pot
+  Strategy = RetirementPlan::TaxStrategy
+  FEDERAL = RetirementPlan::Taxes::Tables::FEDERAL
+
+  test "room is what fills a bracket, with the deduction on top" do
+    single = FEDERAL[:single]
+    top = single[:brackets][2].last + single[:deduction]
+
+    assert_in_delta top, taxes.room(2027, income, bracket: 12), 0.01
+    assert_in_delta top - 30_000, taxes.room(2027, income(withdrawals: 30_000), bracket: 12), 0.01
+    assert_in_delta top - 5_000, taxes.room(2027, income(gains: 80_000, interest: 5_000), bracket: 12), 0.01
+    assert_equal 0, taxes.room(2027, income(withdrawals: 200_000), bracket: 12)
+    assert_equal Float::INFINITY, taxes.room(2027, income, bracket: 37)
+  end
+
+  test "room allows for the Social Security that more income brings into tax" do
+    benefits = RetirementPlan::Taxes::Income.new(people: [ RetirementPlan::Taxes::Person.new(social_security: 40_000) ])
+    room = taxes.room(2040, benefits, bracket: 12)
+    marginal = ->(amount) { taxes.bill(2040, benefits.drawing(RetirementPlan::Taxes::Drawn.of(:you, income: amount + 100.0))).federal - taxes.bill(2040, benefits.drawing(RetirementPlan::Taxes::Drawn.of(:you, income: amount))).federal }
+
+    assert_operator room, :<, taxes.room(2040, income, bracket: 12)
+    assert_operator marginal.call(room - 200), :<, 23
+    assert_operator marginal.call(room + 10), :>, 40
+  end
+
+  test "partners who file apart each have their own bracket" do
+    apart = RetirementPlan::Taxes.new(birth_years: [ 1965, 1965 ])
+    working = RetirementPlan::Taxes::Income.new(people: [ RetirementPlan::Taxes::Person.new(pay: 150_000), RetirementPlan::Taxes::Person.new ])
+
+    assert_equal 0, apart.room(2027, working, bracket: 12, partner_share: 0)
+    assert_in_delta taxes.room(2027, income, bracket: 12), apart.room(2027, working, bracket: 12, partner_share: 1), 0.01
+  end
+
+  test "converting fills the bracket each year, and the tax on it is paid out of the plan" do
+    plain = simulate
+    converting = simulate(Strategy.new(bracket: 12, convert: true))
+    first = converting.records.first
+
+    # What was needed came out of cash, so all of the bracket is room.
+    assert_in_delta taxes.room(2027, income, bracket: 12), first.converted.fetch("ira"), 1
+    assert_operator converting.taxes_in(2027).total, :>, plain.taxes_in(2027).total
+    assert_equal first.accounts.balances.fetch("roth"), 100_000 + first.converted.fetch("ira")
+    assert_equal first.accounts.balances.values.sum, converting.rows.first.end_value
+    assert_operator converting.untaxed_at_end.fetch(:income), :<, plain.untaxed_at_end.fetch(:income)
+  end
+
+  test "conversions keep to their years and their cap" do
+    records = simulate(Strategy.new(bracket: 22, convert: true, from_year: 2028, until_year: 2030, yearly_cap: 10_000, base_year: 2027, inflation_rate: 0.02.to_d)).records
+
+    assert_equal [ 2028, 2029, 2030 ], records.reject { |record| record.converted.empty? }.map(&:year)
+    assert_equal [ 10_200, 10_404 ], records[1, 2].map { |record| record.converted.values.sum }
+  end
+
+  test "shielding takes tax-free money once pre-tax money reaches the bracket, and pre-tax money when that is gone" do
+    held = { pot("ira", tax: :deferred) => 2_000_000, pot("roth", tax: :free) => 100_000 }
+    plain = simulate(held: held, spending: 90_000)
+    shielded = simulate(Strategy.new(bracket: 12, shield: true), held: held, spending: 90_000)
+    room = taxes.room(2027, income, bracket: 12)
+
+    assert_operator plain.records.first.accounts.withdrawals.fetch("ira"), :>, room
+    first = shielded.records.first.accounts
+    assert_in_delta room, first.withdrawals.fetch("ira"), 1
+    assert_operator first.withdrawals.fetch("roth"), :>, 0
+    assert_operator shielded.taxes_in(2027).total, :<, plain.taxes_in(2027).total
+    assert_equal 0, shielded.records.sum { |record| record.accounts.shortfall }
+    assert_operator shielded.records.last.accounts.withdrawals.fetch("ira"), :>, shielded.records.last.accounts.withdrawals.fetch("roth", 0)
+  end
+
+  test "a conversion opens after five years" do
+    early = { access_year: 2045, penalty_rate: 0.1.to_d }
+    held = { pot("cash", kind: :cash, tax: :taxable) => 150_000, pot("ira", tax: :deferred, **early) => 500_000, pot("roth", tax: :free, layered: true, **early) => 0 }
+    records = simulate(Strategy.new(bracket: 10, convert: true, until_year: 2027), held: held, spending: 20_000).records
+    converted = records.first.converted.fetch("ira")
+
+    assert_equal 0, records[4].paid_in.fetch("roth", 0)
+    assert_equal converted, records[5].paid_in.fetch("roth")
+  end
+
+  private
+    def taxes
+      @taxes ||= RetirementPlan::Taxes.new(birth_years: [ 1965 ])
+    end
+
+    def income(**amounts)
+      RetirementPlan::Taxes::Income.new(**amounts)
+    end
+
+    def pot(id, kind: :retirement, **options)
+      Pot.new(id: id, kind: kind, growth_rate: 0, owner: :you, **options)
+    end
+
+    def simulate(strategy = nil, held: nil, spending: 20_000)
+      held ||= { pot("cash", kind: :cash, tax: :taxable) => 800_000, pot("ira", tax: :deferred) => 600_000, pot("roth", tax: :free) => 100_000 }
+      balances = held.to_h { |one, amount| [ one.id, amount.to_d ] }
+      RetirementPlan::Simulation.new(
+        as_of: Date.new(2027, 1, 1), current_assets: balances.values.sum, annual_contribution: 0, expected_annual_return: 0, inflation_rate: 0,
+        streams: [ RetirementPlan::Simulation::Stream.new(kind: "expense", annual_amount: spending) ], retirement_year: 2027, birth_year: 1965, end_age: 75,
+        accounts: RetirementPlan::Simulation::Accounts.new(pool: RetirementPlan::AccountPool.new(held.keys), balances: balances, strategy: strategy), taxes: taxes
+      )
+    end
+end

@@ -168,8 +168,9 @@ class RetirementPlan::Simulation
   attr_reader :accounts
 
   # `paid_in` is what was paid into each layered account, as the pool takes it.
-  Accounts = Data.define(:pool, :balances, :paid_in) do
-    def initialize(pool:, balances:, paid_in: {})
+  # `strategy` is a RetirementPlan::TaxStrategy, read only with `taxes`.
+  Accounts = Data.define(:pool, :balances, :paid_in, :strategy) do
+    def initialize(pool:, balances:, paid_in: {}, strategy: nil)
       super
     end
 
@@ -384,7 +385,7 @@ class RetirementPlan::Simulation
     end
 
     def ledger
-      @ledger ||= RetirementPlan::AccountLedger.new(accounts)
+      @ledger ||= RetirementPlan::AccountLedger.new(accounts, taxes: @taxes)
     end
 
     # Each year before tax. Before retirement: the contribution, less manual
