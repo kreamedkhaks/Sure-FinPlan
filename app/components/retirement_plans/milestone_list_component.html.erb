@@ -9,7 +9,14 @@
         <%= tag.div class: "flex items-center gap-3 px-4 py-3", data: { milestone_row: entry.key } do %>
           <span class="shrink-0 w-8 h-8 rounded-full bg-container-inset text-secondary flex items-center justify-center" aria-hidden="true"><%= helpers.icon(entry.icon, size: "sm", color: "current") %></span>
           <div class="min-w-0 grow">
-            <p class="text-sm font-medium text-primary truncate"><%= entry.name %></p>
+            <p class="text-sm font-medium text-primary truncate">
+              <% if entry.milestone %>
+                <%= link_to entry.name, helpers.edit_planning_milestone_path(entry.milestone, plan_id: plan.id), class: "hover:underline focus-ring rounded-sm",
+                            data: { turbo_frame: RetirementPlans::SectionComponent::FRAME } %>
+              <% else %>
+                <%= entry.name %>
+              <% end %>
+            </p>
             <p class="text-xs text-secondary">
               <%= entry.milestone ? helpers.milestone_conditions(entry.milestone, currency: currency) : t("planning.milestones.list.built_in") %>
             </p>
@@ -24,7 +31,7 @@
           <%= render DS::Menu.new do |menu| %>
             <% if entry.milestone %>
               <% menu.with_item(variant: "link", text: t("planning.milestones.list.edit"), icon: "pencil-line",
-                                href: helpers.edit_planning_milestone_path(entry.milestone, plan_id: plan.id), data: { turbo_frame: :modal }) %>
+                                href: helpers.edit_planning_milestone_path(entry.milestone, plan_id: plan.id), data: { turbo_frame: RetirementPlans::SectionComponent::FRAME }) %>
               <% menu.with_item(variant: "button", text: t("planning.milestones.list.duplicate"), icon: "copy", href: helpers.duplicate_planning_milestone_path(entry.milestone, plan_id: plan.id)) %>
               <% menu.with_item(variant: "button", text: t("planning.milestones.list.#{entry.milestone.active? ? "switch_off" : "switch_on"}"), icon: "power", method: :patch,
                                 href: helpers.planning_milestone_path(entry.milestone, plan_id: plan.id, milestone: { active: !entry.milestone.active? })) %>
@@ -37,6 +44,14 @@
           <% end %>
         <% end %>
       <% end %>
+    <% end %>
+  <% end %>
+
+  <%= render DS::Menu.new(variant: "button", placement: "bottom-start", max_height: "60vh") do |menu| %>
+    <% menu.with_button(text: t("planning.milestones.list.add"), variant: "ghost", size: "sm", icon: "plus") %>
+    <% RetirementPlan::Milestone::PRESETS.each do |preset, options| %>
+      <% menu.with_item(variant: "link", text: t("retirement_plans.milestones.presets.#{preset}"), icon: options[:icon],
+                        href: helpers.new_planning_milestone_path(preset: preset, plan_id: plan.id), data: { turbo_frame: RetirementPlans::SectionComponent::FRAME }) %>
     <% end %>
   <% end %>
 </div>

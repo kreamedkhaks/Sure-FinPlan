@@ -27,6 +27,12 @@ module RetirementPlan::Homes
       .to_h { |setting| [ setting.account_id, setting.growth_rate ] }
   end
 
+  # Has the plan go by a rate for a property without saving it; nil for the one
+  # it usually has.
+  def assume_home_growth(account_id, rate)
+    @home_growth_rates = home_growth_rates.except(account_id).merge({ account_id => rate }.compact)
+  end
+
   # The same against inflation, as a stream's growth is.
   def home_growth_over_inflation(account_id)
     rate = home_growth_rate(account_id)

@@ -1,9 +1,14 @@
 class RetirementPlansController < ApplicationController
   include RetirementPlanScoped
 
+  # What the plan takes for granted, each on a page with only its own inputs
+  # and figures. Without one, the page is the planner.
+  TOPICS = %w[chance taxes growth].freeze
+
   before_action :require_preview_features!
   before_action :enter_planning_mode, only: :show
   before_action :set_retirement_plan
+  before_action :set_topic, only: %i[show preview update]
 
   # One reference date for every figure on the page.
   def show
@@ -49,7 +54,7 @@ class RetirementPlansController < ApplicationController
   # saved, and the panel puts back what was entered.
   def update
     if save_inputs
-      redirect_back_or_to retirement_plan_path, status: :see_other, notice: t(".success")
+      redirect_back_or_to (@planning_step || retirement_plan_path), status: :see_other, notice: t(".success")
     else
       enter_planning_mode
       set_page
@@ -58,14 +63,19 @@ class RetirementPlansController < ApplicationController
   end
 
   private
+    def set_topic
+      @topic = params[:topic].presence_in(TOPICS)
+      @planning_step = public_send(:"planning_#{@topic}_path") if @topic
+    end
+
     def set_page
       @as_of = Date.current
       @outlook = outlook_of(@retirement_plan)
-      @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.retirement_plan"), nil ] ]
+      @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ @topic ? t("planning.sections.#{@topic}.title") : t("breadcrumbs.retirement_plan"), nil ] ]
       # The run is its own lazy frame (#monte_carlo), so only whether there is
       # one to show is decided here: a saved plan with a
       # retirement year to run to.
-      @monte_carlo_available = @retirement_plan.persisted? && (@outlook.simulation.present? || @outlook.solution.present?)
+      @monte_carlo_available = @topic == "chance" && @retirement_plan.persisted? && (@outlook.simulation.present? || @outlook.solution.present?)
     end
 
     def outlook_of(plan)

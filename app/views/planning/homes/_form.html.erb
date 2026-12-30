@@ -1,0 +1,46 @@
+<%# locals: (home:, plan:) %>
+<%# A property's growth and costs, as the panel beside what the user owns. %>
+<% scope = "planning.homes.edit"
+   account = home.account
+   params_of_plan = { plan_id: plan.id }.compact
+   texts = home_step_texts(home) %>
+<%= styled_form_with model: home, scope: :retirement_plan_home, method: :patch, url: planning_home_path(account, params_of_plan),
+                     html: { novalidate: true, id: "plan-home-form" }, data: plan_panel_form_data(action: "home-cost:switched->plan-panel#changed") do |f| %>
+  <%# Costs suggested for a home that has none are not in the plan until they are added. %>
+  <%= render RetirementPlans::PanelComponent.new(icon: account.accountable.icon, color: account.accountable.color, added: !home.costed? && home.yearly_costs.positive?, errors: home.errors.full_messages,
+                                                 back_text: t("planning.sections.assets.title"), back_href: planning_assets_path, save_text: t("planning.panel.add"), not_added_text: t("#{scope}.not_added")) do |panel| %>
+    <% panel.with_title { render("planning/accounts/panel_title", account: account) } %>
+
+    <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:growth_rate_percent), label: t("#{scope}.growth_rate"), hint: t("#{scope}.growth_rate_hint", rate: plan_percentage(home.usual_growth_rate)), unit: "%") do %>
+      <%= f.number_field :growth_rate_percent, label: false, class: "form-field__input text-right", step: "0.01", min: "-99.99", max: "100",
+                         value: plan_number(home.growth_rate_percent), placeholder: plan_number(home.usual_growth_rate * 100) %>
+    <% end %>
+    <% home.repayments.each do |repayment| %>
+      <%= render RetirementPlans::PanelRowComponent.new(label: repayment.name, hint: repayment.end_year ? t("#{scope}.mortgage_until", year: repayment.end_year) : t("#{scope}.mortgage"), width: :none, data: { home_mortgage: true }) do %>
+        <span class="text-sm font-medium text-primary tabular-nums whitespace-nowrap privacy-sensitive"><%= t("#{scope}.a_month", amount: Money.new(repayment.annual_amount / 12, repayment.currency).format(precision: 0)) %></span>
+      <% end %>
+    <% end %>
+
+    <% panel.with_step(key: "costs", icon: "receipt", label: t("#{scope}.costs"), summary: texts["costs"]) do %>
+      <p class="text-xs text-secondary py-3"><%= t("#{scope}.costs_hint.#{plan.own_income? ? "own" : "tracked"}", currency: Money::Currency.new(account.currency).symbol) %></p>
+      <% RetirementPlan::Home::COSTS.each do |cost| %>
+        <%= render "planning/homes/cost", f: f, home: home, cost: cost %>
+      <% end %>
+    <% end %>
+
+    <% if home.replaceable.any? %>
+      <% panel.with_step(key: "replaces", icon: "replace", label: t("#{scope}.replaces"), summary: texts["replaces"]) do %>
+        <%= hidden_field_tag "retirement_plan_home[replaced_ids][]", "", id: nil %>
+        <p class="text-xs text-secondary py-3"><%= t("#{scope}.replaces_hint") %></p>
+        <% home.replaceable.each do |stream| %>
+          <label class="flex items-center gap-3 py-3 text-sm text-primary">
+            <%= check_box_tag "retirement_plan_home[replaced_ids][]", stream.id, home.replaced_ids.include?(stream.id), id: "replace_#{stream.id}", class: "checkbox checkbox--light" %>
+            <span class="grow min-w-0 truncate"><%= stream.name %></span>
+            <span class="tabular-nums whitespace-nowrap privacy-sensitive"><%= t("#{scope}.a_month", amount: Money.new(stream.annual_amount / 12, stream.currency).format(precision: 0)) %></span>
+          </label>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+  <%= plan_panel_preview_button(preview_planning_home_path(account, params_of_plan)) %>
+<% end %>

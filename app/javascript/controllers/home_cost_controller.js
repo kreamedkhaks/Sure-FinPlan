@@ -25,6 +25,13 @@ export default class extends Controller {
 
     this.unitTarget.value = unit;
     this.amountTarget.value = converted;
+    this.show();
+    this.dispatch("switched");
+  }
+
+  // The unit was changed, here or by undoing a change.
+  show() {
+    const unit = this.unitTarget.value;
     this.amountTarget.max = unit === "percent" ? this.percentLimitValue : this.moneyLimitValue;
     for (const segment of this.segmentTargets) {
       const active = segment.dataset.unit === unit;

@@ -40,7 +40,7 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "input[name='retirement_plan[safe_withdrawal_rate_percent]'][value='4']"
-    assert_select "input[name='retirement_plan[expected_annual_return_percent]'][value='5']", count: 2
+    assert_select "input[name='retirement_plan[expected_annual_return_percent]'][value='5']", count: 1
   end
 
   # The rate is a share of tracked income, so the panel names that income.
@@ -81,32 +81,54 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
     assert_select "p", text: /#{Regexp.escape(I18n.t("retirement_plans.inputs.no_tracked_income"))}/, count: 0
   end
 
-  test "saving where the household lives has the planner show each tax" do
+  test "saving where the household lives shows each tax on its page" do
     patch retirement_plan_url, params: { retirement_plan: {
       birth_year: "1985", end_age: "95", retirement_date: "2045-06-30", tax_by_bracket: "1", tax_joint: "0", tax_state: "OH", tax_place: "OH/elsewhere", tax_local_rate_percent: "1.5"
     } }
     plan = RetirementPlan.find_by!(user: @user)
     assert_equal [ true, false, "OH", "OH/elsewhere", BigDecimal("0.015") ], [ plan.tax_by_bracket, plan.tax_joint, plan.tax_state, plan.tax_place, plan.tax_local_rate ]
 
-    get retirement_plan_url
+    get planning_taxes_url
     assert_select "#retirement-plan-taxes [data-tax=local]"
     assert_select "[data-local-tax-missing]", count: 0
 
     plan.update!(tax_local_rate: nil)
-    get retirement_plan_url
+    get planning_taxes_url
     assert_select "[data-local-tax-missing]", text: /Ohio/
 
     plan.update!(tax_place: nil)
-    get retirement_plan_url
+    get planning_taxes_url
     assert_select "[data-local-tax-missing]", text: /Ohio/
   end
 
   test "a plan with its own rates shows no table of taxes, and is offered one" do
-    get retirement_plan_url
+    get planning_taxes_url
     assert_select "#retirement-plan-taxes", count: 0
 
-    get retirement_plan_url
+    get planning_taxes_url
     assert_select "select[name='retirement_plan[tax_place]'] option[data-state=OH]", text: "Columbus"
+  end
+
+  test "what a plan takes for granted has pages of its own, which keep to themselves" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
+    plan.streams.create!(kind: "expense", name: "Living", annual_amount: 100)
+
+    get planning_growth_url
+    assert_select "nav a[aria-current=page][href='#{planning_growth_path}']"
+    assert_select "input[name='retirement_plan[inflation_rate_percent]']"
+    assert_select "input[name='retirement_plan[return_volatility_percent]']", count: 0
+    assert_select "#retirement-planner-table", count: 0
+
+    patch preview_retirement_plan_url(plan_id: plan.id, topic: "growth"), params: { retirement_plan: { inflation_rate_percent: "4" } }
+    assert_select "[data-chart-compared]"
+    assert_select "#retirement-planner-table", count: 0
+
+    patch retirement_plan_url(plan_id: plan.id, topic: "growth"), params: { retirement_plan: { inflation_rate_percent: "4" } }
+    assert_redirected_to planning_growth_path
+    assert_equal BigDecimal("0.04"), plan.reload.inflation_rate
+
+    get planning_chance_url
+    assert_select "input[name='retirement_plan[return_volatility_percent]']"
   end
 
   test "saving writes the signed-in user's plan, in fractions, and nobody else's" do

@@ -1,0 +1,8 @@
+<%# locals: (stream:, outlook:) %>
+<%# The step the line is on, with the line open in place of the list. %>
+<% side = stream.taxed? ? :income : :spending %>
+<%= render layout: "planning/sections/page", locals: { section: side, plan: outlook.plan, outlook: outlook } do %>
+  <%= render RetirementPlans::LinesSectionComponent.new(side: side, plan: outlook.plan, outlook: outlook, currency: Current.family.currency, editing: stream) do %>
+    <%= render "retirement_plans/streams/form", stream: stream, outlook: outlook %>
+  <% end %>
+<% end %>

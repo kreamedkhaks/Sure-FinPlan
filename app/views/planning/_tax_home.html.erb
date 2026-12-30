@@ -1,7 +1,7 @@
 <%# locals: (f:, state:, place:, local_rate:) %>
 <%# Where someone lives, down to the city or county wherever one can tax them. %>
 <% tables = RetirementPlan::Taxes::Tables %>
-<div class="space-y-4" data-controller="tax-home">
+<div class="space-y-4" data-controller="tax-home" data-action="turbo:before-render@document->tax-home#restore turbo:morph@document->tax-home#update">
   <%= f.select state, tables.states, { label: t("planning.tax_home.state"), include_blank: t("planning.tax_home.choose_state") },
                { data: { tax_home_target: "state", action: "tax-home#update" } } %>
   <div class="space-y-2" data-tax-home-target="local" hidden>

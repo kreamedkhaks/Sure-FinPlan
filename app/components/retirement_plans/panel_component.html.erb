@@ -1,0 +1,56 @@
+<div class="space-y-5" data-plan-panel-item>
+  <%= render DS::Link.new(text: back_text, variant: "ghost", size: "sm", icon: "chevron-left", href: back_href, frame: RetirementPlans::SectionComponent::FRAME, class: "-ml-2") %>
+
+  <div class="flex items-center gap-3">
+    <%= render DS::FilledIcon.new(icon: icon, hex_color: color, size: "lg", rounded: true) %>
+    <div class="grow min-w-0"><%= title %></div>
+    <%= actions %>
+  </div>
+
+  <% if errors.any? %>
+    <%= render DS::Alert.new(variant: :error, message: errors.to_sentence) %>
+  <% end %>
+
+  <div class="divide-y divide-subdued" data-plan-panel-target="main">
+    <%= content %>
+    <% steps.each do |step| %>
+      <%= tag.button type: "button", hidden: step.hidden, class: "flex items-center gap-3 w-full py-3 text-left focus-ring",
+                     data: { action: "plan-panel#openStep", plan_panel_target: "row", step: step.key, **step.data } do %>
+        <%= render DS::FilledIcon.new(icon: step.icon, hex_color: color, size: "lg") %>
+        <span class="grow min-w-0">
+          <span class="block text-sm font-medium text-primary"><%= step.label %></span>
+          <span class="block text-xs text-secondary" data-step-text="<%= step.key %>"><%= step.summary %></span>
+        </span>
+        <%= helpers.icon("chevron-right", size: "sm") %>
+      <% end %>
+    <% end %>
+  </div>
+
+  <% steps.each do |step| %>
+    <%= tag.section hidden: true, "aria-label": step.label, data: { plan_panel_target: "step", step: step.key } do %>
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <button type="button" class="flex items-center gap-2 py-2 text-sm font-semibold text-primary focus-ring rounded-md" data-action="plan-panel#closeStep">
+          <%= helpers.icon("chevron-left", size: "sm") %><%= step.label %>
+        </button>
+        <div class="flex">
+          <% steps.each do |other| %>
+            <%= tag.button type: "button", hidden: other.hidden, class: "w-6 h-8 flex items-center justify-center focus-ring rounded-md group", "aria-label": other.label, "aria-current": ("step" if other == step),
+                           data: { action: "plan-panel#openStep", step: other.key, **other.data } do %>
+              <span class="h-2 w-2 rounded-full bg-toggle-track group-aria-[current=step]:w-5 group-aria-[current=step]:bg-planning"></span>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+      <div class="bg-container-inset rounded-xl px-4 divide-y divide-subdued"><%= step %></div>
+    <% end %>
+  <% end %>
+
+  <%= tag.div class: "sticky -bottom-4 lg:bottom-0 z-10 bg-surface border-t border-secondary py-3 space-y-3", hidden: !unsaved?, data: { plan_panel_target: "unsaved", draw: added? && errors.none? } do %>
+    <p class="max-lg:sr-only text-sm text-secondary" role="status"><%= status_text %></p>
+    <div class="flex gap-2">
+      <%= render DS::Button.new(text: t("retirement_plans.inputs.undo"), variant: "outline", data: { action: "plan-panel#undo", plan_panel_target: "undo" }) %>
+      <%= render DS::Button.new(text: t("retirement_plans.inputs.undo_all"), variant: "outline", data: { action: "plan-panel#undoAll", plan_panel_target: "undo" }) %>
+      <%= render DS::Button.new(text: save_text, variant: "primary", type: "submit", full_width: true) %>
+    </div>
+  <% end %>
+</div>
