@@ -13,7 +13,7 @@ class PlanningWithdrawalOrderTest < ApplicationSystemTestCase
   end
 
   test "a user moves a type of money with the keyboard, sees the years change, and goes back" do
-    visit planning_accounts_path
+    visit planning_flows_path
     cash_first = years_of("cash")
     taxable_first = years_of("taxable")
 

@@ -5,6 +5,7 @@
 class RetirementPlans::WithdrawalOrderComponent < ViewComponent::Base
   # Of a year's column in a row's chart.
   CHART_HEIGHT = 24
+  ICONS = { cash: "banknote", crypto: "bitcoin", taxable: "chart-line", pretax: "landmark", health: "heart-pulse", roth_paid_in: "landmark", tax_free: "landmark" }.freeze
 
   # `accounts` are their names, and `drawn` what each year takes in today's
   # money, for the years that take any.
