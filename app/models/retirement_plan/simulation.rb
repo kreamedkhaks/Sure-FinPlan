@@ -215,7 +215,26 @@ class RetirementPlan::Simulation
   # them under varying returns; with `taxes` they carry the tax of the expected
   # path.
   def yearly_flows
-    @yearly_flows ||= @taxes ? taxed_flows.flows : years_before_tax.map { |_, net, one_offs| self.class.split(net, one_offs).then { |saved, recurring, one_off| [ saved, recurring + one_off ] } }
+    @yearly_flows ||= if accounts
+      records.map { |record| [ record.contribution, record.withdrawal ] }
+    else
+      @taxes ? taxed_flows.flows : years_before_tax.map { |_, net, one_offs| flows_before_tax(net, one_offs) }
+    end
+  end
+
+  # With `accounts`, each year's RetirementPlan::AccountLedger::Record.
+  def records
+    @records ||= begin
+      if @taxes
+        taxed_flows.flows
+      else
+        years_before_tax.each do |year, net, one_offs|
+          contribution, withdrawal = flows_before_tax(net, one_offs)
+          ledger.pass(flows_year(year, net, one_offs, part_of_year(year - first_year)), withdrawal: withdrawal, contribution: contribution)
+        end
+      end
+      ledger.records
+    end
   end
 
   # The tax paid in a year, in today's money: nil when the plan's income is
@@ -236,11 +255,10 @@ class RetirementPlan::Simulation
   # The part of each year's contribution that goes into a workplace plan. When
   # a year saves less than its pay puts in there, all it saves does.
   def workplace_savings
-    @workplace_savings ||= yearly_flows.each_with_index.map do |(contribution, _), n|
-      year = first_year + n
-      paid_in = @streams.select { |stream| stream.kind == "income" && !stream.workplace_share.zero? && stream.active_in?(year, first_year) }
-        .sum(BigDecimal("0")) { |stream| amount_in(stream, year) * stream.workplace_share * (stream.working ? working_share(year, part_of_year(n)) : part_of_year(n)) }
-      [ paid_in, contribution ].min
+    @workplace_savings ||= if accounts
+      records.map(&:workplace)
+    else
+      yearly_flows.each_with_index.map { |(contribution, _), n| [ workplace_pay(first_year + n, part_of_year(n)), contribution ].min }
     end
   end
 
@@ -295,8 +313,7 @@ class RetirementPlan::Simulation
     net = saving_net(retirement_year, n, share) - tax_before_retirement(share)
     spent = [ -net, 0 ].max + [ -net_one_offs(retirement_year), 0 ].max
     value = if accounts
-      rows
-      accounts.pool.advance(@openings.fetch(n), year: retirement_year, withdrawal: spent, savings: [ net, 0 ].max, fraction: share).total
+      accounts.pool.advance(records.fetch(n).opening, year: retirement_year, withdrawal: spent, savings: [ net, 0 ].max, fraction: share).total
     else
       [ rows.fetch(n).start_value - spent, 0 ].max * (1 + @return_rate).power(share, 20) + [ net, 0 ].max
     end
@@ -332,24 +349,25 @@ class RetirementPlan::Simulation
     end
 
     def build_account_rows
-      balances = accounts.balances
-      @openings = []
-
-      yearly_flows.each_with_index.map do |(contribution, withdrawal), n|
-        year = first_year + n
-        @openings << balances
-        workplace = workplace_savings.fetch(n)
-        passed = accounts.pool.advance(balances, year: year, withdrawal: withdrawal, savings: contribution - workplace,
-                                                 retirement_savings: workplace, fraction: part_of_year(n))
-        @depletion_year ||= year if passed.shortfall.positive?
-        start_value = balances.values.sum
-        balances = passed.balances
+      records.each_with_index.map do |record, n|
+        passed = record.accounts
+        @depletion_year ||= record.year if passed.shortfall.positive?
 
         Row.new(
-          year: year, age: year - birth_year, start_value: start_value, contribution: contribution, withdrawal: withdrawal + passed.penalty,
+          year: record.year, age: record.year - birth_year, start_value: record.opening.values.sum,
+          contribution: record.contribution, withdrawal: record.withdrawal + passed.penalty,
           growth: passed.growth.values.sum - passed.fees.values.sum, end_value: passed.total, end_value_real: passed.total / inflation_factor(years_elapsed(n))
         )
       end
+    end
+
+    def ledger
+      @ledger ||= RetirementPlan::AccountLedger.new(accounts)
+    end
+
+    def flows_before_tax(net, one_offs)
+      contribution, recurring, one_off = self.class.split(net, one_offs)
+      [ contribution, recurring + one_off ]
     end
 
     # Before retirement: the contribution, less manual spending and plus
@@ -378,9 +396,9 @@ class RetirementPlan::Simulation
     # from it is split as the savings are.
     def taxed_flows
       @taxed_flows ||= begin
-        years = years_before_tax.map { |year, net, one_offs| taxed_year(year, net, one_offs, part_of_year(year - first_year)) }
+        years = years_before_tax.map { |year, net, one_offs| flows_year(year, net, one_offs, part_of_year(year - first_year)) }
         savings = if accounts
-          RetirementPlan::TaxedAccounts.new(accounts)
+          ledger
         else
           RetirementPlan::TaxedSavings.new(@savings_mix || RetirementPlan::TaxedSavings::Mix.new(taxable: @current_assets), alike: !@annual_contribution.zero? || @savings.present?)
         end
@@ -388,10 +406,15 @@ class RetirementPlan::Simulation
       end
     end
 
-    def taxed_year(year, net, one_offs, share)
+    def flows_year(year, net, one_offs, share)
       received = amounts(year, "income", share).select { |stream, _| stream.treatment }.map { |stream, amount| [ stream.treatment, amount ] }
       untaxed = received.sum(BigDecimal("0")) { |treatment, amount| amount * (1 - treatment.counted_share + treatment.untaxed_share) }
-      RetirementPlan::TaxedFlows::Year.new(year:, net:, one_offs:, share:, untaxed:, income: RetirementPlan::Taxes.income(received), growth: growth_factor(year - first_year))
+      RetirementPlan::TaxedFlows::Year.new(year:, net:, one_offs:, share:, untaxed:, workplace: workplace_pay(year, share), income: RetirementPlan::Taxes.income(received), growth: growth_factor(year - first_year))
+    end
+
+    # What pay puts into a workplace plan in a year.
+    def workplace_pay(year, share)
+      amounts(year, "income", share).sum(BigDecimal("0")) { |stream, amount| amount * stream.workplace_share }
     end
 
     # The tax on the part of the retirement year's income that comes before the
@@ -399,7 +422,7 @@ class RetirementPlan::Simulation
     def tax_before_retirement(share)
       return 0 unless @taxes
 
-      whole, before = [ part_of_year(retirement_year - first_year), share ].map { |part| taxed_year(retirement_year, 0, 0, part) }
+      whole, before = [ part_of_year(retirement_year - first_year), share ].map { |part| flows_year(retirement_year, 0, 0, part) }
       total = whole.income.total
       total.zero? ? 0 : taxed_flows.bill_on_income(whole).total * (before.income.total / total).to_d(10)
     end

@@ -40,7 +40,8 @@ RetirementPlan::Timeline.simulate         settles when milestones happen, earlie
 RetirementPlan::Simulation                one row per calendar year to the end age
   ├─ Savings                              what a year puts away, for a plan without its own income
   ├─ AccountPool                          which account money leaves, grows in, goes into
-  └─ TaxedFlows → Taxes                   the year's tax, withdrawals included
+  ├─ TaxedFlows → Taxes                   the year's tax, withdrawals included
+  └─ AccountLedger                        one record a year of all of it, by account
         ↓
 RetirementPlan::Outlook                   what a page shows, for one reference date
   ├─ NetWorth, AccountProjection          the same path as whole net worth, or by account
@@ -66,7 +67,8 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `type_growth.rb`, `account_growth.rb`, `account_pool.rb`, `account_setting.rb`, `account_suggestion.rb`: accounts on their own terms.
 - `account_roles.rb`, `net_worth.rb`, `account_projection.rb`: the part each account plays, and the path by account.
 - `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
-- `taxed_flows.rb`, `taxed_accounts.rb`, `taxed_savings.rb`: tax on what leaves the accounts.
+- `account_ledger.rb`: one record a year of what each account gave, how it was taxed and what was left.
+- `taxed_flows.rb`, `taxed_savings.rb`: tax on what leaves the accounts.
 - `stream.rb`: a line of income or spending.
 - `milestone.rb`, `milestone_criterion.rb`: milestones the user adds. `milestones.rb` is the built-in FI ones.
 - `monte_carlo.rb`, `account_replay.rb`, `monte_carlo_cache.rb`: simulated markets.
@@ -132,6 +134,9 @@ shared by all their plans.
   (`TypeGrowth.type_of`), then the plan's `expected_annual_return`, which is also
   the brokerage rate. All are before inflation. Cash with a rate, its own or its
   type's, holds steady in simulated markets.
+- **One record a year.** With accounts, a year's withdrawals, tax and balances
+  come from its `AccountLedger::Record`. Don't work any of them out again from
+  the yearly flows.
 - **Accounts are pooled only when it matters.** While every account is on the
   default settings and the plan has neither growth rates by type nor brackets,
   the simulation uses one pot. Both routes must give the same total.

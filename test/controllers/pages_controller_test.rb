@@ -930,10 +930,17 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     # Should not crash even with nil values
   end
 
-  test "feedback" do
-    get feedback_path
-    assert_response :ok
-    assert_select "[data-breadcrumbs]", text: /Feedback/
+  test "links to nowhere the Sure team takes feedback" do
+    with_self_hosting do
+      [ root_path, settings_guides_path ].each do |path|
+        get path
+
+        assert_response :ok
+        assert_select "a[href*='discord']", count: 0
+        assert_select "a[href$='/feedback']", count: 0
+        assert_select "a[href*='we-promise/sure/issues']", count: 0
+      end
+    end
   end
 
   test "dashboard renders spending trend widget" do

@@ -1,6 +1,6 @@
 require "test_helper"
 
-class RetirementPlan::TaxedAccountsTest < ActiveSupport::TestCase
+class RetirementPlan::AccountLedgerTest < ActiveSupport::TestCase
   Pot = RetirementPlan::AccountPool::Pot
 
   test "tax goes by the account a year draws on" do
@@ -50,6 +50,48 @@ class RetirementPlan::TaxedAccountsTest < ActiveSupport::TestCase
     assert_operator (2038..2057).sum { |year| simulation.taxes_in(year).federal }, :>, 0
   end
 
+  test "a year's record says what each account gave and how it was taxed" do
+    early = { access_year: 2040, penalty_rate: 0.1.to_d }
+    simulation = simulate({ pot("cash", :cash, tax: :taxable) => 10_000, pot("broker", :taxable, tax: :taxable, basis_share: 0.5.to_d) => 20_000,
+                            pot("401k", :retirement, tax: :deferred, **early) => 1_000_000 }, spending: 50_000)
+    record = simulation.records.first
+    cash, broker, deferred = record.sources
+
+    assert_equal %w[cash broker 401k], record.sources.map(&:account_id)
+    assert_equal [ 0, 0, 0 ], [ cash.income, cash.gain, cash.penalty ]
+    assert_equal [ 0, 10_000, 0 ], [ broker.income, broker.gain, broker.penalty ]
+    assert_in_delta deferred.amount, deferred.income, 0.01
+    assert_in_delta deferred.amount / 10, deferred.penalty, 0.01
+
+    assert_in_delta record.withdrawal, record.sources.sum { |source| source.amount - source.penalty }, 0.01
+    assert_in_delta 50_000 + record.bill.total, record.withdrawal, 0.02
+    assert_equal record.accounts.balances, simulation.records.second.opening
+    income = RetirementPlan::Taxes::Income.new(withdrawals: record.sources.sum(&:income), gains: record.sources.sum(&:gain))
+    assert_in_delta taxes.bill(2027, income).total, record.bill.total, 0.02
+  end
+
+  test "a plan that doesn't work tax out records its withdrawals without any" do
+    simulation = simulate({ pot("cash", :cash) => 1_000_000 }, spending: 50_000, taxes: nil)
+    source = simulation.records.first.sources.sole
+
+    assert_equal [ 50_000, 0 ], [ source.amount, source.penalty ]
+    assert_nil source.income
+    assert_nil simulation.records.first.bill
+  end
+
+  # An income with a tax rate of its own has no treatment, and its workplace
+  # savings go into the 401(k) all the same.
+  test "pay taxed at its own rate still fills the workplace plan" do
+    salary = RetirementPlan::Simulation::Stream.new(kind: "income", annual_amount: 100_000, end_year: 2036, workplace_share: 0.1.to_d)
+    simulation = simulate({ pot("cash", :cash, tax: :taxable) => 0, pot("401k", :retirement, tax: :deferred) => 0 }, spending: 50_000, streams: [ salary ], retirement_year: 2037)
+
+    assert_equal 10_000, simulation.records.first.workplace
+    assert_equal({ "cash" => 40_000, "401k" => 10_000 }, simulation.records.first.accounts.balances)
+    drawn = simulation.records.flat_map(&:sources).select { |source| source.account_id == "401k" }
+    assert_in_delta drawn.sum(&:amount), drawn.sum(&:income), 0.01
+    assert_operator drawn.sum(&:income), :>, 99_000
+  end
+
   test "the years add up to what the accounts themselves give" do
     simulation = simulate({ pot("cash", :cash) => 50_000, pot("broker", :taxable, tax: :taxable, basis_share: 0.5.to_d, fee_rate: 0.01.to_d) => 400_000,
                             pot("401k", :retirement, tax: :deferred) => 400_000 }, spending: 45_000, as_of: Date.new(2027, 7, 2), growth: 0.05.to_d)
@@ -67,7 +109,7 @@ class RetirementPlan::TaxedAccountsTest < ActiveSupport::TestCase
       @taxes ||= RetirementPlan::Taxes.new(birth_years: [ 1967 ])
     end
 
-    def simulate(held, spending:, streams: [], as_of: Date.new(2027, 1, 1), retirement_year: 2027, growth: 0.to_d)
+    def simulate(held, spending:, streams: [], as_of: Date.new(2027, 1, 1), retirement_year: 2027, growth: 0.to_d, taxes: self.taxes)
       pots = held.keys.map { |pot| pot.with(growth_rate: growth) }
       balances = held.to_h { |pot, balance| [ pot.id, balance.to_d ] }
       living = RetirementPlan::Simulation::Stream.new(kind: "expense", annual_amount: spending)

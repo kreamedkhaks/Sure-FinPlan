@@ -116,11 +116,6 @@ class PagesController < ApplicationController
     render layout: "settings"
   end
 
-  def feedback
-    @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.feedback"), nil ] ]
-    render layout: "settings"
-  end
-
   def redis_configuration_error
     render layout: "blank"
   end
