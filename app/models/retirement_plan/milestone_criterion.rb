@@ -21,7 +21,7 @@ class RetirementPlan::MilestoneCriterion < ApplicationRecord
   OFFSET_LIMIT = 30
   # What each subject reads; the rest is cleared.
   FIELDS = {
-    "year" => { year: nil }, "age" => { age: nil },
+    "year" => { year: nil, month: nil }, "age" => { age: nil },
     "milestone" => { other_milestone_id: nil, at_retirement: false, offset_years: 0 },
     "metric" => { metric: nil, account_id: nil, target: nil, amount: nil }
   }.freeze
@@ -36,6 +36,8 @@ class RetirementPlan::MilestoneCriterion < ApplicationRecord
   validates :joiner, inclusion: { in: JOINERS }
   validates :operator, inclusion: { in: ->(criterion) { OPERATORS.fetch(criterion.subject, []) } }
   validates :year, numericality: { only_integer: true, in: 1900..2200 }, if: -> { subject == "year" }
+  # Blank is January.
+  validates :month, numericality: { only_integer: true, in: 1..12 }, allow_nil: true, if: -> { subject == "year" }
   validates :age, numericality: { only_integer: true, in: 0..120 }, if: -> { subject == "age" }
   with_options if: -> { subject == "metric" } do
     validates :metric, inclusion: { in: METRICS }
@@ -59,18 +61,20 @@ class RetirementPlan::MilestoneCriterion < ApplicationRecord
     self.account_id = figure ? nil : value
   end
 
+  # An age is reached in the month of birth.
   def to_timeline
+    plan = milestone.retirement_plan
     RetirementPlan::Timeline::Criterion.new(
       subject: subject == "age" ? "year" : subject, operator: operator, joiner: joiner,
-      year: subject == "age" ? milestone.retirement_plan.birth_year&.+(age) : year,
+      year: subject == "age" ? plan.birth_year&.+(age) : year, month: (subject == "age" ? plan.birth_month : month) || 1,
       milestone_id: other_anchor, offset: offset_years, metric: metric, target: target, amount: amount, account_id: account_id
     )
   end
 
-  # Follows a year instead of a milestone about to go: the one it had.
+  # Follows a month instead of a milestone about to go: the one it had.
   def settle!(moment)
-    year = moment.from + offset_years + (operator == "after" ? 1 : 0)
-    update!(subject: "year", operator: operator == "before" ? "before" : "in", year: year)
+    date = RetirementPlan::Timeline.date_of(moment.from + (offset_years + (operator == "after" ? 1 : 0)) * 12)
+    update!(subject: "year", operator: operator == "before" ? "before" : "in", **date)
   end
 
   private

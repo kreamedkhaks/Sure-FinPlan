@@ -72,8 +72,17 @@ starts. `Simulation#spans_of` splits a year wherever one of them changes, so eac
 span's months are alike. A bill paid once a year is a one-off that repeats every
 year.
 
-Milestones still go by whole years, and so does what is tied to one. So do the ages a page shows (the
-one someone turns that year) and the ages tax and required withdrawals go by.
+A milestone happens in a month. A date does as its month starts, an age in the
+month of birth, and retirement in the month of its date. An amount is checked at
+each month's end (`Simulation#real_value_in`, `AccountProjection#real_balance_in`
+and `NetWorth#beside_savings_in`), and what is tied to it moves from the next
+month. `RetirementPlan::Timeline` counts months from the year 0 to compare and
+move them (`.month_at`, `.date_of`). Offsets are in years, and "the year after"
+is twelve months later.
+
+Whole years remain for the built-in FI milestones and Coast FI, the year a FIRE
+plan can retire in, the ages a page shows (the one someone turns that year) and
+the ages tax and required withdrawals go by.
 
 A month of birth, blank for January, sets the month an account opens in and the
 month a new plan retires in. The pool says which months accounts open in
@@ -200,7 +209,8 @@ shared by all their plans.
   currency is USD. Otherwise each income carries its own rate. An income with
   `own_tax_rate`, and any one-off, keeps its rate either way.
 - **An early milestone stays put.** The timeline settles milestones one at a
-  time, and what one starts changes only later years.
+  time, and what one starts changes only later months, but for the tax of its
+  year.
 
 ## Simplifications
 

@@ -8,11 +8,13 @@ class RetirementPlan::TimelineTest < ActiveSupport::TestCase
   Criterion = RetirementPlan::Timeline::Criterion
   Milestone = RetirementPlan::Timeline::Milestone
 
-  test "a date is reached at the start of its year, and one already past is reached already" do
-    moments = simulate(year("house", 2030), year("past", 2020)).moments
+  test "a date is reached as its month starts, and one already past is reached already" do
+    moments = simulate(year("house", 2030), year("past", 2020), year("move", 2030, 5)).moments
 
-    assert_equal [ 2030, 2030, false ], moments["house"].to_h.values
-    assert_equal [ 2020, 2020, true ], moments["past"].to_h.values
+    assert_equal [ 2030, 1, at(2030), false ], moments["house"].to_h.values
+    assert_equal [ 2030, 5, at(2030, 5), false ], moments["move"].to_h.values
+    assert_equal [ 2020, 1, at(2020), true ], moments["past"].to_h.values
+    assert_equal [ 2030, 2031 ], moments.values_at("house", "move").map(&:next_year)
     assert_equal 2050, moments["retirement"].year
   end
 
@@ -20,15 +22,41 @@ class RetirementPlan::TimelineTest < ActiveSupport::TestCase
     assert_nil simulate(year("late", 2100)).moments["late"]
   end
 
-  test "an amount is judged at a year's end, and what starts with it starts the next year" do
+  test "an amount is judged at a month's end, and what starts with it starts the next month" do
     sim = simulate(metric("rich", "reaches", 130_000), streams: [ spending(1_000, start_link: [ "rich", "from", 0 ]) ])
 
-    assert_equal [ 2028, 2029, false ], sim.moments["rich"].to_h.values
+    assert_equal [ 2028, 12, at(2029), false ], sim.moments["rich"].to_h.values
     assert_equal [ 10_000, 10_000, 10_000, 9_000 ], sim.rows.first(4).map(&:contribution)
+
+    # A twelfth of 10,000 a month passes 115,000 with the sixth of 2027.
+    sim = simulate(metric("rich", "reaches", 115_000), streams: [ spending(1_200, start_link: [ "rich", "from", 0 ]) ])
+    assert_equal [ 2027, 6, at(2027, 7), false ], sim.moments["rich"].to_h.values
+    assert_equal [ 10_000, 9_400, 8_800 ], sim.rows.first(3).map { |row| row.contribution.round(6) }
+  end
+
+  test "retirement comes in its month, and what is tied to it starts and stops then" do
+    streams = [ Stream.new(kind: "expense", annual_amount: 1_200, end_link: [ "retirement", "until", 0 ]), spending(12_000, start_link: [ "retirement", "from", 0 ]) ]
+    sim = simulate(streams: streams, retirement_year: 2030, retirement_on: Date.new(2030, 7, 1), annual_contribution: 0)
+
+    assert_equal [ 2030, 7 ], sim.moments["retirement"].then { [ _1.year, _1.month ] }
+    assert_equal [ 6_600, 12_000 ], [ 2030, 2031 ].map { |year| sim.yearly_flows[year - 2026].last.round(6) }
+  end
+
+  test "a plan that starts partway through a year has the rest of it to reach an amount" do
+    moments = simulate(year("spring", 2026, 3), metric("rich", "reaches", 102_500), as_of: Date.new(2026, 10, 1)).moments
+
+    assert moments["spring"].reached_already
+    assert_equal [ 2026, 12 ], moments["rich"].then { [ _1.year, _1.month ] }
+  end
+
+  test "a one-off tied to an amount is paid in the month after it is met" do
+    sim = simulate(metric("rich", "reaches", 115_000), streams: [ Stream.new(kind: "one_off", annual_amount: 9_000, start_link: [ "rich", "from", 0 ]) ])
+
+    assert_equal [ 115_000, 106_833.33 ], [ 6, 7 ].map { |month| sim.real_value_in(2027, month).round(2) }
   end
 
   test "an amount met today is reached already" do
-    assert_equal [ 2026, 2026, true ], simulate(metric("now", "reaches", 100_000)).moments["now"].to_h.values
+    assert_equal [ 2026, 1, at(2026), true ], simulate(metric("now", "reaches", 100_000)).moments["now"].to_h.values
   end
 
   test "once reached, a milestone stays reached though its own spending undoes it" do
@@ -68,11 +96,11 @@ class RetirementPlan::TimelineTest < ActiveSupport::TestCase
   end
 
   test "net worth and debt count what is held and owed outside the plan" do
-    years = [ :today, *2026..2070 ]
-    wealth = RetirementPlan::Timeline::Wealth.new(other: years.index_with(50_000), debts: years.index_with { |year| year == :today || year < 2031 ? 1_000 : 0 })
+    paid_off = at(2031, 4)
+    wealth = RetirementPlan::Timeline::Wealth.new(other: ->(_) { 50_000 }, debts: ->(month) { month == :today || month < paid_off ? 1_000 : 0 })
 
     moments = simulate(metric("m", "reaches", 180_000, metric: "net_worth"), metric("free", "falls_to", 0, metric: "debt"), wealth: wealth).moments
-    assert_equal [ 2028, 2031 ], moments.values_at("m", "free").map(&:year)
+    assert_equal [ [ 2028, 12 ], [ 2031, 4 ] ], moments.values_at("m", "free").map { [ _1.year, _1.month ] }
   end
 
   test "criteria are read from first to last, not and before or" do
@@ -85,7 +113,7 @@ class RetirementPlan::TimelineTest < ActiveSupport::TestCase
   test "an amount not before a year waits for that year's first day" do
     milestone = Milestone.new(id: "m", criteria: [ criterion("metric", "reaches", metric: "savings", target: "today", amount: 110_000), criterion("year", "in", year: 2032) ])
 
-    assert_equal [ 2032, 2032 ], simulate(milestone).moments["m"].then { [ _1.year, _1.from ] }
+    assert_equal [ 2032, 1, at(2032) ], simulate(milestone).moments["m"].then { [ _1.year, _1.month, _1.from ] }
   end
 
   test "an amount before a year is missed once the year has come" do
@@ -112,10 +140,10 @@ class RetirementPlan::TimelineTest < ActiveSupport::TestCase
     moments = simulate(year("house", 2030), metric("rich", "reaches", 130_000)).moments
     timeline = RetirementPlan::Timeline
 
-    assert_equal [ 2030, 2031, 2032 ], [ [ "from", 0 ], [ "after", 0 ], [ "from", 2 ] ].map { |edge| timeline.start_of([ "house", *edge ], moments) }
-    assert_equal [ 2029, 2030, 2028 ], [ [ "until", 0 ], [ "through", 0 ], [ "until", -1 ] ].map { |edge| timeline.end_of([ "house", *edge ], moments) }
-    assert_equal [ 2029, 2029 ], %w[from after].map { |edge| timeline.start_of([ "rich", edge, 0 ], moments) }
-    assert_equal [ 2028, 2028 ], %w[until through].map { |edge| timeline.end_of([ "rich", edge, 0 ], moments) }
+    assert_equal [ at(2030), at(2031), at(2032) ], [ [ "from", 0 ], [ "after", 0 ], [ "from", 2 ] ].map { |edge| timeline.start_of([ "house", *edge ], moments) }
+    assert_equal [ at(2029, 12), at(2030, 12), at(2028, 12) ], [ [ "until", 0 ], [ "through", 0 ], [ "until", -1 ] ].map { |edge| timeline.end_of([ "house", *edge ], moments) }
+    assert_equal [ at(2029), at(2030) ], %w[from after].map { |edge| timeline.start_of([ "rich", edge, 0 ], moments) }
+    assert_equal [ at(2028, 12), at(2028, 12) ], %w[until through].map { |edge| timeline.end_of([ "rich", edge, 0 ], moments) }
   end
 
   test "what starts at a milestone never reached never starts, and what ends at one never ends" do
@@ -172,8 +200,10 @@ class RetirementPlan::TimelineTest < ActiveSupport::TestCase
       Criterion.new(subject: subject, operator: operator, **options)
     end
 
-    def year(id, year)
-      Milestone.new(id: id, criteria: [ criterion("year", "in", year: year) ])
+    def at(...) = RetirementPlan::Timeline.month_at(...)
+
+    def year(id, year, month = 1)
+      Milestone.new(id: id, criteria: [ criterion("year", "in", year: year, month: month) ])
     end
 
     def after(id, other, offset)

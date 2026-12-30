@@ -47,6 +47,15 @@ class RetirementPlan::AccountProjection
     end
   end
 
+  # What an account holds at the end of a month, in money of the reference date.
+  def real_balance_in(year, month, account_id)
+    balances = (@month_ends ||= {})[year] ||= begin
+      opening = year == simulation.first_year ? @opening : rows.fetch(year - simulation.first_year - 1).accounts.balances
+      simulation.by_month(year) { |months, ended| pool.advance(opening, year: year, stretches: months) { |held| ended << held } }
+    end
+    (balances.fetch(month).fetch(account_id) / simulation.inflation_to_end_of(year, month)).round(10)
+  end
+
   def survives?
     depletion_year.nil?
   end
