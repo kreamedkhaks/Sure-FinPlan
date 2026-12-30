@@ -16,10 +16,10 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Planning mode | Everyday/Planning switch, its own menu and pages | |
 | Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan, and a home's running costs |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
-| Setup | People, work, taxes, accounts, income, spending and retirement, one screen each | Growth rates by account type |
+| Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
 | Income and spending | Raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
 | Milestones | By date, age, another milestone, or an amount, including one account's balance | |
-| Accounts | Growth, fee, access age and penalty for each, and its balance over time | Dividends and bonds |
+| Accounts | Growth rates by account type, then growth, fee, access age and penalty for each account, and its balance over time | Dividends and bonds |
 | Withdrawals | One fixed order, and a chosen account for savings | An order the user can change, savings priorities, a cash reserve |
 | Taxes | U.S. federal, payroll, state and local brackets, for plans in dollars | Roth conversions, required withdrawals, other countries' brackets |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
@@ -62,7 +62,7 @@ lasts to the end age.
 Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan.rb`:
 
 - `simulation.rb`, `timeline.rb`, `savings.rb`, `solver.rb`: the yearly projection.
-- `account_growth.rb`, `account_pool.rb`, `account_setting.rb`, `account_suggestion.rb`: accounts on their own terms.
+- `type_growth.rb`, `account_growth.rb`, `account_pool.rb`, `account_setting.rb`, `account_suggestion.rb`: accounts on their own terms.
 - `account_roles.rb`, `net_worth.rb`, `account_projection.rb`: the part each account plays, and the path by account.
 - `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
 - `taxed_flows.rb`, `taxed_accounts.rb`, `taxed_savings.rb`: tax on what leaves the accounts.
@@ -98,11 +98,11 @@ Locales are in `config/locales/views/planning/`, `views/retirement_plans/` and
 
 | Table | Holds |
 | --- | --- |
-| `retirement_plans` | A plan's settings. A user has one `main` plan; a What If draft has `what_if_of_id`. |
+| `retirement_plans` | A plan's settings, with growth rates by account type in `growth_rates`. A user has one `main` plan; a What If draft has `what_if_of_id`. |
 | `retirement_plan_streams` | Its income and spending lines |
 | `retirement_plan_milestones`, `retirement_plan_milestone_criteria` | Milestones and the conditions that make them happen |
 | `retirement_plan_accounts` | The accounts chosen to fund it. No rows means every eligible one. |
-| `retirement_plan_account_settings` | An account's growth, fee and access. No row means the plan's rate, no fee, always open. |
+| `retirement_plan_account_settings` | An account's growth, fee and access. No row means its type's rate, no fee, always open. |
 
 Plans belong to a user, not a family, because they are built from the accounts
 that user counts in their finances. Balances and the user's year of birth are
@@ -124,9 +124,13 @@ shared by all their plans.
 - **Two sources of savings.** With `own_income`, as every plan from the setup
   has, savings are the plan's own income less its own spending. Without it, they
   come from the last 12 whole months of transactions.
+- **An account's own growth rate wins.** Then comes its type's
+  (`TypeGrowth.type_of`), then the plan's `expected_annual_return`, which is also
+  the brokerage rate. All are before inflation. Cash with a rate, its own or its
+  type's, holds steady in simulated markets.
 - **Accounts are pooled only when it matters.** While every account is on the
-  default settings and the plan does not use brackets, the simulation uses one
-  pot. Both routes must give the same total.
+  default settings and the plan has neither growth rates by type nor brackets,
+  the simulation uses one pot. Both routes must give the same total.
 - **Withdrawals follow `AccountPool#order_in`.** Money free of penalty comes
   first: cash, crypto, taxable, then retirement accounts. Within a kind, tax-free
   accounts go last. Then come accounts with a penalty, the smallest first.
@@ -148,8 +152,8 @@ Know these before comparing a plan with another tool:
 - Tax-free accounts are free whatever is taken out. Roth contributions and
   growth are not told apart.
 - Social Security is estimated as if today's pay were earned over a whole career.
-- Property keeps pace with inflation and vehicles lose 15% a year in net worth.
-  Neither funds the plan.
+- In net worth, property grows at the plan's property rate, or keeps pace with
+  inflation without one, and vehicles lose 15% a year. Neither funds the plan.
 - Simulated markets replay the yearly flows and tax of the expected path, so tax
   does not change with the market.
 - Access ages work in whole years, so 59½ is 60.
@@ -167,6 +171,9 @@ Review these every year. Each file names its sources.
 | `config/us_household_spending.yml` | Typical spending | 2025 |
 | `social_security.rb` | Benefit formula, pay limit and average benefit | 2027 |
 | `setup/person.rb` | Typical pay and workplace contributions | 2026 |
+
+The setup's starting growth and inflation rates (`Setup::STARTING_RATES`) are
+choices, not published figures.
 
 `taxes.rb` also holds amounts fixed in law, including a deduction for people of
 65 and over that ends after 2028. Change `year` and `states_year` with the
