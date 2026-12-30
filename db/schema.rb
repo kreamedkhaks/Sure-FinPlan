@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2456,11 +2456,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_150000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "account_id"
+    t.integer "month"
     t.index ["account_id"], name: "index_retirement_plan_milestone_criteria_on_account_id"
     t.index ["milestone_id"], name: "index_retirement_plan_milestone_criteria_on_milestone_id"
     t.index ["other_milestone_id"], name: "index_retirement_plan_milestone_criteria_on_other_milestone_id"
     t.check_constraint "joiner::text = ANY (ARRAY['and'::character varying, 'or'::character varying]::text[])", name: "chk_retirement_plan_milestone_criteria_joiner"
     t.check_constraint "subject::text = ANY (ARRAY['year'::character varying, 'age'::character varying, 'milestone'::character varying, 'metric'::character varying]::text[])", name: "chk_retirement_plan_milestone_criteria_subject"
+    t.check_constraint "month IS NULL OR month >= 1 AND month <= 12", name: "chk_retirement_plan_milestone_criteria_month"
   end
 
   create_table "retirement_plan_milestones", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

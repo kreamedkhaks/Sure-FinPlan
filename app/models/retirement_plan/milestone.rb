@@ -81,7 +81,7 @@ class RetirementPlan::Milestone < ApplicationRecord
     copy
   end
 
-  # Deletes the milestone, giving everything tied to it the year it had, from
+  # Deletes the milestone, giving everything tied to it the month it had, from
   # `moments` (RetirementPlan::Simulation#moments). False, with nothing
   # changed, when something waits for a milestone that is never reached:
   # without the link it would start now.
@@ -94,8 +94,8 @@ class RetirementPlan::Milestone < ApplicationRecord
     end
 
     transaction do
-      starting_streams.each { |stream| stream.update!(start_year: RetirementPlan::Timeline.start_of(stream.start_link, moments), start_anchor: nil) }
-      ending_streams.each { |stream| stream.update!(end_year: RetirementPlan::Timeline.end_of(stream.end_link, moments), end_anchor: nil) }
+      starting_streams.each { |stream| stream.update!(start_anchor: nil, **RetirementPlan::Timeline.edge_of(:start, RetirementPlan::Timeline.start_of(stream.start_link, moments))) }
+      ending_streams.each { |stream| stream.update!(end_anchor: nil, **RetirementPlan::Timeline.edge_of(:end, RetirementPlan::Timeline.end_of(stream.end_link, moments))) }
       followers.each { |criterion| criterion.settle!(moment) }
       reload.destroy!
     end
