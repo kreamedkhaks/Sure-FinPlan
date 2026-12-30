@@ -68,12 +68,18 @@ only takes a month on its own when an account runs out in it.
 Some things stay yearly: the tax bill (worked out for the year, paid evenly over
 it), the size of a required withdrawal, inflation and raises (each January), and
 the return a simulated market draws, which is spread over the year's months.
-Lines and milestones still go by whole years. So do the ages a page shows (the
+A line of income or spending runs from the start of one month to the end of
+another, blank for January and December, and a one-off is paid as its month
+starts. `Simulation#spans_of` splits a year wherever one of them changes, so each
+span's months are alike. A bill paid once a year is a one-off that repeats every
+year.
+
+Milestones still go by whole years, and so does what is tied to one. So do the ages a page shows (the
 one someone turns that year) and the ages tax and required withdrawals go by.
 
 A month of birth, blank for January, sets the month an account opens in and the
 month a new plan retires in. The pool says which months accounts open in
-(`AccountPool#openings_in`), and `Simulation#parts_of` ends a stretch before each.
+(`AccountPool#openings_in`), and a stretch ends before each.
 
 A traditional plan (`mode: "traditional"`) retires on its date. A FIRE plan
 (`mode: "fire"`) asks `RetirementPlan::Solver` for the earliest year the money
@@ -229,7 +235,7 @@ Know these before comparing a plan with another tool:
 - Simulated markets replay the yearly flows and tax of the expected path, so tax
   does not change with the market.
 - Tax is paid evenly over the year, without early or late instalments.
-- One-off amounts, paid or received, come whole as the year starts. What a year
+- One-off amounts without a month come as the year starts. What a year
   brings in pays for the rest of that year before any of it is saved.
 - An account opens at the start of the month its owner reaches the age.
 
