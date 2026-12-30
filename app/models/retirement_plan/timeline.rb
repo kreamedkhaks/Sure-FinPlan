@@ -23,9 +23,9 @@ class RetirementPlan::Timeline
   # `subject` :year compares the calendar year, :milestone another milestone's
   # moment moved by `offset` years, and :metric a figure of the plan against
   # `amount`: "today" in today's money, "future" in the money of the year, or a
-  # "multiple" of living costs.
-  Criterion = Data.define(:subject, :operator, :joiner, :year, :milestone_id, :offset, :metric, :target, :amount) do
-    def initialize(subject:, operator:, joiner: "and", year: nil, milestone_id: nil, offset: 0, metric: nil, target: nil, amount: nil)
+  # "multiple" of living costs. The metric "account" is what `account_id` holds.
+  Criterion = Data.define(:subject, :operator, :joiner, :year, :milestone_id, :offset, :metric, :target, :amount, :account_id) do
+    def initialize(subject:, operator:, joiner: "and", year: nil, milestone_id: nil, offset: 0, metric: nil, target: nil, amount: nil, account_id: nil)
       super
     end
   end
@@ -99,10 +99,12 @@ class RetirementPlan::Timeline
   end
 
   class << self
-    def simulate(milestones: [], wealth: nil, **inputs)
+    # `account_detail` is a RetirementPlan::Simulation::Accounts with every
+    # account on its own, for milestones that follow one.
+    def simulate(milestones: [], wealth: nil, account_detail: nil, **inputs)
       return RetirementPlan::Simulation.new(**inputs) if milestones.empty? && inputs.fetch(:streams).none?(&:linked?)
 
-      new(milestones:, wealth:, **inputs).simulation
+      new(milestones:, wealth:, account_detail:, **inputs).simulation
     end
 
     # RetirementPlan::Simulation.last_spending_year, with each stream tied to
@@ -175,8 +177,9 @@ class RetirementPlan::Timeline
     end
   end
 
-  def initialize(milestones:, wealth:, **inputs)
+  def initialize(milestones:, wealth:, account_detail: nil, **inputs)
     @milestones = milestones
+    @account_detail = account_detail
     @wealth = wealth
     @inputs = inputs
     @first_year = inputs.fetch(:as_of).year
@@ -236,7 +239,7 @@ class RetirementPlan::Timeline
     end
 
     def metric_met?(criterion, simulation, from)
-      value = figure(criterion.metric, simulation, from)
+      value = criterion.metric == "account" ? held_in(criterion.account_id, simulation, from) : figure(criterion.metric, simulation, from)
       target = target_of(criterion, simulation, from)
       return false if value.nil? || target.nil?
 
@@ -259,6 +262,24 @@ class RetirementPlan::Timeline
       when "debt" then @wealth ? @wealth.debts.fetch(ended) : 0
       when "spending" then living_costs(simulation, [ from - 1, @first_year ].max, 1)
       end
+    end
+
+    # What an account holds, in today's money: nil for one that doesn't fund
+    # the plan.
+    def held_in(account_id, simulation, from)
+      return unless @account_detail&.balances&.key?(account_id)
+      return @account_detail.balances.fetch(account_id) if from == @first_year
+
+      detail = by_account(simulation)
+      detail.real_balance(detail.rows[from - 1 - @first_year], account_id)
+    end
+
+    # Kept for the simulation being looked at; settling a milestone makes
+    # another.
+    def by_account(simulation)
+      return @by_account if @by_account&.simulation.equal?(simulation)
+
+      @by_account = RetirementPlan::AccountProjection.new(simulation: simulation, pool: @account_detail.pool, balances: @account_detail.balances)
     end
 
     # Nil for a multiple of living costs the plan does not have.

@@ -406,8 +406,9 @@ class RetirementPlan < ApplicationRecord
   # What the timeline settles the plan's milestones from. Balances outside the
   # plan are read only when a milestone looks at them.
   def milestone_inputs(as_of:)
-    wide = timeline_milestones.flat_map(&:criteria).any? { |criterion| criterion.metric.in?(%w[net_worth debt]) }
-    { milestones: timeline_milestones, wealth: (wealth_as_of(as_of) if wide) }
+    metrics = timeline_milestones.flat_map(&:criteria).map(&:metric)
+    { milestones: timeline_milestones, wealth: (wealth_as_of(as_of) if metrics.intersect?(%w[net_worth debt])),
+      account_detail: (account_pool(as_of: as_of) if metrics.include?("account")) }
   end
 
   # When each milestone happens, by id, on the path the planner shows. Without

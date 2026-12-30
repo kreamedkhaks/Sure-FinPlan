@@ -54,7 +54,7 @@ class Planning::MilestonesControllerTest < ActionDispatch::IntegrationTest
 
   test "saves conditions on money and dates together" do
     post planning_milestones_url, params: { milestone: { name: "Rich and old", preset: "custom", criteria_attributes: {
-      "0" => { subject: "metric", operator: "reaches", metric: "net_worth", target: "today", amount: "1000000" },
+      "0" => { subject: "metric", operator: "reaches", measure: "net_worth", target: "today", amount: "1000000" },
       "7" => { subject: "age", operator: "in", age: "50", joiner: "or" }
     } } }
 
@@ -64,6 +64,22 @@ class Planning::MilestonesControllerTest < ActionDispatch::IntegrationTest
 
     follow_redirect!
     assert_select "[data-milestone-row='#{milestone.id}']", text: /When net worth reaches \$1,000,000 or from age 50/
+  end
+
+  test "a milestone can follow one account, and says which" do
+    account = accounts(:depository)
+    get new_planning_milestone_url
+    assert_select "select[name='milestone[criteria_attributes][0][measure]'] option[value='#{account.id}']", text: /#{account.name}/
+
+    post planning_milestones_url, params: { milestone: { name: "Cushion", preset: "custom", criteria_attributes: {
+      "0" => { subject: "metric", operator: "reaches", measure: account.id, target: "today", amount: "50000" }
+    } } }
+    milestone = @plan.custom_milestones.first
+    follow_redirect!
+    assert_select "[data-milestone-row='#{milestone.id}']", text: /When #{account.name} reaches \$50,000/
+
+    get edit_planning_milestone_url(milestone)
+    assert_select "option[value='#{account.id}'][selected]"
   end
 
   test "a refused form says why" do
@@ -93,7 +109,7 @@ class Planning::MilestonesControllerTest < ActionDispatch::IntegrationTest
     @living.update!(end_anchor: house.id, end_offset_years: -1)
 
     patch planning_milestone_url(house), params: { milestone: { criteria_attributes: { "0" => {
-      id: house.criteria.first.id, subject: "metric", operator: "reaches", metric: "savings", target: "today", amount: "1000000"
+      id: house.criteria.first.id, subject: "metric", operator: "reaches", measure: "savings", target: "today", amount: "1000000"
     } } } }
 
     assert_response :unprocessable_entity

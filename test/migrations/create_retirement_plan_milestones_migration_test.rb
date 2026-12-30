@@ -2,6 +2,7 @@
 
 require "test_helper"
 require Rails.root.join("db/migrate/20261229230000_create_retirement_plan_milestones")
+require Rails.root.join("db/migrate/20261230060000_add_account_to_retirement_plan_milestone_criteria")
 
 # Rolling back and forward again leaves the milestone tables and the streams'
 # links to them as they were. The changes roll back with the test.
@@ -9,6 +10,8 @@ class CreateRetirementPlanMilestonesMigrationTest < ActiveSupport::TestCase
   TABLES = %w[retirement_plan_milestones retirement_plan_milestone_criteria].freeze
 
   test "down removes the tables and links, and up puts them back" do
+    # Later migrations roll back first.
+    migrate(:down, AddAccountToRetirementPlanMilestoneCriteria)
     before = shape
 
     migrate(:down)
@@ -25,8 +28,8 @@ class CreateRetirementPlanMilestonesMigrationTest < ActiveSupport::TestCase
       ActiveRecord::Base.connection
     end
 
-    def migrate(direction)
-      ActiveRecord::Migration.suppress_messages { CreateRetirementPlanMilestones.new.migrate(direction) }
+    def migrate(direction, migration = CreateRetirementPlanMilestones)
+      ActiveRecord::Migration.suppress_messages { migration.new.migrate(direction) }
     end
 
     def shape

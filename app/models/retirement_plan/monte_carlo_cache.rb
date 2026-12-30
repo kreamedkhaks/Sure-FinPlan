@@ -57,15 +57,20 @@ class RetirementPlan::MonteCarloCache
                                             pay_growth_rate part_time_share part_time_from part_time_to own_income
                                             tax_by_bracket tax_joint tax_state tax_place tax_local_rate partner_birth_year]),
         income: projection.annual_income, expenses: projection.annual_expenses, living_costs: projection.annual_living_costs,
-        milestones: plan.milestone_inputs(as_of: as_of).then { |inputs| [ inputs[:milestones].map { |m| [ m.id, m.criteria.map(&:to_h) ] }, inputs[:wealth].to_h ] },
+        milestones: plan.milestone_inputs(as_of: as_of).then { |inputs|
+          [ inputs[:milestones].map { |m| [ m.id, m.criteria.map(&:to_h) ] }, inputs[:wealth].to_h, accounts_read(inputs[:account_detail]) ]
+        },
         repayments: plan.loan_repayments(as_of: as_of).map(&:to_h).sort_by(&:to_json),
         funding: projection.current_assets,
-        accounts: plan.simulated_accounts(as_of: as_of)&.then { |accounts|
-          [ accounts.pool.pots.map(&:to_h), accounts.balances, accounts.pool.savings_to, accounts.pool.retirement_savings_to ]
-        },
+        accounts: accounts_read(plan.simulated_accounts(as_of: as_of)),
         streams: plan.converted_streams(as_of: as_of).map(&:to_h).sort_by(&:to_json)
       }
       "retirement_plan/monte_carlo/v#{VERSION}/#{Digest::SHA256.hexdigest(fingerprint.to_json)}"
     end
+
+    private
+      def accounts_read(accounts)
+        [ accounts.pool.pots.map(&:to_h), accounts.balances, accounts.pool.savings_to, accounts.pool.retirement_savings_to ] if accounts
+      end
   end
 end
