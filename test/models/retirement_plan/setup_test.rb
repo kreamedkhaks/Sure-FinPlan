@@ -34,6 +34,13 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     assert_equal Date.new(2051, 1, 1), setup.plan.retirement_date
   end
 
+  test "someone who has not said whether they work counts as working" do
+    person = build(work_status: "").you
+
+    assert person.valid?
+    assert person.works?
+  end
+
   test "typical figures are only for a family that uses the dollar" do
     @user.family.update!(currency: "EUR")
     setup = RetirementPlan::Setup.new(user: @user, as_of: @as_of, you: { birth_year: 1986 })

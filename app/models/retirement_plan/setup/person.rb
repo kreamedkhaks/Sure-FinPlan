@@ -29,14 +29,15 @@ class RetirementPlan::Setup::Person
 
   attribute :name, :string
   attribute :birth_year, :integer
-  attribute :work_status, :string, default: "working"
+  # Blank until they say, which counts as working.
+  attribute :work_status, :string
   LIMITS.each_key { |name| attribute name, :decimal }
   AGES.each { |name| attribute name, :integer }
 
   delegate :as_of, to: :setup
 
   validates :birth_year, numericality: { only_integer: true, greater_than_or_equal_to: 1900, less_than_or_equal_to: ->(person) { person.as_of.year } }
-  validates :work_status, inclusion: { in: WORK_STATUSES }
+  validates :work_status, inclusion: { in: WORK_STATUSES }, allow_blank: true
 
   def initialize(earner, setup:, **attributes)
     @earner = earner

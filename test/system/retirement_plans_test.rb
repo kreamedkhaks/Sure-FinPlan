@@ -175,6 +175,33 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_equal %i[rent category_food category_home category_transport category_health category_fun category_other].map { |name| RetirementPlan::Setup.line_name(name) }.sort, names.sort
   end
 
+  test "no work card is chosen until one is, and the choice is kept" do
+    chosen = "[data-plan-setup-target='workChoice'][aria-pressed='true']"
+    visit planning_setup_path
+    select "1985", from: "setup[you][birth_year]"
+    click_button I18n.t("planning.setups.show.continue")
+    assert_text I18n.t("planning.setups.steps.work.title.one")
+    assert_no_selector chosen
+    assert_no_button I18n.t("planning.setups.show.continue")
+
+    click_button I18n.t("planning.setups.steps.work.retired_html")
+    assert_text I18n.t("planning.setups.steps.taxes.title")
+    click_button I18n.t("planning.setups.show.back")
+    assert_selector chosen, count: 1, text: I18n.t("planning.setups.steps.work.retired_html")
+    click_button I18n.t("planning.setups.show.continue")
+    assert_text I18n.t("planning.setups.steps.taxes.title")
+
+    # A partner added later has not been asked yet.
+    2.times { click_button I18n.t("planning.setups.show.back") }
+    click_button I18n.t("planning.setups.steps.people.add_partner")
+    select "1988", from: "setup[partner][birth_year]"
+    click_button I18n.t("planning.setups.show.continue")
+    assert_text I18n.t("planning.setups.steps.work.title.two")
+    assert_no_selector chosen
+    click_button I18n.t("planning.setups.steps.work.both_html")
+    assert_text I18n.t("planning.setups.steps.taxes.title")
+  end
+
   test "a new plan is set up a screen at a time" do
     visit planning_setup_path
 
