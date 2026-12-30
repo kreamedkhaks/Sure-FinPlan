@@ -60,6 +60,37 @@ class PlanPanelTest < ApplicationSystemTestCase
     assert_equal [ [ "retirement", "from", 2 ], @year + 33 ], [ @travel.reload.start_link, @travel.end_year ]
   end
 
+  test "a line starts and ends in a month, which the timeline follows" do
+    open_travel
+    open_step "time"
+    assert_no_field "retirement_plan_stream[start_month]"
+
+    fill_in "retirement_plan_stream[start_year]", with: @year + 2
+    select "September", from: "retirement_plan_stream[start_month]"
+    fill_in "retirement_plan_stream[end_year]", with: @year + 2
+    select "November", from: "retirement_plan_stream[end_month]"
+    assert_selector "[data-plan-timeline-target=when][data-side=start]", text: "Sep #{@year + 2}"
+    assert_selector "[data-plan-timeline-target=when][data-side=end]", text: "Nov #{@year + 2}"
+
+    # An arrow moves it by a year and leaves the month, and stops at the start.
+    find(handle(:end)).send_keys(:arrow_left)
+    assert_field "retirement_plan_stream[end_year]", with: (@year + 2).to_s
+    find(handle(:end)).send_keys(:arrow_right)
+    assert_field "retirement_plan_stream[end_year]", with: (@year + 3).to_s
+    assert_select "retirement_plan_stream[end_month]", selected: "November"
+
+    # A drag goes by whole years, and a year taken away takes its month along.
+    drag handle(:end), to: @year + 10
+    assert_field "retirement_plan_stream[end_year]", with: (@year + 9).to_s
+    assert_select "retirement_plan_stream[end_month]", selected: I18n.t("retirement_plans.streams.form.end_of_year")
+    fill_in "retirement_plan_stream[end_year]", with: ""
+    assert_no_field "retirement_plan_stream[end_month]"
+    click_button I18n.t("retirement_plans.inputs.keep")
+
+    assert_current_path planning_expenses_path
+    assert_equal [ @year + 2, 9, nil, nil ], [ @travel.reload.start_year, @travel.start_month, @travel.end_year, @travel.end_month ]
+  end
+
   test "a refused change stays open with what was entered" do
     open_travel
     fill_in "retirement_plan_stream[amount]", with: "0"
