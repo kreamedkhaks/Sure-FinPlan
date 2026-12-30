@@ -18,6 +18,11 @@ en:
         fire: Financial independence
         chubby_fire: Chubby FIRE
         fat_fire: Fat FIRE
+    home_costs:
+      property_tax: Property tax
+      insurance: Home insurance
+      upkeep: Repairs and upkeep
+      association: Association fees
     income_types:
       salary: Salary
       bonus: Bonus
@@ -157,6 +162,10 @@ en:
         slower: "inflation − %{rate}"
       stream_once: "once, %{year}"
       through: "%{moment}, that year included"
+      follows_home: "changes with the value of %{home}"
+      edit_home: Home growth and costs
+      home_without_costs: "What %{home} costs to own isn't set yet."
+      add_home_costs: Add home costs
       never_starts: Never starts, as its milestone isn't reached
       now: now
       end_age: end of plan
@@ -255,6 +264,7 @@ en:
       at_end: At the end of your plan
       year_end: "End of %{year}, age %{age}"
       by_year: Year by year
+      property_own_rates: Property grows at the rates you've set
       property_level: Property keeps its value after inflation
       property_growing: "Property grows %{rate} a year before inflation"
       loans_left_owing: "Scheduled repayments don't clear these loans within your plan, so what is left counts as debt: %{loans}."

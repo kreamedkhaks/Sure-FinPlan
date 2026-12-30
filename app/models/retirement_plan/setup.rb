@@ -19,8 +19,6 @@ class RetirementPlan::Setup
     inflation_percent: 3, brokerage_growth_percent: 7, retirement_growth_percent: 7, savings_growth_percent: 3,
     cash_growth_percent: BigDecimal("0.1"), crypto_growth_percent: 0, property_growth_percent: 3
   }.freeze
-  # Property someone can own and still pay rent for their home.
-  NOT_A_HOME = %w[investment_property second_home plot commercial agri_land].freeze
   LOCAL_RATE_LIMIT = 10
   LIMITS = { tax_rate_percent: 0..50, **STARTING_RATES.transform_values { 0..50 } }.freeze
   EXPENSE_LIMIT = 0..10_000_000
@@ -156,9 +154,14 @@ class RetirementPlan::Setup
 
   # Someone without a home among their accounts pays rent.
   def owns_home?
-    return @owns_home if defined?(@owns_home)
+    home.present?
+  end
 
-    @owns_home = base.homes.any? { |account| NOT_A_HOME.exclude?(account.subtype) }
+  # The home they live in, whose costs the plan starts with.
+  def home
+    return @home if defined?(@home)
+
+    @home = base.own_homes.first
   end
 
   # The tax rate asked for is on pay. Other income owes no payroll tax.
@@ -286,8 +289,12 @@ class RetirementPlan::Setup
 
     def spending_lines
       expense_lines.select { |line| expense_figure(line).positive? }.map do |line|
-        { kind: "expense", name: line.name, amount: expense_figure(line).to_s, amount_period: "month" }
+        { kind: "expense", name: line.name, amount: expense_figure(line).to_s, amount_period: "month", **home_line(line) }
       end
+    end
+
+    def home_line(line)
+      line.home_cost ? { source: "seeded_home", home_cost: line.home_cost, account: line.account } : {}
     end
 
     # A slot of the form nobody filled in has no year of birth.

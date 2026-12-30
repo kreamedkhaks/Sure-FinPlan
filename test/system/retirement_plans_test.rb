@@ -49,6 +49,23 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_empty plan.funding_links.reload
   end
 
+  test "a home's growth and costs are set over the planner, which lists them" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), own_income: true, streams_seeded_on: Date.current)
+    home = accounts(:property)
+
+    visit retirement_plan_path
+    click_link I18n.t("retirement_plans.show.add_home_costs")
+    within("dialog") do
+      fill_in "retirement_plan_home[growth_rate_percent]", with: "4"
+      fill_in "retirement_plan_home[property_tax]", with: "500"
+      click_button I18n.t("planning.homes.edit.save")
+    end
+
+    assert_no_selector "dialog[open]"
+    assert_selector "[data-follows-home]", count: 3
+    assert_equal [ 6_000, BigDecimal("0.04") ], [ plan.streams.find_by(home_cost: "property_tax").annual_amount, plan.home_growth_rate(home.id) ]
+  end
+
   # The browser's own checks would stop the value first, so they are switched
   # off to reach the server's refusal.
   test "a refused setting is shown in the modal, over the planner" do

@@ -29,10 +29,11 @@ class RetirementPlan::Stream < ApplicationRecord
   START_EDGES = %w[from after].freeze
   END_EDGES = %w[until through].freeze
   OFFSET_LIMIT = 30
-  SOURCES = %w[seeded_living_costs seeded_loan manual].freeze
+  SOURCES = %w[seeded_living_costs seeded_loan seeded_home manual].freeze
 
   belongs_to :retirement_plan
-  # The loan a seeded repayment came from. Kept when the account goes: the
+  # The loan a seeded repayment came from, or the property `home_cost` is a
+  # cost of. Kept when the account goes: the
   # user may have edited the stream since.
   belongs_to :account, optional: true
 
@@ -50,6 +51,7 @@ class RetirementPlan::Stream < ApplicationRecord
   validates :currency, presence: true
   validates :kind, inclusion: { in: KINDS }
   validates :source, inclusion: { in: SOURCES }
+  validates :home_cost, inclusion: { in: RetirementPlan::HomeCosts::KINDS }, allow_nil: true
   validates :annual_amount, numericality: { greater_than: 0 }
   validates :start_year, :end_year, numericality: { only_integer: true }, allow_nil: true
   validates :valued_on, presence: true
@@ -155,6 +157,11 @@ class RetirementPlan::Stream < ApplicationRecord
     source == "seeded_loan" && kind == "expense"
   end
 
+  # A cost of owning a property, which changes with what that is worth.
+  def follows_home?
+    home_cost.present? && account_id.present? && kind == "expense" && indexed
+  end
+
   # The amount as entered: one payment of a line paid several times a year,
   # otherwise #annual_amount. Written with its period, in either order; the yearly
   # figure is worked out on validation.
@@ -204,12 +211,16 @@ class RetirementPlan::Stream < ApplicationRecord
     amount = Money.new(annual_amount, self.currency).exchange_to(currency, date: date).amount
     kept, treatment = taxed_by_bracket? ? [ 1 + employer_rate, RetirementPlan::Taxes::Treatment.for(self) ] : [ kept_share, nil ]
     RetirementPlan::Simulation::Stream.new(kind:, annual_amount: amount * kept, treatment:, start_year:, end_year:, indexed:,
-                                           valued_on:, seeded: source != "manual" && kind == "expense", growth_rate:, every_years:,
+                                           valued_on:, seeded: source != "manual" && kind == "expense", growth_rate: simulated_growth_rate, every_years:,
                                            repayment: repayment?, start_link:, end_link:, workplace_share: (contribution_rate + employer_rate) / kept,
                                            part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to) if part_time?))
   end
 
   private
+    def simulated_growth_rate
+      follows_home? && retirement_plan ? growth_rate + retirement_plan.home_growth_over_inflation(account_id) : growth_rate
+    end
+
     # The family's currency when the stream is entered, the same default a
     # Goal or Budget takes.
     def default_currency

@@ -73,6 +73,9 @@
                   <% if stream.part_time? %>
                     · <span class="text-subdued"><%= t(".part_time", share: number_to_percentage(stream.part_time_share_percent, precision: 2, strip_insignificant_zeros: true), from: stream.part_time_from, to: stream.part_time_to) %></span>
                   <% end %>
+                  <% if stream.follows_home? %>
+                    · <span class="text-subdued" data-follows-home><%= t(".follows_home", home: stream.account.name) %></span>
+                  <% end %>
                   <% if !stream.indexed %>
                     · <span class="text-subdued"><%= t(".fixed") %></span>
                   <% elsif !stream.growth_rate.zero? %>
@@ -83,6 +86,10 @@
               <% table.with_column(t(".columns.amount"), numeric: true, class: "privacy-sensitive") { |stream| Money.new(stream.amount, stream.currency).format(precision: 0) } %>
               <% table.with_column("", align: :right) do |stream| %>
                 <%= render DS::Menu.new do |menu| %>
+                  <% if stream.follows_home? && stream.account.id.in?(@home_ids) %>
+                    <% menu.with_item(variant: "link", text: t(".edit_home"), icon: "home",
+                                      href: edit_planning_home_path(stream.account, plan_id: @retirement_plan.id), data: { turbo_frame: :modal }) %>
+                  <% end %>
                   <% menu.with_item(variant: "link", text: t(".edit"), icon: "pencil-line",
                                     href: edit_retirement_plan_stream_path(stream, plan_id: @retirement_plan.id), data: { turbo_frame: :modal }) %>
                   <% menu.with_item(variant: "button", text: t(".delete"), icon: "trash-2",
@@ -93,6 +100,15 @@
             <% end %>
           <% else %>
             <p class="text-sm text-secondary"><%= t(".no_#{side}") %></p>
+          <% end %>
+          <% if side == :spending %>
+            <% @homes_without_costs.each do |home| %>
+              <div class="flex items-center justify-between gap-3 mt-4" data-home-without-costs="<%= home.id %>">
+                <p class="text-sm text-secondary"><%= t(".home_without_costs", home: home.name) %></p>
+                <%= render DS::Link.new(text: t(".add_home_costs"), variant: "secondary", size: "sm", icon: "home",
+                                        href: edit_planning_home_path(home, plan_id: @retirement_plan.id), frame: :modal, class: "shrink-0") %>
+              </div>
+            <% end %>
           <% end %>
         </section>
       <% end %>

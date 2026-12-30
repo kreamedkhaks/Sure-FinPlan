@@ -5,9 +5,10 @@
 class RetirementPlan::Setup::Expenses
   # `estimate` is a month's amount, nil when there is nothing to go by.
   # `left_out` says why a budgeted amount is not the estimate: it is already in
-  # the plan as a :loan, or as :saving or :tax.
-  Line = Data.define(:key, :name, :hint, :estimate, :left_out) do
-    def initialize(key:, name:, estimate:, hint: nil, left_out: nil)
+  # the plan as a :loan, or as :saving or :tax. `home_cost` is which cost of
+  # owning `account` a line is.
+  Line = Data.define(:key, :name, :hint, :estimate, :left_out, :home_cost, :account) do
+    def initialize(key:, name:, estimate:, hint: nil, left_out: nil, home_cost: nil, account: nil)
       super
     end
   end
@@ -64,12 +65,47 @@ class RetirementPlan::Setup::Expenses
       @budget_lines ||= begin
         kept, left_out = groups.flat_map { |group| lines_of(group) }.partition { |line| line.left_out.nil? }
         rent = typical_line(:rent, amount: 0) unless @setup.owns_home? || names_housing?
-        [ rent, *kept.sort_by { |line| -line.estimate }, unallocated, *left_out ].compact
+        [ rent, *kept.sort_by { |line| -line.estimate }, unallocated, *through_mortgage, *left_out ].compact
       end
     end
 
     def groups
       @groups ||= BudgetCategory::Group.for(budget.budget_categories)
+    end
+
+    # The property tax and insurance in a budgeted mortgage payment, which is
+    # left out for the loan's own repayments. None where the budget names them.
+    def through_mortgage
+      loans = @setup.loans.select { |loan| loan[:account].accountable.subtype.in?(%w[mortgage home_equity]) }
+      return [] if @setup.home.nil? || loans.empty? || loans.any? { |loan| loan[:currency] != user.family.currency }
+
+      costs = RetirementPlan::HomeCosts.through_mortgage(paid: budgeted_housing, repayment: loans.sum { |loan| loan[:annual_amount] } / 12, usual: usual_home_costs)
+      named = budgeted_lines.filter_map { |line| RetirementPlan::HomeCosts.named(line.category.name) }
+      costs.except(*named).map { |cost, amount| home_line(cost, amount, hint: "through_mortgage") }
+    end
+
+    def budgeted_housing
+      groups.sum do |group|
+        next whole_of(group) if housing?(group.budget_category.category.name)
+
+        group.budget_subcategories.select { |sub| housing?(sub.category.name) }.sum(&:budgeted_spending)
+      end
+    end
+
+    def budgeted_lines
+      groups.flat_map { |group| [ group.budget_category, *group.budget_subcategories ] }.select { |line| line.budgeted_spending.positive? }
+    end
+
+    def usual_home_costs
+      home = @setup.home
+      return {} if home.nil? || home.currency != user.family.currency
+
+      RetirementPlan::HomeCosts.usual(value: home.balance, currency: home.currency, state: @setup.state)
+    end
+
+    def home_line(cost, amount, hint: "usual")
+      Line.new(key: "home_#{cost}", name: RetirementPlan::HomeCosts.name_of(cost), estimate: amount, home_cost: cost, account: @setup.home,
+               hint: I18n.t("planning.setups.expenses.home_costs.#{hint}", home: @setup.home.name))
     end
 
     # A parent's amount has its subcategories' in it. One that is left out is
@@ -120,8 +156,7 @@ class RetirementPlan::Setup::Expenses
     end
 
     def names_housing?
-      groups.flat_map { |group| [ group.budget_category, *group.budget_subcategories ] }
-        .any? { |line| line.budgeted_spending.positive? && housing?(line.category.name) }
+      budgeted_lines.any? { |line| housing?(line.category.name) }
     end
 
     # Whether a category still has the name Sure gave it, in any language.
@@ -138,20 +173,21 @@ class RetirementPlan::Setup::Expenses
     def main_plan_lines
       @main_plan_lines ||= if @setup.filled_in?
         @setup.base.streams.order(:created_at).select { |line| always_spent?(line) }
-          .map { |line| Line.new(key: line.id, name: line.name, estimate: line.annual_amount / 12) }
+          .map { |line| Line.new(key: line.id, name: line.name, estimate: line.annual_amount / 12, home_cost: (line.home_cost if line.account), account: line.account) }
       else
         []
       end
     end
 
     def always_spent?(line)
-      line.kind == "expense" && line.source == "manual" && line.currency == user.family.currency && line.every_years.nil? &&
+      line.kind == "expense" && line.source.in?(%w[manual seeded_home]) && line.currency == user.family.currency && line.every_years.nil? &&
         [ line.start_year, line.end_year, line.start_anchor, line.end_anchor ].none?
     end
 
     def typical_lines
-      left_out = @setup.owns_home? ? :rent : :home_upkeep
-      TYPICAL.keys.without(left_out).map { |name| typical_line(name) }
+      home = usual_home_costs.map { |cost, amount| home_line(cost, amount) }
+      left_out = [ (:rent if @setup.owns_home?), (:home_upkeep if home.any? || !@setup.owns_home?) ]
+      [ *home, *TYPICAL.keys.without(*left_out).map { |name| typical_line(name) } ]
     end
 
     def typical_line(name, amount: typical(name))

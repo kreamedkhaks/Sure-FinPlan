@@ -2,6 +2,12 @@
 en:
   activemodel:
     attributes:
+      retirement_plan/home:
+        growth_rate_percent: Growth
+        property_tax: Property tax
+        insurance: Home insurance
+        upkeep: Repairs and upkeep
+        association: Association fees
       retirement_plan/setup:
         state: State
       retirement_plan/setup/person:

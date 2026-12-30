@@ -34,6 +34,12 @@ module PlanningHelper
     percent.is_a?(BigDecimal) ? number_with_precision(percent, precision: 2, strip_insignificant_zeros: true, delimiter: "", locale: :en) : percent
   end
 
+  # A cost for a field to hold: whole where it is, and as typed where it is no
+  # number.
+  def home_amount(amount)
+    amount.is_a?(Numeric) ? number_with_precision(amount, precision: 2, strip_insignificant_zeros: true, delimiter: "", locale: :en) : amount
+  end
+
   # How an account is treated in the plan, where it is not as any other; blank
   # where it is. `setting` is nil for one without its own.
   def account_terms_text(account, plan:, setting: nil)
@@ -75,7 +81,7 @@ module PlanningHelper
     def net_worth_role_text(account, plan)
       case account.accountable_type
       when "Property"
-        rate = plan.property_growth_rate
+        rate = plan.home_growth_rate(account.id)
         rate ? t("planning.accounts.roles.property_growing", rate: plan_percentage(rate)) : t("planning.accounts.roles.property")
       when "Vehicle"
         t("planning.accounts.roles.vehicle", rate: number_to_percentage(RetirementPlan::NetWorth::VEHICLE_DEPRECIATION * 100, precision: 0))
