@@ -1,0 +1,12 @@
+<%# locals: (letter:, data: {}, remove: nil, remove_label: nil) %>
+<%# One of the people in a plan. Those who can be removed start hidden. %>
+<%= tag.div class: "relative w-full sm:w-60 p-5 rounded-2xl border border-secondary flex flex-col items-center gap-3", data: data, hidden: remove.present? do %>
+  <% if remove %>
+    <div class="absolute top-1 right-1">
+      <%= render DS::Button.new(variant: "icon", icon: "x", type: "button", title: remove_label, "aria-label": remove_label, data: { action: remove }) %>
+    </div>
+  <% end %>
+  <%= render DS::FilledIcon.new(variant: :text, text: letter, size: :lg, rounded: true, hex_color: "var(--color-planning)") %>
+  <div class="w-full space-y-3 flex flex-col items-stretch"><%= yield %></div>
+  <p class="text-sm text-secondary min-h-5" data-plan-setup-life-target="age"></p>
+<% end %>

@@ -1,0 +1,6 @@
+<%# locals: (person:) %>
+<%# Whose questions follow, when a plan is for two. %>
+<% label = t("planning.setups.#{person.earner}") %>
+<h2 class="text-base font-medium text-primary" data-plan-setup-target="question" data-household="two">
+  <%= tag.span person.name.presence || label, data: { name_of: person.earner, fallback: label } %>
+</h2>

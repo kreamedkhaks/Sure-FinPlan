@@ -1,4 +1,4 @@
-<%# locals: (plan:, outlook:, compact: false) %>
+<%# locals: (plan:, outlook:, markers: [], compact: false) %>
 <%# How long the money lasts, this year's figures and the chart. %>
 <% simulation = outlook.simulation %>
 <% currency = Current.family.currency %>
@@ -23,6 +23,6 @@
     </dl>
   <% end %>
   <%= render RetirementPlans::ProjectionChartComponent.new(
-        simulation: simulation, markers: RetirementPlans::Marker.all(simulation: simulation, milestones: [], fi_number: nil),
+        simulation: simulation, markers: RetirementPlans::Marker.all(simulation: simulation, milestones: [], own: plan.custom_milestones.select(&:persisted?), fi_number: nil) + markers,
         currency: currency, id: "plan-setup-chart", plot_height: compact ? 104 : 360) %>
 <% end %>

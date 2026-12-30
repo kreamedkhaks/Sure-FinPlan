@@ -1,15 +1,15 @@
 <% content_for :title, t(".title") %>
-<% solo, beside_plan = @setup.steps.partition { |step| step.in?(%w[people work taxes]) } %>
-<%= styled_form_with model: @setup, scope: :setup, url: planning_setup_path, method: :post, class: "h-full flex flex-col", novalidate: true,
-                     data: { controller: "plan-setup", plan_setup_steps_value: @setup.steps.to_json, plan_setup_draft_value: "plan-setup:#{Current.user.id}:#{@setup.first_plan? ? "first" : "later"}",
-                             plan_setup_birth_year_value: @setup.birth_year, plan_setup_work_value: @setup.work_status,
-                             action: "input->plan-setup#changed change->plan-setup#changed keydown.enter->plan-setup#enter turbo:submit-end->plan-setup#submitted" } do |f| %>
+<% solo, beside_plan = RetirementPlan::Setup::STEPS.partition { |step| step.in?(%w[people work taxes]) } %>
+<%= styled_form_with model: @setup, scope: :setup, url: planning_setup_path, method: :post, class: "h-full flex flex-col", html: { novalidate: true },
+                     data: { controller: "plan-setup", plan_setup_steps_value: RetirementPlan::Setup::STEPS.to_json, plan_setup_draft_value: "plan-setup:#{Current.user.id}:#{@setup.first_plan? ? "first" : "later"}",
+                             plan_setup_filled_in_value: @setup.filled_in?,
+                             action: "input->plan-setup#changed change->plan-setup#changed keydown.enter->plan-setup#enter turbo:submit-start->plan-setup#submitting turbo:submit-end->plan-setup#submitted" } do |f| %>
   <header class="grid grid-cols-[1fr_auto_1fr] items-center gap-3 h-16 px-4 lg:px-6 shrink-0">
     <div>
       <%= render DS::Button.new(text: t(".back"), variant: "ghost", icon: "arrow-left", type: "button", data: { plan_setup_target: "back", action: "plan-setup#back" }) %>
     </div>
     <div data-plan-setup-target="dots">
-      <%= render DS::StepDots.new(steps: @setup.steps.map { |step| t(".step_names.#{step}") }, label: t(".steps"), dot_data: { plan_setup_target: "dot", action: "plan-setup#goTo" }) %>
+      <%= render DS::StepDots.new(steps: RetirementPlan::Setup::STEPS.map { |step| t(".step_names.#{step}") }, label: t(".steps"), dot_data: { plan_setup_target: "dot", action: "plan-setup#goTo" }) %>
     </div>
     <div class="justify-self-end">
       <%= tag.button type: "button", class: "min-h-11 px-3 rounded-lg text-sm font-medium text-secondary hover:text-primary", data: { plan_setup_target: "skip", action: "plan-setup#skip" } do %>

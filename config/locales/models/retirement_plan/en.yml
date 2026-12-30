@@ -3,6 +3,8 @@ en:
   activemodel:
     attributes:
       retirement_plan/setup:
+        state: State
+      retirement_plan/setup/person:
         birth_year: Year of birth
         work_status: Work
     errors:
@@ -12,6 +14,7 @@ en:
             base:
               taken: You already have a plan by this name, so this one was not made. Try again.
               invalid_plan: "%{problems}"
+              person: "%{name}: %{problem}"
   activerecord:
     attributes:
       retirement_plan/milestone:

@@ -141,11 +141,11 @@ class RetirementPlansTest < ApplicationSystemTestCase
     # The year of birth is the one thing with no estimate.
     click_button I18n.t("planning.setups.show.continue")
     assert_text I18n.t("planning.setups.steps.people.title")
-    select "1985", from: "setup[birth_year]"
+    select "1985", from: "setup[you][birth_year]"
     click_button I18n.t("planning.setups.show.continue")
 
     # Choosing how they work is the answer, and moves on.
-    click_button I18n.t("planning.setups.steps.work.working")
+    click_button I18n.t("planning.setups.steps.work.working_html")
     assert_text I18n.t("planning.setups.steps.taxes.title")
     fill_in_slider :tax_rate_percent, "25"
     click_button I18n.t("planning.setups.show.continue")
@@ -154,10 +154,10 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_selector "#plan-setup-preview [data-setup-outcome]"
     click_button I18n.t("planning.setups.show.continue")
 
-    fill_in_slider :salary, "80,000"
+    fill_in_slider :you_salary, "80,000"
     click_button I18n.t("planning.setups.fields.bonus.label")
-    fill_in_slider :bonus, "5000"
-    assert_selector "[data-estimate-of='social_security']", text: "$2,911/mo"
+    fill_in_slider :you_bonus, "5000"
+    assert_selector "[data-estimate-of='you_social_security']", text: "$2,911/mo"
     click_button I18n.t("planning.setups.show.continue")
 
     fill_in_slider :monthly_spending, "3000"
@@ -167,7 +167,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     visit planning_setup_path
     assert_text I18n.t("planning.setups.steps.spending.title")
     click_button I18n.t("planning.setups.show.continue")
-    fill_in_slider :retirement_age, "60"
+    fill_in_slider :you_retirement_age, "60"
     assert_text "In 2045"
     assert_empty @user.retirement_plans.reload
 
@@ -181,16 +181,57 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_equal [ "Ours", 1985, Date.new(2045, 1, 1) ], [ plan.name, plan.birth_year, plan.retirement_date ]
     assert_equal [ 80_000, 5_000, 36_000 ], [ *%w[salary bonus].map { |type| plan.streams.find_by!(income_type: type).annual_amount }, plan.streams.find_by!(source: "manual", kind: "expense").annual_amount ]
 
-    # What was typed for this plan is gone with it.
+    # What was typed for this plan is gone with it, and the next one starts
+    # from what was saved.
     visit planning_setup_path
-    assert_text I18n.t("planning.setups.steps.have.title")
+    assert_text I18n.t("planning.setups.steps.people.title")
+    assert_equal "80000", find("[name='setup[you][salary]']", visible: :all).value
+    click_button "Skip setup"
+    assert_text I18n.t("planning.setups.skip.title")
+  end
+
+  test "a plan is set up for a couple with a child" do
+    visit planning_setup_path
+    select "1985", from: "setup[you][birth_year]"
+    click_button I18n.t("planning.setups.steps.people.add_partner")
+    click_button I18n.t("planning.setups.show.continue")
+    assert_text I18n.t("planning.setups.steps.people.title")
+    fill_in "setup[partner][name]", with: "Sam"
+    select "1990", from: "setup[partner][birth_year]"
+    2.times { click_button I18n.t("planning.setups.steps.people.add_child") }
+    fill_in "setup[children][0][name]", with: "Robin"
+    select "2018", from: "setup[children][0][birth_year]"
+    assert_text "Robin turns 22"
+    all("button[title='#{I18n.t("planning.setups.steps.people.remove_child")}']").last.click
+    click_button I18n.t("planning.setups.show.continue")
+
+    assert_text I18n.t("planning.setups.steps.work.title.two")
+    click_button "Only Sam works"
+    find("label[for=setup_married].peer, label[for=setup_married]", match: :first).click
+    click_button I18n.t("planning.setups.show.continue")
+    click_button I18n.t("planning.setups.show.continue")
+
+    assert_no_field "setup_you_salary"
+    assert_field "setup_you_social_security"
+    fill_in_slider :partner_salary, "90000"
+    click_button I18n.t("planning.setups.show.continue")
+    click_button I18n.t("planning.setups.show.continue")
+    assert_no_field "setup_you_retirement_age"
+    fill_in_slider :partner_retirement_age, "60"
+    assert_text "In 2050"
+    click_button I18n.t("planning.setups.show.create")
+
+    assert_text "Salary (Sam)"
+    plan = @user.retirement_plans.sole
+    assert_equal [ "Robin turns 22", "Sam stops working" ], plan.custom_milestones.map(&:name).sort
+    assert_equal 1, plan.children.size
   end
 
   test "the rest of a setup can be skipped" do
     visit planning_setup_path
-    select "1960", from: "setup[birth_year]"
+    select "1960", from: "setup[you][birth_year]"
     click_button I18n.t("planning.setups.show.continue")
-    click_button I18n.t("planning.setups.steps.work.retired")
+    click_button I18n.t("planning.setups.steps.work.retired_html")
     click_button I18n.t("planning.setups.show.skip")
 
     assert_text I18n.t("planning.setups.skip.title")
@@ -205,9 +246,9 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
   test "a slider moves with its number, and an emptied one goes back to its estimate" do
     visit planning_setup_path
-    select "1985", from: "setup[birth_year]"
+    select "1985", from: "setup[you][birth_year]"
     click_button I18n.t("planning.setups.show.continue")
-    click_button I18n.t("planning.setups.steps.work.working")
+    click_button I18n.t("planning.setups.steps.work.working_html")
 
     box = find_field("setup_tax_rate_percent")
     before = box[:placeholder]

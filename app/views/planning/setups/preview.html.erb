@@ -1,8 +1,11 @@
 <%= turbo_frame_tag "plan-setup-preview" do %>
   <% if @outlook %>
-    <%= render "outlook", plan: @setup.plan, outlook: @outlook, compact: params[:compact] == "1" %>
-    <% benefit = @setup.estimate(:social_security) %>
-    <%= tag.div hidden: true, data: { plan_setup_target: "estimates", tax_rate_percent: @setup.estimate(:tax_rate_percent), monthly_spending: @setup.estimate(:monthly_spending), social_security: (t("planning.setups.steps.income.a_month", amount: Money.new(benefit, Current.family.currency).format(precision: 0)) if benefit) } %>
+    <%= render "outlook", plan: @setup.plan, outlook: @outlook, markers: (@outlook.simulation ? setup_markers(@setup, @outlook.simulation) : []), compact: params[:compact] == "1" %>
+    <% benefits = [ @setup.you, @setup.partner ].to_h do |person| %>
+      <% benefit = person.benefit_from_pay %>
+      <% [ :"#{person.earner}_social_security", (t("planning.setups.steps.income.a_month", amount: Money.new(benefit, Current.family.currency).format(precision: 0)) if benefit) ] %>
+    <% end %>
+    <%= tag.div hidden: true, data: { plan_setup_target: "estimates", fields: setup_estimates(@setup), **benefits } %>
   <% else %>
     <%= render DS::Alert.new(variant: :warning, message: @setup.errors.full_messages.to_sentence) %>
   <% end %>

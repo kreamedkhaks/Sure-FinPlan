@@ -9,35 +9,61 @@ module PlanSetupHelper
     back_to_work_age: [ 30, 70 ], retirement_age: [ 40, 75 ], end_age: [ 75, 105 ], social_security_age: [ 62, 70 ]
   }.freeze
 
-  # A figure the setup asks for, as a slider. Money for a currency without
+  # A figure the setup asks for, of the household or, given one of its people,
+  # of them, as a slider. Money for a currency without
   # cents runs to a hundred times the numbers.
-  def setup_slider(setup, name, suffix: nil)
+  def setup_slider(subject, name, suffix: nil)
     percent = name.end_with?("_percent")
     factor = percent || Money::Currency.new(Current.family.currency).default_precision.positive? ? 1 : 100
     scale = SCALES.fetch(name)
 
     render DS::SliderField.new(
-      name: "setup[#{name}]", label: t("planning.setups.fields.#{name}.label"), hint: t("planning.setups.fields.#{name}.hint"),
-      value: setup.public_send(name), estimate: setup.estimate(name), max: scale[:max] * factor, step: scale[:step] * factor,
-      limit: RetirementPlan::Setup::LIMITS.fetch(name).end, unit: percent ? :percent : :money, currency: Current.family.currency, suffix: suffix
+      name: setup_field_name(subject, name), label: t("planning.setups.fields.#{name}.label"), hint: t("planning.setups.fields.#{name}.hint"),
+      value: subject.public_send(name), estimate: subject.estimate(name), max: scale[:max] * factor, step: scale[:step] * factor,
+      limit: subject.class::LIMITS.fetch(name).end, unit: percent ? :percent : :money, currency: Current.family.currency, suffix: suffix
     )
   end
 
+  # Ages with an estimate that depends on the person's own.
+  ESTIMATED_AGES = %i[back_to_work_age retirement_age].freeze
+
   # An age, with the year it falls in worked out in the browser as it moves.
-  def setup_age_slider(setup, name)
-    range = setup.age_range(name)
+  def setup_age_slider(person, name)
+    range = person.age_range(name)
     from, to = AGE_SCALES.fetch(name)
     # Someone near the end of the scale still gets room to move.
-    from = [ from, setup.age || from ].max if name.in?(%i[back_to_work_age retirement_age end_age])
+    from = [ from, person.age || from ].max if name.in?(%i[back_to_work_age retirement_age end_age])
     to = [ to, from + 10 ].max if name != :social_security_age
     to = [ to, range.end ].min if name == :end_age
     every = name == :social_security_age ? 2 : 5
 
     render DS::SliderField.new(
-      name: "setup[#{name}]", label: t("planning.setups.fields.#{name}.label"), hint: t("planning.setups.fields.#{name}.hint", year: setup.birth_year.to_i + setup.age_figure(name)),
-      hint_data: { plan_setup_target: "year", field: name, text: t("planning.setups.fields.#{name}.hint", year: "YEAR") },
-      value: setup.age_figure(name), min: from, max: to, step: 1,
+      name: setup_field_name(person, name), label: t("planning.setups.fields.#{name}.label"), hint: t("planning.setups.fields.#{name}.hint", year: person.birth_year.to_i + person.age_figure(name)),
+      hint_data: { plan_setup_target: "year", person: person.earner, field: name, text: t("planning.setups.fields.#{name}.hint", year: "YEAR") },
+      value: name.in?(ESTIMATED_AGES) ? person.public_send(name) : person.age_figure(name), estimate: (person.usual_age(name) if name.in?(ESTIMATED_AGES)), min: from, max: to, step: 1,
       ticks: ((to - from) % every).zero? ? (from..to).step(every).to_a : [ from, to ]
     )
   end
+
+  # What each blank field of the form counts as, by its name, where that
+  # depends on other answers.
+  def setup_estimates(setup)
+    ages = setup.people.flat_map { |person| ESTIMATED_AGES.map { |name| [ setup_field_name(person, name), person.usual_age(name) ] } }
+    figures = %i[tax_rate_percent monthly_spending].map { |name| [ setup_field_name(setup, name), setup.estimate(name)&.to_f ] }
+    (ages + figures).to_h
+  end
+
+  # A plan's dated moments as the chart marks them, before they are saved.
+  def setup_markers(setup, simulation)
+    setup.moments.each_with_index.filter_map do |moment, index|
+      next if moment.year > simulation.last_year
+
+      RetirementPlans::Marker.new(key: "moment-#{index}", kind: :own, year: moment.year, age: moment.year - simulation.birth_year, name: moment.name, symbol: moment.icon)
+    end
+  end
+
+  private
+    def setup_field_name(subject, name)
+      subject.respond_to?(:earner) ? "setup[#{subject.earner}][#{name}]" : "setup[#{name}]"
+    end
 end

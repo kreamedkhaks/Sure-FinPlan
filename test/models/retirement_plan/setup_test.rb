@@ -26,20 +26,20 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
   test "only the year of birth has to be answered" do
     setup = RetirementPlan::Setup.new(user: @user, as_of: @as_of)
     assert_not setup.save
-    assert setup.errors.include?(:birth_year)
+    assert_match(/Year of birth/, setup.errors.full_messages.to_sentence)
 
-    setup = RetirementPlan::Setup.new(user: @user, as_of: @as_of, birth_year: "1986")
+    setup = RetirementPlan::Setup.new(user: @user, as_of: @as_of, you: { birth_year: "1986" })
     assert setup.save, setup.errors.full_messages.to_sentence
-    assert_equal RetirementPlan::Setup::TYPICAL[:salary], salary_of(setup).annual_amount
+    assert_equal RetirementPlan::Setup::Person::TYPICAL[:salary], salary_of(setup).annual_amount
     assert_equal Date.new(2051, 1, 1), setup.plan.retirement_date
   end
 
   test "typical figures are only for a family that uses the dollar" do
     @user.family.update!(currency: "EUR")
-    setup = RetirementPlan::Setup.new(user: @user, as_of: @as_of, birth_year: 1986)
+    setup = RetirementPlan::Setup.new(user: @user, as_of: @as_of, you: { birth_year: 1986 })
 
-    assert_nil setup.estimate(:salary)
-    assert_nil setup.estimate(:social_security)
+    assert_nil setup.you.estimate(:salary)
+    assert_nil setup.you.benefit_from_pay
     assert_nil salary_of(setup)
     assert setup.valid?
   end
@@ -55,8 +55,8 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     setup = build(tax_rate_percent: "80", contribution_percent: "140", retirement_age: 20, end_age: 200, social_security_age: 50)
 
     assert setup.valid?, setup.errors.full_messages.to_sentence
-    assert_equal [ 50, 100 ], [ setup.figure(:tax_rate_percent), setup.figure(:contribution_percent) ]
-    assert_equal [ 40, 120, 62 ], %i[retirement_age end_age social_security_age].map { |age| setup.age_figure(age) }
+    assert_equal [ 50, 100 ], [ setup.figure(:tax_rate_percent), setup.you.figure(:contribution_percent) ]
+    assert_equal [ 40, 120, 62 ], %i[retirement_age end_age social_security_age].map { |age| setup.you.age_figure(age) }
   end
 
   test "an employer that puts in more than the user is a match of over 100%" do
@@ -67,7 +67,7 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
   end
 
   test "someone retired has stopped already and is asked for their benefit" do
-    setup = RetirementPlan::Setup.new(user: @user, as_of: @as_of, birth_year: 1956, work_status: "retired", salary: "90000", social_security: "1500", pension: "400", tax_rate_percent: "12")
+    setup = RetirementPlan::Setup.new(user: @user, as_of: @as_of, tax_rate_percent: "12", you: { birth_year: 1956, work_status: "retired", salary: "90000", social_security: "1500", pension: "400" })
 
     assert setup.save, setup.errors.full_messages.to_sentence
     assert_nil salary_of(setup)
@@ -105,8 +105,9 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     main.funding_links.create!(account: accounts(:depository))
 
     setup = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
-    assert_equal %w[have income spending retirement], setup.steps
-    assert_equal [ 100_000, 10, 5, 25, 60 ], [ setup.salary, setup.contribution_percent, setup.match_percent, setup.tax_rate_percent, setup.retirement_age ]
+    you = setup.you
+    assert setup.filled_in?
+    assert_equal [ 100_000, 10, 5, 25, 60, 90 ], [ you.salary, you.contribution_percent, you.match_percent, setup.tax_rate_percent, you.retirement_age, you.end_age ]
 
     assert setup.save, setup.errors.full_messages.to_sentence
     plan = @user.retirement_plans.find_by!(name: "Plan 2")
@@ -119,10 +120,93 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     assert_equal "Plan 3", third.plan.name
   end
 
-  test "asks about work and tax when the main plan does not say" do
+  test "a plan that follows transactions gives a later one nothing but the year of birth" do
     RetirementPlan.create!(user: @user, birth_year: 1986, retirement_date: Date.new(2050, 1, 1), streams_seeded_on: @as_of)
+    setup = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
 
-    assert_equal %w[work taxes have income spending retirement], RetirementPlan::Setup.start(user: @user, as_of: @as_of).steps
+    assert_not setup.filled_in?
+    assert_equal [ 1986, nil, nil ], [ setup.you.birth_year, setup.you.salary, setup.tax_rate_percent ]
+  end
+
+  test "a couple each have their own pay, benefit and years" do
+    setup = couple(partner: { salary: "50000", retirement_age: 62, end_age: 95 })
+    assert setup.save, setup.errors.full_messages.to_sentence
+
+    plan = setup.plan.reload
+    assert_equal [ "Sam", 1990 ], [ plan.partner_name, plan.partner_birth_year ]
+    # The plan runs until the partner is 95, when the user would be 99.
+    assert_equal 99, plan.end_age
+    assert_equal Date.new(2046, 1, 1), plan.retirement_date
+
+    stops = plan.custom_milestones.sole
+    assert_equal [ "Sam stops working", 2052 ], [ stops.name, stops.criteria.sole.year ]
+    pay = plan.streams.find_by!(earner: "partner", income_type: "salary")
+    assert_equal [ stops.id, nil, "Salary (Sam)" ], [ pay.end_anchor, pay.end_year, pay.name ]
+
+    benefits = plan.streams.where(income_type: "social_security").index_by(&:earner)
+    assert_equal [ 2053, 2076 ], benefits["you"].values_at(:start_year, :end_year)
+    assert_equal [ 2057, nil ], benefits["partner"].values_at(:start_year, :end_year)
+  end
+
+  test "the saved plan comes to what was shown while setting it up" do
+    setup = couple(partner: { salary: "50000", retirement_age: 62 }, children: { "0" => { name: "Robin", birth_year: "2020" } })
+    shown = RetirementPlan::Outlook.new(setup.plan, as_of: @as_of).simulation.rows.map { |row| row.end_value.round(2) }
+
+    assert setup.save, setup.errors.full_messages.to_sentence
+    saved = RetirementPlan::Outlook.new(RetirementPlan.find(setup.plan.id), as_of: @as_of).simulation.rows.map { |row| row.end_value.round(2) }
+    assert_equal shown, saved
+  end
+
+  test "someone who does not work leaves the other's pay as the plan's" do
+    setup = couple(you: { work_status: "retired" }, partner: { salary: "70000" })
+
+    assert setup.valid?, setup.errors.full_messages.to_sentence
+    assert_equal [ "partner" ], setup.plan.streams.select(&:salary?).map(&:earner)
+    assert_equal Date.new(2026, 1, 1), setup.plan.retirement_date
+    assert_operator setup.projection.annual_income, :>, 50_000
+  end
+
+  test "a partner who was taken away again counts for nothing" do
+    setup = couple(partner: { salary: "70000" }, with_partner: "")
+
+    assert setup.valid?
+    assert_nil setup.plan.partner_birth_year
+    assert setup.plan.streams.none? { |line| line.earner == "partner" }
+    assert_empty setup.moments
+  end
+
+  test "asks for a partner's year of birth" do
+    setup = couple(partner: { birth_year: "" })
+
+    assert_not setup.save
+    assert_match(/Partner: Year of birth/, setup.errors.full_messages.to_sentence)
+  end
+
+  test "each child gives the plan a milestone, unless they are grown" do
+    children = { "0" => { name: "Robin", birth_year: "2020" }, "1" => { name: "", birth_year: "2027" }, "2" => { name: "Old", birth_year: "1998" }, "3" => { name: "Nobody", birth_year: "" } }
+    setup = build(children: children)
+
+    assert setup.save, setup.errors.full_messages.to_sentence
+    assert_equal({ "Robin turns 22" => 2042, "Child turns 22" => 2049 }, setup.plan.custom_milestones.to_h { |milestone| [ milestone.name, milestone.criteria.sole.year ] })
+    assert_equal 3, setup.plan.children.size
+  end
+
+  test "a later plan starts with the same people" do
+    couple(you: { salary: "90000" }, partner: { salary: "50000", retirement_age: 62, end_age: 95 }, children: { "0" => { name: "Robin", birth_year: "2020" } }).save
+
+    setup = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
+    assert setup.with_partner
+    assert_equal [ "Sam", 1990, 50_000, 62, 95 ], [ setup.partner.name, setup.partner.birth_year, setup.partner.salary, setup.partner.retirement_age, setup.partner.end_age ]
+    assert_equal [ 60, 90 ], [ setup.you.retirement_age, setup.you.end_age ]
+    assert_equal [ "Robin" ], setup.children.pluck("name")
+    assert setup.save, setup.errors.full_messages.to_sentence
+  end
+
+  test "a married couple's tax is worked out together" do
+    pays = { you: { salary: "150000" }, partner: { salary: "20000" } }
+    together, apart = [ "1", "0" ].map { |married| couple(**pays, married: married, tax_rate_percent: nil).estimate(:tax_rate_percent) }
+
+    assert_operator together, :<, apart
   end
 
   test "draws on the accounts left on, and on all of them when none is" do
@@ -136,7 +220,7 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
   end
 
   test "estimates tax from the salary and state until a rate is given" do
-    texas, california = %w[TX CA].map { |state| build(salary: "90000", state: state) }
+    texas, california = %w[TX CA].map { |state| build(salary: "90000", state: state, tax_rate_percent: nil) }
 
     assert_operator california.estimate(:tax_rate_percent), :>, texas.estimate(:tax_rate_percent)
     assert_equal texas.estimate(:tax_rate_percent), salary_of(texas).tax_rate_percent
@@ -157,8 +241,19 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
   end
 
   private
-    def build(**attributes)
-      RetirementPlan::Setup.new(user: @user, as_of: @as_of, birth_year: 1986, retirement_age: 60, end_age: 90, monthly_spending: "3000", **attributes)
+    HOUSEHOLD = %i[tax_rate_percent monthly_spending state accounts children].freeze
+
+    # Answers of the user's own, and of the household.
+    def build(**answers)
+      household = { monthly_spending: "3000", **answers.slice(*HOUSEHOLD) }
+      RetirementPlan::Setup.new(user: @user, as_of: @as_of, **household, you: { birth_year: 1986, retirement_age: 60, end_age: 90, **answers.except(*HOUSEHOLD) })
+    end
+
+    def couple(you: {}, partner: {}, **household)
+      RetirementPlan::Setup.new(
+        user: @user, as_of: @as_of, with_partner: "1", tax_rate_percent: "25", monthly_spending: "3000", **household,
+        you: { birth_year: 1986, retirement_age: 60, end_age: 90, **you }, partner: { name: "Sam", birth_year: 1990, **partner }
+      )
     end
 
     def salary_of(setup)
