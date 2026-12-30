@@ -2,23 +2,22 @@
 # what one year does to them.
 #
 # Pure, like RetirementPlan::Simulation, and it keeps no balances: a year
-# takes the opening ones and returns the closing ones, so many simulated
-# markets can share a pool. Works in BigDecimal or Float, whichever the
-# balances and rates are in.
+# takes the opening ones and returns the closing ones.
+# RetirementPlan::AccountReplay does the same under simulated markets.
 #
-# Within a year, as in the Simulation, withdrawals come out first, what is left
-# grows, and savings go in last. The yearly fee is taken from the grown
-# balance, before savings. With every account on one rate, without fees or
-# limits on access, the total is the Simulation's.
+# A year goes month by month, as in the Simulation: withdrawals come out as a
+# month starts, what is left grows, and savings go in as it ends. The fee is
+# taken from the grown balance, before savings. With every account on one rate,
+# without fees or limits on access, the total is the Simulation's.
 #
 # What was paid into a `layered` account, a Roth, comes out before its growth
 # and without a penalty. How much of that is left is handed in and out as
 # `paid_in`, beside the balances.
 #
 # An account with a `required_born` has to give up a share each year from an
-# age: see RetirementPlan::RequiredWithdrawals. That comes out before anything
-# else and pays for what the year needs. What is left of it goes back in with
-# the year's savings, to an account that isn't for retirement.
+# age: see RetirementPlan::RequiredWithdrawals. A month's part of that comes out
+# before anything else and pays for what the month needs. What is left of it
+# goes back in as the month ends, to an account that isn't for retirement.
 class RetirementPlan::AccountPool
   # What a withdrawal draws on first. Accounts of one kind go in the order
   # given.
@@ -150,35 +149,30 @@ class RetirementPlan::AccountPool
     draws_in(year).map(&:pot).uniq
   end
 
-  # What comes out of each account, by id, to hand over `amount` in a year,
-  # what has to come out included.
-  def drawn(balances, amount, year:, fraction: 1, paid_in: {})
-    withdraw(balances, amount, year, paid_in, required_from(balances, year, fraction)).first
+  # `stretches` are the year's months, or a year of the amounts given: see
+  # RetirementPlan::Stretch. `fraction` is the part of the year that counts then.
+  def advance(balances, year:, withdrawal: 0, savings: 0, retirement_savings: 0, fraction: 1, paid_in: {},
+              stretches: [ RetirementPlan::Stretch.new(share: fraction, withdrawal:, savings:, workplace: retirement_savings) ])
+    required = required_from(balances, year, stretches.sum(&:share))
+    walk = Walk.new(self, balances, paid_in, year: year, required: required, share: stretches.sum(&:share))
+    stretches.each { |stretch| walk.through(stretch) }
+
+    locked = walk.shortfall.positive? ? pots.select { |pot| pot.locked_in?(year) }.sum { |pot| balances.fetch(pot.id) } : 0
+    Year.new(balances: walk.balances, withdrawals: walk.withdrawals, penalties: walk.penalties, growth: walk.growth, fees: walk.fees, shortfall: walk.shortfall,
+             locked: locked, paid_in: walk.paid_in, required: required, reinvested: walk.reinvested)
   end
 
-  # `fraction` is the part of the year that counts, and `market` what
-  # the markets did to a year's growth on top of the expected rate.
-  def advance(balances, year:, withdrawal: 0, savings: 0, retirement_savings: 0, fraction: 1, market: 1, paid_in: {})
-    required = required_from(balances, year, fraction)
-    withdrawals, penalties, shortfall = withdraw(balances, withdrawal, year, paid_in, required)
-    reinvested = [ required.values.sum - withdrawal, 0 ].max
-    growth = {}
-    fees = {}
-
-    closing = pots.to_h do |pot|
-      left = balances.fetch(pot.id) - withdrawals.fetch(pot.id, 0)
-      grown = left * over(1 + pot.growth_rate, fraction) * (pot.steady ? 1 : market)
-      growth[pot.id] = grown - left
-      fees[pot.id] = pot.fee_rate.zero? ? 0 : grown * (1 - over(1 - pot.fee_rate, fraction))
-      [ pot.id, grown - fees[pot.id] ]
+  # RetirementPlan::Stretch.factors for a pot over `share` of a year, its fee
+  # off, with what a month grows by and what of it the fee leaves. Costly in
+  # BigDecimal, so each is worked out once.
+  def factors_for(pot, share, months)
+    (@factors ||= {})[[ pot.growth_rate, pot.fee_rate, share, months ]] ||= begin
+      stretch = RetirementPlan::Stretch
+      growth = stretch.part_of(1 + pot.growth_rate, share)
+      kept = stretch.part_of(1 - pot.fee_rate, share)
+      month = BigDecimal(1).div(months, stretch::DIGITS)
+      [ *stretch.factors(growth * kept, months), stretch.part_of(growth, month), stretch.part_of(kept, month) ]
     end
-    closing[@savings_to] += savings
-    closing[@retirement_savings_to] += retirement_savings
-    closing[@reinvested_to] += reinvested
-
-    locked = shortfall.positive? ? pots.select { |pot| pot.locked_in?(year) }.sum { |pot| balances.fetch(pot.id) } : 0
-    Year.new(balances: closing, withdrawals: withdrawals, penalties: penalties, growth: growth, fees: fees, shortfall: shortfall, locked: locked,
-             paid_in: paid_in_after(paid_in, withdrawals, savings, retirement_savings), required: required, reinvested: reinvested)
   end
 
   private
@@ -195,13 +189,6 @@ class RetirementPlan::AccountPool
       pot.layered_in?(year) ? [ Draw.new(pot: pot, kept: 1, paid_in: true), whole ] : [ whole ]
     end
 
-    def paid_in_after(paid_in, withdrawals, savings, retirement_savings)
-      pots.select(&:layered).to_h do |pot|
-        added = (pot.id == @savings_to ? savings : 0) + (pot.id == @retirement_savings_to ? retirement_savings : 0)
-        [ pot.id, [ paid_in.fetch(pot.id, 0) - withdrawals.fetch(pot.id, 0), 0 ].max + added ]
-      end
-    end
-
     # By account, as `fraction` of a whole year's.
     def required_from(balances, year, fraction)
       @required_pots ||= pots.select(&:required_born)
@@ -210,45 +197,5 @@ class RetirementPlan::AccountPool
         amount = balances.fetch(pot.id) * fraction / divisor
         required[pot.id] = amount if amount.positive?
       end
-    end
-
-    # Takes what is needed from each account in turn, after what has to come
-    # out. One with a penalty gives up more than it hands over.
-    def withdraw(balances, needed, year, paid_in, required)
-      withdrawals = required.dup
-      penalties = {}
-      needed = [ needed - required.values.sum, 0 ].max if required.any?
-      return [ withdrawals, penalties, needed ] unless needed.positive?
-
-      draws_in(year).each do |draw|
-        id = draw.pot.id
-        available = balances.fetch(id) - withdrawals.fetch(id, 0)
-        available = [ available, paid_in.fetch(id, 0) ].min if draw.paid_in
-        next unless available.positive?
-
-        kept = draw.kept
-        # Decided on what the account can hand over, so that emptying it
-        # leaves nothing behind and nothing still needed.
-        if available * kept <= needed
-          taken = available
-          needed -= available * kept
-        else
-          taken = needed / kept
-          needed = 0
-        end
-        withdrawals[id] = withdrawals.fetch(id, 0) + taken
-        penalties[id] = penalties.fetch(id, 0) + taken * (1 - kept)
-        break if needed.zero?
-      end
-
-      [ withdrawals, penalties, needed ]
-    end
-
-    # A factor over a part of a year. BigDecimal#** is exact only for whole
-    # exponents, and costly, so each is worked out once.
-    def over(factor, fraction)
-      return factor if fraction == 1
-
-      (@powers ||= {})[[ factor, fraction ]] ||= factor.is_a?(Float) ? factor**fraction : factor.to_d.power(fraction, 20)
     end
 end

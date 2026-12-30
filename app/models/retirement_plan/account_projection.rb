@@ -57,11 +57,11 @@ class RetirementPlan::AccountProjection
       balances = @opening
       first_year = simulation.first_year
 
-      simulation.yearly_flows.each_with_index.map do |(contribution, withdrawal), n|
+      simulation.stretches.each_with_index.map do |stretches, n|
+        contribution, withdrawal = simulation.yearly_flows.fetch(n)
         year = first_year + n
         start_value = balances.values.sum
-        accounts = pool.advance(balances, year: year, withdrawal: withdrawal, savings: contribution - simulation.workplace_savings.fetch(n),
-                                        retirement_savings: simulation.workplace_savings.fetch(n), fraction: n.zero? ? simulation.first_year_fraction : 1)
+        accounts = pool.advance(balances, year: year, stretches: stretches)
         balances = accounts.balances
         row(year, start_value: start_value, contribution: contribution, withdrawal: withdrawal, accounts: accounts)
       end

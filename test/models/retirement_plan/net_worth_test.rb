@@ -34,11 +34,11 @@ class RetirementPlan::NetWorthTest < ActiveSupport::TestCase
     assert_in_delta 100_000 * (0.99 / 1.02)**2 + 300_000 * (1.04 / 1.02)**2, row.property, 0.001
   end
 
-  # On 1 July 184 of 2026's 365 days are left.
+  # On 1 July six months are left.
   test "the first year depreciates only the part of it left" do
     net_worth = build(account("Vehicle", 20_000), simulation: simulation_with(as_of: Date.new(2026, 7, 1)))
 
-    assert_in_delta 20_000 * 0.85**(184 / 365.0), net_worth.rows.first.vehicles, 0.01
+    assert_in_delta 20_000 * 0.85**0.5, net_worth.rows.first.vehicles, 0.01
   end
 
   # 10,000 in the loan's own currency is 20,000 in the family's.

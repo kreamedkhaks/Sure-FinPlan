@@ -1,0 +1,136 @@
+# Months in a row that all move the same money: what comes out as each month
+# starts, and what goes in as it ends. A year is one of these, or two when the
+# plan retires partway through it.
+#
+# Pure, like RetirementPlan::Simulation. Equal months are worked out together
+# rather than one by one, which gives the same figures for far less work.
+#
+# `share` is the part of a year they cover. `withdrawal`, `savings` and
+# `workplace`, savings that go into a workplace plan, are what all the months
+# come to. `one_off` comes out and `received` goes in once, as the first month
+# starts. `held` is what the year has set aside by the last month's end for
+# spending still to come.
+class RetirementPlan::Stretch < Data.define(:share, :withdrawal, :savings, :workplace, :one_off, :received, :held)
+  MONTHS = 12
+  DIGITS = 25
+  # Half a cent. An amount the money falls short by is only an amount from here.
+  SLACK = BigDecimal("0.005")
+
+  # Part of a year, and what its income leaves after its spending, before tax.
+  Part = Data.define(:share, :net)
+  # What a balance comes to: `closing`, with `short` of what was to come out.
+  Passed = Data.define(:closing, :short)
+
+  class << self
+    # A year's parts as stretches, once `bill`, the year's tax, is paid evenly
+    # over it. What a year brings in pays for the rest of that year before any
+    # of it is saved, so money doesn't go into an account to come out again.
+    # `one_offs` is what one-off payments bring in, or cost when below zero:
+    # that comes out of the accounts, not out of the year's saving.
+    def year(parts, one_offs: 0, bill: 0, workplace: 0)
+      nets = after_tax(parts, bill)
+      still_needed = BigDecimal("0")
+      saved = nets.reverse.map do |net|
+        next (still_needed -= net) && 0 if net.negative?
+
+        kept_back = [ net, still_needed ].min
+        still_needed -= kept_back
+        net - kept_back
+      end.reverse
+
+      received = [ one_offs, 0 ].max
+      held = [ received, still_needed ].min
+      stretches = parts.each_with_index.map do |part, n|
+        covered = nets[n].negative? ? [ held, -nets[n] ].min : saved[n] - nets[n]
+        held -= covered
+        new(share: part.share, withdrawal: nets[n].negative? ? -nets[n] - covered : 0, savings: saved[n], held: held,
+            one_off: n.zero? ? [ -one_offs, 0 ].max : 0, received: n.zero? ? received - [ received, still_needed ].min : 0)
+      end
+      into_workplace(stretches, workplace)
+    end
+
+    # What a balance, an amount taken out evenly over `months` as each starts,
+    # and one put in evenly as each ends come to, when a balance grows by
+    # `growth` over all of them.
+    def factors(growth, months)
+      return [ growth, growth, 1 ] if months == 1
+
+      monthly = part_of(growth, BigDecimal(1).div(months, DIGITS))
+      grown = monthly - 1
+      saved = grown.abs < 1e-9 ? 1 : (growth - 1) / (grown * months)
+      [ growth, saved * monthly, saved ]
+    end
+
+    # A growth factor over a part of its time. BigDecimal#** is exact only for
+    # whole exponents.
+    def part_of(growth, share)
+      return growth if share == 1
+
+      growth.is_a?(Float) ? growth**share.to_f : growth.to_d.power(share, DIGITS)
+    end
+
+    private
+      # The last part takes what is left of the bill, so that all of it is paid.
+      def after_tax(parts, bill)
+        whole = parts.sum(&:share)
+        paid = 0
+        parts.map.with_index(1) do |part, n|
+          share = n == parts.size ? bill - paid : bill * part.share / whole
+          paid += share
+          part.net - share
+        end
+      end
+
+      # When a year saves less than its pay puts into a workplace plan, all it
+      # saves goes there.
+      def into_workplace(stretches, workplace)
+        stretches.map do |stretch|
+          monthly = [ stretch.savings, workplace ].min
+          at_once = [ stretch.received, workplace - monthly ].min
+          workplace -= monthly + at_once
+          stretch.with(savings: stretch.savings - monthly, received: stretch.received - at_once, workplace: monthly + at_once)
+        end
+      end
+  end
+
+  def initialize(share: 1, withdrawal: 0, savings: 0, workplace: 0, one_off: 0, received: 0, held: 0)
+    super(share: share.to_d, withdrawal: withdrawal.to_d, savings: savings.to_d, workplace: workplace.to_d, one_off: one_off.to_d, received: received.to_d, held: held.to_d)
+  end
+
+  # At least one: the last days of a month are one as well.
+  def months
+    [ (share * MONTHS).round, 1 ].max
+  end
+
+  # What the accounts have to hand over, and what is put into them.
+  def withdrawn
+    withdrawal + one_off
+  end
+
+  def contribution
+    savings + workplace + received
+  end
+
+  # Takes one balance through it, growing by `growth` in all.
+  def through(value, growth)
+    return Passed.new(closing: value * 0, short: withdrawn - [ value, 0 ].max) if one_off > value + SLACK && withdrawn.positive?
+
+    value = [ value - one_off, 0 ].max + received
+    kept, out, into = self.class.factors(growth, months)
+    closing = value * kept - withdrawal * out + (savings + workplace) * into
+    return Passed.new(closing: closing, short: 0) if withdrawal.zero? || closing >= -SLACK
+
+    Passed.new(closing: value * 0, short: withdrawal - taken_from(value, growth))
+  end
+
+  private
+    # What comes out before the money runs out.
+    def taken_from(value, growth)
+      monthly = self.class.part_of(growth, BigDecimal(1).div(months, DIGITS))
+      months.times.sum do
+        taken = [ value, withdrawal / months ].min
+        value = (value - taken) * monthly
+        taken
+      end
+    end
+end

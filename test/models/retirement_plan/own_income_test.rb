@@ -43,13 +43,13 @@ class RetirementPlan::OwnIncomeTest < ActiveSupport::TestCase
     assert_equal [ 0, 10_000 ], [ row(2026).contribution, row(2026).withdrawal ]
   end
 
-  # 182 of 2046's 365 days come before 2 July.
+  # Six months and a day of July's 31 come before 2 July.
   test "a salary is paid up to a retirement partway through a year" do
     @plan.update!(retirement_date: Date.new(2046, 7, 2))
     @living.update!(annual_amount: 365)
     salary(36_500)
 
-    assert_in_delta 18_200 - 365, row(2046).contribution, 0.01
+    assert_in_delta 36_500 * (6 + 1 / 31.0) / 12 - 365, row(2046).contribution, 0.01
     assert_equal 365, row(2047).withdrawal
   end
 

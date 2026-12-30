@@ -28,20 +28,22 @@ class RetirementPlan::AccountLedger
     @records = []
   end
 
-  # What a RetirementPlan::TaxedFlows::Year is taxed on when it needs an amount
-  # from the accounts, with what an early withdrawal loses to its penalty, what
-  # has to come out anyway, and the interest and dividends of the year.
-  def taxed_part(amount, year)
-    @pool.drawn(@balances, amount, year: year.year, fraction: year.share, paid_in: @paid_in).reduce(earned_in(year)) do |sum, (id, taken)|
+  # What a RetirementPlan::TaxedFlows::Year is taxed on with these months:
+  # what comes out of the accounts, with what an early withdrawal loses to its
+  # penalty and what has to come out anyway, and the interest and dividends of
+  # the year.
+  def taxed_part(stretches, year)
+    advance(stretches, year).withdrawals.reduce(earned_in(year)) do |sum, (id, taken)|
       sum + drawn_from(id, taken, year.year)
     end
   end
 
-  # Takes the accounts through a RetirementPlan::TaxedFlows::Year and records it.
-  def pass(year, withdrawal:, contribution:, bill: nil)
-    workplace = [ year.workplace, contribution ].min
+  # Takes the accounts through a RetirementPlan::TaxedFlows::Year's months and
+  # records it.
+  def pass(year, stretches, bill: nil)
     opening = @balances
-    passed = @pool.advance(opening, year: year.year, withdrawal: withdrawal, savings: contribution - workplace, retirement_savings: workplace, fraction: year.share, paid_in: @paid_in)
+    passed = advance(stretches, year)
+    contribution, workplace, withdrawal = %i[contribution workplace withdrawn].map { |amount| stretches.sum(&amount) }
 
     @records << Record.new(year: year.year, opening: opening, paid_in: @paid_in, contribution: contribution, workplace: workplace, withdrawal: withdrawal,
                            accounts: passed, sources: sources_of(passed, year.year, taxed: bill), bill: bill)
@@ -51,6 +53,10 @@ class RetirementPlan::AccountLedger
   end
 
   private
+    def advance(stretches, year)
+      @pool.advance(@balances, year: year.year, stretches: stretches, paid_in: @paid_in)
+    end
+
     def sources_of(passed, year, taxed:)
       passed.withdrawals.map do |id, amount|
         drawn = drawn_from(id, amount, year) if taxed
@@ -61,7 +67,7 @@ class RetirementPlan::AccountLedger
     # The growth of a layered account is income while it has a penalty.
     def drawn_from(id, amount, year)
       pot = pot(id)
-      drawn = @savings.fetch(id).taxed_part(amount)
+      drawn = @savings.fetch(id).taxed_part_of(amount)
       income = drawn.income
       income += (1 - income / amount.to_f) * [ amount - @paid_in.fetch(id, 0), 0 ].max.to_f if pot.layered_in?(year) && amount.positive?
       RetirementPlan::Taxes::Drawn.of(pot.owner, income: income, gain: drawn.gain)
@@ -85,14 +91,10 @@ class RetirementPlan::AccountLedger
     # Moves what is known of each account's money along with its balance.
     def carry(passed, opening, saved, workplace, share)
       @pool.pots.each do |pot|
-        left = opening.fetch(pot.id) - passed.withdrawals.fetch(pot.id, 0)
         savings = @savings.fetch(pot.id)
-        savings.withdraw(passed.withdrawals.fetch(pot.id, 0))
-        next unless left.positive?
-
-        savings.grow((left + passed.growth.fetch(pot.id) - passed.fees.fetch(pot.id)) / left)
+        savings.move(withdrawn: passed.withdrawals.fetch(pot.id, 0), growth: passed.growth.fetch(pot.id) - passed.fees.fetch(pot.id))
         # Taxed already, so it isn't a gain when it comes out.
-        savings.add_basis(left * (pot.interest_rate + pot.dividend_rate) * share)
+        savings.add_basis(opening.fetch(pot.id) * (pot.interest_rate + pot.dividend_rate) * share)
       end
       @savings.fetch(@pool.reinvested_to).add_as(:taxable, passed.reinvested)
       @savings.fetch(@pool.savings_to).add_as(pot(@pool.savings_to).tax, saved)

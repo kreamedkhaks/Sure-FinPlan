@@ -4,12 +4,17 @@
 # Tax is paid in the year it is owed on. A withdrawal has to cover the tax it
 # brings as well, so it is raised until it does.
 class RetirementPlan::TaxedFlows
-  # A year before tax: `net` is what recurring income leaves after recurring
-  # spending, `one_offs` what one-off payments bring in or cost, and `income`
-  # the RetirementPlan::Taxes::Income of the `share` of the year it covers.
-  # `workplace` goes into workplace plans, the employer's part included, and
-  # `untaxed` is what of it no tax was paid on.
-  Year = Data.define(:year, :net, :one_offs, :income, :share, :workplace, :untaxed, :growth)
+  # A year before tax: `parts`, the RetirementPlan::Stretch::Parts of the
+  # `share` of the year it covers, `one_offs` what one-off payments bring in or
+  # cost, and `income` its RetirementPlan::Taxes::Income. `workplace` goes into
+  # workplace plans, the employer's part included, `untaxed` is what of it no
+  # tax was paid on, and `growth` what the year grows by.
+  Year = Data.define(:year, :parts, :one_offs, :income, :share, :workplace, :untaxed, :growth) do
+    # Its months with a tax paid over them, and `extra` with its one-offs.
+    def stretches(bill = 0, extra: 0)
+      RetirementPlan::Stretch.year(parts, one_offs: one_offs - extra, bill: bill, workplace: workplace)
+    end
+  end
 
   # Withdrawals settle to the cent within a few rounds: each adds only the tax
   # on the last one's increase.
@@ -23,7 +28,7 @@ class RetirementPlan::TaxedFlows
     @savings = savings
   end
 
-  # Each year's [contribution, withdrawal].
+  # Each year's RetirementPlan::Stretches.
   def flows
     settle
     @flows
@@ -35,11 +40,6 @@ class RetirementPlan::TaxedFlows
     @bills
   end
 
-  # Tax on the year's income alone, before any withdrawal.
-  def bill_on_income(year)
-    @taxes.bill(year.year, whole_year(year)) * year.share
-  end
-
   private
     def settle
       return if @flows
@@ -47,43 +47,40 @@ class RetirementPlan::TaxedFlows
       @flows, @bills = @years.map { |year| settle_year(year) }.transpose
     end
 
+    # Starts from the tax on what comes in whatever the year needs: its income,
+    # what the accounts earn and what has to come out of them.
     def settle_year(year)
-      # On what comes in whatever the year needs: its income, what the accounts
-      # earn and what has to come out of them.
-      bill = bill_with(year, 0, 0)
-      contribution, recurring, one_off = RetirementPlan::Simulation.split(year.net - bill.total, year.one_offs)
-      withdrawal, bill = cover(year, bill, recurring, one_off) if recurring + one_off > 0
-      withdrawal ||= BigDecimal("0")
+      regular, extra = bills_with(year, [ RetirementPlan::Stretch.new(share: year.share) ])
+      stretches = year.stretches(regular.total)
 
-      @savings.pass(year, withdrawal: withdrawal, contribution: contribution, bill: bill)
-      [ [ contribution, withdrawal ], bill ]
-    end
-
-    def cover(year, unavoidable, recurring, one_off)
-      needed = recurring + one_off
-      withdrawal = needed
-      bill = unavoidable
-      ROUNDS.times do
-        raised = withdrawal / needed
-        bill = bill_with(year, recurring * raised, one_off * raised)
-        covering = needed + bill.total - unavoidable.total
-        settled = (covering - withdrawal).abs < BigDecimal("0.01")
-        withdrawal = covering
-        break if settled
+      if stretches.any? { |stretch| stretch.withdrawn.positive? }
+        ROUNDS.times do
+          paid = regular.total + extra.total
+          regular, extra = bills_with(year, stretches)
+          stretches = year.stretches(regular.total, extra: extra.total)
+          break if (regular.total + extra.total - paid).abs < BigDecimal("0.01")
+        end
       end
-      [ withdrawal, bill ]
+
+      bill = regular + extra
+      @savings.pass(year, stretches, bill: bill)
+      [ stretches, bill ]
     end
 
-    # Part of a year is taxed as its share of a whole one. A one-off comes
-    # whole, so its tax is what it adds.
-    def bill_with(year, recurring, one_off)
-      drawn = @savings.taxed_part(recurring, year)
-      regular = whole_year(year).drawing(drawn * (1 / year.share.to_f))
-      bill = @taxes.bill(year.year, regular)
-      return bill * year.share if one_off.zero?
+    # The tax on a year with these months, and what its one-offs add to it. Part
+    # of a year is taxed as its share of a whole one, but a one-off comes whole.
+    # Its tax is then paid with it, not spread over the days left. In a whole
+    # year they are taxed as one.
+    def bills_with(year, stretches)
+      return [ @taxes.bill(year.year, year.income.drawing(@savings.taxed_part(stretches, year))), RetirementPlan::Taxes::Bill.zero ] if year.share == 1
 
-      with_one_off = @savings.taxed_part(recurring + one_off, year)
-      bill * year.share + (@taxes.bill(year.year, regular.drawing(with_one_off - drawn)) - bill)
+      drawn = @savings.taxed_part(stretches.map { |stretch| stretch.with(one_off: 0) }, year)
+      income = whole_year(year).drawing(drawn * (1 / year.share.to_f))
+      bill = @taxes.bill(year.year, income)
+      return [ bill * year.share, RetirementPlan::Taxes::Bill.zero ] unless year.one_offs.negative?
+
+      with_one_off = @savings.taxed_part(stretches, year)
+      [ bill * year.share, @taxes.bill(year.year, income.drawing(with_one_off - drawn)) - bill ]
     end
 
     def whole_year(year)

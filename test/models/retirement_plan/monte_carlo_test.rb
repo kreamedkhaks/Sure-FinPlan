@@ -186,7 +186,7 @@ class RetirementPlan::MonteCarloTest < ActiveSupport::TestCase
   end
 
   # The Simulation test's example at no volatility: 500,000 at 0%, 20,000 saved
-  # and 40,000 spent a year, retiring on 1 July 2030. 2030 ends at 569,753.42,
+  # and 40,000 spent a year, retiring on 1 July 2030. 2030 ends at 570,000,
   # where retiring from 1 January it ends at 540,000.
   test "at zero volatility the run on the plan's date replays the split row" do
     mc = monte_carlo(volatility: 0, retirement_year: 2030, retirement_on: Date.new(2030, 7, 1),
@@ -194,7 +194,7 @@ class RetirementPlan::MonteCarloTest < ActiveSupport::TestCase
                      streams: [ Stream.new(kind: "expense", annual_amount: 40_000, seeded: true) ])
 
     RetirementPlan::MonteCarlo::PERCENTILES.each do |p|
-      assert_equal "569753.42", mc.percentiles.fetch(p)[2030 - AS_OF.year].to_d.round(2).to_s("F"), "p#{p}"
+      assert_equal "570000.0", mc.percentiles.fetch(p)[2030 - AS_OF.year].to_d.round(2).to_s("F"), "p#{p}"
     end
   end
 
@@ -232,10 +232,10 @@ class RetirementPlan::MonteCarloTest < ActiveSupport::TestCase
   end
 
   # Income above spending adds to the portfolio in a retired year, so a low
-  # early return is not always the worst order. 800 comes in at the end of
-  # this year and 800 goes out in two years' time. In the drawn order the
-  # 800 falls to 700 next year and the withdrawal cannot be met; sorted, it
-  # grows to 900 and lasts. The stress test must not pass a path its own
+  # early return is not always the worst order. 800 comes in over this year and
+  # 800 goes out in two years' time. In the drawn order what came in halves
+  # next year and the withdrawal cannot be met; sorted, it grows by a quarter
+  # and lasts. The stress test must not pass a path its own
   # order fails.
   test "a path that fails in its own order fails the stress test too" do
     mc = monte_carlo(
@@ -245,7 +245,7 @@ class RetirementPlan::MonteCarloTest < ActiveSupport::TestCase
       streams: [ Stream.new(kind: "income", annual_amount: 800, start_year: 2026, end_year: 2026, indexed: false),
                  Stream.new(kind: "expense", annual_amount: 800, start_year: 2028, end_year: 2028, indexed: false) ]
     )
-    mc.stubs(:draws).returns([ [ 1.25, 0.875, 1.125 ].map { |factor| Math.log(factor) } ])
+    mc.stubs(:draws).returns([ [ 1.5, 0.5, 1.25 ].map { |factor| Math.log(factor) } ])
 
     assert_equal 0.0, mc.success_rate
     assert_equal 0.0, mc.stress_success_rate
@@ -253,11 +253,11 @@ class RetirementPlan::MonteCarloTest < ActiveSupport::TestCase
 
   # Retired two years before the reference year: every modelled year is a
   # retirement year, so the stress run must reorder all of them. Skipping the
-  # reorder left the stress rate equal to the ordinary one (0.614 both).
+  # reorder left the stress rate equal to the ordinary one (0.632 both).
   test "the stress run reorders every year when retirement is already past" do
     mc = monte_carlo(retirement_year: AS_OF.year - 2, current_assets: 600_000)
 
-    assert_in_delta 0.614, mc.success_rate, 0.0001
+    assert_in_delta 0.632, mc.success_rate, 0.0001
     assert_operator mc.stress_success_rate, :<, 0.1
   end
 
@@ -271,7 +271,7 @@ class RetirementPlan::MonteCarloTest < ActiveSupport::TestCase
       as_of: Date.new(2026, 12, 31), volatility: 1, paths: 1, retirement_year: 2026,
       current_assets: 1_100, annual_contribution: 0, expected_annual_return: 0, inflation_rate: 0,
       birth_year: 1956, end_age: 72,
-      streams: [ Stream.new(kind: "expense", annual_amount: 900, start_year: 2028, end_year: 2028, indexed: false) ]
+      streams: [ Stream.new(kind: "one_off", annual_amount: 900, start_year: 2028, indexed: false) ]
     )
     mc.stubs(:draws).returns([ [ 1.0, 0.0, -3.0 ] ])
 
