@@ -110,9 +110,36 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     assert_equal [ 2_000, 0 ], paid_off.expense_lines.map(&:estimate)
 
     owing = build(expenses: {})
-    owing.stubs(:loans).returns([ { account: stub(accountable: stub(subtype: "mortgage")) } ])
+    owing.stubs(:loans).returns([ { account: stub(accountable: stub(subtype: "mortgage")), annual_amount: 1_600 * 12, currency: "USD" } ])
     assert_equal [ [ categories(:food_and_drink).name, 400, nil ], [ "Rent/Mortgage", 0, :loan ], [ "Investments", 0, :saving ] ].to_set,
                  owing.expense_lines.map { |line| [ line.name, line.estimate.to_i, line.left_out ] }.to_set
+  end
+
+  # 0.89% and 0.5% of 550,000 are 408 and 229 a month.
+  test "tax and insurance in a budgeted mortgage payment are lines of the home" do
+    categories(:one).update!(name: "Mortgage")
+    { 2_000 => [ 256, 144 ], 9_000 => [ 408, 229 ], 1_605 => [] }.each do |paid, expected|
+      Budget.destroy_all
+      budget_for(food_and_drink: 900, one: paid, total: 900 + paid)
+      setup = build(expenses: {})
+      setup.stubs(:loans).returns([ { account: stub(accountable: stub(subtype: "mortgage")), annual_amount: 1_600 * 12, currency: "USD" } ])
+
+      assert_equal expected, setup.expense_lines.select(&:home_cost).map(&:estimate)
+    end
+  end
+
+  test "an owner starts with what a home like theirs costs, tied to it" do
+    Budget.destroy_all
+    lines = spending_of(build(expenses: { home_insurance: "300" }, state: "TX")).select(&:home_cost)
+
+    # 1.38% and 1% of 550,000.
+    assert_equal({ "property_tax" => 633, "insurance" => 300, "upkeep" => 458 }, lines.to_h { |line| [ line.home_cost, line.amount.to_i ] })
+    assert_equal({ "property_tax" => BigDecimal("0.0138"), "insurance" => nil, "upkeep" => BigDecimal("0.01") }, lines.to_h { |line| [ line.home_cost, line.home_rate ] })
+    assert_equal [ [ accounts(:property), "seeded_home" ] ], lines.map { |line| [ line.account, line.source ] }.uniq
+
+    assert build(expenses: {}).save
+    later = RetirementPlan::Setup.start(user: @user, as_of: @as_of)
+    assert_equal [ [ "insurance", 0.005 ], [ "property_tax", 0.0089 ], [ "upkeep", 0.01 ] ], spending_of(later).select(&:home_cost).map { |line| [ line.home_cost, line.home_rate ] }.sort
   end
 
   test "someone who rents is asked for rent the budget does not have" do
@@ -385,7 +412,7 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     end
 
     def spending_of(setup)
-      setup.plan.streams.select { |line| line.kind == "expense" && line.source == "manual" }
+      setup.plan.streams.select { |line| line.kind == "expense" && line.source.in?(%w[manual seeded_home]) }
     end
 
     HOUSEHOLD = %i[tax_rate_percent state accounts children expenses].freeze

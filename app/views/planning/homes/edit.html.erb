@@ -1,0 +1,55 @@
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: @account.name, subtitle: t(".subtitle", value: @account.balance_money.format(precision: 0))) %>
+  <% dialog.with_body do %>
+    <%= styled_form_with model: @home, scope: :retirement_plan_home, method: :patch, class: "space-y-6",
+                         url: planning_home_path(@account, plan_id: @retirement_plan.id) do |f| %>
+      <% if @home.errors.any? %>
+        <%= render "shared/form_errors", model: @home %>
+      <% end %>
+
+      <%= f.number_field :growth_rate_percent, label: t(".growth_rate"), step: "0.01", min: "-99.99", max: "100",
+                         value: plain_percent(@home.growth_rate_percent), placeholder: plain_percent(@home.usual_growth_rate * 100),
+                         help_text: t(".growth_rate_hint", rate: plan_percentage(@home.usual_growth_rate)) %>
+
+      <section class="space-y-4">
+        <div>
+          <h3 class="text-sm font-medium text-primary"><%= t(".costs") %></h3>
+          <p class="text-xs text-secondary mt-1"><%= t(".costs_hint.#{@retirement_plan.own_income? ? "own" : "tracked"}", currency: Money::Currency.new(@account.currency).symbol) %></p>
+        </div>
+
+        <% @home.repayments.each do |repayment| %>
+          <div class="flex items-center justify-between gap-3 text-sm" data-home-mortgage>
+            <span class="min-w-0">
+              <span class="block font-medium text-primary truncate"><%= repayment.name %></span>
+              <span class="block text-xs text-secondary"><%= repayment.end_year ? t(".mortgage_until", year: repayment.end_year) : t(".mortgage") %></span>
+            </span>
+            <span class="text-primary tabular-nums whitespace-nowrap privacy-sensitive"><%= Money.new(repayment.annual_amount / 12, repayment.currency).format(precision: 0) %></span>
+          </div>
+        <% end %>
+
+        <% RetirementPlan::Home::COSTS.each do |cost| %>
+          <%= render "planning/homes/cost", f: f, home: @home, cost: cost %>
+        <% end %>
+      </section>
+
+      <% if @home.replaceable.any? %>
+        <section class="space-y-3">
+          <div>
+            <h3 class="text-sm font-medium text-primary"><%= t(".replaces") %></h3>
+            <p class="text-xs text-secondary mt-1"><%= t(".replaces_hint") %></p>
+          </div>
+          <%= hidden_field_tag "retirement_plan_home[replaced_ids][]", "", id: nil %>
+          <% @home.replaceable.each do |stream| %>
+            <label class="flex items-center gap-3 text-sm text-primary">
+              <%= check_box_tag "retirement_plan_home[replaced_ids][]", stream.id, @home.replaced_ids.include?(stream.id), id: "replace_#{stream.id}", class: "checkbox checkbox--light" %>
+              <span class="grow min-w-0 truncate"><%= stream.name %></span>
+              <span class="tabular-nums whitespace-nowrap privacy-sensitive"><%= t(".a_month", amount: Money.new(stream.annual_amount / 12, stream.currency).format(precision: 0)) %></span>
+            </label>
+          <% end %>
+        </section>
+      <% end %>
+
+      <%= f.submit t(".save") %>
+    <% end %>
+  <% end %>
+<% end %>

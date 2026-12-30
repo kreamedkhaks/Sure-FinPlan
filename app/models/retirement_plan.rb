@@ -4,7 +4,7 @@
 # accounts its user can see (see #projection), so a family-level plan would
 # project a different set of accounts for each member who opened it.
 class RetirementPlan < ApplicationRecord
-  include Variants, AccountGrowth, TypeGrowth, BracketTaxes
+  include Variants, AccountGrowth, TypeGrowth, Homes, BracketTaxes
 
   belongs_to :user
   has_many :streams, class_name: "RetirementPlan::Stream", dependent: :destroy
@@ -112,7 +112,7 @@ class RetirementPlan < ApplicationRecord
     return RetirementPlan::Projection.new(current_assets:, safe_withdrawal_rate:, own_income: true, **own_figures(as_of)) if own_income?
 
     RetirementPlan::Projection.new(
-      annual_living_costs: annual_living_costs(as_of),
+      annual_living_costs: annual_living_costs(as_of) + annual_home_costs(as_of),
       annual_expenses: annual_expenses(as_of),
       annual_income: annual_income(as_of),
       current_assets: current_assets,
@@ -326,11 +326,6 @@ class RetirementPlan < ApplicationRecord
     @streams_as_of = nil
   end
 
-  # The property among the user's accounts.
-  def homes
-    finance_accounts.where(accountable_type: "Property").includes(:accountable)
-  end
-
   # A year of living costs as the user's transactions show them.
   def living_costs_to_start_from(as_of:)
     annual_living_costs(as_of)
@@ -535,7 +530,7 @@ class RetirementPlan < ApplicationRecord
           streams: [], retirement_year: as_of.year, birth_year: birth_year, end_age: end_age
         )
         groups = RetirementPlan::AccountRoles.new(self, balance_sheet: user.family.balance_sheet(user: user), as_of: as_of).groups
-        net_worth = RetirementPlan::NetWorth.new(simulation: balances, groups: groups, property_rate: property_growth_rate)
+        net_worth = RetirementPlan::NetWorth.new(simulation: balances, groups: groups, property_rate: property_growth_rate, own_rates: home_growth_rates)
         years = { today: net_worth.today, **net_worth.rows.index_by(&:year) }
         RetirementPlan::Timeline::Wealth.new(other: years.transform_values { |row| row.total - row.savings }, debts: years.transform_values(&:debts))
       end

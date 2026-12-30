@@ -14,7 +14,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Area | Built | Not built |
 | --- | --- | --- |
 | Planning mode | Everyday/Planning switch, its own menu and pages | |
-| Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan, and a home's running costs |
+| Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
 | Income and spending | Raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
@@ -152,8 +152,11 @@ Know these before comparing a plan with another tool:
 - Tax-free accounts are free whatever is taken out. Roth contributions and
   growth are not told apart.
 - Social Security is estimated as if today's pay were earned over a whole career.
-- In net worth, property grows at the plan's property rate, or keeps pace with
-  inflation without one, and vehicles lose 15% a year. Neither funds the plan.
+- In net worth, property grows at its own rate, else the plan's property rate,
+  or keeps pace with inflation without either, and vehicles lose 15% a year. Neither funds the plan.
+- A home's costs (`RetirementPlan::Home`) are expenses with a `home_cost`. One
+  with a `home_rate` is that share of the home's value and changes with it; one
+  without is an amount that keeps up with inflation.
 - Simulated markets replay the yearly flows and tax of the expected path, so tax
   does not change with the market.
 - Access ages work in whole years, so 59½ is 60.
@@ -169,6 +172,7 @@ Review these every year. Each file names its sources.
 | `config/us_state_retirement_tax.yml` | State rules for retirement income | 2026, some 2025 |
 | `config/us_local_tax.yml` | City, county and school district taxes | December 2026 |
 | `config/us_household_spending.yml` | Typical spending | 2025 |
+| `config/us_home_costs.yml` | Property tax by state, home insurance and upkeep | 2024 by state, 2025 average |
 | `social_security.rb` | Benefit formula, pay limit and average benefit | 2027 |
 | `setup/person.rb` | Typical pay and workplace contributions | 2026 |
 
