@@ -35,7 +35,9 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   # @param parts [Array<Part>] what the columns are made up of
   # @param plot_height [Integer] in pixels
   # @param name [String, nil] what the legend calls the plan the columns show
-  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_name: nil, name: nil, parts: [], plot_height: PLOT_HEIGHT)
+  # @param adjustable [Boolean] make retirement a handle to drag along the
+  #   years, for the `plan-inputs` controller around the chart
+  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_name: nil, name: nil, parts: [], plot_height: PLOT_HEIGHT, adjustable: false)
     @simulation = simulation
     @markers = markers
     @currency = currency
@@ -46,6 +48,34 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
     @name = name
     @parts = parts
     @plot_height = plot_height
+    @adjustable = adjustable
+  end
+
+  def adjustable?
+    @adjustable
+  end
+
+  # A picture hides what is in it from assistive tech, so with a handle in the
+  # chart only the columns are one.
+  def picture
+    { role: "img", aria: { label: summary } }
+  end
+
+  def handle?(badge)
+    adjustable? && badge.marker.kind == :retirement
+  end
+
+  # Whether the handle's name fits above it, clear of the other badges.
+  def named?(badge)
+    badges.none? { |other| other.bottom > badge.bottom && (other.left - badge.left).abs * NARROW_PLOT / 100 < BADGE * 2.5 }
+  end
+
+  def handle_attributes(badge)
+    marker = badge.marker
+    { role: "slider", tabindex: 0,
+      aria: { label: t("retirement_plans.inputs.fields.retirement_age"), valuemin: rows.first.age, valuemax: rows.last.age, valuenow: marker.age,
+              valuetext: t("retirement_plans.planner.milestones.in_year", year: marker.year, age: marker.age) },
+      data: { plan_inputs_target: "handle", action: "pointerdown->plan-inputs#grab keydown->plan-inputs#nudge" } }
   end
 
   def name
@@ -129,7 +159,7 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
 
   # Room above the plot for the badges that stand higher than its top.
   def headroom
-    [ (badges.map(&:bottom).max || 0) + BADGE - plot_height, 0 ].max.ceil + 4
+    [ (badges.map(&:bottom).max || 0) + BADGE + (adjustable? ? BADGE : 0) - plot_height, 0 ].max.ceil + 4
   end
 
   def summary

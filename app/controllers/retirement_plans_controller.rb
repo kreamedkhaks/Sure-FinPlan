@@ -4,30 +4,27 @@ class RetirementPlansController < ApplicationController
   before_action :require_preview_features!
   before_action :enter_planning_mode, only: :show
   before_action :set_retirement_plan
-  helper_method :ticked_funding_account_ids
 
   # One reference date for every figure on the page.
   def show
+    set_page
+  end
+
+  # The plan with the changes in the panel, saved nowhere, against the saved
+  # one. With nothing changed, or something that can't be, the plan as it is.
+  def preview
     @as_of = Date.current
-    @streams = @retirement_plan.persisted? ? @retirement_plan.streams.includes(:start_milestone, :end_milestone, :account).order(:kind, :start_year, :name) : RetirementPlan::Stream.none
+    @saved = outlook_of(@retirement_plan.new_record? ? RetirementPlan.for(Current.user) : Current.user.retirement_plans.find(@retirement_plan.id))
+    inputs = submitted_inputs.apply
 
-    @home_ids = @retirement_plan.homes.map(&:id)
-    @homes_without_costs = @retirement_plan.homes_without_costs
-
-    outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: @as_of)
-    @solution = outlook.solution
-    @simulation = outlook.simulation
-    @moments = @simulation ? @simulation.moments : @retirement_plan.milestone_moments(as_of: @as_of)
-    @milestones = outlook.milestones
-    @fi_number = outlook.fi_number if @milestones.any?
-    @unconverted = outlook.unconverted
-    @spending = outlook.spending
-
-    @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.retirement_plan"), nil ] ]
-    # The run is its own lazy frame (#monte_carlo), so only whether there is
-    # one to show is decided here: a saved plan with a
-    # retirement year to run to.
-    @monte_carlo_available = @retirement_plan.persisted? && (@simulation.present? || @solution.present?)
+    if !inputs.valid?
+      @errors = inputs.error_messages
+      @outlook = @saved
+    elsif params.key?(:retirement_plan) || params.key?(:streams)
+      @outlook = outlook_of(@retirement_plan)
+    else
+      @outlook = @saved
+    end
   end
 
   # The Monte Carlo section's frame, run inline and cached. Only the
@@ -48,48 +45,43 @@ class RetirementPlansController < ApplicationController
     @range = RetirementPlan::MonteCarloCache.range(@retirement_plan, as_of: as_of) if @outlook.simulation
   end
 
-  def edit
-    set_projection
-  end
-
-  # Saved from the modal: a refusal re-renders the form inside it, and a
-  # save sends the page that opened it back to itself.
+  # The changes in the panel, kept. One refused leaves the page as it was
+  # saved, and the panel puts back what was entered.
   def update
-    if save_settings
-      respond_to do |format|
-        format.html { redirect_back_or_to retirement_plan_path, notice: t(".success") }
-        format.turbo_stream do
-          flash[:notice] = t(".success")
-          render turbo_stream: turbo_stream.action(:redirect, request.referer || retirement_plan_path)
-        end
-      end
+    if save_inputs
+      redirect_back_or_to retirement_plan_path, status: :see_other, notice: t(".success")
     else
-      set_projection
-      render :edit, status: :unprocessable_entity
+      enter_planning_mode
+      set_page
+      render :show, status: :unprocessable_entity
     end
   end
 
   private
-    # Seeded after a save, never on a page view, and only the first time. The
-    # settings, the funding accounts and the seeding commit together, so a
-    # failure part-way leaves none of them behind. Two saves of a saved plan
-    # at once queue on its row lock, so the second replaces the first's
-    # funding links rather than adding to them; the lock reloads, so it is
-    # taken before the settings are assigned, and the assets are converted
-    # before it, so a provider call for a missing rate is not made under it.
-    # Two first saves at once race on the one-main-plan-per-user index; the one
-    # that loses saves onto the plan the other created.
-    def save_settings
-      as_of = Date.current
-      @retirement_plan.convert_assets(as_of: as_of)
+    def set_page
+      @as_of = Date.current
+      @outlook = outlook_of(@retirement_plan)
+      @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.retirement_plan"), nil ] ]
+      # The run is its own lazy frame (#monte_carlo), so only whether there is
+      # one to show is decided here: a saved plan with a
+      # retirement year to run to.
+      @monte_carlo_available = @retirement_plan.persisted? && (@outlook.simulation.present? || @outlook.solution.present?)
+    end
 
-      RetirementPlan.transaction do
-        @retirement_plan.lock!
-        @retirement_plan.update(retirement_plan_params) || raise(ActiveRecord::Rollback)
-        replace_funding_links
-        @retirement_plan.seed_streams!(as_of: as_of)
-        true
-      end
+    def outlook_of(plan)
+      RetirementPlan::Outlook.new(plan, as_of: @as_of || Date.current)
+    end
+
+    # Two first saves at once race on the one-main-plan-per-user index; the one
+    # that loses saves onto the plan the other created. A refusal goes back to
+    # the plan as it was saved.
+    def save_inputs
+      inputs = submitted_inputs
+      return true if inputs.save(as_of: Date.current)
+
+      @errors = inputs.error_messages
+      @retirement_plan = @retirement_plan.new_record? ? RetirementPlan.for(Current.user) : Current.user.retirement_plans.find(@retirement_plan.id)
+      false
     rescue ActiveRecord::RecordNotUnique
       raise unless @retirement_plan.new_record?
 
@@ -97,9 +89,10 @@ class RetirementPlansController < ApplicationController
       retry
     end
 
-    # The figures behind the savings rate, which the form shows beside it.
-    def set_projection
-      @projection = @retirement_plan.savings_projection(as_of: Date.current)
+    def submitted_inputs
+      settings = params.fetch(:retirement_plan, {}).permit(*RetirementPlan::Inputs::SETTINGS, *RetirementPlan::Inputs::RETIREMENT)
+      lines = params.slice(:streams).permit(streams: {}).to_h.fetch(:streams, {}).select { |_, line| line.is_a?(Hash) }
+      RetirementPlan::Inputs.new(@retirement_plan, settings: settings, streams: lines.transform_values { |line| line.slice(*RetirementPlan::Inputs::STREAM) })
     end
 
     # The page's own date, passed in the frame's URL, so the run matches the
@@ -110,37 +103,5 @@ class RetirementPlansController < ApplicationController
       date.between?(Date.yesterday, Date.current) ? date : Date.current
     rescue Date::Error
       Date.current
-    end
-
-    # The form always sends the list, with a blank entry so that none ticked
-    # still arrives and returns the plan to the default set. A save without
-    # it leaves the links alone. Only accounts the plan can draw on are
-    # linked; any other id is dropped.
-    def replace_funding_links
-      ids = params.dig(:retirement_plan, :funding_account_ids)
-      return unless ids.is_a?(Array)
-
-      @retirement_plan.funding_links.destroy_all
-      @retirement_plan.eligible_funding_accounts.where(id: ids.compact_blank).find_each do |account|
-        @retirement_plan.funding_links.create!(account: account)
-      end
-    end
-
-    # The accounts the form shows ticked: the submitted ones when a refused
-    # save re-renders it, otherwise the linked ones.
-    def ticked_funding_account_ids
-      submitted = params.dig(:retirement_plan, :funding_account_ids)
-      submitted.is_a?(Array) ? submitted.compact_blank : @retirement_plan.funding_links.map(&:account_id)
-    end
-
-    def retirement_plan_params
-      params.require(:retirement_plan).permit(
-        :safe_withdrawal_rate_percent, :expected_annual_return_percent, :savings_rate_percent, :retirement_date,
-        :birth_year, :end_age, :inflation_rate_percent, :mode,
-        :return_volatility_percent, :success_target_percent,
-        :pay_growth_rate_percent, :part_time_share_percent, :part_time_from, :part_time_to,
-        :tax_by_bracket, :tax_joint, :tax_state, :tax_place, :tax_local_rate_percent,
-        *RetirementPlan::TypeGrowth::STORED.map { |type| :"#{type}_growth_rate_percent" }
-      )
     end
 end

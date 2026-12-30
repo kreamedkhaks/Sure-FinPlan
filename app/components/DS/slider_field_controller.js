@@ -14,6 +14,12 @@ export default class extends Controller {
   };
 
   connect() {
+    this.redraw();
+  }
+
+  // A page refreshed in place keeps the controller, but has lost the text it
+  // wrote.
+  redraw() {
     this.scale = Number(this.rangeTarget.max);
     this.#showTicks();
     this.#showBox();
@@ -112,7 +118,8 @@ export default class extends Controller {
     this.rangeTarget.style.setProperty("--slider-fill", `${share}%`);
   }
 
-  // Digits and the locale's decimal mark; letters, signs and grouping go.
+  // Digits and the locale's decimal mark, with a leading minus where the scale
+  // goes below zero; letters, other signs and grouping go.
   #read(text) {
     const mark = new Intl.NumberFormat(this.localeValue)
       .formatToParts(1.5)
@@ -122,7 +129,11 @@ export default class extends Controller {
       .join("")
       .replace(mark, ".");
     const number = Number.parseFloat(plain);
-    return Number.isFinite(number) ? number : null;
+    if (!Number.isFinite(number)) return null;
+
+    const negative =
+      Number(this.rangeTarget.min) < 0 && /^\s*[-\u2212]/.test(text);
+    return negative ? -number : number;
   }
 
   #format(number, short = false) {

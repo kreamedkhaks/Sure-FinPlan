@@ -1,0 +1,7 @@
+<%= turbo_frame_tag "retirement-plan-outlook", class: "contents" do %>
+  <%= render "outlook", outlook: @outlook, saved: (@saved unless @outlook.equal?(@saved)), errors: @errors %>
+  <% plan_input_texts(@outlook.plan, @outlook).each do |key, text| %>
+    <%= content_tag :template, text, data: { plan_inputs_target: "text", key: key } %>
+  <% end %>
+  <%= tag.div hidden: true, data: { plan_inputs_target: "estimates", fields: plan_input_estimates(@outlook.plan, @outlook).to_json } %>
+<% end %>

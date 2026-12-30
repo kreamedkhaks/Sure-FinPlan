@@ -31,60 +31,110 @@ en:
       social_security: Social Security
       other: Other income
       one_time: One-time money
-    edit:
-      heading: Financial independence settings
-    form:
-      safe_withdrawal_rate: Safe withdrawal rate (%)
-      safe_withdrawal_rate_hint: The share of your portfolio you plan to live on each year. 4% is the common rule of thumb.
-      expected_annual_return: Expected annual return (%)
-      growth_by_type: Growth by account type
-      growth_by_type_hint: In percent a year, before inflation. Brokerage accounts use the expected annual return above, and so does any type left blank. Real estate left blank keeps up with inflation.
+    inputs:
+      title: Your plan's inputs
+      tabs:
+        main: Main
+        income: Income
+        spending: Spending
+        growth: Growth
+        taxes: Taxes
+      fields:
+        mode: Plan to
+        retirement_age: Retire at
+        retirement_month: Month you retire
+        end_age: Plan to age
+        birth_year: Year of birth
+        living_costs: Living costs
+        amount: Amount
+        safe_withdrawal_rate_percent: Safe withdrawal rate
+        expected_annual_return_percent: Investments grow
+        inflation_rate_percent: Inflation
+        cash_growth_rate_percent: Cash and checking
+        savings_growth_rate_percent: Savings and CDs
+        retirement_growth_rate_percent: 401(k), IRA, HSA, 529
+        crypto_growth_rate_percent: Crypto
+        property_growth_rate_percent: Real estate
+        return_volatility_percent: How much returns swing
+        success_target_percent: Confidence you want
+        savings_rate_percent: Savings rate
+        pay_growth_rate_percent: Raises above inflation
+        part_time_share_percent: Part-time pay (% of full pay)
+        part_time_from: From year
+        part_time_to: To year
+        tax_by_bracket: Work out U.S. tax each year
+        tax_joint: Married, filing together
+        tax_home: Where you live
+        stream:
+          growth_rate_percent: Growth above inflation
+          tax_rate_percent: Estimated tax
+          contribution_rate_percent: You put in a workplace plan
+          match_rate_percent: Employer matches
+          match_up_to_percent: On the first
+          start_year: Starts in
+          end_year: Ends in
+      hints:
+        retirement_age: Or drag it on the chart
+        safe_withdrawal_rate_percent: Sets your independence number
+        expected_annual_return_percent: A year, before inflation
+        inflation_rate_percent: A year
+        return_volatility_percent: Around 12% for a balanced portfolio
+        savings_rate_percent: Share of your income. Leave blank to use what you actually save.
+        pay_growth_rate_percent: A year
+        types: Any type left blank grows like your investments, or with inflation for real estate.
+        part_time: A stretch of years on part of your pay
+        tax_by_bracket: Uses federal, state and local brackets. Turned off, each income keeps its own rate and withdrawals aren't taxed.
+        stream:
+          growth_rate_percent: A year
+          tax_rate_percent: Share of the amount
+          contribution_rate_percent: Share of pay, before tax
+          match_rate_percent: Of what you put in
+          match_up_to_percent: Share of pay
+      modes:
+        traditional: Retire at an age I choose
+        fire: Retire as early as the money allows
+      groups:
+        less: Less often changed
+        types: Growth by account type
+        chance: Chance of success
+        part_time: Part-time years
       growth_types:
-        cash: Cash and checking
-        savings: Savings and CDs
-        retirement: 401(k), IRA, HSA, 529
+        cash: Cash
+        savings: Savings
+        retirement: 401(k) and IRA
         crypto: Crypto
         property: Real estate
-      savings_rate: Savings rate (%)
-      savings_rate_placeholder: Worked out from your income and spending
-      savings_rate_hint: "Leave blank to use what you actually save, from your median monthly income and spending over the last 12 whole months. The rate applies to your tracked income of %{income} a year."
-      own_income: This plan has its own income and spending, so it saves what is left between them. Raises and part-time years are on each income.
-      savings_rate_zero: Your tracked spending is at or above your tracked income, so the derived savings rate is 0% and the plan adds nothing from your income. Set a savings rate to plan with one.
+      summaries:
+        less: "Born %{born}, %{rate} withdrawal rate"
+        types_same: All types grow like your investments
+        chance: "Returns swing %{swing}, aiming for %{target}"
+      figures:
+        at_retirement: Saved at retirement
+        at_end: "Left at %{age}"
+        saving: Saving this year
+        independence: Independence number
+      living_costs_total: "%{amount} a month"
+      before_tax: "%{paid}, before tax"
+      savings_rate_income: "It applies to your tracked income of %{income} a year."
       no_tracked_income: No income is tracked in the last 12 whole months, so the plan adds nothing from your income, whatever the savings rate. It counts income that lands in your accounts.
-      pay_heading: Your pay until you retire
-      pay_growth_rate: Raises on top of inflation (%)
-      pay_growth_rate_hint: Your spending stays at today's level, so a raise is saved in full. With a savings rate set, that share of it is saved.
-      part_time_share: Part-time pay (% of full pay)
-      part_time_share_placeholder: Full pay throughout
-      part_time_share_hint: 50 for half pay. If pay no longer covers your spending, the rest comes out of your savings. With a savings rate set, that share of the lower pay is saved.
-      part_time_from: From year
-      part_time_to: To year
-      loans_paid_off_hint: Once a loan in your plan is paid off, what you were paying on it goes to your savings, as far as Sure tracks those payments.
-      retirement_heading: Retirement
-      retirement_date: Retirement date
-      retirement_date_hint: Retiring on your retirement date, the plan stops saving and starts drawing on that day. Retiring as early as the money allows, it retires on 1 January of the year it finds.
-      save: Save
-      planner_heading: Year-by-year planner
-      mode: Plan to
-      modes:
-        traditional: Retire on my retirement date
-        fire: Retire as early as the money allows
-      birth_year: Year of birth
-      end_age: Plan to age
-      inflation_rate: Inflation (%)
-      returns_hint: The expected return is your yearly compound return before inflation. Figures are before tax.
-      returns_hint_taxed: The expected return is your yearly compound return before inflation.
-      return_volatility: Return volatility (%)
-      return_volatility_hint: How far a year's return typically strays from the expected one. 12% is roughly a balanced portfolio; shares alone vary more.
-      tax_heading: Taxes
-      tax_by_bracket: Work out U.S. tax each year
-      tax_by_bracket_hint: Uses federal, state and local tax brackets on your income and on what you take out of your accounts. Turned off, each income keeps its own flat rate and withdrawals aren't taxed.
-      tax_joint: Married, filing together
-      funding_accounts: Fund the plan from
-      funding_accounts_hint: Tick the accounts your plan draws on. With none ticked, it uses all your cash, investment and crypto accounts.
-      success_target: Confidence target (%)
+      savings_rate_zero: Your tracked spending is at or above your tracked income, so the plan adds nothing from your income. Set a savings rate to plan with one.
+      all_details: All details
+      retire_at: "Retire at %{age}"
+      drag_hint: Drag the green marker to retire earlier or later.
+      saved_plan: Your saved plan
+      with_changes: With your changes
+      monte_carlo_saved: This is for your saved plan. Keep your changes to run it again.
+      was: "was %{value}"
+      put_back: "Was %{value}. Put back"
+      not_set: not set
+      "on": "on"
+      "off": "off"
+      not_saved: "Not saved yet:"
+      undo: Undo
+      undo_all: Undo all
+      keep: Keep changes
     update:
-      success: Financial independence settings saved
+      success: Changes kept
     summary:
       fi_number: Financial independence number
       fi_number_explainer: "%{expenses} a year of living costs at a %{rate} withdrawal rate"
@@ -100,18 +150,17 @@ en:
         savings_rate_zero: This plan's spending is at or above its income after tax, so nothing is saved this year. Any shortfall comes out of your savings.
         no_tracked_income: This plan has no income this year, so its spending comes out of your savings.
         no_expenses: Add this plan's living costs to see your financial independence number.
-      savings_rate_zero: Your tracked spending is at or above your tracked income, so the plan adds nothing from your income. Set a savings rate in settings to plan with one.
+      savings_rate_zero: Your tracked spending is at or above your tracked income, so the plan adds nothing from your income. Set a savings rate in the plan's inputs to plan with one.
       no_tracked_income: No income is tracked in the last 12 whole months, so the plan adds nothing from your income, whatever the savings rate. It counts income that lands in your accounts.
       no_expenses: Add some spending to see your financial independence number. It is worked out from your median monthly spending over the last 12 whole months, leaving out loan payments and money you invest.
       unconverted:
         one: 1 account is not counted because it has no exchange rate for today.
         other: "%{count} accounts are not counted because they have no exchange rate for today."
-      edit: Settings
+      edit: Change the plan
       planner: Year-by-year planner
     show:
       title: Retirement planner
       subtitle: Your portfolio year by year, to the age you plan to.
-      settings: Settings
       unconverted_streams:
         one: 1 spending or income line is left out of the plan because it has no exchange rate for today.
         other: "%{count} spending or income lines are left out of the plan because they have no exchange rate for today."
@@ -123,7 +172,7 @@ en:
       income: Income
       add_income: Add income
       income_explainer:
-        own: Until you retire, this plan saves what your income leaves after tax and the spending below.
+        own: Until you retire, this plan saves what your income leaves after tax and spending.
         tracked: This plan works out your savings from the income and spending in your transactions. Add your salary to have it use its own.
       no_income: No income added yet.
       spending: Spending
@@ -131,7 +180,7 @@ en:
       spending_explainer:
         own: These lines count from today, before you retire and after. Your financial independence number is worked out from them, without loan repayments.
         tracked: These lines drive your plan year by year. Your financial independence number is worked out from your spending over the last 12 months, so changing a line here moves the plan but not that number.
-      no_spending: Nothing added yet. Your living costs and loan repayments are added the first time you save your settings or add your salary.
+      no_spending: Nothing added yet. Your living costs and loan repayments are added the first time you keep changes to your plan or add your salary.
       partners: "%{type}, your partner's"
       taxed: "before %{rate} tax"
       contributes: "%{rate} into a workplace plan"
@@ -192,18 +241,19 @@ en:
       working: "%{year}, working"
       retired: "%{year}, retired"
       no_state: Add the state you live in to count state and local tax.
-      settings: Tax settings
+      settings: Change taxes
       assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from cash first, then crypto, taxable and retirement accounts. An investment account's gain goes by what was paid for it, or half its balance when that isn't known. Interest and dividends are taxed each year. Required withdrawals from pre-tax accounts start at 73, or 75 if you were born in 1960 or later. Tax credits aren't counted."
     planner:
       add_spending: Add spending
-      settings: Settings
+      settings: Open the plan's inputs
       needs:
-        retirement_year: No retirement year covers your spending to the end of your plan. Check your spending, savings and the age you plan to in settings.
-        birth_year: Add your year of birth in settings to see your plan year by year.
-        retirement_date: Add a retirement date in settings, or switch to retiring as early as the money allows.
+        retirement_year: No retirement year covers your spending to the end of your plan. Check your spending, savings and the age you plan to.
+        birth_year: Add your year of birth to see your plan year by year.
+        retirement_date: Choose an age to retire at, or switch to retiring as early as the money allows.
         retirement_spending: Add the spending your retirement has to fund to see your plan year by year.
+        first_save: Keep your changes to see your plan. Your living costs and loan repayments are then filled in from your accounts.
         spending_unconverted: Your retirement spending is waiting for an exchange rate into your currency, so there is nothing to plan yet.
-        years: Your settings leave no years to plan. Check your year of birth, the age you plan to and your retirement date.
+        years: There are no years to plan. Check your year of birth, the age you plan to and the age you retire at.
       chart: Portfolio at each year end, in today's money
       chart_summary: "Portfolio by age: %{from} at %{from_age}, %{peak} at its highest at %{peak_age}, and %{to} at %{to_age}."
       legend:

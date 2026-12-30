@@ -1,5 +1,4 @@
-<div id="<%= id %>" class="@container relative privacy-sensitive" data-planner-chart
-     data-controller="projection-chart" role="img" aria-label="<%= summary %>">
+<%= tag.div id: id, class: "@container relative privacy-sensitive", data: { planner_chart: true, controller: "projection-chart" }, **(adjustable? ? {} : picture) do %>
   <div class="flex gap-3" style="padding-top: <%= headroom %>px">
     <div class="hidden @xl:block relative w-12 shrink-0" style="height: <%= plot_height %>px">
       <% ticks.each do |tick| %>
@@ -14,7 +13,7 @@
           <div class="absolute inset-x-0 border-t border-dashed border-tertiary" style="bottom: <%= bottom_of(tick) %>px"></div>
         <% end %>
 
-        <div class="absolute inset-0 flex items-end">
+        <%= tag.div class: "absolute inset-0 flex items-end", **(adjustable? ? picture : {}) do %>
           <% rows.each do |row| %>
             <div class="grow basis-0 h-full relative flex items-end px-px data-active:bg-container-inset-hover" data-projection-chart-target="column" data-year="<%= row.year %>">
               <% if parts.any? %>
@@ -65,13 +64,17 @@
               </template>
             </div>
           <% end %>
-        </div>
+        <% end %>
 
         <% badges.each do |badge| %>
-          <div class="absolute -translate-x-1/2 rounded-full ring-2 ring-container pointer-events-none" data-chart-marker="<%= badge.marker.key %>"
-               style="left: <%= badge.left %>%; bottom: <%= badge.bottom %>px">
+          <%= tag.div class: class_names("absolute -translate-x-1/2 rounded-full ring-2 ring-container", handle?(badge) ? "z-10 focus-ring touch-none cursor-ew-resize before:absolute before:-inset-2.5" : "pointer-events-none"),
+                      style: "left: #{badge.left}%; bottom: #{badge.bottom}px",
+                      **(handle?(badge) ? handle_attributes(badge) : {}).deep_merge(data: { chart_marker: badge.marker.key }) do %>
             <%= render RetirementPlans::MarkerBadgeComponent.new(marker: badge.marker, size: :sm) %>
-          </div>
+            <% if handle?(badge) && named?(badge) %>
+              <span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-1.5 rounded-sm bg-container text-xs font-medium text-primary whitespace-nowrap pointer-events-none" aria-hidden="true"><%= t("retirement_plans.inputs.retire_at", age: badge.marker.age) %></span>
+            <% end %>
+          <% end %>
         <% end %>
       </div>
 
@@ -102,4 +105,4 @@
       <% end %>
     </div>
   </div>
-</div>
+<% end %>

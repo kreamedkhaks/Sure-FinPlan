@@ -1,117 +1,36 @@
-<div class="@container space-y-10 pb-6 lg:pb-12">
-  <header class="flex flex-wrap items-start justify-between gap-3">
-    <div>
-      <div class="flex items-center gap-2">
-        <h1 class="text-2xl @xl:text-3xl font-bold text-primary"><%= t(".title") %></h1>
-        <%# Planning's menu carries it on a wide screen. %>
-        <span class="lg:hidden"><%= render DS::Pill.new(label: t("shared.preview"), size: :md) %></span>
-      </div>
-      <p class="text-secondary mt-2"><%= t(".subtitle") %></p>
+<% plan = @retirement_plan %>
+<% texts = plan_input_texts(plan, @outlook) %>
+<%= tag.div class: "@container relative space-y-8 pb-6 lg:pb-12",
+            data: { controller: "plan-inputs", plan_inputs_draft_value: "plan-inputs:#{Current.user.id}:#{plan.id || "new"}",
+                    action: "turbo:before-cache@document->plan-inputs#reset turbo:morph@document->plan-inputs#refreshed turbo:before-frame-render->plan-inputs#rememberFocus pointermove@window->plan-inputs#drag pointerup@window->plan-inputs#drop pointercancel@window->plan-inputs#drop" } do %>
+  <header>
+    <div class="flex items-center gap-2">
+      <h1 class="text-2xl @xl:text-3xl font-bold text-primary"><%= t(".title") %></h1>
+      <%# Planning's menu carries it on a wide screen. %>
+      <span class="lg:hidden"><%= render DS::Pill.new(label: t("shared.preview"), size: :md) %></span>
     </div>
-    <%= render DS::Link.new(text: t(".settings"), variant: "secondary", size: "sm",
-                            icon: "settings-2", href: edit_retirement_plan_path(plan_id: @retirement_plan.id), frame: :modal) %>
+    <p class="text-secondary mt-2"><%= t(".subtitle") %></p>
   </header>
 
-  <%= render "planning/plans/bar", plan: @retirement_plan %>
+  <%= render "planning/plans/bar", plan: plan %>
 
-  <% @unconverted.each do |kind, count| %>
-    <%= tag.div data: { unconverted: kind } do %>
-      <%= render DS::Alert.new(variant: :warning, message: t(".unconverted_#{kind}", count: count)) %>
+  <div class="flex flex-col @4xl:grid @4xl:grid-cols-[minmax(0,1fr)_24rem] @4xl:grid-rows-[auto_auto_auto_1fr] gap-x-10 gap-y-6">
+    <%= turbo_frame_tag "retirement-plan-outlook", class: "contents", target: "_top" do %>
+      <%= render "outlook", outlook: @outlook, errors: @errors %>
     <% end %>
-  <% end %>
 
-  <div class="grid grid-cols-1 @5xl:grid-cols-[22rem_minmax(0,1fr)] gap-x-14 gap-y-10 items-start">
-    <div class="min-w-0">
-      <%= render RetirementPlans::PlannerComponent.new(
-        plan: @retirement_plan, simulation: @simulation, solution: @solution, fi_number: @fi_number,
-        currency: Current.user.family.currency, as_of: @as_of, spending: @spending, milestones: @milestones
-      ) %>
+    <aside class="order-2 min-w-0 @4xl:col-start-2 @4xl:row-start-1 @4xl:row-span-4" aria-label="<%= t("retirement_plans.inputs.title") %>">
+      <%= render "retirement_plans/inputs/panel", plan: plan, outlook: @outlook, texts: texts %>
+    </aside>
 
-      <% if @retirement_plan.bracket_taxes? && @simulation %>
-        <%= render RetirementPlans::TaxesComponent.new(plan: @retirement_plan, simulation: @simulation) %>
-      <% end %>
-
-      <% if @monte_carlo_available %>
-        <section class="mt-10">
-          <h2 class="text-sm font-medium text-secondary mb-3"><%= t(".monte_carlo") %></h2>
-          <%= turbo_frame_tag "retirement-plan-monte-carlo-frame", src: monte_carlo_retirement_plan_path(as_of: @as_of.iso8601, plan_id: @retirement_plan.id), loading: :lazy do %>
-            <p class="text-sm text-secondary"><%= t(".monte_carlo_loading", paths: number_with_delimiter(@retirement_plan.monte_carlo_paths(as_of: @as_of))) %></p>
-          <% end %>
-        </section>
-      <% end %>
-    </div>
-
-    <div class="min-w-0 space-y-6 @5xl:order-first" id="retirement-plan-streams">
-      <% { income: @streams.select(&:taxed?), spending: @streams.reject(&:taxed?) }.each do |side, streams| %>
-        <section class="bg-container-inset rounded-xl p-5">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <h2 class="text-sm font-medium text-secondary"><%= t(".#{side}") %></h2>
-            <%= render DS::Link.new(text: t(".add_#{side}"), variant: "secondary", size: "sm", icon: "plus",
-                                    href: new_retirement_plan_stream_path(plan_id: @retirement_plan.id, kind: side == :income ? "income" : "expense"), frame: :modal) %>
-          </div>
-
-          <% if side == :income || streams.any? %>
-            <p class="text-sm text-secondary mb-3"><%= t(".#{side}_explainer.#{@retirement_plan.own_income? ? "own" : "tracked"}") %></p>
-          <% end %>
-          <% if streams.any? %>
-            <%= render DS::Table.new(rows: streams, id: "retirement-plan-#{side}", label: t(".#{side}"),
-                                     row_opts: ->(stream) { { data: { stream_id: stream.id } } }) do |table| %>
-              <% table.with_column(t(".columns.name"), row_header: true) do |stream| %>
-                <p class="text-sm font-medium text-primary"><%= stream.name %></p>
-                <p class="text-xs font-normal text-secondary">
-                  <%= retirement_stream_kind(stream) %> ·
-                  <%= retirement_stream_timing(stream) %>
-                  <% if retirement_stream_never_starts?(stream, @moments) %>
-                    · <span class="text-warning" data-never-starts><%= t(".never_starts") %></span>
-                  <% end %>
-                  <% if stream.tax_rate.positive? && !stream.taxed_by_bracket? %>
-                    · <span class="text-subdued"><%= t(".taxed", rate: number_to_percentage(stream.tax_rate_percent, precision: 2, strip_insignificant_zeros: true)) %></span>
-                  <% end %>
-                  <% if stream.contribution_rate.positive? %>
-                    · <span class="text-subdued"><%= retirement_stream_contributions(stream) %></span>
-                  <% end %>
-                  <% if stream.part_time? %>
-                    · <span class="text-subdued"><%= t(".part_time", share: number_to_percentage(stream.part_time_share_percent, precision: 2, strip_insignificant_zeros: true), from: stream.part_time_from, to: stream.part_time_to) %></span>
-                  <% end %>
-                  <% if stream.follows_home? %>
-                    · <span class="text-subdued" data-follows-home><%= t(".follows_home", rate: plan_percentage(stream.home_rate), home: stream.account.name) %></span>
-                  <% end %>
-                  <% if !stream.indexed %>
-                    · <span class="text-subdued"><%= t(".fixed") %></span>
-                  <% elsif !stream.growth_rate.zero? %>
-                    · <span class="text-subdued"><%= t(".growth.#{stream.growth_rate.positive? ? "faster" : "slower"}", rate: number_to_percentage(stream.growth_rate_percent.abs, precision: 2, strip_insignificant_zeros: true)) %></span>
-                  <% end %>
-                </p>
-              <% end %>
-              <% table.with_column(t(".columns.amount"), numeric: true, class: "privacy-sensitive") { |stream| Money.new(stream.amount, stream.currency).format(precision: 0) } %>
-              <% table.with_column("", align: :right) do |stream| %>
-                <%= render DS::Menu.new do |menu| %>
-                  <% if stream.home_cost && stream.account_id.in?(@home_ids) %>
-                    <% menu.with_item(variant: "link", text: t(".edit_home"), icon: "home",
-                                      href: edit_planning_home_path(stream.account, plan_id: @retirement_plan.id), data: { turbo_frame: :modal }) %>
-                  <% end %>
-                  <% menu.with_item(variant: "link", text: t(".edit"), icon: "pencil-line",
-                                    href: edit_retirement_plan_stream_path(stream, plan_id: @retirement_plan.id), data: { turbo_frame: :modal }) %>
-                  <% menu.with_item(variant: "button", text: t(".delete"), icon: "trash-2",
-                                    href: retirement_plan_stream_path(stream, plan_id: @retirement_plan.id), method: :delete, destructive: true,
-                                    confirm: t(".confirm_delete", name: stream.name)) %>
-                <% end %>
-              <% end %>
-            <% end %>
-          <% else %>
-            <p class="text-sm text-secondary"><%= t(".no_#{side}") %></p>
-          <% end %>
-          <% if side == :spending %>
-            <% @homes_without_costs.each do |home| %>
-              <div class="flex items-center justify-between gap-3 mt-4" data-home-without-costs="<%= home.id %>">
-                <p class="text-sm text-secondary"><%= t(".home_without_costs", home: home.name) %></p>
-                <%= render DS::Link.new(text: t(".add_home_costs"), variant: "secondary", size: "sm", icon: "home",
-                                        href: edit_planning_home_path(home, plan_id: @retirement_plan.id), frame: :modal, class: "shrink-0") %>
-              </div>
-            <% end %>
-          <% end %>
-        </section>
-      <% end %>
-    </div>
+    <% if @monte_carlo_available %>
+      <section class="order-4 min-w-0 @4xl:col-start-1">
+        <h2 class="text-sm font-medium text-secondary mb-3"><%= t(".monte_carlo") %></h2>
+        <div class="mb-3" data-plan-inputs-target="unsaved" hidden><%= render DS::Alert.new(message: t("retirement_plans.inputs.monte_carlo_saved")) %></div>
+        <%= turbo_frame_tag "retirement-plan-monte-carlo-frame", src: monte_carlo_retirement_plan_path(as_of: @as_of.iso8601, plan_id: plan.id), loading: :lazy do %>
+          <p class="text-sm text-secondary"><%= t(".monte_carlo_loading", paths: number_with_delimiter(plan.monte_carlo_paths(as_of: @as_of))) %></p>
+        <% end %>
+      </section>
+    <% end %>
   </div>
-</div>
+<% end %>
