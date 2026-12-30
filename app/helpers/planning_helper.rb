@@ -24,6 +24,13 @@ module PlanningHelper
     end
   end
 
+  # What a tax strategy does, from a plan's settings for it.
+  def tax_strategy_name(settings)
+    converts, shields, bracket = settings.values_at("strategy_converts", "strategy_shields", "strategy_bracket")
+    does = { [ true, true ] => "both", [ true, false ] => "converts", [ false, true ] => "shields" }[[ converts, shields ]] if bracket
+    does ? t("retirement_plans.optimizer.names.#{does}", rate: bracket) : t("retirement_plans.optimizer.no_strategy")
+  end
+
   # A plan's rate, without zeros it does not need: 7%, 0.1%.
   def plan_percentage(rate)
     number_to_percentage(rate * 100, precision: 2, strip_insignificant_zeros: true)
