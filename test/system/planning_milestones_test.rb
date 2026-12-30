@@ -46,7 +46,7 @@ class PlanningMilestonesTest < ApplicationSystemTestCase
       click_button I18n.t("planning.panel.add")
     end
 
-    assert_selector "#plan-spending", text: house.name
+    assert_selector "#plan-spending [data-section-item]", text: house.name
     assert_equal [ house.id, "from", 0 ], @plan.streams.find_by!(name: "Upkeep").start_link
   end
 
