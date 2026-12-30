@@ -7,9 +7,10 @@
 <%= styled_form_with model: home, scope: :retirement_plan_home, method: :patch, url: planning_home_path(account, params_of_plan),
                      html: { novalidate: true, id: "plan-home-form" }, data: plan_panel_form_data(action: "home-cost:switched->plan-panel#changed") do |f| %>
   <%# Costs suggested for a home that has none are not in the plan until they are added. %>
-  <%= render RetirementPlans::PanelComponent.new(icon: account.accountable.icon, color: account.accountable.color, added: !home.costed? && home.yearly_costs.positive?, errors: home.errors.full_messages,
+  <%= render RetirementPlans::PanelComponent.new(icon: home.belonging.kind.icon, color: home.belonging.kind.color, added: !home.costed? && home.yearly_costs.positive?, errors: home.errors.full_messages,
                                                  back_text: t("planning.sections.assets.title"), back_href: planning_assets_path, save_text: t("planning.panel.add"), not_added_text: t("#{scope}.not_added")) do |panel| %>
-    <% panel.with_title { render("planning/accounts/panel_title", account: account) } %>
+    <% panel.with_title { render("planning/accounts/panel_title", account: account, balance: false) } %>
+    <%= render "planning/belongings/value", f: f, belonging: home.belonging %>
 
     <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:growth_rate_percent), label: t("#{scope}.growth_rate"), hint: t("#{scope}.growth_rate_hint", rate: plan_percentage(home.usual_growth_rate)), unit: "%") do %>
       <%= render RetirementPlans::NumberFieldComponent.new(form: f, field: :growth_rate_percent, value: home.growth_rate_percent, step: 0.5, min: -99.99, max: 100, placeholder: plan_number(home.usual_growth_rate * 100)) %>

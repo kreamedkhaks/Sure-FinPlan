@@ -1,0 +1,3 @@
+<%= render RetirementPlans::AssetsSectionComponent.new(plan: @outlook.plan, account_roles: @account_roles, net_worth: @outlook.net_worth(balance_sheet: Current.family.balance_sheet, changed: @changed),
+                                                       outlook: @outlook, currency: Current.family.currency, editing: @belonging.account, saved: @saved&.net_worth(balance_sheet: Current.family.balance_sheet),
+                                                       preview: true, errors: @errors, texts: { "repayments" => belonging_repayments_text(@belonging) }) %>

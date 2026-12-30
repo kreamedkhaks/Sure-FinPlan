@@ -81,9 +81,7 @@ en:
         debts: What you owe
         property: Property
         vehicles: Vehicles
-      add:
-        property: Add a property
-        vehicles: Add a vehicle
+        valuables: Valuables and other
       milestones:
         title: Milestones
         subtitle: Moments in your plan. Income and spending can start or end with them.
@@ -118,6 +116,8 @@ en:
         at_end: "Held at %{age}"
       assets:
         title: Assets
+        add: Add an asset or debt
+        empty: Nothing added yet.
         subtitle: What you own beside the savings that fund your plan, and what you owe.
         chart: What you own, by year
         measure: Assets
@@ -653,6 +653,54 @@ en:
           tax: Dividends and cost basis
         reset: Go back to your plan's rate
         confirm_reset: "Put %{account} back on your plan's rate and the usual rules?"
+    belongings:
+      choose:
+        title: What do you want to add?
+      create:
+        success: "%{name} added."
+      update:
+        success: "%{name} saved."
+      form:
+        name: Name
+        value: Worth today
+        owed: Owed today
+        subtype: Type
+        over_time: Over time
+        open_account: "Open %{name}"
+        connected: Comes from a connected account
+        shared: Only its owner can change this
+        repayments: Repayments
+        interest_rate: Interest rate
+        years_left: Years left
+        count_repayments: Count as an expense
+        count_repayments_hint: Leave this off if another expense already covers it.
+        not_counted: Not counted in your plan
+        needs_terms: Add an interest rate and the years left
+      kinds:
+        home:
+          name: Home
+          hint: The one you live in
+        property:
+          name: Other property
+          hint: Land, a rental or a second home
+        vehicle:
+          name: Vehicle
+          hint: A car, boat or motorcycle
+        valuables:
+          name: Valuables
+          hint: Jewelry, art or collectibles
+        mortgage:
+          name: Mortgage
+          hint: A loan on a property
+        loan:
+          name: Loan
+          hint: For a car, school or something else
+        credit_card:
+          name: Credit card
+          hint: What you owe on it
+        other_debt:
+          name: Other debt
+          hint: Anything else you owe
     homes:
       cost:
         units:
@@ -690,6 +738,7 @@ en:
         funding_total: Funds your plan
         edit_terms: "Growth and access of %{account}"
         edit_home: "Growth and costs of %{account}"
+        edit_belonging: "Value of %{account}"
         net_worth_only: Also in your net worth
         repayments: Counted through repayments
         empty_title: No accounts yet
@@ -699,6 +748,7 @@ en:
         body: "Every account grows at your plan's %{rate} a year until you give it its own rate. U.S. retirement accounts and HSAs have their usual early withdrawal penalties unless you change them."
         body_by_type: Accounts grow at the rate your plan has for their type until you give them their own. U.S. retirement accounts and HSAs have their usual early withdrawal penalties unless you change them.
         suggest: Use suggested growth
+        leftover: Choose where leftover money goes
         suggest_hint: Keeps cash level with inflation. Accounts you've already set stay as they are.
       terms_text:
         growth: "Grows %{rate} a year"

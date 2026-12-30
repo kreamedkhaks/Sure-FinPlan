@@ -529,6 +529,12 @@ Rails.application.routes.draw do
     resources :homes, only: %i[edit update] do
       patch :preview, on: :member
     end
+    # What else is owned or owed, by its account's id.
+    resources :belongings, only: %i[new create edit update] do
+      get :choose, on: :collection
+      post :preview, on: :collection
+      patch :preview, on: :member
+    end
     resource :savings_account, only: :update
     resources :plans, only: %i[index new create edit update destroy] do
       resource :selection, only: :update, controller: "plan_selections"

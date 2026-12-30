@@ -40,13 +40,14 @@ class RetirementPlan::Outlook
     projection.progress
   end
 
-  # The whole net worth along the simulation's path; nil without one.
-  def net_worth(balance_sheet:)
+  # The whole net worth along the simulation's path; nil without one. `changed`
+  # is as in RetirementPlan::AccountRoles.
+  def net_worth(balance_sheet:, changed: nil)
     return if simulation.blank?
 
     RetirementPlan::NetWorth.new(
       simulation: simulation,
-      groups: RetirementPlan::AccountRoles.new(plan, balance_sheet: balance_sheet, as_of: as_of).groups,
+      groups: RetirementPlan::AccountRoles.new(plan, balance_sheet: balance_sheet, as_of: as_of, changed: changed).groups,
       property_rate: plan.property_growth_rate, own_rates: plan.home_growth_rates
     )
   end

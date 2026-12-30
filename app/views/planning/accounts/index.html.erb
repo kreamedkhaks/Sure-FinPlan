@@ -45,11 +45,11 @@
         <% @account_roles.groups.each do |group| %>
           <section>
             <div class="flex items-baseline justify-between gap-3 mb-1">
-              <h2 class="text-xs font-medium uppercase tracking-wide text-secondary"><%= group.name %></h2>
-              <p class="text-sm font-semibold text-primary tabular-nums privacy-sensitive"><%= format_money(group.total_money) %></p>
+              <h2 class="text-sm font-semibold text-primary"><%= group.name %></h2>
+              <p class="text-sm font-semibold text-primary tabular-nums privacy-sensitive"><%= group.total_money.format(precision: 0) %></p>
             </div>
             <% group.rows.each do |row| %>
-              <%= render "planning/accounts/account", row: row, plan: @retirement_plan, setting: @account_settings[row.account.id] %>
+              <%= render "planning/accounts/account", row: row, plan: @retirement_plan, color: group.color, setting: @account_settings[row.account.id] %>
             <% end %>
           </section>
         <% end %>

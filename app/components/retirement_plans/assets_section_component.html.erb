@@ -4,7 +4,7 @@
 <% if @preview %>
   <%= render(RetirementPlans::SectionOutlookComponent.new(**outlook_options), &outlook_part) %>
 <% else %>
-  <%= render RetirementPlans::SectionComponent.new(id: "plan-assets", groups: groups, cards: cards?, href: helpers.planning_assets_path) do |section| %>
+  <%= render RetirementPlans::SectionComponent.new(id: "plan-assets", groups: groups, add: add, empty_text: t("planning.sections.assets.empty"), cards: cards?, href: helpers.planning_assets_path) do |section| %>
     <% section.with_outlook(**outlook_options, &outlook_part) unless cards? %>
     <% section.with_panel { content } if content? %>
   <% end %>

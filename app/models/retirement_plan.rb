@@ -366,19 +366,28 @@ class RetirementPlan < ApplicationRecord
   # a loan with no rate yet has one all the same and is counted by
   # #unconverted_stream_count until the rate arrives.
   def loan_lines(as_of:)
-    finance_accounts.where(accountable_type: "Loan").includes(:accountable).filter_map do |account|
-      projection = Loan::PayoffProjection.new(account.accountable, as_of: as_of)
-      next unless projection.applicable?
+    finance_accounts.where(accountable_type: "Loan").includes(:accountable).filter_map { |account| loan_line(account, as_of: as_of) }
+  end
 
-      schedule = account.accountable.amortization_schedule
-      payment = schedule&.payment_in_force(as_of)
-      next if payment.nil?
+  # The expense one loan's repayments are; nil where its terms don't say.
+  def loan_line(account, as_of:)
+    projection = Loan::PayoffProjection.new(account.accountable, as_of: as_of)
+    return unless projection.applicable?
 
-      end_date = projection.payoff_date || schedule.payoff_date
-      # Twelve: AmortizationSchedule#payment_schedule is monthly.
-      { kind: "expense", source: "seeded_loan", indexed: false, valued_on: as_of, account: account, name: account.name,
-        annual_amount: payment.amount * 12, currency: payment.currency.iso_code, end_year: end_date.year, end_month: end_date.month }
-    end
+    schedule = account.accountable.amortization_schedule
+    payment = schedule&.payment_in_force(as_of)
+    return if payment.nil?
+
+    end_date = projection.payoff_date || schedule.payoff_date
+    # Twelve: AmortizationSchedule#payment_schedule is monthly.
+    { kind: "expense", source: "seeded_loan", indexed: false, valued_on: as_of, account: account, name: account.name,
+      annual_amount: payment.amount * 12, currency: payment.currency.iso_code, end_year: end_date.year, end_month: end_date.month }
+  end
+
+  # The things beside the savings, and the debts, that the user can add and
+  # change in the plan.
+  def belongings
+    finance_accounts.where(accountable_type: RetirementPlan::Belonging::TYPES).includes(:accountable)
   end
 
   # Accounts left out of the asset total for want of an exchange rate on the

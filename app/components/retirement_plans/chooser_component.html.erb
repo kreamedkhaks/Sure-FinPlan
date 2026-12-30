@@ -1,0 +1,20 @@
+<div class="@container space-y-5" data-plan-presets>
+  <% groups.each do |group| %>
+    <section>
+      <h3 class="text-sm font-medium text-secondary mb-2"><%= group.name %></h3>
+      <ul class="grid grid-cols-1 @sm:grid-cols-2 @xl:grid-cols-3 gap-2">
+        <% group.choices.each do |choice| %>
+          <li>
+            <%= link_to href(choice), data: { turbo_frame: "_top", preset: choice.key }, class: "flex items-center gap-3 h-full p-3 rounded-xl shadow-border-xs bg-container hover:bg-container-inset-hover focus-ring transition-colors" do %>
+              <%= render DS::FilledIcon.new(icon: choice.icon, hex_color: group.color, size: "lg", rounded: true) %>
+              <span class="min-w-0">
+                <span class="block text-sm font-medium text-primary"><%= choice.name %></span>
+                <span class="block text-xs text-secondary"><%= choice.hint %></span>
+              </span>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+</div>

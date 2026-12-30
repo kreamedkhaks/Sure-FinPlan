@@ -16,11 +16,12 @@ module PlanningAccountSaves
       @planning_step = step
       @outlook = saved_outlook
       set_account_roles
-      @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ breadcrumb, step ], [ @account.name, nil ] ]
+      @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ breadcrumb, step ], [ @account.name_in_database || @account.name.presence || t("planning.panel.unnamed"), nil ] ]
     end
 
-    def set_account_roles
-      @account_roles = RetirementPlan::AccountRoles.new(@outlook.plan, balance_sheet: Current.family.balance_sheet, as_of: @outlook.as_of)
+    # `changed` is an account to go by as it is held in memory, unsaved.
+    def set_account_roles(changed: nil)
+      @account_roles = RetirementPlan::AccountRoles.new(@outlook.plan, balance_sheet: Current.family.balance_sheet, as_of: @outlook.as_of, changed: changed)
     end
 
     def saved_outlook

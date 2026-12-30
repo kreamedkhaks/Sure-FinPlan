@@ -12,16 +12,22 @@ class RetirementPlan::Home
   attr_reader :plan, :account, :as_of, :setting
 
   validate :setting_is_valid
+  validate :value_is_valid
   validate :costs_are_amounts
 
   delegate :growth_rate_percent, :growth_rate_percent=, to: :setting
+  delegate :value, :value=, to: :belonging
 
   def self.model_name
     ActiveModel::Name.new(self, nil, "RetirementPlan::Home")
   end
 
+  # What it is and what it is worth, which it has beside the plan.
+  attr_reader :belonging
+
   def initialize(plan:, account:, as_of:, **answers)
     @plan = plan
+    @belonging = RetirementPlan::Belonging.new(plan: plan, user: plan.user, account: account)
     @account = account
     @as_of = as_of
     @setting = plan.account_setting_for(account)
@@ -103,6 +109,7 @@ class RetirementPlan::Home
 
   # Puts it in the plan as it is held in memory, and saves nothing.
   def apply
+    belonging.apply
     kept = plan.streams.to_a - costs.values - replaced
     lines = COSTS.filter_map { |cost| line_for(cost) }.each(&:valid?)
     plan.streams.target.replace(kept | lines)
@@ -110,7 +117,7 @@ class RetirementPlan::Home
   end
 
   def save
-    return false if invalid?
+    return false if invalid? || !save_value
 
     plan.transaction do
       save_growth
@@ -170,6 +177,14 @@ class RetirementPlan::Home
       end
     end
 
+    def save_value
+      return true unless belonging.changed?
+      return true if belonging.save
+
+      take_errors_of(belonging)
+      false
+    end
+
     def save_growth
       setting.growth_rate.nil? ? (setting.destroy! if setting.persisted?) : setting.save!
     end
@@ -217,5 +232,13 @@ class RetirementPlan::Home
       return if setting.valid?
 
       setting.errors.each { |error| errors.add(error.attribute == :growth_rate ? :growth_rate_percent : error.attribute, error.message) }
+    end
+
+    def value_is_valid
+      take_errors_of(belonging) if belonging.invalid?
+    end
+
+    def take_errors_of(record)
+      record.errors.each { |error| errors.add(error.attribute, error.message) }
     end
 end

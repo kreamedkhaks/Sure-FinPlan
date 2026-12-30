@@ -1,7 +1,9 @@
 <div id="projected-net-worth" class="space-y-4">
   <div class="grid grid-cols-1 @xl:grid-cols-3 gap-x-8 @4xl:gap-x-14 gap-y-6">
-    <%= render DS::Stat.new(label: t("retirement_plans.net_worth.today"), value: money(net_worth.today.total),
-                            prominent: true, value_class: "privacy-sensitive", value_opts: { data: { net_worth: "today" } }) %>
+    <% if today? %>
+      <%= render DS::Stat.new(label: t("retirement_plans.net_worth.today"), value: money(net_worth.today.total),
+                              prominent: true, value_class: "privacy-sensitive", value_opts: { data: { net_worth: "today" } }) %>
+    <% end %>
     <% if (retirement = net_worth.at_retirement) %>
       <%= render DS::Stat.new(label: t("retirement_plans.net_worth.at_retirement"), value: money(retirement.total), hint: year_hint(retirement),
                               prominent: true, value_class: "privacy-sensitive", value_opts: { data: { net_worth: "retirement" } }) %>

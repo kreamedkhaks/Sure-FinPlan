@@ -104,8 +104,12 @@ class Planning::AccountSettingsControllerTest < ActionDispatch::IntegrationTest
   test "the user picks where savings go, and can go back to the first cash account" do
     patch planning_savings_account_url, params: { savings_account_id: @account.id }
     assert_equal @account, @plan.reload.savings_account
-    get planning_accounts_url
+    @plan.update!(retirement_date: Date.new(2050, 1, 1))
+    @plan.streams.create!(kind: "expense", name: "Everything", annual_amount: 40_000)
+    get planning_flows_url
     assert_select "option[selected][value='#{@account.id}']"
+    get planning_accounts_url
+    assert_select "a[href='#{planning_flows_path}']", text: "Choose where leftover money goes"
 
     patch planning_savings_account_url, params: { savings_account_id: "" }
     assert_nil @plan.reload.savings_account
