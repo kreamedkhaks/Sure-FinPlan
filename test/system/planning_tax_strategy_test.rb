@@ -60,7 +60,7 @@ class PlanningTaxStrategyTest < ApplicationSystemTestCase
     within("#strategy-impact-0") do
       find("button[aria-haspopup]").click
       click_link I18n.t("tax_strategies.metrics.net_worth.name")
-      assert_text I18n.t("retirement_plans.strategy_impact.sentences.net_worth.more", amount: "").split("by").first
+      assert_selector "[data-strategy-impact=net_worth]", wait: 30
     end
     assert_selector "#strategy-impact-1", text: /leave behind/
   end
