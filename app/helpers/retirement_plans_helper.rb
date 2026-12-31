@@ -60,9 +60,9 @@ module RetirementPlansHelper
   end
 
   # The fields each preset fills in on a new line.
-  def retirement_stream_presets(side, plan:, as_of:)
+  def retirement_stream_presets(side, outlook:)
     RetirementPlan::Preset.grouped(side).values.flatten.to_h do |preset|
-      line = preset.apply(RetirementPlan::Stream.new, plan: plan, as_of: as_of)
+      line = preset.apply(RetirementPlan::Stream.new, outlook: outlook)
       fields = %i[name frequency every_years start_anchor start_year start_month end_anchor end_year end_month].index_with { |field| line.public_send(field).to_s }
       fields.merge!(amount: plan_number(line.amount), growth_rate_percent: plan_number(line.growth_rate_percent)) if line.amount
       [ preset.key, fields ]
@@ -71,12 +71,16 @@ module RetirementPlansHelper
 
   # What to know about the price of insurance that goes by income, by preset:
   # where the estimate comes from, or what is asked for without one.
-  def insurance_price_hints(plan, as_of:)
-    estimate = RetirementPlan::PremiumEstimate.new(plan, as_of: as_of)
+  def insurance_price_hints(outlook)
+    plan = outlook.plan
+    estimate = RetirementPlan::PremiumEstimate.new(plan, as_of: outlook.as_of)
+    from_now = estimate.marketplace && RetirementPlan::Preset.find("marketplace").over_by_retirement?(outlook)
     { "marketplace" => estimate.marketplace, "medicare" => estimate.medicare }.transform_values.with_index do |price, index|
       kind = %w[marketplace medicare][index]
       [ (t("retirement_plans.streams.form.insurance.#{kind}_estimate", count: price.people, year: RetirementPlan::HealthCosts::MEDICARE[:year]) if price),
-        t("retirement_plans.streams.form.insurance.#{kind}"), (t("retirement_plans.streams.form.insurance.needs_taxes") unless plan.bracket_taxes?) ].compact.join(" ")
+        t("retirement_plans.streams.form.insurance.#{kind}"),
+        (t("retirement_plans.streams.form.insurance.from_now") if from_now && kind == "marketplace"),
+        (t("retirement_plans.streams.form.insurance.needs_taxes") unless plan.bracket_taxes?) ].compact.join(" ")
     end
   end
 

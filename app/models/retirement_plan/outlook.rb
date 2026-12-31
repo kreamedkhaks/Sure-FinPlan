@@ -26,6 +26,14 @@ class RetirementPlan::Outlook
     end
   end
 
+  # The first day of retirement; nil for a plan without one. A plan with nothing
+  # to project yet still has its date.
+  def retirement_day
+    return simulation.retirement_on || Date.new(simulation.retirement_year, 1, 1) if simulation
+
+    plan.retirement_date unless fire?
+  end
+
   def milestones
     @milestones ||= simulation ? plan.milestones(as_of: as_of, simulation: simulation) : []
   end

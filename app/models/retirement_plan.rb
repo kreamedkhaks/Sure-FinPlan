@@ -419,6 +419,11 @@ class RetirementPlan < ApplicationRecord
     birth_year.present? && birth_year <= as_of.year && birth_year + end_age >= as_of.year
   end
 
+  # The first day of the month its owner reaches an age in.
+  def month_of_age(age)
+    Date.new(birth_year + age, birth_month || 1, 1)
+  end
+
   # Whether any part of a part-time stretch is filled in.
   def part_time?
     [ part_time_share, part_time_from, part_time_to ].any?

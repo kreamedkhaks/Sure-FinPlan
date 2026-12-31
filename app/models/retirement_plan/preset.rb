@@ -28,8 +28,10 @@ RetirementPlan::Preset = Data.define(:key, :side, :group, :icon, :income_type, :
   end
 
   # Fills in a new line, leaving its amount to the user but for insurance whose
-  # usual price is known.
-  def apply(stream, plan:, as_of:)
+  # usual price is known. `outlook` is of the plan without this line, for when
+  # it retires.
+  def apply(stream, outlook:)
+    plan, as_of = outlook.plan, outlook.as_of
     stream.kind = side == :income ? "income" : "expense"
     stream.preset = key
     stream.name = name unless other?
@@ -37,9 +39,18 @@ RetirementPlan::Preset = Data.define(:key, :side, :group, :icon, :income_type, :
     stream.frequency = frequency
     stream.every_years = every_years
     price(stream, plan, as_of)
-    place(stream, :start, starts, plan, as_of)
+    place(stream, :start, (starts unless over_by_retirement?(outlook)), plan, as_of)
     place(stream, :end, ends, plan, as_of)
     stream
+  end
+
+  # Whether it would run from retirement to an age reached by then. It runs from
+  # now instead, as it can't end before it starts.
+  def over_by_retirement?(outlook)
+    return false unless starts == :retirement && ends in { age: age }
+
+    retirement = outlook.plan.birth_year && outlook.retirement_day
+    retirement.present? && retirement >= outlook.plan.month_of_age(age)
   end
 
   private
@@ -58,12 +69,12 @@ RetirementPlan::Preset = Data.define(:key, :side, :group, :icon, :income_type, :
       stream.public_send(:"#{side}_anchor=", (RetirementPlan::Timeline::RETIREMENT if moment == :retirement))
       date = case moment
       in { in_years: years } then Date.new(as_of.year + years, 1, 1)
-      in { age: age } then Date.new(plan.birth_year + age, plan.birth_month || 1, 1) if plan.birth_year
+      in { age: age } then plan.month_of_age(age) if plan.birth_year
       else nil
       end
       # Something that ends at an age has its last month before it.
       date = date.prev_month if date && side == :end && moment.key?(:age)
-      date = nil if date && date <= as_of
+      date = (as_of if side == :end) if date && date <= as_of
 
       stream.public_send(:"#{side}_year=", date&.year)
       stream.public_send(:"#{side}_month=", (date.month if date && date.month != (side == :end && moment.key?(:age) ? 12 : 1)))

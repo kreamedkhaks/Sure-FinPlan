@@ -209,6 +209,16 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='retirement_plan_stream[start_year]'][value='2050']"
     assert_select "select[name='retirement_plan_stream[start_month]'] option[selected][value='4']"
 
+    # Retires once Medicare has started, so the dates would run backwards.
+    plan.update!(retirement_date: Date.new(2050, 4, 1), streams_seeded_on: Date.current)
+    plan.streams.create!(kind: "expense", name: "Living", annual_amount: 40_000)
+    get new_retirement_plan_stream_url(preset: "marketplace")
+    assert_response :success
+    assert_select "input[name='retirement_plan_stream[end_year]'][value='2050']"
+    assert_select "select[name='retirement_plan_stream[end_month]'] option[selected][value='3']"
+    assert_select "input[name='retirement_plan_stream[start_anchor]'][value='retirement']", count: 0
+    assert_select "[data-preset=marketplace]", text: /#{I18n.t("retirement_plans.streams.form.insurance.from_now")}/
+
     get new_retirement_plan_stream_url(preset: "new_car")
     assert_select "select[name='retirement_plan_stream[frequency]'] option[selected][value=repeats]"
     assert_select "input[name='retirement_plan_stream[every_years]'][value='10']"

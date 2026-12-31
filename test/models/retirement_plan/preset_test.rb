@@ -9,8 +9,9 @@ class RetirementPlan::PresetTest < ActiveSupport::TestCase
   end
 
   test "each one makes a line that can be saved, and is that line's own" do
+    saved = outlook
     RetirementPlan::Preset::ALL.each_value do |preset|
-      stream = preset.apply(@plan.streams.new, plan: @plan, as_of: AS_OF)
+      stream = preset.apply(@plan.streams.new, outlook: saved)
       stream.assign_attributes(name: "Line", amount: "100", tax_rate_percent: ("20" if preset.side == :income))
 
       assert stream.save, "#{preset.key}: #{stream.errors.full_messages}"
@@ -21,23 +22,46 @@ class RetirementPlan::PresetTest < ActiveSupport::TestCase
   end
 
   test "an age is the month it is reached in, and one already reached is now" do
-    stream = RetirementPlan::Preset.find("social_security").apply(@plan.streams.new, plan: @plan, as_of: AS_OF)
+    stream = line("social_security")
     assert_equal [ 2053, 9, nil ], [ stream.start_year, stream.start_month, stream.start_anchor ]
 
     @plan.birth_year = 1950
-    stream = RetirementPlan::Preset.find("medicare").apply(@plan.streams.new, plan: @plan, as_of: AS_OF)
+    stream = line("medicare")
     assert_equal [ nil, nil ], [ stream.start_year, stream.start_month ]
   end
 
   test "marketplace insurance runs from retirement to the month before Medicare, at an estimated price" do
-    stream = RetirementPlan::Preset.find("marketplace").apply(@plan.streams.new, plan: @plan, as_of: AS_OF)
+    stream = line("marketplace")
     assert_equal [ RetirementPlan::Timeline::RETIREMENT, 2051, 8 ], [ stream.start_anchor, stream.end_year, stream.end_month ]
     assert_equal RetirementPlan::PremiumEstimate.new(@plan, as_of: AS_OF).marketplace.monthly, stream.amount.to_i
     assert_operator stream.growth_rate, :>, 0
 
     @plan.birth_month = 1
-    stream = RetirementPlan::Preset.find("marketplace").apply(@plan.streams.new, plan: @plan, as_of: AS_OF)
+    stream = line("marketplace")
     assert_equal [ 2050, nil ], [ stream.end_year, stream.end_month ]
+  end
+
+  test "marketplace insurance runs from now when Medicare has started by retirement" do
+    @plan.update!(retirement_date: Date.new(2051, 8, 31))
+    assert_equal RetirementPlan::Timeline::RETIREMENT, marketplace.start_anchor
+
+    [ Date.new(2051, 9, 1), Date.new(2060, 1, 1) ].each do |date|
+      @plan.update!(retirement_date: date)
+      assert_equal [ nil, nil, 2051, 8 ], [ marketplace.start_anchor, marketplace.start_year, marketplace.end_year, marketplace.end_month ]
+    end
+  end
+
+  test "a plan that retires as early as it can goes by the day it does" do
+    @plan.update!(mode: "fire")
+    { Date.new(2045, 3, 1) => RetirementPlan::Timeline::RETIREMENT, Date.new(2055, 3, 1) => nil }.each do |day, anchor|
+      RetirementPlan::Outlook.any_instance.stubs(:retirement_day).returns(day)
+      assert_equal [ anchor ], [ line("marketplace").start_anchor ]
+    end
+  end
+
+  test "marketplace insurance ends this year for someone on Medicare already" do
+    @plan.update!(birth_year: 1950, retirement_date: Date.new(2030, 1, 1))
+    assert_equal [ nil, nil, 2026, 6 ], [ marketplace.start_anchor, marketplace.start_year, marketplace.end_year, marketplace.end_month ]
   end
 
   test "a line without one goes by its type, then its name" do
@@ -80,4 +104,19 @@ class RetirementPlan::PresetTest < ActiveSupport::TestCase
     assert stream.update(frequency: "week", amount: "10")
     assert_equal [ "expense", 520 ], [ stream.kind, stream.annual_amount ]
   end
+
+  private
+    def line(key)
+      RetirementPlan::Preset.find(key).apply(RetirementPlan::Stream.new, outlook: outlook)
+    end
+
+    def marketplace
+      line("marketplace")
+    end
+
+    # As the plan is saved.
+    def outlook
+      @plan.save!
+      RetirementPlan::Outlook.new(RetirementPlan.find(@plan.id), as_of: AS_OF)
+    end
 end
