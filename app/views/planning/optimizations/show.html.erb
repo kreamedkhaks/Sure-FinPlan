@@ -10,7 +10,9 @@
       <div class="flex flex-wrap items-center gap-3">
         <h2 class="text-sm font-semibold text-primary"><%= t("planning.optimizations.show.aim_for") %></h2>
         <%= render DS::SegmentedControl.new(aria_label: t("planning.optimizations.show.aim_for"), class: "max-w-full overflow-x-auto") do |control| %>
-          <% RetirementPlan::Optimizer::GOALS.each_key do |goal| %>
+          <% goals = RetirementPlan::Optimizer::GOALS.keys %>
+          <% goals -= [ "health" ] unless @retirement_plan.health_coverage? %>
+          <% goals.each do |goal| %>
             <% control.with_segment(t("planning.optimizations.show.goals.#{goal}"), active: goal == @goal, href: planning_optimization_path(goal: goal, plan_id: params[:plan_id])) %>
           <% end %>
         <% end %>

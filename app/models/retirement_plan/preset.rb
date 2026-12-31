@@ -27,7 +27,8 @@ RetirementPlan::Preset = Data.define(:key, :side, :group, :icon, :income_type, :
     key.start_with?("other_") && key != "other_income"
   end
 
-  # Fills in a new line, leaving its amount to the user.
+  # Fills in a new line, leaving its amount to the user but for insurance whose
+  # usual price is known.
   def apply(stream, plan:, as_of:)
     stream.kind = side == :income ? "income" : "expense"
     stream.preset = key
@@ -35,12 +36,23 @@ RetirementPlan::Preset = Data.define(:key, :side, :group, :icon, :income_type, :
     stream.income_type = income_type
     stream.frequency = frequency
     stream.every_years = every_years
+    price(stream, plan, as_of)
     place(stream, :start, starts, plan, as_of)
     place(stream, :end, ends, plan, as_of)
     stream
   end
 
   private
+    def price(stream, plan, as_of)
+      estimate = case key
+      when "marketplace" then RetirementPlan::PremiumEstimate.new(plan, as_of: as_of).marketplace
+      when "medicare" then RetirementPlan::PremiumEstimate.new(plan, as_of: as_of).medicare
+      end or return
+
+      stream.amount = estimate.monthly
+      stream.growth_rate = estimate.growth_rate
+    end
+
     # An age already reached is now.
     def place(stream, side, moment, plan, as_of)
       stream.public_send(:"#{side}_anchor=", (RetirementPlan::Timeline::RETIREMENT if moment == :retirement))
@@ -49,10 +61,12 @@ RetirementPlan::Preset = Data.define(:key, :side, :group, :icon, :income_type, :
       in { age: age } then Date.new(plan.birth_year + age, plan.birth_month || 1, 1) if plan.birth_year
       else nil
       end
+      # Something that ends at an age has its last month before it.
+      date = date.prev_month if date && side == :end && moment.key?(:age)
       date = nil if date && date <= as_of
 
       stream.public_send(:"#{side}_year=", date&.year)
-      stream.public_send(:"#{side}_month=", (date.month if date && date.month != 1))
+      stream.public_send(:"#{side}_month=", (date.month if date && date.month != (side == :end && moment.key?(:age) ? 12 : 1)))
     end
 end
 
@@ -81,6 +95,7 @@ class RetirementPlan::Preset
     { key: "family_support", side: :spending, group: :family, icon: "users" },
     { key: "other_family", side: :spending, group: :family, icon: "pencil" },
     { key: "healthcare", side: :spending, group: :health, icon: "heart-pulse" },
+    { key: "marketplace", side: :spending, group: :health, icon: "shield-plus", starts: :retirement, ends: { age: 65 } },
     { key: "medicare", side: :spending, group: :health, icon: "stethoscope", starts: { age: 65 } },
     { key: "long_term_care", side: :spending, group: :health, icon: "bed", frequency: "year", starts: { age: 85 } },
     { key: "other_health", side: :spending, group: :health, icon: "pencil" },
@@ -112,6 +127,7 @@ class RetirementPlan::Preset
     "loan" => /\b(loans?|mortgage|repayments?|debts?)\b/i,
     "long_term_care" => /\b(long.term care|nursing home|assisted living)\b/i,
     "medicare" => /\bmedicare\b/i,
+    "marketplace" => /\b(marketplace|obamacare|aca)\b/i,
     "healthcare" => /\b(health(care)?|medical|dent(al|ist)|prescriptions?|doctors?)\b/i,
     "childcare" => /\b(child ?care|day ?care|nanny|babysit\w*|kids?|child(ren)?)\b/i,
     "education" => /\b(education|tuition|school|college|university|529)\b/i,

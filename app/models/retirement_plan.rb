@@ -534,6 +534,7 @@ class RetirementPlan < ApplicationRecord
         birth_year: birth_year,
         end_age: end_age,
         taxes: taxes(as_of: as_of),
+        health: health_costs(as_of: as_of),
         **milestone_inputs(as_of: as_of)
       }
     end

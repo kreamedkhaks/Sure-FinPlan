@@ -85,6 +85,38 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
     assert_nil optimizer.idle, "spends all that has to come out"
   end
 
+  test "keeps income to the limits of health insurance where that pays" do
+    @plan.streams.create!(kind: "expense", preset: "marketplace", name: "Insurance", annual_amount: 26_000, end_year: @year + 2)
+    @plan.streams.create!(kind: "expense", preset: "medicare", name: "Medicare", annual_amount: 3_000, start_year: @year + 3)
+    limits = %w[strategy_subsidy_limit strategy_surcharge_tier]
+    best = optimizer.ranked.first
+    assert best.settings.values_at(*limits).any?, best.settings.inspect
+    assert_operator best.net_estate, :>, optimizer.ranked.find { |one| one.settings.values_at(*limits).none? }.net_estate + 1_000
+
+    @plan.update!(strategy_bracket: 24, strategy_converts: true)
+    cheapest = optimizer(goal: "health")
+    assert cheapest.possible?
+    assert_operator cheapest.ranked.first.health, :<, cheapest.current.health
+    assert_nil cheapest.idle
+  end
+
+  test "a subsidy limit kept keeps the subsidy that conversions would lose" do
+    @plan.streams.create!(kind: "expense", preset: "marketplace", name: "Insurance", annual_amount: 26_000, end_year: @year + 2)
+    subsidies = [ nil, 400 ].map do |limit|
+      @plan.update!(strategy_bracket: 24, strategy_converts: true, strategy_subsidy_limit: limit)
+      simulation = outlook(RetirementPlan.find(@plan.id)).simulation
+      (@year..@year + 2).map { |year| simulation.taxes_in(year).subsidy }
+    end
+
+    assert_equal [ 0, 0, 0 ], subsidies.first
+    assert subsidies.last.all?(&:positive?), subsidies.last.inspect
+  end
+
+  test "health insurance is no goal without any that goes by income" do
+    assert_not optimizer(goal: "health").possible?
+    assert optimizer.ranked.all? { |one| one.health.nil? && one.settings["strategy_subsidy_limit"].nil? }
+  end
+
   test "needs tax by the brackets and something to project" do
     assert optimizer.possible?
 

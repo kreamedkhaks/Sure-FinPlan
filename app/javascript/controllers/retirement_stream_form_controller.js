@@ -22,6 +22,7 @@ export default class extends Controller {
     "indexed",
     "growth",
     "month",
+    "about",
   ];
 
   // What each preset usually is: only a new line takes that on, as changing what
@@ -39,12 +40,22 @@ export default class extends Controller {
       const { name } = this.nameTarget;
       const before = this.usualValue[this.preset]?.name ?? "";
       if (this.nameTarget.value === before) this.nameTarget.value = usual.name;
-      for (const [field, value] of Object.entries(usual)) {
-        if (field === "name") continue;
-
-        const input =
-          this.element.elements[name.replace("[name]", `[${field}]`)];
-        input.value = value;
+      const input = (field) =>
+        this.element.elements[name.replace("[name]", `[${field}]`)];
+      // A price that was only an estimate goes along with what it was for.
+      for (const field of ["amount", "growth_rate_percent"]) {
+        const estimate = this.usualValue[this.preset]?.[field];
+        if (estimate !== undefined && input(field).value === estimate) {
+          input(field).value = "";
+        }
+      }
+      const { name: _, amount, growth_rate_percent: growth, ...when } = usual;
+      for (const [field, value] of Object.entries(when)) {
+        input(field).value = value;
+      }
+      if (amount !== undefined && input("amount").value === "") {
+        input("amount").value = amount;
+        input("growth_rate_percent").value = growth;
       }
     }
     this.preset = this.presetTarget.value;
@@ -70,6 +81,10 @@ export default class extends Controller {
     this.#show(this.startLinkTarget, this.startAnchorTarget.value);
     if (!once) this.#show(this.endLinkTarget, this.endAnchorTarget.value);
     this.#show(this.growthTarget, this.indexedTarget.checked);
+
+    for (const text of this.aboutTargets) {
+      text.hidden = text.dataset.preset !== this.presetTarget.value;
+    }
 
     // A month is of a year, so without one there is nothing to choose.
     for (const month of this.monthTargets) {

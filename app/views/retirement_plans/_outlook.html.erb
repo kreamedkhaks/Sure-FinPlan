@@ -38,5 +38,6 @@
     <%= render RetirementPlans::PlannerComponent.new(**planner, sections: %i[milestones table]) %>
   <% elsif topic == "taxes" && plan.bracket_taxes? && simulation %>
     <%= render RetirementPlans::TaxesComponent.new(plan: plan, simulation: simulation) %>
+    <%= render RetirementPlans::HealthCostsComponent.new(plan: plan, simulation: simulation) %>
   <% end %>
 </div>

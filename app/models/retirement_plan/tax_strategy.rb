@@ -8,8 +8,11 @@
 # `bracket` is its rate in percent. Conversions run over the years from
 # `from_year` to `until_year`, nil for no end, up to `yearly_cap`, nil for none,
 # in the money of `base_year`.
-RetirementPlan::TaxStrategy = Data.define(:bracket, :convert, :shield, :from_year, :until_year, :yearly_cap, :base_year, :inflation_rate) do
-  def initialize(bracket:, convert: false, shield: false, from_year: nil, until_year: nil, yearly_cap: nil, base_year: nil, inflation_rate: 0)
+#
+# `subsidy_limit` and `surcharge_tier` are lower tops for the years that health
+# insurance depends on: see RetirementPlan::HealthCosts#room. Nil for neither.
+RetirementPlan::TaxStrategy = Data.define(:bracket, :convert, :shield, :from_year, :until_year, :yearly_cap, :base_year, :inflation_rate, :subsidy_limit, :surcharge_tier) do
+  def initialize(bracket:, convert: false, shield: false, from_year: nil, until_year: nil, yearly_cap: nil, base_year: nil, inflation_rate: 0, subsidy_limit: nil, surcharge_tier: nil)
     super
   end
 

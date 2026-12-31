@@ -63,6 +63,7 @@ en:
         tax_by_bracket: Work out U.S. tax each year
         tax_joint: Married, filing together
         tax_home: Where you live
+        insurance_household_size: People on your tax return
         stream:
           growth_rate_percent: Growth above inflation
           tax_rate_percent: Estimated tax
@@ -72,6 +73,7 @@ en:
           start_year: Starts in
           end_year: Ends in
       hints:
+        insurance_household_size: Your insurance subsidy goes by it. Include children you claim.
         retirement_age: Or drag it on the chart
         safe_withdrawal_rate_percent: Sets your independence number
         expected_annual_return_percent: A year, before inflation
@@ -251,8 +253,14 @@ en:
         estate: "The best strategy adds %{amount} to what your estate keeps."
         taxes: "The best strategy saves %{amount} of tax over your plan."
         net_worth: "The best strategy leaves %{amount} more net worth at the end."
+        health: "The best strategy saves %{amount} on health insurance over your plan."
       until_age: "Stops converting at %{age}"
       yearly_cap: "Converts at most %{amount} a year"
+      subsidy_limit: "Stays under %{limit}% of the poverty level while you have marketplace insurance"
+      surcharge_tiers:
+        "0": Avoids Medicare surcharges
+        "1": Accepts the first Medicare surcharge
+        "2": Accepts the first two Medicare surcharges
       usual_order: Uses the usual withdrawal order
       order: "Spends in this order: %{order}"
       names:
@@ -262,6 +270,7 @@ en:
       columns:
         net_estate: Your estate keeps
         taxes: Lifetime tax
+        health: Insurance surcharges less subsidies
         net_worth: Net worth at the end
       try: Try it
       try_this: "Try it: %{name}"
@@ -283,6 +292,13 @@ en:
         health: Health savings
         roth_paid_in: Roth contributions
         tax_free: Roth and other tax-free accounts
+    health_costs:
+      title: Health insurance and your income
+      body: Marketplace insurance costs less when your income is low, and Medicare costs more when it was high two years before. Your plan counts both on top of the prices you entered.
+      subsidy: Subsidy
+      surcharge: Medicare surcharge
+      none: Your income leaves both prices as you entered them.
+      assumptions: "Amounts are in today's money, from the %{year} rules, with limits that rise with inflation. Below the poverty level most states offer Medicaid instead, which isn't modeled."
     taxes:
       title: Taxes
       caption: Tax by year, in today's money
@@ -448,6 +464,9 @@ en:
       healthcare:
         name: Healthcare
         hint: Premiums and out of pocket
+      marketplace:
+        name: Marketplace insurance
+        hint: Until Medicare at 65
       medicare:
         name: Medicare
         hint: From 65
@@ -513,6 +532,16 @@ en:
         kind: Type
         name: Name
         amount: Amount
+        insurance:
+          marketplace_estimate:
+            one: "This is an estimate for one person your age, at %{year} prices."
+            other: "This is an estimate for %{count} people your ages, at %{year} prices."
+          marketplace: Enter the full price of the second-lowest-cost Silver plan near you. Your plan works out the subsidy from each year's income.
+          medicare_estimate:
+            one: "This is Part B and an average drug plan for one person in %{year}."
+            other: "This is Part B and an average drug plan for %{count} people in %{year}."
+          medicare: Add the price of any other cover, such as Medigap. Your plan adds the surcharge for higher incomes.
+          needs_taxes: Turn on tax brackets under Taxes to count that.
         frequency: How often
         frequencies:
           year: Each year

@@ -197,7 +197,8 @@ en:
           estate: Largest estate
           taxes: Lowest tax
           net_worth: Highest net worth
-        searching: Trying about 60 strategies on your whole plan…
+          health: Cheapest insurance
+        searching: Trying dozens of strategies on your whole plan…
       own:
         title: Set your own
         body: Trying a strategy opens it as a What If. Your plan stays as it is until you keep it.
@@ -205,6 +206,15 @@ en:
         no_bracket: No limit
         bracket_option: "The %{rate}% federal bracket"
         bracket_hint: Deductions and taxed Social Security count toward it.
+        subsidy_limit: Keep your insurance subsidy
+        subsidy_option: "Stay under %{limit}% of the poverty level"
+        subsidy_hint: Applies in years with marketplace insurance. The subsidy ends above 400%.
+        surcharge_tier: Medicare surcharges
+        surcharge_options:
+          "0": Avoid them
+          "1": Accept the first
+          "2": Accept the first two
+        surcharge_hint: Medicare goes by your income two years earlier, so this starts two years before it.
         converts: Convert to a Roth
         converts_hint: Moves pre-tax money to a Roth each year, up to the limit.
         shields: Hold back pre-tax withdrawals

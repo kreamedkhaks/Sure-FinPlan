@@ -2,7 +2,7 @@
 # its search reads, as RetirementPlan::MonteCarloCache does.
 class RetirementPlan::OptimizerCache
   # Part of the key: raise it when what is searched, or the engine, changes.
-  VERSION = 2
+  VERSION = 3
   SHOWN = 5
 
   # `current` is the plan as it is, `without` the same without its strategy,

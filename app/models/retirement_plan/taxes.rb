@@ -14,7 +14,8 @@
 # Security starts being taxed, the 3.8% on investment income and the 0.9% extra
 # for Medicare. Nor do the amounts states leave out of retirement income.
 #
-# Left out: credits, itemized deductions, Medicare's surcharges and penalties.
+# Left out: credits, itemized deductions and penalties. What income changes about
+# health insurance is in RetirementPlan::HealthCosts.
 # States tax dividends as they do gains.
 class RetirementPlan::Taxes
   # Of one person. `untaxed_pay` is the part of their pay put into a workplace
@@ -114,10 +115,16 @@ class RetirementPlan::Taxes
     Income.new(people: Array.new(RetirementPlan::Stream::EARNERS.size) { |earner| people[earner] || Person.new })
   end
 
-  # `federal` is income tax with the tax on gains in it.
-  Bill = Data.define(:federal, :payroll, :state, :local) do
+  # `federal` is income tax with the tax on gains in it. `surcharge` is what
+  # Medicare adds for the income and `subsidy` what comes off health insurance:
+  # no tax, but settled with it.
+  Bill = Data.define(:federal, :payroll, :state, :local, :surcharge, :subsidy) do
     def self.zero
-      new(federal: BigDecimal("0"), payroll: BigDecimal("0"), state: BigDecimal("0"), local: BigDecimal("0"))
+      new(**members.index_with(BigDecimal("0")))
+    end
+
+    def initialize(federal:, payroll:, state:, local:, surcharge: BigDecimal("0"), subsidy: BigDecimal("0"))
+      super
     end
 
     def +(other)
@@ -132,8 +139,18 @@ class RetirementPlan::Taxes
       self.class.new(**to_h.transform_values { |amount| amount * factor })
     end
 
+    # The tax.
     def total
       federal + payroll + state + local
+    end
+
+    # What the year pays more for health insurance than its premiums, or less.
+    def health
+      surcharge - subsidy
+    end
+
+    def due
+      total + health
     end
   end
 
@@ -181,17 +198,49 @@ class RetirementPlan::Taxes
     table = Tables::FEDERAL.fetch(@filing)[:brackets]
     top = table[table.index { |rate, _| rate == bracket } + 1]&.last or return Float::INFINITY
     top *= level(year, Tables::FEDERAL_YEAR)
+    room_under(top, income, partner_share) { |*amounts| ordinary_taxable(year, *amounts) }
+  end
 
-    filed = returns(income)
-    shares = filed.one? ? [ 1.0 ] : [ 1.0 - partner_share, partner_share.to_f ]
-    filed.zip(shares).filter_map { |amounts, share| room_on(year, top, *amounts) / share if share.positive? }.min
+  # The same before a return's income is over `top`, counted before deductions,
+  # with all of Social Security in it when `benefits`.
+  def income_room(year, income, top:, partner_share: 0.5, benefits: false)
+    room_under(top, income, partner_share) do |*amounts|
+      gross, _, _, taxed = income_of(year, *amounts)
+      benefits ? gross - taxed + amounts.first.sum { |person, _| person.social_security } : gross
+    end
+  end
+
+  # What each return says of a year: its `income` before deductions, the
+  # `untaxed_benefits` of Social Security that leaves out, and everyone's age.
+  Returned = Data.define(:income, :untaxed_benefits, :ages)
+
+  def returned(year, income)
+    returns(income).map do |people, *amounts|
+      gross, _, _, taxed = income_of(year, people, *amounts)
+      Returned.new(income: gross, untaxed_benefits: people.sum { |person, _| person.social_security } - taxed, ages: people.map { |_, birth_year| year - birth_year })
+    end
+  end
+
+  def couple?
+    @couple
+  end
+
+  def people
+    @birth_years.size
   end
 
   private
+    # The least room any return has, for what it counts as the block says.
+    def room_under(top, income, partner_share, &counted)
+      filed = returns(income)
+      shares = filed.one? ? [ 1.0 ] : [ 1.0 - partner_share, partner_share.to_f ]
+      filed.zip(shares).filter_map { |amounts, share| room_on(top, *amounts, &counted) / share if share.positive? }.min
+    end
+
     # Of one return. More income can bring in more of Social Security and leave
     # less of a deduction, so where it meets the top is searched for.
-    def room_on(year, top, people, withdrawals, gains, interest)
-      left = ->(more) { top - ordinary_taxable(year, people, withdrawals + more, gains, interest) }
+    def room_on(top, people, withdrawals, gains, interest)
+      left = ->(more) { top - yield(people, withdrawals + more, gains, interest) }
       low, high = 0.0, left.call(0)
       return 0.0 if high <= 0
       # A dollar counts for one at least, so there is never room for more.

@@ -15,4 +15,12 @@
                  saved: home.join(", ").presence || t("retirement_plans.inputs.not_set")) do %>
     <%= render "planning/tax_home", f: f, state: :tax_state, place: :tax_place, local_rate: :tax_local_rate_percent %>
   <% end %>
+  <% if plan.health_coverage?(:marketplace) %>
+    <% label = t("retirement_plans.inputs.fields.insurance_household_size") %>
+    <%= plan_input(name: "retirement_plan[insurance_household_size]", label: label, saved: plan.insurance_household_size || t("retirement_plans.inputs.not_set")) do %>
+      <%= render RetirementPlans::PanelRowComponent.new(label: label, field: f.field_id(:insurance_household_size), hint: t("retirement_plans.inputs.hints.insurance_household_size")) do %>
+        <%= f.number_field :insurance_household_size, label: false, min: 1, max: 20, step: 1, placeholder: plan.taxes(as_of: outlook.as_of).people, class: "form-field__input text-right" %>
+      <% end %>
+    <% end %>
+  <% end %>
 </div>

@@ -29,6 +29,17 @@ class RetirementPlan::PresetTest < ActiveSupport::TestCase
     assert_equal [ nil, nil ], [ stream.start_year, stream.start_month ]
   end
 
+  test "marketplace insurance runs from retirement to the month before Medicare, at an estimated price" do
+    stream = RetirementPlan::Preset.find("marketplace").apply(@plan.streams.new, plan: @plan, as_of: AS_OF)
+    assert_equal [ RetirementPlan::Timeline::RETIREMENT, 2051, 8 ], [ stream.start_anchor, stream.end_year, stream.end_month ]
+    assert_equal RetirementPlan::PremiumEstimate.new(@plan, as_of: AS_OF).marketplace.monthly, stream.amount.to_i
+    assert_operator stream.growth_rate, :>, 0
+
+    @plan.birth_month = 1
+    stream = RetirementPlan::Preset.find("marketplace").apply(@plan.streams.new, plan: @plan, as_of: AS_OF)
+    assert_equal [ 2050, nil ], [ stream.end_year, stream.end_month ]
+  end
+
   test "a line without one goes by its type, then its name" do
     {
       { kind: "expense", name: "Groceries" } => "living", { kind: "expense", name: "Family trips" } => "travel", { kind: "expense", name: "Car insurance" } => "insurance",

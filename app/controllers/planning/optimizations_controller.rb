@@ -29,6 +29,7 @@ class Planning::OptimizationsController < ApplicationController
   private
     def set_goal
       @goal = params[:goal].presence_in(RetirementPlan::Optimizer::GOALS.keys) || RetirementPlan::Optimizer::DEFAULT_GOAL
+      @goal = RetirementPlan::Optimizer::DEFAULT_GOAL if @goal == "health" && !@retirement_plan.health_coverage?
     end
 
     def open_draft
