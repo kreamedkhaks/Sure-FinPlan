@@ -18,6 +18,13 @@ class RetirementPlan::HealthCostsTest < ActiveSupport::TestCase
     assert_equal 0, subsidy(limit + 100)
   end
 
+  test "the subsidy starts at the poverty level, or where the state's Medicaid ends" do
+    assert_equal [ 0, 0 ], [ subsidy(15_900), subsidy(15_900, state: "TX") ]
+    assert_operator subsidy(16_000, state: "TX"), :>, 11_000
+    assert_equal 0, subsidy(15_960 * 1.37, state: "NY")
+    assert_operator subsidy(15_960 * 1.39, state: "NY"), :>, 11_000
+  end
+
   test "a larger household can earn more, and Alaska's level is higher" do
     assert_equal 0, subsidy(70_000)
     assert_operator subsidy(70_000, household_size: 2), :>, 4_000

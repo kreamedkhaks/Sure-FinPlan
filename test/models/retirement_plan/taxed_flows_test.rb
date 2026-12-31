@@ -87,6 +87,14 @@ class RetirementPlan::TaxedFlowsTest < ActiveSupport::TestCase
     assert_equal low.lifetime_taxes, low.rows.sum { |row| low.taxes_in(row.year).total }
   end
 
+  test "a year that only earns the subsidy by paying the full premium goes without it" do
+    simulation = simulate(mix: Mix.new(deferred: 2_000_000), streams: [ expense(8_000), marketplace ], health: health)
+    bill = simulation.taxes_in(2027)
+
+    assert_equal 0, bill.subsidy
+    assert_in_delta 8_000 + 12_000 + bill.total, simulation.yearly_flows.first.last, 0.05
+  end
+
   test "a year of high income is surcharged by Medicare two years later" do
     medicare = expense(3_000).with(coverage: :medicare, start_year: 2032)
     one_off = RetirementPlan::Simulation::Stream.new(kind: "one_off", annual_amount: 200_000, start_year: 2033)

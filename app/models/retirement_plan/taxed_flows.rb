@@ -29,6 +29,10 @@ class RetirementPlan::TaxedFlows
   # Withdrawals settle to the cent within a few rounds: each adds only the tax
   # on the last one's increase.
   ROUNDS = 60
+  # Paying a full premium can take enough out to earn the subsidy, which then
+  # takes too little out to keep it. A year that hasn't settled by this round
+  # goes without.
+  ROUNDS_WITH_SUBSIDY = 30
 
   # `savings` is what the plan draws on: a RetirementPlan::AccountLedger, or a
   # RetirementPlan::TaxedSavings for a plan with one pot. `health` is a
@@ -75,7 +79,8 @@ class RetirementPlan::TaxedFlows
       stretches = year.stretches(regular.due)
 
       if stretches.any? { |stretch| stretch.withdrawn.positive? }
-        ROUNDS.times do
+        ROUNDS.times do |round|
+          @unsubsidized = year.year if round == ROUNDS_WITH_SUBSIDY
           paid = regular.due + extra.due
           regular, extra = bills_with(year, stretches)
           stretches = year.stretches(regular.due, extra: extra.due)
@@ -113,7 +118,10 @@ class RetirementPlan::TaxedFlows
       return bill unless @health
 
       @returned[year.year] = @taxes.returned(year.year, income)
-      coverage ? bill + @health.bill(year.year, income, coverage, before: @returned[year.year - RetirementPlan::HealthCosts::LOOKBACK]) : bill
+      return bill unless coverage
+
+      health = @health.bill(year.year, income, coverage, before: @returned[year.year - RetirementPlan::HealthCosts::LOOKBACK])
+      bill + (@unsubsidized == year.year ? health.with(subsidy: BigDecimal("0")) : health)
     end
 
     def whole_year(year)

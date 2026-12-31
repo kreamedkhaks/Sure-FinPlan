@@ -10,6 +10,8 @@ class RetirementPlans::HealthCostsComponentTest < ViewComponent::TestCase
 
   test "lists the years whose income changes the price" do
     @plan.streams.create!(kind: "expense", preset: "marketplace", name: "Insurance", annual_amount: 14_000, end_year: 2029)
+    # Below the poverty level there is no subsidy.
+    @plan.streams.create!(kind: "income", income_type: "pension", name: "Pension", annual_amount: 30_000)
     show
 
     assert_selector "#plan-health-costs-years tr[data-year='2027']", text: "$"

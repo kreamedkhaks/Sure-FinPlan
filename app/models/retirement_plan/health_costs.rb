@@ -88,8 +88,7 @@ class RetirementPlan::HealthCosts
     end
 
     # What the premium comes to above the share of its income a household is
-    # expected to pay. The premium is taken as the one the subsidy goes by. Below
-    # the poverty level, where Medicaid takes over, the smallest share counts.
+    # expected to pay. The premium is taken as the one the subsidy goes by.
     def subsidy(year, returned, coverage)
       return 0.0 unless coverage.premium.positive?
 
@@ -97,10 +96,18 @@ class RetirementPlan::HealthCosts
       poverty = poverty(year, household(returned.size))
       returned.sum do |filed|
         counted = filed.income + filed.untaxed_benefits
-        next 0.0 if counted > poverty * MARKETPLACE[:limit] / 100 + ROUNDING
+        next 0.0 if counted > poverty * MARKETPLACE[:limit] / 100 + ROUNDING || counted < poverty * subsidy_from(year) / 100 - ROUNDING
 
         (premium - [ counted, 0 ].max * expected_share(counted / poverty * 100) * coverage.insured.to_f).clamp(0.0, premium)
       end
+    end
+
+    # The percent of the poverty level a subsidy starts at: the level itself, or
+    # where a state's Medicaid for adults ends. Who is turned down for Medicaid
+    # over its work requirement gets no subsidy either.
+    def subsidy_from(year)
+      state = @taxes.state_in(year)
+      state.nil? || MARKETPLACE[:medicaid][:not_expanded].include?(state.to_s) ? MARKETPLACE[:from] : MARKETPLACE[:medicaid][:upto]
     end
 
     def expected_share(percent)
