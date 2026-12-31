@@ -6,8 +6,10 @@ module RetirementPlan::TaxStrategies
   # What the income a strategy fills up to goes by, and the attribute that says
   # how high it is. The others of these attributes are further limits.
   TARGETS = { "bracket" => "strategy_bracket", "surcharge" => "strategy_surcharge_tier", "subsidy" => "strategy_subsidy_limit", "income" => "strategy_income_target" }.freeze
-  # What it does up to there: see RetirementPlan::TaxStrategy.
-  MODULES = %w[converts shields harvests].freeze
+  # What it does up to there: see RetirementPlan::TaxStrategy. Each with what the
+  # attributes of its own settings start with.
+  MODULE_PREFIXES = { "converts" => "conversions", "shields" => "shields", "harvests" => "harvests" }.freeze
+  MODULES = MODULE_PREFIXES.keys.freeze
   # The settings of a strategy, as they are without one.
   BLANK = {
     "strategy_on" => true, "strategy_target" => "bracket", "strategy_bracket" => nil, "strategy_income_target" => nil,
@@ -16,9 +18,12 @@ module RetirementPlan::TaxStrategies
     "strategy_from_age" => nil, "strategy_until_age" => nil,
     "conversions_from_age" => nil, "conversions_until_age" => nil, "conversions_yearly_cap" => nil,
     "shields_from_age" => nil, "shields_until_age" => nil,
-    "harvests_from_age" => nil, "harvests_until_age" => nil, "harvests_yearly_cap" => nil
+    "harvests_from_age" => nil, "harvests_until_age" => nil, "harvests_yearly_cap" => nil,
+    # Which accounts these two draw on, by id; none for all of them.
+    "conversions_account_ids" => [].freeze, "harvests_account_ids" => [].freeze
   }.freeze
   STRATEGY_ATTRIBUTES = BLANK.keys.freeze
+  ACCOUNT_LISTS = %w[conversions_account_ids harvests_account_ids].freeze
   AGE_RANGES = %w[strategy conversions shields harvests].map { |prefix| %W[#{prefix}_from_age #{prefix}_until_age] }.freeze
   # Those with a top to stay under.
   STRATEGY_BRACKETS = RetirementPlan::Taxes::Tables::FEDERAL[:single][:brackets].map(&:first)[..-2].freeze
@@ -27,6 +32,8 @@ module RetirementPlan::TaxStrategies
   NEW_ROTH = "new-roth-".freeze
 
   included do
+    normalizes(*ACCOUNT_LISTS, with: ->(ids) { ids.compact.uniq.sort })
+
     validates :strategy_target, inclusion: { in: TARGETS.keys }
     validates :strategy_bracket, inclusion: { in: STRATEGY_BRACKETS }, allow_nil: true
     validates :strategy_gains_limit, inclusion: { in: GAINS_BRACKETS }, allow_nil: true
@@ -73,6 +80,19 @@ module RetirementPlan::TaxStrategies
     self.class.find(id).tap { |copy| copy.strategy_on = false }
   end
 
+  # The same without one of its MODULES.
+  def without_strategy_module(one)
+    self.class.find(id).tap { |copy| copy["strategy_#{one}"] = false }
+  end
+
+  # The accounts a module can draw on, in the plan's order. Withdrawal shielding
+  # has none of its own.
+  def strategy_source_accounts(one, as_of:)
+    pool = account_pool(as_of: as_of)&.pool
+    pots = { "converts" => pool&.pretax, "harvests" => pool&.harvestable }.fetch(one, nil) || []
+    user.family.accounts.where(id: pots.map(&:id)).in_order_of(:id, pots.map(&:id)).to_a
+  end
+
   # What a strategy is compared with. For a What If that is the draft, any other
   # change to it included, with the strategy of the plan it is of: a copy, not
   # to be saved. Otherwise the plan as it is.
@@ -110,6 +130,7 @@ module RetirementPlan::TaxStrategies
         convert: settings["strategy_converts"], shield: settings["strategy_shields"], harvest: settings["strategy_harvests"],
         years: years_between(settings, "strategy"), converting: years_between(settings, "conversions"), shielding: years_between(settings, "shields"),
         harvesting: years_between(settings, "harvests"), conversion_cap: settings["conversions_yearly_cap"], harvest_cap: settings["harvests_yearly_cap"],
+        converting_from: settings["conversions_account_ids"], harvesting_from: settings["harvests_account_ids"],
         base_year: as_of.year, inflation_rate: inflation_rate
       )
     end

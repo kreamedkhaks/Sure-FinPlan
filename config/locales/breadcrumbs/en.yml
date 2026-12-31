@@ -73,6 +73,9 @@ en:
     planning_assets: Assets
     planning_flows: Flows
     planning_tax_strategies: Tax strategy
+    planning_roth_conversions: Roth conversions
+    planning_drawdown: Drawdown
+    planning_gain_harvesting: Gain harvesting
     compare: Compare
     portfolio: Portfolio
     preferences: Preferences

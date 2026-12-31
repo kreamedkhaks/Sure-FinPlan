@@ -149,7 +149,7 @@ class RetirementPlan::AccountLedger
     # From each account in turn, of what the year leaves in it.
     def conversions_in(passed, year, taxed)
       left = [ room(year, taxed), @strategy.conversion_cap_in(year.year) ].compact.min
-      @pool.convertible.each_with_object({}) do |pot, converted|
+      @strategy.converted_among(@pool.convertible).each_with_object({}) do |pot, converted|
         amount = [ passed.balances.fetch(pot.id), left ].min.to_d.round(2, :down)
         next unless amount.positive?
 
@@ -162,7 +162,7 @@ class RetirementPlan::AccountLedger
     # same day leaves its balance as it was.
     def harvests_in(passed, year, taxed)
       left = [ room(year, taxed, tax: :taxable), @strategy.harvest_cap_in(year.year) ].compact.min
-      @pool.pots.select { |pot| pot.tax == :taxable && !pot.locked }.each_with_object({}) do |pot, harvested|
+      @strategy.harvested_among(@pool.harvestable).each_with_object({}) do |pot, harvested|
         savings = @savings.fetch(pot.id).dup
         savings.move(withdrawn: passed.withdrawals.fetch(pot.id, 0), growth: passed.growth.fetch(pot.id) - passed.fees.fetch(pot.id))
         savings.add_basis(yearly_income_of(pot, @balances, year.share))

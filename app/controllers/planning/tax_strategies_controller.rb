@@ -1,19 +1,18 @@
 # The plan's tax strategy: setting one up, what it changes, its settings, and
-# the search for the best one. Every change opens as a What If, beside the plan
-# as it was.
+# the search for the best one.
 class Planning::TaxStrategiesController < ApplicationController
-  include PlanningSection
+  include TaxStrategySection
 
   # The ways to set one up, each its own screens.
   PATHS = %w[new common optimize].freeze
-  # What the page's two charts start with.
-  IMPACTS = %w[taxes net_legacy].freeze
+  # The settings that are several values.
+  LISTS = [ "withdrawal_order", *RetirementPlan::TaxStrategies::ACCOUNT_LISTS ].freeze
 
   before_action :require_plan, except: %i[show setup]
   before_action :set_search, only: %i[search results]
 
   def show
-    set_paths if shown_strategy?
+    set_paths(@retirement_plan.without_strategy) if shown_strategy?
   end
 
   def setup
@@ -27,7 +26,7 @@ class Planning::TaxStrategiesController < ApplicationController
   def update
     @retirement_plan.assign_attributes(strategy_params)
     if @retirement_plan.valid?
-      Current.user.select_retirement_plan(open_draft)
+      open_draft(strategy_params)
       redirect_to planning_tax_strategy_path, status: :see_other, notice: t(".success")
     elsif params[:editing]
       render :edit, status: :unprocessable_entity
@@ -40,9 +39,8 @@ class Planning::TaxStrategiesController < ApplicationController
   # One of the charts, or what the strategy does to the chance of success, each
   # in its own frame.
   def impact
-    set_paths
-    @place = params[:place] == "1" ? 1 : 0
-    @metric = RetirementPlan::StrategyPath::METRICS.keys.find { |metric| metric == params[:metric] }
+    set_paths(@retirement_plan.without_strategy)
+    set_impact
   end
 
   def chance
@@ -71,33 +69,10 @@ class Planning::TaxStrategiesController < ApplicationController
   end
 
   private
-    def require_plan
-      raise ActiveRecord::RecordNotFound unless @retirement_plan.persisted?
-    end
-
-    def shown_strategy?
-      @outlook&.simulation && @retirement_plan.bracket_taxes? && @retirement_plan.tax_strategy_set_up?
-    end
-
     def set_search
       @goal = params[:goal].presence_in(RetirementPlan::Optimizer.goals_for(@retirement_plan)) || RetirementPlan::Optimizer::DEFAULT_GOAL
       @depth = params[:depth].presence_in(RetirementPlan::Optimizer::DEPTHS.keys) || RetirementPlan::Optimizer::DEFAULT_DEPTH
       @metric = params[:metric].presence_in(RetirementPlan::StrategyPath::METRICS.keys)
-    end
-
-    # The plan's years with its strategy and without.
-    def set_paths
-      @with, @without = [ @retirement_plan, @retirement_plan.without_strategy ].map do |plan|
-        outlook = RetirementPlan::Outlook.new(plan, as_of: @as_of)
-        RetirementPlan::StrategyPath.of(simulation: outlook.simulation, net_worth: outlook.net_worth(balance_sheet: balance_sheet), terms: plan.estate_terms)
-      end
-    end
-
-    def open_draft
-      plan = @retirement_plan.reload
-      draft = plan.what_if? ? plan : plan.start_what_if!
-      draft.update!(strategy_params)
-      draft
     end
 
     # A whole new strategy starts from none, in the plan's own withdrawal order,
@@ -109,8 +84,8 @@ class Planning::TaxStrategiesController < ApplicationController
       common = RetirementPlan::CommonStrategies::ALL[params[:common]]
       return none.merge(common) if common
 
-      sent = params.require(:retirement_plan).permit(*RetirementPlan::TaxStrategies::STRATEGY_ATTRIBUTES, withdrawal_order: [])
-      sent[:withdrawal_order] = sent[:withdrawal_order].compact_blank if sent.key?(:withdrawal_order)
+      sent = params.require(:retirement_plan).permit(*RetirementPlan::TaxStrategies::STRATEGY_ATTRIBUTES, **LISTS.index_with([]))
+      LISTS.each { |list| sent[list] = sent[list].compact_blank if sent.key?(list) }
       params[:editing] ? sent : none.merge(sent.to_h)
     end
 end

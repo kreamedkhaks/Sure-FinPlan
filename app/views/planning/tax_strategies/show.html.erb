@@ -1,10 +1,6 @@
 <%= render layout: "planning/sections/page", locals: { section: :tax_strategy, plan: @retirement_plan, outlook: @outlook } do %>
   <% if !@retirement_plan.bracket_taxes? %>
-    <%= render DS::EmptyState.new(icon: "receipt-text", title: t("planning.tax_strategies.show.needs_taxes"), description: t("planning.tax_strategies.show.needs_taxes_body")) do |empty| %>
-      <% empty.with_action do %>
-        <%= render DS::Link.new(text: t("planning.tax_strategies.show.set_up_taxes"), variant: "primary", href: planning_taxes_path) %>
-      <% end %>
-    <% end %>
+    <%= render "planning/tax_strategies/needs_taxes" %>
   <% elsif @with && @without %>
     <%= render RetirementPlans::StrategyOverviewComponent.new(plan: @retirement_plan, path: @with, without: @without) %>
   <% elsif @outlook.simulation %>

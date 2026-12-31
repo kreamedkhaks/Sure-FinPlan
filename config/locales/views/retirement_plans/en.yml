@@ -249,51 +249,131 @@ en:
       same: No change in
       choose: "Showing %{metric}. Choose another figure"
       todays_money: In today's money.
+      subject: Your strategy
       sentences:
         taxes:
-          more: "Your strategy costs you an additional %{amount} in taxes over the life of your plan."
-          less: "Your strategy saves you %{amount} in taxes over the life of your plan."
-          same: Your strategy doesn't change your taxes over the life of your plan.
+          more: "%{subject} costs you an additional %{amount} in taxes over the life of your plan."
+          less: "%{subject} saves you %{amount} in taxes over the life of your plan."
+          same: "%{subject} doesn't change your taxes over the life of your plan."
         effective_rate:
-          more: "Your strategy raises your average effective tax rate by %{amount}."
-          less: "Your strategy lowers your average effective tax rate by %{amount}."
-          same: Your strategy doesn't change your average effective tax rate.
+          more: "%{subject} raises your average effective tax rate by %{amount}."
+          less: "%{subject} lowers your average effective tax rate by %{amount}."
+          same: "%{subject} doesn't change your average effective tax rate."
         net_worth:
-          more: "Your strategy increases your net worth at the end of your plan by %{amount}."
-          less: "Your strategy decreases your net worth at the end of your plan by %{amount}."
-          same: Your strategy doesn't change your net worth at the end of your plan.
+          more: "%{subject} increases your net worth at the end of your plan by %{amount}."
+          less: "%{subject} decreases your net worth at the end of your plan by %{amount}."
+          same: "%{subject} doesn't change your net worth at the end of your plan."
         net_legacy:
-          more: "Your strategy increases what you leave behind by %{amount}."
-          less: "Your strategy decreases what you leave behind by %{amount}."
-          same: Your strategy doesn't change what you leave behind.
+          more: "%{subject} increases what you leave behind by %{amount}."
+          less: "%{subject} decreases what you leave behind by %{amount}."
+          same: "%{subject} doesn't change what you leave behind."
         taxable_income:
-          more: "Your strategy adds %{amount} of taxable income over the life of your plan."
-          less: "Your strategy avoids %{amount} of taxable income over the life of your plan."
-          same: Your strategy doesn't change your taxable income over the life of your plan.
+          more: "%{subject} adds %{amount} of taxable income over the life of your plan."
+          less: "%{subject} avoids %{amount} of taxable income over the life of your plan."
+          same: "%{subject} doesn't change your taxable income over the life of your plan."
         withdrawals:
-          more: "Your strategy withdraws %{amount} more over the life of your plan."
-          less: "Your strategy withdraws %{amount} less over the life of your plan."
-          same: Your strategy doesn't change what you withdraw over the life of your plan.
+          more: "%{subject} withdraws %{amount} more over the life of your plan."
+          less: "%{subject} withdraws %{amount} less over the life of your plan."
+          same: "%{subject} doesn't change what you withdraw over the life of your plan."
         required:
-          more: "Your strategy adds %{amount} of required withdrawals over the life of your plan."
-          less: "Your strategy avoids %{amount} of required withdrawals over the life of your plan."
-          same: Your strategy doesn't change your required withdrawals.
+          more: "%{subject} adds %{amount} of required withdrawals over the life of your plan."
+          less: "%{subject} avoids %{amount} of required withdrawals over the life of your plan."
+          same: "%{subject} doesn't change your required withdrawals."
         surcharges:
-          more: "Your strategy adds %{amount} of Medicare surcharges over the life of your plan."
-          less: "Your strategy avoids %{amount} of Medicare surcharges over the life of your plan."
-          same: Your strategy doesn't change your Medicare surcharges.
+          more: "%{subject} adds %{amount} of Medicare surcharges over the life of your plan."
+          less: "%{subject} avoids %{amount} of Medicare surcharges over the life of your plan."
+          same: "%{subject} doesn't change your Medicare surcharges."
         conversions:
-          more: "Your strategy moves %{amount} to Roth accounts over the life of your plan."
-          less: "Your strategy moves %{amount} less to Roth accounts over the life of your plan."
-          same: Your strategy converts nothing to Roth accounts.
+          more: "%{subject} moves %{amount} to Roth accounts over the life of your plan."
+          less: "%{subject} moves %{amount} less to Roth accounts over the life of your plan."
+          same: "%{subject} converts nothing to Roth accounts."
         harvesting:
-          more: "Your strategy realizes %{amount} of gains early over the life of your plan."
-          less: "Your strategy realizes %{amount} less in gains early over the life of your plan."
-          same: Your strategy harvests no gains.
+          more: "%{subject} realizes %{amount} of gains early over the life of your plan."
+          less: "%{subject} realizes %{amount} less in gains early over the life of your plan."
+          same: "%{subject} harvests no gains."
         shielding:
-          more: "Your strategy keeps %{amount} of withdrawals out of tax-deferred accounts over the life of your plan."
-          less: "Your strategy keeps %{amount} less of withdrawals out of tax-deferred accounts over the life of your plan."
-          same: Your strategy shields no withdrawals.
+          more: "%{subject} keeps %{amount} of withdrawals out of tax-deferred accounts over the life of your plan."
+          less: "%{subject} keeps %{amount} less of withdrawals out of tax-deferred accounts over the life of your plan."
+          same: "%{subject} shields no withdrawals."
+    strategy_module:
+      back: "Viewing %{module}. Go back to view the combined strategy."
+      strategy_off: Strategy off
+      module_off: "Off"
+      first: "%{source} first"
+      no_sources: No accounts used
+      years:
+        zero: No years
+        one: "%{count} year"
+        other: "%{count} years"
+      converts:
+        subject: Your conversion plan
+        with: With conversions
+        without: No conversions
+        settings: Roth conversion settings
+        total: Strategic conversions
+        sources: Conversion sources
+        plan: Conversion plan
+        nothing: No planned conversions
+        nothing_why: Conversions fill the room your income leaves under your target in the years you set.
+      shields:
+        subject: Withdrawal shielding
+        with: With shielding
+        without: No shielding
+        settings: Withdrawal shielding
+        total: Shielded withdrawals
+        plan: Shielding plan
+        nothing: No planned withdrawal shielding
+        nothing_why: Shielding acts in years when tax-deferred withdrawals would pass your target and other accounts can pay instead.
+      harvests:
+        subject: Gain harvesting
+        with: With harvesting
+        without: No harvesting
+        settings: Gain harvesting settings
+        total: Total gains harvested
+        sources: Harvesting sources
+        plan: Harvesting plan
+        nothing: No planned gains harvesting
+        nothing_why: Harvesting takes gains from taxable accounts when income and conversions leave room under your target.
+    strategy_years:
+      choose: What to show by year
+      brackets:
+        name: Federal
+        title: Taxable income by bracket
+        measure: Taxable income
+        hint: What each federal rate applies to, after deductions. In today's money.
+      income:
+        name: Income
+        title: Income by source
+        measure: Income
+        hint: Everything your tax is worked out on, before deductions. In today's money.
+      rates:
+        name: Rates
+        title: Tax rates
+        measure: Effective tax rate
+        hint: Tax as a share of the year's income, and the rate on the next dollar you'd earn.
+        average: Effective rate
+        next: Rate on the next dollar
+      accounts:
+        name: Withdrawals
+        title: Withdrawals by account
+        measure: Withdrawals
+        hint: What comes out of each account, a year. In today's money.
+      types:
+        name: Categories
+        title: Withdrawals by category
+        measure: Withdrawals
+        hint: What comes out of each type of money, a year. In today's money.
+      kinds:
+        earned: Pay, pensions, and other income
+        social_security: Social Security
+        withdrawals: Tax-deferred withdrawals
+        conversions: Roth conversions
+        gains: Capital gains and dividends
+        harvests: Harvested gains
+        interest: Interest
+      bands:
+        income: "%{rate}% income tax"
+        gains: "%{rate}% on gains"
     strategy_overview:
       title: Tax strategy
       "off": "Off"

@@ -1,0 +1,16 @@
+<%= helpers.turbo_frame_tag RetirementPlans::StrategyYearsComponent::FRAME, class: "block" do %>
+  <%= render DS::Card.new(class: "gap-4", data: { years_view: view }) do %>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 class="text-sm font-semibold text-primary"><%= text("title") %></h2>
+        <p class="text-xs text-secondary mt-1"><%= text("hint") %></p>
+      </div>
+      <%= render DS::SegmentedControl.new(aria_label: t("retirement_plans.strategy_years.choose")) do |control| %>
+        <% views.each do |one| %>
+          <% control.with_segment(t("retirement_plans.strategy_years.#{one}.name"), href: path_to(one), active: one == view) %>
+        <% end %>
+      <% end %>
+    </div>
+    <%= render chart %>
+  <% end %>
+<% end %>

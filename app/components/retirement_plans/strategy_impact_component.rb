@@ -15,7 +15,8 @@ class RetirementPlans::StrategyImpactComponent < ViewComponent::Base
   # @param other [RetirementPlan::StrategyPath] what it is compared with
   # @param href [Proc] called with a metric, the path that shows it
   # @param id [String] of the frame
-  def initialize(metric:, path:, other:, currency:, href:, id:, name: nil, other_name: nil, chart: true)
+  # @param subject [String, nil] what changes it, to start the sentence with
+  def initialize(metric:, path:, other:, currency:, href:, id:, name: nil, other_name: nil, subject: nil, chart: true)
     @metric = metric
     @path = path
     @other = other
@@ -24,6 +25,7 @@ class RetirementPlans::StrategyImpactComponent < ViewComponent::Base
     @id = id
     @name = name || I18n.t("retirement_plans.strategy_impact.with")
     @other_name = other_name || I18n.t("retirement_plans.strategy_impact.without")
+    @subject = subject || I18n.t("retirement_plans.strategy_impact.subject")
     @chart = chart
   end
 
@@ -72,7 +74,7 @@ class RetirementPlans::StrategyImpactComponent < ViewComponent::Base
   end
 
   def sentence
-    t("retirement_plans.strategy_impact.sentences.#{metric}.#{direction}", amount: exact(change.abs))
+    t("retirement_plans.strategy_impact.sentences.#{metric}.#{direction}", subject: @subject, amount: exact(change.abs))
   end
 
   # By how much, against the other; nil where that has nothing to go by.

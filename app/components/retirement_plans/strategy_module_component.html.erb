@@ -1,0 +1,85 @@
+<div id="strategy-module" class="@container space-y-6" data-module="<%= one %>">
+  <div class="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-4 gap-4">
+    <%= render DS::Card.new(href: helpers.planning_tax_strategy_path(plan_id: plan.id), id: "back-to-strategy", class: "gap-2") do %>
+      <span class="flex items-center gap-2 text-sm font-medium text-secondary"><%= helpers.icon("arrow-left", size: "sm") %><%= t("retirement_plans.strategy_overview.title") %></span>
+      <span class="text-sm text-secondary"><%= t("retirement_plans.strategy_module.back", module: name) %></span>
+    <% end %>
+
+    <%= render DS::Card.new(href: path_to(:edit), id: "module-settings-card", class: "gap-3", data: { turbo_frame: :drawer }) do %>
+      <span class="flex items-start justify-between gap-2 text-sm font-medium text-secondary"><%= text(:settings) %><%= helpers.icon("settings-2", size: "sm") %></span>
+      <span class="flex flex-wrap gap-1.5">
+        <%= render DS::Pill.new(label: off_text, tone: :warning, marker: false) if off_text %>
+        <% chips.each do |chip| %>
+          <%= render DS::Pill.new(label: chip, tone: :info, marker: false, wrap: true) %>
+        <% end %>
+      </span>
+    <% end %>
+
+    <%= render DS::Card.new(id: "module-total", class: "gap-3") do %>
+      <div class="flex items-baseline justify-between gap-2">
+        <h2 class="text-sm font-medium text-secondary"><%= text(:total) %></h2>
+        <p class="text-xl font-bold text-primary tabular-nums privacy-sensitive"><%= short(total) %></p>
+      </div>
+      <%# A dot for each year of the plan, filled in those that move something. %>
+      <div class="flex flex-wrap gap-1" aria-hidden="true">
+        <% moved.each_value do |amount| %>
+          <span class="w-1.5 h-1.5 rounded-full <%= amount.round.positive? ? "bg-planning" : "bg-inverse opacity-15" %>"></span>
+        <% end %>
+      </div>
+      <p class="text-xs text-secondary"><%= t("retirement_plans.strategy_module.years", count: active_years) %></p>
+    <% end %>
+
+    <% if order %>
+      <%= render DS::Card.new(href: "#withdrawal-order", id: "module-order", class: "gap-3") do %>
+        <span class="flex items-center justify-between gap-2 text-sm font-medium text-secondary"><%= t("retirement_plans.withdrawal_order.title") %><%= helpers.icon("chevron-down", size: "sm") %></span>
+        <span class="flex flex-wrap gap-1.5">
+          <% order.rows.each do |row| %>
+            <span class="flex items-center justify-center w-7 h-7 rounded-full bg-container-inset text-secondary" title="<%= t("retirement_plans.withdrawal_order.sources.#{row.source}") %>"><%= helpers.icon(RetirementPlans::WithdrawalOrderComponent::ICONS.fetch(row.source), size: "sm", color: "current") %></span>
+          <% end %>
+        </span>
+        <span class="text-xs text-secondary"><%= t("retirement_plans.strategy_module.first", source: t("retirement_plans.withdrawal_order.sources.#{order.rows.first.source}")) if order.rows.any? %></span>
+      <% end %>
+    <% elsif one.in?(%w[converts harvests]) %>
+      <%= render DS::Card.new(id: "module-sources", class: "gap-3") do %>
+        <div class="flex items-baseline justify-between gap-2">
+          <h2 class="text-sm font-medium text-secondary"><%= text(:sources) %></h2>
+          <p class="text-xl font-bold text-primary tabular-nums"><%= sources.size %></p>
+        </div>
+        <% if sources.any? %>
+          <%= render DS::SegmentedBar.new(segments: segments, legend: false) %>
+          <ul class="space-y-1 text-xs">
+            <% sources.each do |source| %>
+              <li class="flex justify-between gap-3"><span class="text-secondary truncate"><%= source.name %></span><span class="tabular-nums text-primary privacy-sensitive"><%= short(source.total) %></span></li>
+            <% end %>
+          </ul>
+        <% else %>
+          <p class="text-sm text-subdued"><%= t("retirement_plans.strategy_module.no_sources") %></p>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+
+  <div class="grid grid-cols-1 @4xl:grid-cols-2 items-start gap-4">
+    <% TaxStrategySection::IMPACTS.each_index do |place| %>
+      <%= render impact(place) %>
+    <% end %>
+  </div>
+
+  <%= render DS::Disclosure.new(variant: :card, open: true, id: "module-plan", body_class: "mt-3 px-1 pb-1") do |disclosure| %>
+    <% disclosure.with_summary_content do %>
+      <div class="flex items-center justify-between gap-3 p-1">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-semibold text-primary"><%= text(:plan) %></h2>
+          <%= render DS::Pill.new(label: t("retirement_plans.strategy_module.years", count: active_years), tone: :neutral, marker: false) if active_years.positive? %>
+        </div>
+        <%= helpers.icon("chevron-down", class: "[details[open]>summary_&]:rotate-180 motion-safe:transition-transform motion-safe:duration-150") %>
+      </div>
+    <% end %>
+    <% if active_years.positive? %>
+      <p class="text-xs text-secondary mb-3"><%= t("tax_strategies.metrics.#{metric}.hint") %> <%= t("retirement_plans.strategy_impact.todays_money") %></p>
+      <%= render chart %>
+    <% else %>
+      <%= render DS::EmptyState.new(icon: "chart-no-axes-column", title: text(:nothing), description: text(:nothing_why)) %>
+    <% end %>
+  <% end %>
+</div>

@@ -30,6 +30,9 @@ en:
         planning_compare: Compare
         planning_optimize: Optimize
         planning_tax_strategy: Tax strategy
+        planning_roth_conversions: Roth conversions
+        planning_drawdown: Drawdown
+        planning_gain_harvesting: Gain harvesting
         planning_chance: Chance of success
         planning_taxes: Taxes
         planning_growth: Growth and inflation

@@ -198,10 +198,19 @@ class RetirementPlan::AccountPool
     pots.select { |pot| pot.access_year == year && pot.access_month > 1 }.map(&:access_month).uniq.sort
   end
 
-  # The accounts whose money can move to a Roth, and the one it moves to: its
-  # owner's own.
+  # The accounts whose money can move to a Roth when their owner has one.
+  def pretax
+    @pretax ||= pots.select { |pot| pot.source == :pretax && pot.tax == :deferred && !pot.locked }
+  end
+
+  # Those whose owner does, and the one it moves to: their own.
   def convertible
-    @convertible ||= pots.select { |pot| pot.source == :pretax && pot.tax == :deferred && !pot.locked && roth_for(pot) }
+    @convertible ||= pretax.select { |pot| roth_for(pot) }
+  end
+
+  # The accounts whose gains can be taken before they are needed.
+  def harvestable
+    @harvestable ||= pots.select { |pot| pot.tax == :taxable && !pot.locked }
   end
 
   def roth_for(pot)

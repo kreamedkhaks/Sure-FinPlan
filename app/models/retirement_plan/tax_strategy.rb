@@ -21,12 +21,14 @@
 #
 # Each of the three runs over its own years inside the strategy's `years`. A
 # range open at an end has nil there. Caps are a year's, in the money of
-# `base_year`, nil for none.
+# `base_year`, nil for none. `converting_from` and `harvesting_from` are the ids
+# of the only accounts those draw on, none for all of them.
 RetirementPlan::TaxStrategy = Data.define(:target, :bracket, :surcharge_tier, :subsidy_limit, :income_target, :gains_bracket, :avoid_investment_tax,
-                                          :convert, :shield, :harvest, :years, :converting, :shielding, :harvesting, :conversion_cap, :harvest_cap, :base_year, :inflation_rate) do
+                                          :convert, :shield, :harvest, :years, :converting, :shielding, :harvesting, :conversion_cap, :harvest_cap, :converting_from, :harvesting_from,
+                                          :base_year, :inflation_rate) do
   def initialize(target: :bracket, bracket: nil, surcharge_tier: nil, subsidy_limit: nil, income_target: nil, gains_bracket: nil, avoid_investment_tax: false,
                  convert: false, shield: false, harvest: false, years: (nil..), converting: (nil..), shielding: (nil..), harvesting: (nil..),
-                 conversion_cap: nil, harvest_cap: nil, base_year: nil, inflation_rate: 0)
+                 conversion_cap: nil, harvest_cap: nil, converting_from: [], harvesting_from: [], base_year: nil, inflation_rate: 0)
     super
   end
 
@@ -58,6 +60,15 @@ RetirementPlan::TaxStrategy = Data.define(:target, :bracket, :surcharge_tier, :s
     ].compact.min
   end
 
+  # Those of these pots it converts from, or harvests in.
+  def converted_among(pots)
+    chosen(pots, converting_from)
+  end
+
+  def harvested_among(pots)
+    chosen(pots, harvesting_from)
+  end
+
   # Nil without one.
   def conversion_cap_in(year)
     conversion_cap && in_money_of(year, conversion_cap)
@@ -68,6 +79,11 @@ RetirementPlan::TaxStrategy = Data.define(:target, :bracket, :surcharge_tier, :s
   end
 
   private
+    # A choice of accounts that no longer fund the plan is as good as none.
+    def chosen(pots, ids)
+      pots.select { |pot| ids.include?(pot.id) }.presence || pots
+    end
+
     def in_money_of(year, amount)
       amount.to_f * (1 + inflation_rate.to_f)**(year - base_year)
     end

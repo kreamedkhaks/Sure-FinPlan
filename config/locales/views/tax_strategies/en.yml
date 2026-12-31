@@ -30,6 +30,9 @@ en:
         from: "Converts from %{from}"
         until: "Converts until %{to}"
         cap: "Converts up to %{amount} a year"
+        accounts:
+          one: "Converts from %{count} chosen account"
+          other: "Converts from %{count} chosen accounts"
       shields:
         between: "Shields from %{from} to %{to}"
         from: "Shields from %{from}"
@@ -39,6 +42,9 @@ en:
         from: "Harvests from %{from}"
         until: "Harvests until %{to}"
         cap: "Harvests up to %{amount} a year"
+        accounts:
+          one: "Harvests in %{count} chosen account"
+          other: "Harvests in %{count} chosen accounts"
     targets:
       bracket:
         name: Tax bracket

@@ -564,6 +564,12 @@ Rails.application.routes.draw do
     resource :tax_strategy, only: %i[show edit update] do
       %i[setup impact chance search results compare].each { |page| get page }
     end
+    # A page for each of its parts.
+    %w[roth_conversions drawdown gain_harvesting].each do |page|
+      resource page, only: %i[show edit update], controller: "strategy_modules", defaults: { page: page } do
+        %i[impact years].each { |part| get part }
+      end
+    end
     # Where the tax strategy used to be.
     get :optimization, to: redirect("/planning/tax_strategy")
   end
