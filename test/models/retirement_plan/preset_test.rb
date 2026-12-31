@@ -31,12 +31,24 @@ class RetirementPlan::PresetTest < ActiveSupport::TestCase
 
   test "a line without one goes by its type, then its name" do
     {
-      { kind: "expense", name: "Groceries" } => "living", { kind: "expense", name: "Family trips" } => "travel", { kind: "expense", name: "Car insurance" } => "insurance",
+      { kind: "expense", name: "Groceries" } => "food", { kind: "expense", name: "Family trips" } => "travel", { kind: "expense", name: "Car insurance" } => "insurance",
       { kind: "one_off", name: "Next car" } => "new_car", { kind: "expense", name: "HOA" } => "association", { kind: "expense", name: "Tuition", source: "seeded_loan" } => "loan",
       { kind: "expense", name: "Tax", source: "seeded_home", home_cost: "property_tax" } => "property_tax",
       { kind: "income", income_type: "bonus", name: "Rent" } => "bonus", { kind: "income", income_type: "other", name: "Rent from the flat" } => "rental",
       { kind: "income", income_type: "pension", name: "My annuity" } => "annuity", { kind: "one_off_income", name: "Money from Sam" } => "gift"
     }.each { |line, key| assert_equal key, RetirementPlan::Preset.for(RetirementPlan::Stream.new(line)).key, line[:name] }
+  end
+
+  test "an expense named after a spending category gets its own icon" do
+    { "Food & Dining" => "food", "Food & Drink" => "food", "Housing" => "other_home", "Mortgage / Rent" => "other_home", "Mortgage" => "loan", "Rent" => "rent", "Shopping" => "shopping",
+      "Bills & Utilities" => "utilities", "Gas & Electric" => "utilities", "Auto & Transport" => "transport", "Transportation" => "transport", "Entertainment" => "hobbies",
+      "Sports & Fitness" => "hobbies", "Personal Care" => "personal_care", "Subscriptions" => "subscriptions", "Home Improvement" => "upkeep", "Gifts & Donations" => "giving",
+      "Loan Payments" => "loan", "Pet food" => "pets", "Living costs" => "living", "Miscellaneous" => "other_living"
+    }.each do |name, key|
+      stream = RetirementPlan::Stream.new(kind: "expense", name: name)
+      assert_equal key, RetirementPlan::Preset.for(stream).key, name
+      assert_nil stream.preset
+    end
   end
 
   test "a type changed since outweighs the preset" do
