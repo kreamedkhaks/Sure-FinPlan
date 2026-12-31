@@ -1,0 +1,3 @@
+<%# locals: (person:) %>
+<%# After the year in its card, as the first list there is read as the year. %>
+<%= person.select :birth_month, retirement_stream_months, { label: t("planning.setups.steps.people.birth_month"), include_blank: t("planning.setups.steps.people.choose_month") } %>

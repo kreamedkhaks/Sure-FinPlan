@@ -148,6 +148,16 @@ class Planning::SetupsControllerTest < ActionDispatch::IntegrationTest
     assert_match "Salary (Sam)", response.body
   end
 
+  test "asks for everyone's month of birth, which can be left blank" do
+    get planning_setup_url
+    %w[you partner].each { |person| assert_select "select[name='setup[#{person}][birth_month]']:not([required]) option", 13 }
+    assert_select "select[name='setup[children][0][birth_month]']:not([required]) option", 13
+
+    post planning_setup_url, params: { setup: { **fields(birth_month: "9"), with_partner: "1", partner: { birth_year: 1990, birth_month: "" }, children: { "0" => { birth_year: 2020, birth_month: "11" } } } }
+    plan = @user.retirement_plans.sole
+    assert_equal [ 9, nil, 11, Date.new(2046, 9, 1) ], [ plan.birth_month, plan.partner_birth_month, plan.children.first["birth_month"], plan.retirement_date ]
+  end
+
   private
     def fields(**you)
       { tax_rate_percent: "20", expenses: { unallocated: "3000" }, you: { birth_year: 1986, work_status: "working", salary: "80000", retirement_age: 60, end_age: 90, **you } }
