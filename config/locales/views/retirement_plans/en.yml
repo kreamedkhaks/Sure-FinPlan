@@ -298,6 +298,17 @@ en:
       retired: "%{year}, retired"
       no_state: Add the state you live in to count state and local tax.
       assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from cash first, then crypto, taxable and retirement accounts. An investment account's gain goes by its cost basis, or half its balance when that isn't known. Interest and dividends are taxed each year. Required withdrawals from pre-tax accounts start at 73, or 75 if you were born in 1960 or later. Tax credits aren't counted."
+    months:
+      title: Month by month
+      subtitle: What goes in and out of your portfolio each month. The last column is in today's money, and the others in the money of that month.
+      open: See a year month by month
+      choose: Select the year to see its months
+      previous: "Go back to %{year}"
+      next: "Go on to %{year}"
+      table_label: "%{year} month by month"
+      month: Month
+      end_value: End of month
+      short: The shaded months need more money than your plan can take out.
     planner:
       add_spending: Add spending
       settings: Open the plan's inputs

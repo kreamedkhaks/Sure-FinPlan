@@ -1,0 +1,11 @@
+<%= render DS::Dialog.new(width: "lg") do |dialog| %>
+  <% dialog.with_header(title: t(".title"), subtitle: t(".subtitle")) %>
+  <% dialog.with_body do %>
+    <%= turbo_frame_tag "plan-months" do %>
+      <%= render RetirementPlans::MonthsComponent.new(
+            plan: @retirement_plan, simulation: @outlook.simulation, year: @year, as_of: @as_of, currency: Current.family.currency,
+            markers: RetirementPlans::Marker.all(simulation: @outlook.simulation, milestones: @outlook.milestones, fi_number: @outlook.fi_number, own: @retirement_plan.custom_milestones)
+          ) %>
+    <% end %>
+  <% end %>
+<% end %>
