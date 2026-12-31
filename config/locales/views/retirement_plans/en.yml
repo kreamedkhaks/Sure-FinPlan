@@ -503,7 +503,7 @@ en:
       working: "%{year}, working"
       retired: "%{year}, retired"
       no_state: Add the state you live in to count state and local tax.
-      assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from cash first, then crypto, taxable and retirement accounts. An investment account's gain goes by its cost basis, or half its balance when that isn't known. Interest and dividends are taxed each year. Required withdrawals from pre-tax accounts start at 73, or 75 if you were born in 1960 or later. Tax credits aren't counted."
+      assumptions: "Uses %{federal} federal and %{states} state brackets, with later state rate changes that are already law. Federal brackets rise with your inflation, and state ones where the state raises them. Withdrawals come from cash first, then crypto, taxable and retirement accounts. An investment account's gain goes by its cost basis, or half its balance when that isn't known. Interest and dividends are taxed each year. Required withdrawals from pre-tax accounts start at 73, or 75 if you were born in 1960 or later. Tax credits aren't counted."
     tax_years:
       title: Tax year by year
       subtitle: How the year's income fills the federal brackets, in today's money.
