@@ -7,6 +7,7 @@ class RetirementPlan < ApplicationRecord
   include Variants, AccountGrowth, TypeGrowth, Homes, BracketTaxes, WithdrawalOrder, EstateTerms, TaxStrategies
 
   belongs_to :user
+  has_many :purchases, class_name: "RetirementPlan::Purchase", dependent: :destroy
   has_many :streams, -> { preload(contributions: :account) }, class_name: "RetirementPlan::Stream", inverse_of: :retirement_plan, dependent: :destroy
   has_many :custom_milestones, -> { in_order }, class_name: "RetirementPlan::Milestone", dependent: :destroy
   has_many :funding_links, class_name: "RetirementPlan::FundingAccount", dependent: :destroy
@@ -39,6 +40,7 @@ class RetirementPlan < ApplicationRecord
   validates :mode, inclusion: { in: MODES }
 
   # Monte Carlo. Mirrors the database checks.
+  validates :withdrawal_cut, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 1 }
   validates :return_volatility, presence: true, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 1 }
   validates :success_target, presence: true, numericality: { greater_than: 0, less_than_or_equal_to: 1 }
 
@@ -53,7 +55,7 @@ class RetirementPlan < ApplicationRecord
     validates :part_time_to, numericality: { only_integer: true, greater_than_or_equal_to: ->(plan) { plan.part_time_from || 0 } }
   end
 
-  PERCENT_ATTRIBUTES = %i[safe_withdrawal_rate expected_annual_return savings_rate inflation_rate return_volatility success_target
+  PERCENT_ATTRIBUTES = %i[safe_withdrawal_rate expected_annual_return savings_rate inflation_rate return_volatility withdrawal_cut success_target
                           pay_growth_rate part_time_share].concat(EstateTerms::RATES, TypeGrowth::STORED.map { |type| :"#{type}_growth_rate" }).freeze
 
   # The form speaks in percent; the columns hold fractions. Blank stays blank,
@@ -78,6 +80,14 @@ class RetirementPlan < ApplicationRecord
         non_numeric_percents << attribute
       end
     end
+  end
+
+  def withdrawal_cut
+    growth_rates.fetch("withdrawal_cut", "0").to_d
+  end
+
+  def withdrawal_cut=(rate)
+    self.growth_rates = rate.to_d.zero? ? growth_rates.except("withdrawal_cut") : growth_rates.merge("withdrawal_cut" => rate.to_d.to_s("F"))
   end
 
   # The age they turn in the year they retire; nil until both years are known.
@@ -248,7 +258,7 @@ class RetirementPlan < ApplicationRecord
     RetirementPlan::MonteCarlo.new(
       simulation_inputs: simulation_inputs(as_of:), retirement_year: year,
       annual_income: projection.annual_income, savings_rate: projection.effective_savings_rate,
-      volatility: return_volatility, seed: monte_carlo_seed, paths: MONTE_CARLO_PATHS,
+      volatility: return_volatility, withdrawal_cut: withdrawal_cut, seed: monte_carlo_seed, paths: MONTE_CARLO_PATHS,
       retirement_on: day, own_income: own_income?
     )
   end
@@ -482,6 +492,10 @@ class RetirementPlan < ApplicationRecord
     RetirementPlan::ContributionLimits.new(birth_years: [ birth_year, partner_birth_year || birth_year ], inflation_rate: inflation_rate, family: partner? || children.present?)
   end
 
+  def purchase_schedules
+    purchases.map(&:schedule)
+  end
+
   # The streams the simulation reads: each converted into the family's
   # currency at `as_of`'s rate, those with no rate left out.
   def converted_streams(as_of:)
@@ -584,7 +598,7 @@ class RetirementPlan < ApplicationRecord
           streams: [], retirement_year: as_of.year, birth_year: birth_year, end_age: end_age
         )
         groups = RetirementPlan::AccountRoles.new(self, balance_sheet: user.family.balance_sheet(user: user), as_of: as_of).groups
-        net_worth = RetirementPlan::NetWorth.new(simulation: balances, groups: groups, property_rate: property_growth_rate, own_rates: home_growth_rates)
+        net_worth = RetirementPlan::NetWorth.new(simulation: balances, groups: groups, property_rate: property_growth_rate, own_rates: home_growth_rates, purchases: purchase_schedules)
         now = net_worth.today
         # Worked out as they are asked for: a plan has hundreds of months.
         months = Hash.new { |known, at| known[at] = net_worth.beside_savings_in(*RetirementPlan::Timeline.date_of(at).values) }
@@ -633,6 +647,7 @@ class RetirementPlan < ApplicationRecord
                                                              every_years: stream.every_years, start_link: stream.start_link, end_link: stream.end_link)
           nil
         end
+        converted.concat(purchase_schedules.flat_map(&:streams))
         SimulationStreams.new(streams: converted, left_out: left_out, repayments: repayments)
       end
     end

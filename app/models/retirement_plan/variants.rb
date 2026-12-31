@@ -60,6 +60,7 @@ module RetirementPlan::Variants
           "part_time_from_milestone_id" => ids[row["part_time_from_milestone_id"]], "part_time_to_milestone_id" => ids[row["part_time_to_milestone_id"]] }
       end
       copy_rows(RetirementPlan::Contribution.where(stream_id: lines.keys)) { |row| { "stream_id" => lines.fetch(row["stream_id"]) } }
+      copy_rows(purchases) { { "retirement_plan_id" => copy.id } }
       copy_rows(funding_links) { { "retirement_plan_id" => copy.id } }
       copy_rows(account_settings) { { "retirement_plan_id" => copy.id } }
       copy
@@ -84,12 +85,13 @@ module RetirementPlan::Variants
       plan = self.class.lock.find(what_if_of_id)
       lock!
       plan.update!(attributes.except(*OWN_ATTRIBUTES))
+      plan.purchases.destroy_all
       plan.streams.destroy_all
       plan.funding_links.destroy_all
       plan.account_settings.destroy_all
       plan.send(:clear_milestone_criteria)
       plan.custom_milestones.destroy_all
-      [ streams, funding_links, account_settings, custom_milestones.reorder(nil) ].each { |rows| rows.update_all(retirement_plan_id: plan.id) }
+      [ streams, purchases, funding_links, account_settings, custom_milestones.reorder(nil) ].each { |rows| rows.update_all(retirement_plan_id: plan.id) }
       self.class.find(id).destroy!
       plan
     end

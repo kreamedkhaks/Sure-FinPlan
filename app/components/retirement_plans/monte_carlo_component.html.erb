@@ -2,6 +2,9 @@
   <% if result.nil? %>
     <p class="text-sm text-secondary" data-monte-carlo-unavailable><%= t("retirement_plans.monte_carlo.unavailable") %></p>
   <% else %>
+    <% if plan.withdrawal_cut.positive? %>
+      <p class="text-sm text-secondary"><%= t("retirement_plans.inputs.chance.active", cut: helpers.number_to_percentage(plan.withdrawal_cut_percent, precision: 2, strip_insignificant_zeros: true)) %></p>
+    <% end %>
     <% if fire? && result[:confident_year] %>
       <%= render DS::Stat.new(
         label: t("retirement_plans.monte_carlo.confident_year", target: percent(plan.success_target)), value: result[:confident_year].to_s,
@@ -16,15 +19,18 @@
     <% end %>
 
     <div>
-      <p class="text-xs text-secondary mb-2"><%= t("retirement_plans.monte_carlo.heatmap") %></p>
-      <%= render DS::Table.new(rows: result[:heatmap], id: "retirement-plan-heatmap", label: t("retirement_plans.monte_carlo.heatmap")) do |table| %>
-        <% table.with_column(t("retirement_plans.monte_carlo.heatmap_axes"), row_header: true) { |row| return_label(row) } %>
+      <p class="text-xs text-secondary mb-2"><%= heatmap_title %></p>
+      <%= render DS::Table.new(rows: result[:heatmap], id: "retirement-plan-heatmap", label: heatmap_title) do |table| %>
+        <% table.with_column(t(gliding? ? "retirement_plans.monte_carlo.mix_axes" : "retirement_plans.monte_carlo.heatmap_axes"), row_header: true) { |row| return_label(row) } %>
         <% heatmap_columns.each do |column| %>
           <% table.with_column(savings_label(column), numeric: true) { |row| cell(row, column) } %>
         <% end %>
       <% end %>
     </div>
 
+    <% if gliding? %>
+      <p class="text-xs text-subdued"><%= t("retirement_plans.monte_carlo.mix_assumptions") %></p>
+    <% end %>
     <p class="text-xs text-subdued"><%= t("retirement_plans.monte_carlo.assumptions#{"_taxed" if plan.bracket_taxes?}", volatility: percent(plan.return_volatility)) %></p>
   <% end %>
 </div>

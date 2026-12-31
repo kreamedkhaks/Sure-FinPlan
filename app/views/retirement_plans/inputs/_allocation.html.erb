@@ -1,0 +1,52 @@
+<%# locals: (path:) %>
+<%= tag.div hidden: !path.enabled?, data: { glide_path_target: "editor" }, class: "py-4 space-y-4" do %>
+  <div class="space-y-2">
+    <h3 class="font-medium text-sm text-primary"><%= t(".title") %></h3>
+    <p class="text-xs text-secondary"><%= t(".explanation") %></p>
+  </div>
+  <div class="bg-container rounded-xl p-3 space-y-3" data-glide-path-target="chart">
+    <div class="flex flex-wrap gap-3 text-xs text-primary">
+      <% { stocks: "bg-success", bonds: "bg-link", cash: "bg-warning" }.each do |asset, color| %>
+        <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full <%= color %>"></span><%= t(".#{asset}") %></span>
+      <% end %>
+    </div>
+    <div class="relative h-28 overflow-hidden rounded-lg bg-warning" aria-hidden="true">
+      <div class="absolute inset-0 bg-link" data-glide-path-target="invested"></div>
+      <div class="absolute inset-0 bg-success" data-glide-path-target="stocks"></div>
+    </div>
+    <div class="flex justify-between gap-2 text-xs text-secondary tabular-nums" aria-live="polite">
+      <% %w[start end].each do |key| %>
+        <div class="last:text-right">
+          <span><%= t(".age") %> <output data-age="<%= key %>"></output></span>
+          <div class="text-primary font-medium"><output data-return="<%= key %>"></output> <%= t(".return") %></div>
+        </div>
+      <% end %>
+    </div>
+  </div>
+  <%= tag.p t(".invalid"), class: "text-xs text-destructive", role: "alert", hidden: true, data: { glide_path_target: "error" } %>
+  <%= fields_for "retirement_plan[allocation]", nil, builder: StyledFormBuilder do |form| %>
+    <% RetirementPlan::GlidePath::POINTS.each do |key| %>
+      <fieldset class="space-y-2">
+        <legend class="text-sm font-medium text-primary"><%= t(".#{key}") %></legend>
+        <div class="grid grid-cols-3 gap-2">
+          <% %w[age stocks bonds].each do |field| %>
+            <% name = "#{key}_#{field}" %>
+            <%= form.number_field name, value: path.settings.fetch(name), label: t(".#{field}"), min: 0,
+                  max: field == "age" ? 120 : 100, step: field == "age" ? 1 : 0.01, data: { allocation: name } %>
+          <% end %>
+        </div>
+        <p class="text-xs text-secondary"><%= t(".cash") %> <output data-cash="<%= key %>"></output></p>
+      </fieldset>
+    <% end %>
+    <%= render DS::Disclosure.new(title: t(".rates"), align: "left", body_class: "mt-3 space-y-3") do %>
+      <p class="text-xs text-secondary"><%= t(".rate_hint") %></p>
+      <div class="grid grid-cols-2 gap-2">
+        <% RetirementPlan::GlidePath::RATES.each do |key| %>
+          <%= form.number_field key, value: path.settings.fetch(key), label: t(".#{key}"), min: key.end_with?("_growth") ? -99 : 0,
+                max: 100, step: 0.01, data: { allocation: key } %>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+  <p class="text-xs text-secondary"><%= t(".scope") %></p>
+<% end %>

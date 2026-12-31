@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -763,8 +763,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
     t.index ["account_id", "source", "external_id"], name: "index_entries_on_account_source_and_external_id", unique: true, where: "((external_id IS NOT NULL) AND (source IS NOT NULL))"
     t.index ["currency", "amount", "date", "account_id"], name: "index_entries_on_transfer_match_lookup", where: "(((entryable_type)::text = 'Transaction'::text) AND (excluded = false))"
     t.index ["date"], name: "index_entries_on_date"
-    t.index ["entryable_type"], name: "index_entries_on_entryable_type"
     t.index ["entryable_type", "entryable_id"], name: "index_entries_on_entryable_type_and_entryable_id"
+    t.index ["entryable_type"], name: "index_entries_on_entryable_type"
     t.index ["import_id"], name: "index_entries_on_import_id"
     t.index ["import_locked"], name: "index_entries_on_import_locked_true", where: "(import_locked = true)"
     t.index ["parent_entry_id"], name: "index_entries_on_parent_entry_id"
@@ -2114,7 +2114,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
     t.index ["subscription_type", "subscription_id"], name: "index_push_deliveries_on_subscription"
     t.check_constraint "insight_id IS NULL AND insight_version IS NULL OR insight_id IS NOT NULL AND insight_version IS NOT NULL AND insight_version > 0", name: "chk_push_deliveries_insight_version"
     t.check_constraint "provider_attempts >= 0", name: "chk_push_deliveries_provider_attempts"
-    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'accepted'::character varying, 'skipped'::character varying, 'rejected'::character varying, 'failed'::character varying, 'enqueue_failed'::character varying]::text[])", name: "chk_push_deliveries_status"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'accepted'::character varying::text, 'skipped'::character varying::text, 'rejected'::character varying::text, 'failed'::character varying::text, 'enqueue_failed'::character varying::text])", name: "chk_push_deliveries_status"
   end
 
   create_table "push_subscriptions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2481,8 +2481,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
     t.index ["milestone_id"], name: "index_retirement_plan_milestone_criteria_on_milestone_id"
     t.index ["other_milestone_id"], name: "index_retirement_plan_milestone_criteria_on_other_milestone_id"
     t.check_constraint "joiner::text = ANY (ARRAY['and'::character varying, 'or'::character varying]::text[])", name: "chk_retirement_plan_milestone_criteria_joiner"
-    t.check_constraint "subject::text = ANY (ARRAY['year'::character varying, 'age'::character varying, 'milestone'::character varying, 'metric'::character varying]::text[])", name: "chk_retirement_plan_milestone_criteria_subject"
     t.check_constraint "month IS NULL OR month >= 1 AND month <= 12", name: "chk_retirement_plan_milestone_criteria_month"
+    t.check_constraint "subject::text = ANY (ARRAY['year'::character varying, 'age'::character varying, 'milestone'::character varying, 'metric'::character varying]::text[])", name: "chk_retirement_plan_milestone_criteria_subject"
   end
 
   create_table "retirement_plan_milestones", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2503,15 +2503,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
     t.check_constraint "tax_local_rate IS NULL OR tax_local_rate >= 0::numeric AND tax_local_rate < 1::numeric", name: "chk_retirement_plan_milestones_tax_local_rate"
   end
 
+  create_table "retirement_plan_purchases", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "retirement_plan_id", null: false
+    t.string "name", limit: 80, null: false
+    t.string "kind", null: false
+    t.date "buy_on", null: false
+    t.date "sell_on"
+    t.decimal "price", precision: 18, scale: 2, null: false
+    t.decimal "loan", precision: 18, scale: 2, default: "0.0", null: false
+    t.decimal "closing_cost", precision: 18, scale: 2, default: "0.0", null: false
+    t.decimal "annual_cost", precision: 18, scale: 2, default: "0.0", null: false
+    t.decimal "selling_cost", precision: 18, scale: 2, default: "0.0", null: false
+    t.integer "term", default: 30, null: false
+    t.decimal "apr", precision: 7, scale: 4, default: "0.0", null: false
+    t.decimal "growth", precision: 7, scale: 4, default: "3.0", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["retirement_plan_id"], name: "index_retirement_plan_purchases_on_retirement_plan_id"
+    t.check_constraint "(kind::text = ANY (ARRAY['home'::character varying, 'vehicle'::character varying]::text[])) AND length(TRIM(BOTH FROM name)) > 0", name: "chk_plan_purchase_kind"
+    t.check_constraint "price > 0::numeric AND loan >= 0::numeric AND loan <= price AND closing_cost >= 0::numeric AND annual_cost >= 0::numeric AND selling_cost >= 0::numeric", name: "chk_plan_purchase_amounts"
+    t.check_constraint "sell_on IS NULL OR sell_on > buy_on", name: "chk_plan_purchase_dates"
+    t.check_constraint "term >= 1 AND term <= 50 AND apr >= 0::numeric AND apr <= 100::numeric AND growth >= '-100'::integer::numeric AND growth <= 100::numeric", name: "chk_plan_purchase_rates"
+  end
+
   create_table "retirement_plan_streams", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "account_id"
-    t.string "amount_period", default: "year", null: false
     t.decimal "annual_amount", precision: 19, scale: 4, null: false
     t.datetime "created_at", null: false
     t.string "currency", null: false
     t.integer "end_year"
-    t.integer "every_years"
-    t.decimal "growth_rate", precision: 6, scale: 4, default: "0.0", null: false
     t.boolean "indexed", default: true, null: false
     t.string "kind", null: false
     t.string "name", null: false
@@ -2520,6 +2540,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
     t.integer "start_year"
     t.datetime "updated_at", null: false
     t.date "valued_on", null: false
+    t.string "amount_period", default: "year", null: false
+    t.decimal "growth_rate", precision: 6, scale: 4, default: "0.0", null: false
+    t.integer "every_years"
     t.uuid "start_milestone_id"
     t.boolean "start_at_retirement", default: false, null: false
     t.string "start_edge", default: "from", null: false
@@ -2546,6 +2569,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
     t.boolean "part_time_from_at_retirement", default: false, null: false
     t.uuid "part_time_to_milestone_id"
     t.boolean "part_time_to_at_retirement", default: false, null: false
+    t.integer "flexible_percent"
     t.index ["account_id"], name: "index_retirement_plan_streams_on_account_id"
     t.index ["end_milestone_id"], name: "index_retirement_plan_streams_on_end_milestone_id"
     t.index ["part_time_from_milestone_id"], name: "index_retirement_plan_streams_on_part_time_from_milestone_id"
@@ -2555,19 +2579,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
     t.index ["start_milestone_id"], name: "index_retirement_plan_streams_on_start_milestone_id"
     t.check_constraint "amount_period::text = ANY (ARRAY['year'::character varying, 'quarter'::character varying, 'month'::character varying, 'twice_month'::character varying, 'two_weeks'::character varying, 'week'::character varying]::text[])", name: "chk_retirement_plan_streams_amount_period"
     t.check_constraint "annual_amount > 0::numeric", name: "chk_retirement_plan_streams_amount"
+    t.check_constraint "end_month IS NULL OR end_month >= 1 AND end_month <= 12", name: "chk_retirement_plan_streams_end_month"
     t.check_constraint "end_year IS NULL OR start_year IS NULL OR end_year >= start_year", name: "chk_retirement_plan_streams_years"
     t.check_constraint "every_years IS NULL OR every_years > 0", name: "chk_retirement_plan_streams_every_years"
+    t.check_constraint "flexible_percent >= 0 AND flexible_percent <= 100", name: "chk_retirement_plan_streams_flexible_percent"
     t.check_constraint "growth_rate >= '-0.2'::numeric AND growth_rate <= 0.2", name: "chk_retirement_plan_streams_growth_rate"
-    t.check_constraint "kind::text = ANY (ARRAY['expense'::character varying, 'income'::character varying, 'one_off'::character varying, 'one_off_income'::character varying]::text[])", name: "chk_retirement_plan_streams_kind"
     t.check_constraint "home_cost IS NULL OR (home_cost::text = ANY (ARRAY['property_tax'::character varying, 'insurance'::character varying, 'upkeep'::character varying, 'association'::character varying]::text[]))", name: "chk_retirement_plan_streams_home_cost"
     t.check_constraint "home_rate IS NULL OR home_rate > 0::numeric AND home_rate <= 1::numeric", name: "chk_retirement_plan_streams_home_rate"
-    t.check_constraint "source::text = ANY (ARRAY['seeded_living_costs'::character varying, 'seeded_loan'::character varying, 'seeded_home'::character varying, 'manual'::character varying]::text[])", name: "chk_retirement_plan_streams_source"
-    t.check_constraint "part_time_share IS NULL OR part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plan_streams_part_time_share"
-    t.check_constraint "tax_rate >= 0::numeric AND tax_rate < 1::numeric", name: "chk_retirement_plan_streams_tax_rate"
-    t.check_constraint "start_month IS NULL OR start_month >= 1 AND start_month <= 12", name: "chk_retirement_plan_streams_start_month"
-    t.check_constraint "end_month IS NULL OR end_month >= 1 AND end_month <= 12", name: "chk_retirement_plan_streams_end_month"
+    t.check_constraint "kind::text = ANY (ARRAY['expense'::character varying, 'income'::character varying, 'one_off'::character varying, 'one_off_income'::character varying]::text[])", name: "chk_retirement_plan_streams_kind"
     t.check_constraint "part_time_from_month IS NULL OR part_time_from_month >= 1 AND part_time_from_month <= 12", name: "chk_retirement_plan_streams_part_time_from_month"
+    t.check_constraint "part_time_share IS NULL OR part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plan_streams_part_time_share"
     t.check_constraint "part_time_to_month IS NULL OR part_time_to_month >= 1 AND part_time_to_month <= 12", name: "chk_retirement_plan_streams_part_time_to_month"
+    t.check_constraint "source::text = ANY (ARRAY['seeded_living_costs'::character varying, 'seeded_loan'::character varying, 'seeded_home'::character varying, 'manual'::character varying]::text[])", name: "chk_retirement_plan_streams_source"
+    t.check_constraint "start_month IS NULL OR start_month >= 1 AND start_month <= 12", name: "chk_retirement_plan_streams_start_month"
+    t.check_constraint "tax_rate >= 0::numeric AND tax_rate < 1::numeric", name: "chk_retirement_plan_streams_tax_rate"
   end
 
   create_table "retirement_plans", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2576,13 +2601,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
     t.integer "end_age", default: 90, null: false
     t.decimal "expected_annual_return", precision: 6, scale: 4, default: "0.05", null: false
     t.decimal "inflation_rate", precision: 6, scale: 4, default: "0.03", null: false
-    t.boolean "main", default: true, null: false
     t.string "mode", default: "traditional", null: false
-    t.string "name"
-    t.integer "part_time_from"
-    t.decimal "part_time_share", precision: 5, scale: 4
-    t.integer "part_time_to"
-    t.decimal "pay_growth_rate", precision: 6, scale: 4, default: "0.0", null: false
     t.date "retirement_date"
     t.decimal "return_volatility", precision: 5, scale: 4, default: "0.12", null: false
     t.decimal "safe_withdrawal_rate", precision: 5, scale: 4, default: "0.04", null: false
@@ -2591,17 +2610,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
     t.decimal "success_target", precision: 5, scale: 4, default: "0.9", null: false
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
+    t.string "name"
+    t.boolean "main", default: true, null: false
     t.uuid "what_if_of_id"
+    t.decimal "pay_growth_rate", precision: 6, scale: 4, default: "0.0", null: false
+    t.decimal "part_time_share", precision: 5, scale: 4
+    t.integer "part_time_from"
+    t.integer "part_time_to"
     t.boolean "own_income", default: false, null: false
     t.string "partner_name"
     t.integer "partner_birth_year"
     t.jsonb "children", default: [], null: false
+    t.uuid "savings_account_id"
     t.boolean "tax_by_bracket", default: false, null: false
     t.boolean "tax_joint", default: false, null: false
     t.string "tax_state"
     t.string "tax_place"
     t.decimal "tax_local_rate", precision: 6, scale: 5
-    t.uuid "savings_account_id"
     t.jsonb "growth_rates", default: {}, null: false
     t.integer "birth_month"
     t.integer "partner_birth_month"
@@ -2636,37 +2661,39 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
     t.uuid "conversions_account_ids", default: [], null: false, array: true
     t.uuid "harvests_account_ids", default: [], null: false, array: true
     t.integer "harvests_gains_limit"
+    t.jsonb "savings_targets", default: [], null: false
     t.index ["savings_account_id"], name: "index_retirement_plans_on_savings_account_id"
     t.index ["user_id", "name"], name: "index_retirement_plans_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_retirement_plans_on_user_id", unique: true, where: "main"
     t.index ["what_if_of_id"], name: "index_retirement_plans_on_what_if_of_id", unique: true
+    t.check_constraint "(num_nonnulls(part_time_share, part_time_from, part_time_to) = ANY (ARRAY[0, 3])) AND (part_time_from IS NULL OR part_time_from <= part_time_to)", name: "chk_retirement_plans_part_time_years"
+    t.check_constraint "LEAST(estate_heirs_tax_rate, estate_selling_rate, estate_admin_rate, estate_charity_rate) >= 0::numeric AND GREATEST(estate_heirs_tax_rate, estate_selling_rate, estate_admin_rate, estate_charity_rate) <= 1::numeric", name: "chk_retirement_plans_estate_rates"
     t.check_constraint "NOT (main AND what_if_of_id IS NOT NULL)", name: "chk_retirement_plans_what_if"
     t.check_constraint "birth_month IS NULL OR birth_month >= 1 AND birth_month <= 12", name: "chk_retirement_plans_birth_month"
     t.check_constraint "birth_year IS NULL OR birth_year >= 1900 AND birth_year <= 2100", name: "chk_retirement_plans_birth_year"
     t.check_constraint "conversions_from_age IS NULL OR conversions_until_age IS NULL OR conversions_from_age <= conversions_until_age", name: "chk_retirement_plans_conversion_ages"
     t.check_constraint "conversions_yearly_cap IS NULL OR conversions_yearly_cap > 0::numeric", name: "chk_retirement_plans_conversions_yearly_cap"
     t.check_constraint "end_age >= 50 AND end_age <= 120", name: "chk_retirement_plans_end_age"
-    t.check_constraint "LEAST(estate_heirs_tax_rate, estate_selling_rate, estate_admin_rate, estate_charity_rate) >= 0::numeric AND GREATEST(estate_heirs_tax_rate, estate_selling_rate, estate_admin_rate, estate_charity_rate) <= 1::numeric", name: "chk_retirement_plans_estate_rates"
     t.check_constraint "expected_annual_return > '-1'::integer::numeric AND expected_annual_return <= 1::numeric", name: "chk_retirement_plans_expected_annual_return"
+    t.check_constraint "harvests_from_age IS NULL OR harvests_until_age IS NULL OR harvests_from_age <= harvests_until_age", name: "chk_retirement_plans_harvests_ages"
+    t.check_constraint "harvests_yearly_cap IS NULL OR harvests_yearly_cap > 0::numeric", name: "chk_retirement_plans_harvests_yearly_cap"
     t.check_constraint "inflation_rate > '-1'::integer::numeric AND inflation_rate <= 1::numeric", name: "chk_retirement_plans_inflation_rate"
     t.check_constraint "insurance_household_size IS NULL OR insurance_household_size > 0", name: "chk_retirement_plans_insurance_household_size"
+    t.check_constraint "jsonb_typeof(savings_targets) = 'array'::text", name: "chk_retirement_plans_savings_targets"
     t.check_constraint "mode::text = ANY (ARRAY['traditional'::character varying::text, 'fire'::character varying::text])", name: "chk_retirement_plans_mode"
+    t.check_constraint "part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plans_part_time_share"
+    t.check_constraint "partner_birth_month IS NULL OR partner_birth_month >= 1 AND partner_birth_month <= 12", name: "chk_retirement_plans_partner_birth_month"
+    t.check_constraint "partner_birth_year IS NULL OR partner_birth_year >= 1900 AND partner_birth_year <= 2100", name: "chk_retirement_plans_partner_birth_year"
+    t.check_constraint "pay_growth_rate >= '-0.2'::numeric AND pay_growth_rate <= 0.2", name: "chk_retirement_plans_pay_growth_rate"
     t.check_constraint "return_volatility >= 0::numeric AND return_volatility <= 1::numeric", name: "chk_retirement_plans_return_volatility"
     t.check_constraint "safe_withdrawal_rate > 0::numeric AND safe_withdrawal_rate <= 1::numeric", name: "chk_retirement_plans_safe_withdrawal_rate"
     t.check_constraint "savings_rate IS NULL OR savings_rate >= 0::numeric AND savings_rate <= 1::numeric", name: "chk_retirement_plans_savings_rate"
-    t.check_constraint "success_target > 0::numeric AND success_target <= 1::numeric", name: "chk_retirement_plans_success_target"
-    t.check_constraint "tax_local_rate IS NULL OR tax_local_rate >= 0::numeric AND tax_local_rate < 1::numeric", name: "chk_retirement_plans_tax_local_rate"
-    t.check_constraint "(num_nonnulls(part_time_share, part_time_from, part_time_to) = ANY (ARRAY[0, 3])) AND (part_time_from IS NULL OR part_time_from <= part_time_to)", name: "chk_retirement_plans_part_time_years"
-    t.check_constraint "harvests_from_age IS NULL OR harvests_until_age IS NULL OR harvests_from_age <= harvests_until_age", name: "chk_retirement_plans_harvests_ages"
-    t.check_constraint "harvests_yearly_cap IS NULL OR harvests_yearly_cap > 0::numeric", name: "chk_retirement_plans_harvests_yearly_cap"
     t.check_constraint "shields_from_age IS NULL OR shields_until_age IS NULL OR shields_from_age <= shields_until_age", name: "chk_retirement_plans_shields_ages"
     t.check_constraint "strategy_from_age IS NULL OR strategy_until_age IS NULL OR strategy_from_age <= strategy_until_age", name: "chk_retirement_plans_strategy_ages"
     t.check_constraint "strategy_income_target IS NULL OR strategy_income_target > 0::numeric", name: "chk_retirement_plans_strategy_income_target"
     t.check_constraint "strategy_target::text = ANY (ARRAY['bracket'::character varying, 'surcharge'::character varying, 'subsidy'::character varying, 'income'::character varying]::text[])", name: "chk_retirement_plans_strategy_target"
-    t.check_constraint "part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plans_part_time_share"
-    t.check_constraint "pay_growth_rate >= '-0.2'::numeric AND pay_growth_rate <= 0.2", name: "chk_retirement_plans_pay_growth_rate"
-    t.check_constraint "partner_birth_month IS NULL OR partner_birth_month >= 1 AND partner_birth_month <= 12", name: "chk_retirement_plans_partner_birth_month"
-    t.check_constraint "partner_birth_year IS NULL OR partner_birth_year >= 1900 AND partner_birth_year <= 2100", name: "chk_retirement_plans_partner_birth_year"
+    t.check_constraint "success_target > 0::numeric AND success_target <= 1::numeric", name: "chk_retirement_plans_success_target"
+    t.check_constraint "tax_local_rate IS NULL OR tax_local_rate >= 0::numeric AND tax_local_rate < 1::numeric", name: "chk_retirement_plans_tax_local_rate"
   end
 
   create_table "rule_actions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3772,6 +3799,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
   add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "milestone_id", on_delete: :cascade
   add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "other_milestone_id"
   add_foreign_key "retirement_plan_milestones", "retirement_plans", on_delete: :cascade
+  add_foreign_key "retirement_plan_purchases", "retirement_plans", on_delete: :cascade
   add_foreign_key "retirement_plan_streams", "accounts", on_delete: :nullify
   add_foreign_key "retirement_plan_streams", "retirement_plan_milestones", column: "end_milestone_id"
   add_foreign_key "retirement_plan_streams", "retirement_plan_milestones", column: "part_time_from_milestone_id"

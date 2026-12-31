@@ -1,0 +1,66 @@
+class Planning::PurchasesController < ApplicationController
+  include RetirementPlanScoped
+
+  before_action :require_preview_features!
+  before_action :enter_planning_mode
+  before_action :set_retirement_plan
+  before_action :require_plan
+  before_action :set_purchase, only: %i[edit update destroy]
+
+  def new
+    vehicle = params[:kind] == "vehicle"
+    @purchase = @retirement_plan.purchases.build(kind: vehicle ? "vehicle" : "home",
+      growth: vehicle ? -15 : 3, term: vehicle ? 5 : 30, buy_on: Date.current.next_year.beginning_of_month)
+    render :form
+  end
+
+  def create
+    @purchase = @retirement_plan.purchases.build(purchase_params)
+    save_purchase
+  end
+
+  def edit
+    render :form
+  end
+
+  def update
+    @purchase.assign_attributes(purchase_params.except(:kind))
+    save_purchase
+  end
+
+  def destroy
+    @purchase.destroy!
+    return_to_assets
+  end
+
+  private
+    def require_plan
+      redirect_to planning_setup_path unless @retirement_plan.persisted?
+    end
+
+    def set_purchase
+      @purchase = @retirement_plan.purchases.find(params[:id])
+    end
+
+    def purchase_params
+      fields = params.require(:purchase).permit(:kind, :name, :buy_on, :price, :loan, :apr, :term,
+        :growth, :closing_cost, :annual_cost, :sell_on, :selling_cost)
+      # HTML month controls omit the day required by Active Record's date type.
+      %i[buy_on sell_on].each do |field|
+        fields[field] = "#{fields[field]}-01" if fields[field].to_s.match?(/\A\d{4}-\d{2}\z/)
+      end
+      fields
+    end
+
+    def save_purchase
+      if @purchase.save
+        return_to_assets
+      else
+        render :form, status: :unprocessable_entity
+      end
+    end
+
+    def return_to_assets
+      redirect_to planning_assets_path(plan_id: @retirement_plan.id), status: :see_other
+    end
+end

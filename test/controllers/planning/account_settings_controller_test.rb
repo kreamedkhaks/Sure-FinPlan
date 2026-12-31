@@ -115,6 +115,28 @@ class Planning::AccountSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_nil @plan.reload.savings_account
   end
 
+  test "ordered savings targets persist with a plan, copy independently and can be cleared" do
+    cash = accounts(:depository)
+    fields = { "0" => { account_id: cash.id, amount: "2500.25" } }
+    patch planning_savings_account_url(plan_id: @plan.id), params: { savings_account_id: @account.id, targets: fields }
+    assert_equal [ [ cash.id, "2500.25" ] ], @plan.reload.savings_targets
+    copy = @plan.copy!(name: "Reserves")
+    patch planning_savings_account_url(plan_id: @plan.id), params: { savings_account_id: @account.id, targets: { "0" => { account_id: "", amount: "" } } }
+    assert_empty @plan.reload.savings_targets
+    assert_equal [ [ cash.id, "2500.25" ] ], copy.reload.savings_targets
+  end
+
+  test "invalid targets leave the previous destination unchanged" do
+    cash = accounts(:depository)
+    foreign = families(:empty).accounts.create!(name: "Outside", currency: "USD", balance: 1, accountable: Depository.new)
+    [ [ foreign.id, "100" ], [ cash.id, "-2" ], [ @account.id, "100" ] ].each do |id, amount|
+      patch planning_savings_account_url(plan_id: @plan.id), params: { savings_account_id: @account.id, targets: { "0" => { account_id: id, amount: amount } } }
+      assert_redirected_to planning_flows_path(plan_id: @plan.id)
+      assert_empty @plan.reload.savings_targets
+      assert_nil @plan.savings_account_id
+    end
+  end
+
   test "only the user's own accounts and plans are found" do
     elsewhere = families(:empty).accounts.create!(name: "Elsewhere", currency: "USD", balance: 1, accountable: Depository.new)
     [ elsewhere, accounts(:property) ].each do |account|

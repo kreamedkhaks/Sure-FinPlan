@@ -1,0 +1,40 @@
+<% plan_id = @retirement_plan.id
+   url = @purchase.persisted? ? planning_purchase_path(@purchase, plan_id: plan_id) : planning_purchases_path(plan_id: plan_id) %>
+<div class="max-w-2xl mx-auto space-y-4 pb-8">
+  <h1 class="text-2xl font-bold text-primary"><%= t(@purchase.kind == "vehicle" ? ".vehicle" : ".home") %></h1>
+  <p class="text-sm text-secondary"><%= t(".hint", currency: Current.family.currency) %></p>
+  <% if @purchase.errors.any? %>
+    <%= render DS::Alert.new(variant: :warning, message: @purchase.errors.full_messages.to_sentence) %>
+  <% end %>
+  <%= styled_form_with model: @purchase, scope: :purchase, url: url, class: "space-y-4" do |f| %>
+    <%= f.hidden_field :kind %>
+    <%= f.text_field :name, label: t(".name"), required: true, maxlength: 80 %>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <%= f.month_field :buy_on, label: t(".buy_on"), required: true %>
+      <%= f.number_field :price, label: t(".price"), min: 0.01, step: 0.01, required: true %>
+      <%= f.number_field :closing_cost, label: t(".closing_cost"), min: 0, step: 0.01, required: true %>
+      <%= f.number_field :growth, label: t(".growth"), min: -100, max: 100, step: 0.0001, required: true %>
+    </div>
+    <h2 class="font-medium text-primary"><%= t(".financing") %></h2>
+    <p class="text-sm text-secondary"><%= t(".loan_hint") %></p>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <%= f.number_field :loan, label: t(".loan"), min: 0, step: 0.01, required: true %>
+      <%= f.number_field :apr, label: t(".apr"), min: 0, max: 100, step: 0.0001, required: true %>
+      <%= f.number_field :term, label: t(".term"), min: 1, max: 50, required: true %>
+      <%= f.number_field :annual_cost, label: t(".annual_cost"), min: 0, step: 0.01, required: true %>
+    </div>
+    <h2 class="font-medium text-primary"><%= t(".sale") %></h2>
+    <p class="text-sm text-secondary"><%= t(".sale_hint") %></p>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <%= f.month_field :sell_on, label: t(".sell_on") %>
+      <%= f.number_field :selling_cost, label: t(".selling_cost"), min: 0, step: 0.01, required: true %>
+    </div>
+    <div class="flex gap-2">
+      <%= f.submit t(".save") %>
+      <%= render DS::Link.new(text: t(".cancel"), variant: "outline", href: planning_assets_path(plan_id: plan_id)) %>
+    </div>
+  <% end %>
+  <% if @purchase.persisted? %>
+    <%= render DS::Button.new(text: t(".delete"), variant: "destructive", href: url, method: :delete, confirm: t(".confirm")) %>
+  <% end %>
+</div>

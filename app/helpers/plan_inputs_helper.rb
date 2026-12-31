@@ -15,6 +15,7 @@ module PlanInputsHelper
     cash_growth_rate_percent: { min: 0, max: 5, step: 0.05, limit: 100 },
     crypto_growth_rate_percent: { min: 0, max: 25, step: 0.5, limit: 100 },
     property_growth_rate_percent: { min: 0, max: 10, step: 0.1, limit: 100 },
+    withdrawal_cut_percent: { min: 0, max: 30, step: 1, limit: 100, ticks: 5 },
     return_volatility_percent: { min: 0, max: 30, step: 0.5, limit: 100 },
     success_target_percent: { min: 50, max: 100, step: 1, ticks: 10 },
     savings_rate_percent: { min: 0, max: 100, step: 1, ticks: 20 },

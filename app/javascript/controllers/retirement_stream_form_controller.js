@@ -9,6 +9,8 @@ export default class extends Controller {
     "name",
     "frequency",
     "regular",
+    "flexibility",
+    "partial",
     "work",
     "every",
     "everyYears",
@@ -70,6 +72,12 @@ export default class extends Controller {
     const work = this.workValue.includes(this.presetTarget.value);
 
     for (const section of this.regularTargets) this.#show(section, regular);
+    if (this.hasFlexibilityTarget) {
+      this.#show(
+        this.partialTarget,
+        regular && this.flexibilityTarget.value === "partial",
+      );
+    }
     for (const section of this.workTargets) {
       this.#show(section, regular && work);
     }

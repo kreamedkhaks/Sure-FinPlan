@@ -9,26 +9,38 @@ Update this guide in the same pull request as the change it describes,
 
 ## Current status
 
-Everything here is behind the [preview-feature gate](gating-a-preview-feature.md).
+As of December 31, 2026, the implementation includes planned purchases, savings priorities, glide paths and expense-level flexibility. Verification against PostgreSQL is still pending. Everything here is behind the [preview-feature gate](gating-a-preview-feature.md).
 
 | Area | Built | Not built |
 | --- | --- | --- |
 | Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading, pages for Chance of success, Taxes, and Growth and inflation beside them, an Optimize group with Tax strategy, Roth conversions, Drawdown and Gain harvesting in it, and the plans at the bottom; an expense, income, account, property or milestone opens beside its chart in a shared panel | |
-| Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan |
+| Net worth | Savings, property, vehicles and debts projected together, including planned home and vehicle purchases, loans and subsequent sales | Selling an existing Everyday asset |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
 | Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
-| Income and spending | Presets in groups, raises, part-time years that can start and end with a milestone, repeating and one-time amounts, contributions from pay to several accounts with the employer's part, yearly U.S. or own limits and Roth choices, a Social Security estimate, an estimated price for marketplace insurance and Medicare | Spousal and survivor benefits; contributions with dates of their own |
+| Income and spending | Presets in groups, raises, part-time years that can start and end with a milestone, repeating and one-time amounts, essential, partially flexible and discretionary recurring expenses, contributions from pay to several accounts with the employer's part, yearly U.S. or own limits and Roth choices, a Social Security estimate, an estimated price for marketplace insurance and Medicare | Spousal and survivor benefits; contributions with dates of their own |
 | Milestones | By date, age, another milestone, or an amount, including one account's balance; a move can change the state and city that tax the plan | |
-| Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time | Bonds |
-| Withdrawals | An order by type of money that the user can change, and a chosen account for savings | Savings priorities, a cash reserve |
+| Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time. Optional stock, bond and cash glide path | Independent bond market shocks |
+| Withdrawals | Configurable withdrawal order, ordered cash and taxable account balance targets, a destination for remaining savings and a yearly savings and withdrawals chart | |
 | Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, and each year's rates and filled brackets, for plans in dollars | Other countries' brackets |
 | Health insurance | The marketplace subsidy and Medicare's surcharges from each year's income, on lines with those presets, in dollars | Medicaid, premiums of a chosen plan |
-| Tax strategy | Roth conversions, pre-tax withdrawals held back and gains harvested, up to a federal bracket, a Medicare surcharge, a multiple of the poverty level or a set income, with further limits, ages and yearly caps; set up step by step, from a list of common ones, or by a search of four depths over them and the withdrawal order for one of seven goals; its own page with what it changes by year, over the plan and in each account; a page for each part with its settings, the accounts it draws on and what it changes alone, and on Drawdown the withdrawal order; opened as a What If | Flexible spending, spending by a withdrawal rule such as 4%, tax that follows each simulated market |
+| Tax strategy | Roth conversions, pre-tax withdrawals held back and gains harvested, up to a federal bracket, a Medicare surcharge, a multiple of the poverty level or a set income, with further limits, ages and yearly caps; set up step by step, from a list of common ones, or by a search of four depths over them and the withdrawal order for one of seven goals; its own page with what it changes by year, over the plan and in each account; a page for each part with its settings, the accounts it draws on and what it changes alone, and on Drawdown the withdrawal order; opened as a What If | Spending by a withdrawal rule such as 4% |
 | Estate | What is left at the end of the plan after debts, heirs' tax, costs, charity and federal estate tax, and in the comparison of two plans | State estate tax, trusts, tax on a home's gain |
-| Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
+| Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart, optional withdrawal cuts after losses capped by each expense’s flexible share | |
 
 There is no API endpoint or assistant function for plans.
+
+## Planning upgrade checks
+
+Run `bin/rails db:migrate:status` in the intended environment and apply outstanding migrations with `bin/rails db:migrate` using the [development guide](development.md). Rails skips applied versions.
+
+| Version | Change | Check after upgrading |
+| --- | --- | --- |
+| 20261231190000 | Planned purchases | Add a financed purchase in Assets, copy the plan and verify that changing the sale date affects only the copy. |
+| 20261231200000 | Ordered savings targets | In Flows, fill two targets in order and verify the surplus destination. |
+| 20261231210000 | Expense flexibility | Check that an older expense shows Plan default and a new recurring expense starts as Essential. Save a partial share and reopen it. |
+
+Advanced allocation and the plan-wide withdrawal cut reuse existing settings. Verify that switching off advanced allocation restores simple rates and that a zero withdrawal cut leaves simulated withdrawals unchanged. Compare the base projection before and after classifying an expense. Only the simulated outcomes should change.
 
 ## How a plan is calculated
 
@@ -158,8 +170,9 @@ Locales are in `config/locales/views/planning/`, `views/retirement_plans/` and
 
 | Table | Holds |
 | --- | --- |
-| `retirement_plans` | A plan's settings, with growth rates by account type in `growth_rates`. A user has one `main` plan; a What If draft has `what_if_of_id`. |
-| `retirement_plan_streams` | Its income and spending lines |
+| `retirement_plans` | Plan settings, ordered `savings_targets` and account rates, allocation and withdrawal cuts in `growth_rates`. Each user has one `main` plan. A What If draft has `what_if_of_id`. |
+| `retirement_plan_streams` | Income and spending lines with a nullable `flexible_percent` for recurring expenses |
+| `retirement_plan_purchases` | Planned homes and vehicles with purchase, financing, holding and sale assumptions |
 | `retirement_plan_contributions` | What goes from an income into a retirement account. No account means the plan's first one. |
 | `retirement_plan_milestones`, `retirement_plan_milestone_criteria` | Milestones and the conditions that make them happen |
 | `retirement_plan_accounts` | The accounts chosen to fund it. No rows means every eligible one. |
@@ -187,7 +200,7 @@ shared by all their plans.
 - **Two sources of savings.** With `own_income`, as every plan from the setup
   has, savings are the plan's own income less its own spending. Without it, they
   come from the last 12 whole months of transactions.
-- **An account's own growth rate wins.** Then comes its type's
+- **An account's own growth rate wins.** Next comes the optional investment glide path, then its type's
   (`TypeGrowth.type_of`), then the plan's `expected_annual_return`, which is also
   the brokerage rate. All are before inflation. Cash with a rate, its own or its
   type's, holds steady in simulated markets.
@@ -285,6 +298,74 @@ shared by all their plans.
   time, and what one starts changes only later months, but for the tax of its
   year.
 
+## Advanced portfolio allocation
+
+Growth and inflation has an opt-in editor. The `allocation` key inside
+`growth_rates` stores percentage inputs and ages. Partial preview edits merge
+with the saved settings. Turning the switch off restores ordinary rates.
+Copies and What If drafts inherit this column. Account-specific growth wins.
+Bank accounts, crypto and real assets are outside the mix.
+
+`GlidePath` linearly interpolates stock and bond weights at the age the owner
+turns each calendar year. Cash is the remainder. Annual rebalancing is implicit,
+with no simulated sales or transaction costs. The mix stays constant outside
+the first and last points. Growth includes dividends and interest once. For a
+taxable investment following the path, these weighted yields replace its usual
+dividend assumption and feed both income and basis in the ledger.
+
+In `AccountReplay` the plan's market log shock scales with stock weight.
+Bond and cash assumptions are deterministic. The model does not simulate
+independent bond volatility or correlations. As elsewhere, simulated paths
+replay the baseline tax amounts. The heatmap shifts the blended return.
+
+## Flexible withdrawals
+
+Chance of success stores the optional cut as a fraction in
+`growth_rates["withdrawal_cut"]`. Missing or zero keeps the original withdrawals.
+The first eligible cut is the year after retirement. A negative nominal return
+in the preceding simulated year reduces recurring net withdrawals for one year.
+Consecutive losses repeat the same percentage against the original schedule.
+Account replay uses opening portfolio weights and returns after fees, excluding
+deposits and withdrawals. A partial first year uses its actual modeled duration.
+
+For each stretch, both engines use `Simulation#reduced_withdrawal` to cap
+the requested reduction at the sum of active flexible costs. Expenses use their
+converted, indexed amounts and actual duration. The stream’s `flexible_percent`
+is 0 for essential, 1–99 for partially flexible and 100 for discretionary.
+New expenses default to essential. A null on an older expense keeps it eligible
+under the plan rule until classified. Repayments and scheduled purchase costs
+never contribute to the cap. One-time payments, required distributions,
+baseline tax bills and the deterministic outlook stay unchanged. The rule applies across simulated ranges, stress tests, the heatmap
+and the confidence search. Historical market testing and recalculating taxes for each simulated market path are out of scope.
+
+## Savings priorities
+
+Flows stores ordered account IDs and nominal family-currency balance targets
+in `savings_targets`. With no targets the original savings account rule applies.
+Each new receipt fills shortfalls in order. Monthly savings do the same after
+growth, fees and directed deposits. The rest goes to the chosen savings
+account. A target never transfers an existing surplus or prevents withdrawals.
+Workplace contributions and reinvested required distributions keep their own
+destinations. Unavailable target accounts are skipped.
+
+`AccountPool::Walk` records the amounts actually saved per account for the tax
+ledger. With targets, `AccountReplay` keeps otherwise identical accounts separate
+and processes months with surplus individually so every market path fills its
+own gaps. Keep these two calculations in sync.
+
+## Planned purchases
+
+Assets keeps future homes and vehicles in `RetirementPlan::Purchase` rows owned
+by the plan. Copies and What If drafts have independent rows. They never create
+an Everyday account. `PurchaseSchedule` turns nominal family-currency amounts
+into simulation streams and month-end asset and debt values. The price less
+the loan plus upfront costs comes out at the start of the purchase month.
+Fixed monthly payments and ownership costs run from that month through the
+month before sale. The loan stops earlier if paid off. At sale, the projected
+value less the remaining debt and selling costs is a receipt or a shortfall.
+No tax on the gain is calculated. Remove the planned transaction when it is
+recorded in Everyday to avoid counting the same asset twice.
+
 ## Simplifications
 
 Know these before comparing a plan with another tool:
@@ -307,7 +388,7 @@ Know these before comparing a plan with another tool:
   someone still working. In the first year they are the part of the year left.
 - Where neither the user nor a holding's cost basis says what was paid in, half
   of the balance is taken to be (`ASSUMED_PAID_IN`), for a Roth as well.
-- A Roth has no conversion layer, as a plan can't convert yet. A Roth 401(k) is
+- The ledger tracks the five-year wait for converted amounts. A Roth 401(k) is
   treated as a Roth IRA, and the five years a Roth has to be open are left out.
 - HSA withdrawals are all taxed as income, as a plan doesn't say which spending
   is medical.
@@ -318,7 +399,7 @@ Know these before comparing a plan with another tool:
   partner has their own limits, and family HSA limits apply to a household with a partner or children.
 - Contributions to an IRA or HSA are taken off income like those to a 401(k).
 - Social Security is estimated as if today's pay were earned over a whole career.
-- In net worth, property grows at its own rate, else the plan's property rate,
+- In net worth, existing property grows at its own rate, else the plan's property rate,
   or keeps pace with inflation without either, and vehicles lose 15% a year. Neither funds the plan.
 - A home's costs (`RetirementPlan::Home`) are expenses with a `home_cost`. One
   with a `home_rate` is that share of the home's value and changes with it; one

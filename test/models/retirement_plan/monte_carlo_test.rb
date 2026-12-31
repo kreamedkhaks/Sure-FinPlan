@@ -25,6 +25,62 @@ class RetirementPlan::MonteCarloTest < ActiveSupport::TestCase
     )
   end
 
+  test "a loss trims only next year's recurring retirement draws in both replay engines" do
+    pool = RetirementPlan::AccountPool.new([ RetirementPlan::AccountPool::Pot.new(id: :fund, kind: :taxable, tax: :taxable, growth_rate: 0) ])
+    account = RetirementPlan::Simulation::Accounts.new(pool: pool, balances: { fund: 400_000.to_d })
+    streams = [ Stream.new(kind: "expense", annual_amount: 12_000, seeded: true),
+                Stream.new(kind: "one_off", annual_amount: 5_000, start_year: 2027) ]
+    [ nil, account ].each do |accounts|
+      options = inputs(accounts:, end_age: 48, streams:, expected_annual_return: 0, inflation_rate: 0, annual_contribution: 0)
+      values = [ 0, 0.25 ].map do |cut|
+        run = RetirementPlan::MonteCarlo.new(simulation_inputs: options, retirement_year: 2026, withdrawal_cut: cut,
+          annual_income: 0, savings_rate: 0, volatility: 0.1, seed: 42, paths: 1)
+        run.stubs(:draws).returns([ [ -1, 0, 0 ] ])
+        run.percentiles.values.first
+      end
+      fixed, flexible = values
+      assert_in_delta fixed.first, flexible.first, 0.01
+      assert_in_delta 14_000, flexible.first - flexible.second, 0.01
+      assert_in_delta 12_000, flexible.second - flexible.last, 0.01
+      assert_in_delta 3_000, flexible.last - fixed.last, 0.01
+    end
+  end
+
+  test "losses before retirement do not cut withdrawals and consecutive cuts never stack" do
+    options = inputs(end_age: 49, expected_annual_return: 0, inflation_rate: 0, annual_contribution: 0)
+    runs = [ 0, 0.25 ].map do |cut|
+      run = RetirementPlan::MonteCarlo.new(simulation_inputs: options, retirement_year: 2027, withdrawal_cut: cut,
+        annual_income: 0, savings_rate: 0, volatility: 0.1, seed: 42, paths: 1)
+      run.stubs(:draws).returns([ [ -1, -1, -1, 0 ] ])
+      run.percentiles.values.first
+    end
+    fixed, flexible = runs
+    assert_equal fixed.first(2), flexible.first(2)
+    assert_in_delta 22_500, flexible.third - flexible.last, 0.01
+  end
+
+  test "both engines cap cuts at flexible costs only while those costs are active" do
+    pool = RetirementPlan::AccountPool.new([ RetirementPlan::AccountPool::Pot.new(id: :fund, kind: :taxable, tax: :taxable, growth_rate: 0) ])
+    account = RetirementPlan::Simulation::Accounts.new(pool: pool, balances: { fund: 400_000.to_d })
+    streams = [
+      Stream.new(kind: "expense", annual_amount: 12_000, flexible_percent: 0),
+      Stream.new(kind: "expense", annual_amount: 6_000, repayment: true),
+      Stream.new(kind: "expense", annual_amount: 4_800, flexible_percent: 25, start_year: 2027, start_month: 7),
+      Stream.new(kind: "expense", annual_amount: 1_200, flexible_percent: 100, end_year: 2027, end_month: 3),
+      Stream.new(kind: "one_off", annual_amount: 3_000, start_year: 2027)
+    ]
+    [ nil, account ].each do |accounts|
+      options = inputs(accounts:, end_age: 48, streams:, expected_annual_return: 0, inflation_rate: 0, annual_contribution: 0)
+      run = RetirementPlan::MonteCarlo.new(simulation_inputs: options, retirement_year: 2026, withdrawal_cut: 0.5,
+        annual_income: 0, savings_rate: 0, volatility: 0.1, seed: 42, paths: 1)
+      run.stubs(:draws).returns([ [ -1, 0, 0 ] ])
+      values = run.percentiles.values.first
+      # Three months of discretionary spending and a quarter of six months' mixed spending can be skipped.
+      assert_in_delta 12_000 + 6_000 + 1_800 + 3_000, values.first - values.second, 0.01
+      assert_in_delta 12_000 + 6_000 + 4_800, values.second - values.last, 0.01
+    end
+  end
+
   test "the heatmap's middle cell is the plan itself when its savings change along the way" do
     savings = RetirementPlan::Savings.new(annual_income: 50_000, annual_expenses: 30_000, pay_growth_rate: "0.02",
                                           part_time: RetirementPlan::Savings::PartTime.new(share: BigDecimal("0.5"), from: 2030, to: 2031))

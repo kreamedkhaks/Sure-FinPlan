@@ -32,6 +32,10 @@ en:
       other: Other income
       one_time: One-time money
     inputs:
+      chance:
+        advanced: Advanced · Flexible withdrawals
+        example: "After a simulated loss, a 10% cut on 1,000 a month saves up to 100. If only 60 is flexible, you withdraw 940. Set each expense’s flexible share in Expenses. Cuts start after your retirement year and never stack."
+        active: "Simulations reduce recurring withdrawals by up to %{cut} within your flexible spending limit for one year after each portfolio loss, starting after your retirement year."
       title: Your plan's inputs
       tabs:
         main: Main
@@ -55,6 +59,7 @@ en:
         retirement_growth_rate_percent: 401(k), IRA, HSA, 529
         crypto_growth_rate_percent: Crypto
         property_growth_rate_percent: Real estate
+        withdrawal_cut_percent: Withdrawal reduction after a loss
         return_volatility_percent: How much returns swing
         success_target_percent: Confidence you want
         savings_rate_percent: Savings rate
@@ -79,6 +84,7 @@ en:
         safe_withdrawal_rate_percent: Sets your independence number
         expected_annual_return_percent: A year, before inflation
         inflation_rate_percent: A year
+        withdrawal_cut_percent: Set to 0% to keep withdrawals fixed. Choose only the share you can afford to skip.
         return_volatility_percent: Around 12% for a balanced portfolio
         savings_rate_percent: Share of your income. Leave blank to use what you actually save.
         pay_growth_rate_percent: A year

@@ -1,9 +1,21 @@
 <%# locals: (f:, plan:, outlook:, texts:) %>
-<div class="divide-y divide-subdued">
-  <%= plan_setting_slider(plan, :expected_annual_return_percent) %>
+<% path = plan.allocation %>
+<div class="divide-y divide-subdued" data-controller="glide-path" data-action="input->glide-path#draw change->glide-path#draw:capture">
   <%= plan_setting_slider(plan, :inflation_rate_percent) %>
+  <%= plan_input(label: t(".advanced"), saved: t(path.enabled? ? ".saved" : ".basic"),
+                 names: RetirementPlan::GlidePath::FIELDS.map { |key| "retirement_plan[allocation][#{key}]" }) do %>
+    <%= render DS::SettingRow.new(label: t(".advanced"), hint: t(".hint")) do |row| %>
+      <%= render DS::Toggle.new(id: "plan-glide-path", name: "retirement_plan[allocation][enabled]", checked: path.enabled?,
+            "aria-labelledby": row.label_id, "aria-describedby": row.hint_id, data: { glide_path_target: "switch" }) %>
+    <% end %>
+  <% end %>
+  <%= tag.div hidden: path.enabled?, data: { glide_path_target: "simple" }, class: "divide-y divide-subdued" do %>
+    <%= plan_setting_slider(plan, :expected_annual_return_percent) %>
+    <%= plan_setting_slider(plan, :retirement_growth_rate_percent, estimate: type_growth_estimate(plan, "retirement")) %>
+  <% end %>
+  <%= render "retirement_plans/inputs/allocation", path: path %>
   <p class="text-sm text-secondary py-4"><%= t("retirement_plans.inputs.hints.types") %></p>
-  <% RetirementPlan::TypeGrowth::STORED.each do |type| %>
+  <% (RetirementPlan::TypeGrowth::STORED - %w[retirement]).each do |type| %>
     <%= plan_setting_slider(plan, :"#{type}_growth_rate_percent", estimate: type_growth_estimate(plan, type)) %>
   <% end %>
 </div>

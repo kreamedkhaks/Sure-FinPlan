@@ -23,6 +23,10 @@ module RetirementPlan::TypeGrowth
   end
 
   included do
+    validate do
+      errors.add(:base, I18n.t("retirement_plans.inputs.allocation.invalid")) unless allocation.valid?
+    end
+
     STORED.each do |type|
       define_method(:"#{type}_growth_rate") { growth_rates[type]&.to_d }
       define_method(:"#{type}_growth_rate=") do |rate|
@@ -43,7 +47,22 @@ module RetirementPlan::TypeGrowth
     type_growth_rate(account) || expected_annual_return
   end
 
+  def allocation
+    RetirementPlan::GlidePath.new(growth_rates.fetch("allocation", {}), birth_year: birth_year)
+  end
+
+  # The live panel submits only the fields that changed.
+  def allocation=(changes)
+    values = allocation.settings.merge(changes.to_h.stringify_keys.slice(*RetirementPlan::GlidePath::FIELDS))
+    # A user can always leave the advanced editor, even midway through a point.
+    if values["enabled"] == "0" && !RetirementPlan::GlidePath.new(values, birth_year: birth_year).valid?
+      values = allocation.settings.merge("enabled" => "0")
+    end
+    self.growth_rates = growth_rates.merge("allocation" => values)
+    @account_pools = nil
+  end
+
   def growth_by_type?
-    growth_rates.any?
+    growth_rates.slice(*STORED).any? || allocation.enabled?
   end
 end

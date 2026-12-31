@@ -19,9 +19,9 @@ class RetirementPlan::AccountReplay
   # what they hand over of each unit taken out, and `growth` what each grows by
   # over the stretch, and over a month, after its fee. `whole` marks a stretch
   # that is all its row covers, and otherwise `part` is how much of that it is.
-  Months = Struct.new(:count, :need, :savings, :deposits, :one_off, :received, :required, :orders, :growth, :monthly_growth, :whole, :part, keyword_init: true)
+  Months = Struct.new(:count, :need, :savings, :deposits, :one_off, :received, :required, :orders, :growth, :monthly_growth, :whole, :part, :exposures, keyword_init: true)
 
-  def initialize(simulation)
+  def initialize(simulation, withdrawal_cut: 0)
     accounts = simulation.accounts
     pool, balances = accounts.pool.merged(accounts.balances)
     @index = pool.pots.each_with_index.to_h { |pot, i| [ pot.id, i ] }
@@ -30,14 +30,26 @@ class RetirementPlan::AccountReplay
     # What was paid into each, which a layered one hands over first.
     @paid_in = pool.pots.map { |pot| accounts.paid_in.fetch(pot.id, 0).to_f }
     @savings_to = @index.fetch(pool.savings_to)
+    @targets = pool.targets.map { |id, amount| [ @index.fetch(id), amount.to_f ] }
     @placed = placed_among(accounts.pool, pool)
     @reinvested_to = @index.fetch(pool.reinvested_to)
     @layered = pool.pots.any?(&:layered)
     @steady = pool.pots.map(&:steady)
     # A year's growth and fee together.
-    @yearly = pool.pots.map { |pot| [ 1 + pot.growth_rate.to_f, 0.0 ].max * (1 - pot.fee_rate.to_f) }
+    @gliding = pool.pots.any?(&:glide_path)
     @years = simulation.stretches.each_with_index.map do |stretches, n|
       stretches.map { |stretch| months_of(stretch, pool, simulation.first_year + n, stretches.sum(&:share).to_f) }
+    end
+    if withdrawal_cut.positive?
+      @reduced = @years.each_with_index.map do |stretches, n|
+        year = simulation.first_year + n
+        next stretches if year <= simulation.retirement_year
+
+        stretches.zip(simulation.stretches[n]).map do |months, stretch|
+          need = simulation.reduced_withdrawal(year, stretch, withdrawal_cut) / months.count
+          months.dup.tap { |copy| copy.need = need }
+        end
+      end
     end
   end
 
@@ -50,7 +62,10 @@ class RetirementPlan::AccountReplay
     lasted = true
     values = [] if keep_values
 
+    lost = false
     @years.each_with_index do |stretches, n|
+      stretches = @reduced[n] if lost
+      lost = portfolio_loss?(balances, stretches.first, market[n]) if @reduced
       opening = stretches.first.required && balances.dup
       stretches.each do |months|
         moved = months.whole ? market[n] : market[n]**months.part
@@ -67,8 +82,20 @@ class RetirementPlan::AccountReplay
   end
 
   private
+    # Hold opening weights fixed to separate returns after fees from cash flows.
+    # Growth and stock exposure are constant across a calendar year's stretches.
+    def portfolio_loss?(balances, months, market)
+      change = balances.each_index.sum do |i|
+        growth = months.growth[i]**(1.0 / months.part)
+        balances[i] * (growth * shock(i, months, market) - 1)
+      end
+      change < -DUST
+    end
+
     # Where in the merged pool a deposit goes: with the accounts alike to its own.
     def placed_among(pool, merged)
+      return ->(deposit) { @index.fetch(pool.deposit_to(deposit)) } if pool.equal?(merged)
+
       groups = merged.pots.to_h { |pot| [ pot.settings, @index.fetch(pot.id) ] }
       indexes = pool.pots.to_h { |pot| [ pot.id, groups.fetch(pot.settings) ] }
       ->(deposit) { indexes.fetch(pool.deposit_to(deposit)) }
@@ -81,9 +108,13 @@ class RetirementPlan::AccountReplay
     def months_of(stretch, pool, year, share)
       count = stretch.months
       divisors = pool.pots.map { |pot| pot.divisor_in(year) }
-      growth = @yearly.map { |factor| factor**stretch.share.to_f }
+      growth = pool.pots.map do |pot|
+        factor = [ 1 + pot.growth_in(year).to_f, 0.0 ].max * (1 - pot.fee_rate.to_f)
+        factor**stretch.share.to_f
+      end
+      exposures = pool.pots.map { |pot| pot.glide_path&.in_year(year)&.stocks&.to_f } if @gliding
       Months.new(
-        count: count, need: stretch.withdrawal.to_f / count, savings: stretch.savings.to_f / count, deposits: deposits_of(stretch, count),
+        exposures: exposures, count: count, need: stretch.withdrawal.to_f / count, savings: stretch.savings.to_f / count, deposits: deposits_of(stretch, count),
         one_off: stretch.one_off.to_f, received: stretch.received.to_f,
         required: (divisors.map { |divisor| divisor ? stretch.share.to_f / divisor.to_f / count : 0.0 } if divisors.any?),
         orders: pool.draws_in(year, stretch.month).map { |draw| [ @index.fetch(draw.pot.id), draw.kept.to_f, draw.paid_in ] },
@@ -96,14 +127,19 @@ class RetirementPlan::AccountReplay
       market.each_with_index.map { |moved, n| moved**(1.0 / @years[n].first.count) }
     end
 
+    # One market draw per year. Only the stock share carries the log shock.
+    def shock(i, months, factor)
+      return 1.0 if @steady[i]
+
+      weight = months.exposures&.fetch(i)
+      weight ? factor**weight : factor
+    end
+
     # Takes the balances through a stretch. False when it runs short.
     def pass(months, balances, paid_in, opening, moved, monthly_moved)
       met = true
       met = pay(months.one_off, months.orders, balances, paid_in) <= SLACK if months.one_off > 0
-      if months.received > 0
-        balances[@savings_to] += months.received
-        paid_in[@savings_to] += months.received
-      end
+      receive(months.received, balances, paid_in) if months.received > 0
       return met if together(months, balances, paid_in, opening, moved, monthly_moved)
 
       short = 0.0
@@ -121,13 +157,18 @@ class RetirementPlan::AccountReplay
     # False, with nothing changed, when none can. Written out in full because
     # it runs for every row of every market.
     def together(months, balances, paid_in, opening, moved, monthly_moved, count = months.count)
+      if @targets.any? && months.savings > 0
+        return false if months.need > 0 || months.required
+        return false unless @targets.all? do |i, target|
+          balances[i] >= target && months.monthly_growth[i] * shock(i, months, monthly_moved) >= 1
+        end
+      end
       return with_required(months, balances, paid_in, opening, moved, monthly_moved, count) if months.required
 
       need = months.need
       growth = months.growth
       monthly_growth = months.monthly_growth
       growth = monthly_growth.map { |factor| factor**count } if count != months.count
-      steady = @steady
       payer = nil
       if need > 0
         payer, kept, from_paid_in = payer_in(months.orders, balances, paid_in)
@@ -138,10 +179,8 @@ class RetirementPlan::AccountReplay
 
         grown = growth[payer]
         monthly = monthly_growth[payer]
-        unless steady[payer]
-          grown *= moved
-          monthly *= monthly_moved
-        end
+        grown *= shock(payer, months, moved)
+        monthly *= shock(payer, months, monthly_moved)
         rate = monthly - 1
         left = balances[payer] * grown - taken * monthly * (rate.abs < 1e-9 ? count : (grown - 1) / rate)
         return false if left < 0
@@ -152,7 +191,7 @@ class RetirementPlan::AccountReplay
       i = 0
       size = balances.size
       while i < size
-        balances[i] *= steady[i] ? growth[i] : growth[i] * moved
+        balances[i] *= growth[i] * shock(i, months, moved)
         i += 1
       end
       balances[payer] = left if payer
@@ -203,19 +242,19 @@ class RetirementPlan::AccountReplay
 
     def growth_of(i, months, moved, count)
       growth = count == months.count ? months.growth[i] : months.monthly_growth[i]**count
-      @steady[i] ? growth : growth * moved
+      growth * shock(i, months, moved)
     end
 
     # What a unit put in as each month ends comes to by the last.
     def evenly(i, months, moved, monthly_moved, count)
-      monthly = @steady[i] ? months.monthly_growth[i] : months.monthly_growth[i] * monthly_moved
+      monthly = months.monthly_growth[i] * shock(i, months, monthly_moved)
       grown = monthly - 1
       grown.abs < 1e-9 ? count : (growth_of(i, months, moved, count) - 1) / grown
     end
 
     # What a sum taken out as each month starts, and so not grown, comes to.
     def drawn(taken, i, months, moved, monthly_moved, count)
-      monthly = @steady[i] ? months.monthly_growth[i] : months.monthly_growth[i] * monthly_moved
+      monthly = months.monthly_growth[i] * shock(i, months, monthly_moved)
       taken * monthly * evenly(i, months, moved, monthly_moved, count)
     end
 
@@ -229,12 +268,21 @@ class RetirementPlan::AccountReplay
       end
       short = need > 0 ? pay(need, months.orders, balances, paid_in) : 0.0
 
-      balances.each_index { |i| balances[i] *= @steady[i] ? months.monthly_growth[i] : months.monthly_growth[i] * monthly_moved }
-      balances[@savings_to] += months.savings
-      months.deposits.each { |to, saved| balances[to] += saved }
+      balances.each_index { |i| balances[i] *= months.monthly_growth[i] * shock(i, months, monthly_moved) }
+      months.deposits.each do |to, saved|
+        balances[to] += saved
+        paid_in[to] += saved if @layered
+      end
       balances[@reinvested_to] -= need if need < 0
-      put_in(months, paid_in, 1) if @layered
+      receive(months.savings, balances, paid_in) if months.savings > 0
       short
+    end
+
+    def receive(amount, balances, paid_in)
+      RetirementPlan::SavingsPriorities.allocate(amount, balances, @targets, @savings_to) do |i, value|
+        balances[i] += value
+        paid_in[i] += value if @layered
+      end
     end
 
     def put_in(months, paid_in, count)

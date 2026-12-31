@@ -1,0 +1,19 @@
+---
+en:
+  retirement_plans:
+    streams:
+      form:
+        flexibility: Spending flexibility
+        flexibility_hint: Choose how much you could skip after a loss. Enable flexible withdrawals in Chance of success.
+        share: Flexible share
+        share_hint: Enter 1–99%. The rest stays protected.
+        choices:
+          plan: Plan default
+          essential: Essential
+          partial: Partially flexible
+          discretionary: Discretionary
+        summary:
+          plan: Plan default
+          essential: Essential
+          partial: "%{share}% flexible"
+          discretionary: Discretionary
