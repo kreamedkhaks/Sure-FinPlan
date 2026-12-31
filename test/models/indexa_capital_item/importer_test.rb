@@ -49,7 +49,7 @@ class IndexaCapitalItem::ImporterTest < ActiveSupport::TestCase
   test "an account unlinked and ignored while its holdings are being fetched is not written back" do
     mutual_fund = indexa_capital_accounts(:mutual_fund)
     mutual_fund.ensure_account_provider!(
-      Account.create!(family: @item.family, name: "My Fund", balance: 0, currency: "EUR", accountable: Investment.new)
+      Account.create!(family: @item.family, name: "My Fund", balance: 0, currency: "EUR", accountable: Investment.new(subtype: "brokerage"))
     )
     provider = Object.new
     provider.define_singleton_method(:list_accounts) do

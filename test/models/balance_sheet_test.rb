@@ -198,7 +198,7 @@ class BalanceSheetTest < ActiveSupport::TestCase
   test "calculates asset group totals" do
     create_account(balance: 1000, accountable: Depository.new)
     create_account(balance: 2000, accountable: Depository.new)
-    create_account(balance: 3000, accountable: Investment.new)
+    create_account(balance: 3000, accountable: Investment.new(subtype: "brokerage"))
     create_account(balance: 5000, accountable: OtherAsset.new)
     create_account(balance: 10000, accountable: CreditCard.new) # ignored
 

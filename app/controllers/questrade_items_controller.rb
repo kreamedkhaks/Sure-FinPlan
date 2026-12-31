@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class QuestradeItemsController < ApplicationController
+  include InvestmentSubtypeRequirable
   include SafeReturnPath
 
   ALLOWED_ACCOUNTABLE_TYPES = %w[Depository CreditCard Investment Loan OtherAsset OtherLiability Crypto Property Vehicle].freeze
@@ -108,6 +109,12 @@ class QuestradeItemsController < ApplicationController
     end
 
     accountable_type = params[:accountable_type] || "Depository"
+    account_subtypes = params[:account_subtypes] || {}
+    if investment_subtype_missing?(selected_ids.index_with { accountable_type }, account_subtypes)
+      redirect_to setup_accounts_questrade_item_path(questrade_item), alert: t("investments.subtype_required"), status: :see_other
+      return
+    end
+
     created_count = 0
     already_linked_count = 0
     invalid_count = 0
@@ -126,7 +133,7 @@ class QuestradeItemsController < ApplicationController
       end
 
       # Create Sure account and link
-      link_questrade_account(questrade_account, accountable_type)
+      link_questrade_account(questrade_account, accountable_type, account_subtypes[questrade_account.id])
       created_count += 1
     rescue => e
       DebugLogEntry.capture(
@@ -200,6 +207,13 @@ class QuestradeItemsController < ApplicationController
 
     if account_configs.empty?
       redirect_to setup_accounts_questrade_item_path(@questrade_item), alert: t(".no_accounts")
+      return
+    end
+
+    chosen_types = account_configs.each_pair.to_h { |id, config| [ id, config[:account_type] ] }
+    chosen_subtypes = account_configs.each_pair.to_h { |id, config| [ id, config[:subtype] ] }
+    if investment_subtype_missing?(chosen_types, chosen_subtypes)
+      redirect_to setup_accounts_questrade_item_path(@questrade_item, return_to: safe_return_to_path), alert: t("investments.subtype_required"), status: :see_other
       return
     end
 
@@ -277,7 +291,7 @@ class QuestradeItemsController < ApplicationController
       permitted
     end
 
-    def link_questrade_account(questrade_account, accountable_type)
+    def link_questrade_account(questrade_account, accountable_type, subtype)
       accountable_class = validated_accountable_class(accountable_type)
 
       # Atomic: a failure in ensure_account_provider! must roll back the account
@@ -287,7 +301,7 @@ class QuestradeItemsController < ApplicationController
           name: questrade_account.name,
           balance: questrade_account.current_balance || 0,
           currency: questrade_account.currency || "USD",
-          accountable: accountable_class.new
+          accountable: accountable_class.new(accountable_type == "Investment" ? { subtype: subtype } : {})
         )
 
         questrade_account.ensure_account_provider!(account)
@@ -299,8 +313,7 @@ class QuestradeItemsController < ApplicationController
       accountable_class = validated_accountable_class(accountable_type)
       accountable_attrs = {}
 
-      # Set subtype if the accountable supports it
-      if config[:subtype].present? && accountable_class.respond_to?(:subtypes)
+      if accountable_class::SUBTYPES.key?(config[:subtype])
         accountable_attrs[:subtype] = config[:subtype]
       end
 

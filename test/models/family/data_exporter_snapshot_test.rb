@@ -70,7 +70,7 @@ class Family::DataExporterSnapshotTest < ActiveSupport::TestCase
 
     def create_trades
       @family = Family.create!(name: "Snapshot Export", currency: "USD")
-      @account = @family.accounts.create!(name: "Snapshot Brokerage", balance: 0, currency: "USD", accountable: Investment.new)
+      @account = @family.accounts.create!(name: "Snapshot Brokerage", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
       @security = Security.create!(ticker: "SNAPX", name: "Snapshot Security")
       @earlier, @later = [ 5.days.ago.to_date, 3.days.ago.to_date ].map do |date|
         @account.entries.create!(

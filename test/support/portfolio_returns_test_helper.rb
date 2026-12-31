@@ -14,7 +14,7 @@ module PortfolioReturnsTestHelper
       balance: balance,
       cash_balance: cash_balance,
       currency: currency,
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
   end
 

@@ -1,4 +1,5 @@
 class SimplefinItemsController < ApplicationController
+  include InvestmentSubtypeRequirable
   include SimplefinItems::MapsHelper
   before_action :set_simplefin_item, only: [ :show, :edit, :update, :destroy, :sync, :balances, :setup_accounts, :complete_account_setup, :dismiss_replacement_suggestion ]
   before_action :require_admin!, only: [ :new, :create, :select_existing_account, :link_existing_account, :edit, :update, :destroy, :sync, :balances, :setup_accounts, :complete_account_setup, :dismiss_replacement_suggestion ]
@@ -232,6 +233,11 @@ class SimplefinItemsController < ApplicationController
   def complete_account_setup
     account_types = params[:account_types] || {}
     account_subtypes = params[:account_subtypes] || {}
+
+    if investment_subtype_missing?(account_types, account_subtypes)
+      redirect_to setup_accounts_simplefin_item_path(@simplefin_item), alert: t("investments.subtype_required"), status: :see_other
+      return
+    end
     stale_account_actions = permitted_stale_account_actions
 
     # Update sync start date from form

@@ -133,7 +133,7 @@ class Security::SplitTest < ActiveSupport::TestCase
   test "recording a split enqueues a rematerialize job for every account holding the security, in every family, and none for an unrelated account" do
     holder = holding_account(families(:dylan_family))
     trader = trading_account(families(:empty))
-    unrelated = families(:empty).accounts.create!(name: "Unrelated", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    unrelated = families(:empty).accounts.create!(name: "Unrelated", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
 
     record(2, 1, "manual")
 
@@ -337,13 +337,13 @@ class Security::SplitTest < ActiveSupport::TestCase
     end
 
     def holding_account(family, security = @security)
-      account = family.accounts.create!(name: "Holder", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+      account = family.accounts.create!(name: "Holder", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
       account.holdings.create!(security: security, date: @ex_date - 1, qty: 1, price: 10, amount: 10, currency: "USD")
       account
     end
 
     def trading_account(family)
-      account = family.accounts.create!(name: "Trader", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+      account = family.accounts.create!(name: "Trader", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
       account.entries.create!(name: "Buy", date: @ex_date - 1, amount: 10, currency: "USD",
                               entryable: Trade.new(security: @security, qty: 1, price: 10, currency: "USD", investment_activity_label: "Buy"))
       account

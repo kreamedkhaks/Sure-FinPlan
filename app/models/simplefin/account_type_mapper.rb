@@ -8,7 +8,6 @@ module Simplefin
     Inference = Struct.new(:accountable_type, :subtype, :confidence, keyword_init: true)
 
     RETIREMENT_KEYWORDS = /\b(401k|401\(k\)|403b|403\(b\)|tsp|ira|roth|retirement)\b/i.freeze
-    BROKERAGE_KEYWORD = /\bbrokerage\b/i.freeze
     CREDIT_NAME_KEYWORDS = /\b(credit|card)\b/i.freeze
     CREDIT_BRAND_KEYWORDS = /\b(visa|mastercard|amex|american express|discover|apple card|freedom unlimited|quicksilver)\b/i.freeze
     LOAN_KEYWORDS = /\b(loan|mortgage|heloc|line of credit|loc)\b/i.freeze
@@ -22,13 +21,13 @@ module Simplefin
     EXPLICIT_INVESTMENT_TOKENS = {
       /\btraditional\s+ira\b/i => "ira",
       /\broth\s+ira\b/i => "roth_ira",
-      /\broth\s+401\(k\)\b|\broth\s*401k\b/i => "roth_401k",
-      /\b401\(k\)\b|\b401k\b/i => "401k",
+      /\broth\s*401\s?k\b/i => "roth_401k",
+      /\b401\s?k\b/i => "401k",
       /\b529\s*plan\b|\b529\b/i => "529_plan",
       /\bhsa\b|\bhealth\s+savings\s+account\b/i => "hsa",
       /\bpension\b/i => "pension",
       /\bmutual\s+fund\b/i => "mutual_fund",
-      /\b403b\b|\b403\(b\)\b/i => "403b",
+      /\b403\s?b\b/i => "403b",
       /\btsp\b/i => "tsp"
     }.freeze
 
@@ -65,8 +64,8 @@ module Simplefin
 
       # 2) Holdings present => Investment (high confidence)
       if holdings_present
-        # Do not guess generic retirement; explicit tokens handled above
-        return Inference.new(accountable_type: "Investment", subtype: nil, confidence: :high)
+        # Do not guess generic retirement; only what the name itself says
+        return Inference.new(accountable_type: "Investment", subtype: Investment.suggested_subtype(nm), confidence: :high)
       end
 
       # 3) Name suggests LOAN (high confidence)
@@ -88,8 +87,7 @@ module Simplefin
 
       # 5) Retirement keywords without holdings still point to Investment (retirement)
       if RETIREMENT_KEYWORDS.match?(nm)
-        # If the name contains 'brokerage', avoid forcing retirement subtype
-        subtype = BROKERAGE_KEYWORD.match?(nm) ? nil : "retirement"
+        subtype = Investment.suggested_subtype(nm) || "retirement"
         return Inference.new(accountable_type: "Investment", subtype: subtype, confidence: :high)
       end
 

@@ -80,7 +80,7 @@ class SnaptradeActivitiesFetchJobTest < ActiveJob::TestCase
   test "activities imported after the sync reach the cached exchange rate notes" do
     stub_provider
     family = @snaptrade_account.snaptrade_item.family
-    account = family.accounts.create!(name: "Brokerage", balance: 0, currency: family.currency, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", balance: 0, currency: family.currency, accountable: Investment.new(subtype: "brokerage"))
     @snaptrade_account.ensure_account_provider!(account)
     Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
     assert_not_includes family.currencies_without_exchange_rate, "SEK"

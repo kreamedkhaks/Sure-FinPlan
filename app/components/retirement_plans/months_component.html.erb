@@ -1,0 +1,33 @@
+<div class="space-y-4" id="plan-months-of-year" data-year="<%= year %>">
+  <div class="flex items-center justify-between gap-3">
+    <% { year - 1 => %w[previous chevron-left], year + 1 => %w[next chevron-right] }.each_with_index do |(other, (key, icon)), index| %>
+      <% if index == 1 %>
+        <h3 class="text-sm font-medium text-primary tabular-nums" aria-live="polite"><%= title %></h3>
+      <% end %>
+      <% if (path = path_to(other)) %>
+        <%= render DS::Link.new(variant: "icon", icon: icon, href: path, title: t("retirement_plans.months.#{key}", year: other), aria_label: t("retirement_plans.months.#{key}", year: other)) %>
+      <% else %>
+        <span class="w-9 h-9" aria-hidden="true"></span>
+      <% end %>
+    <% end %>
+  </div>
+
+  <%= render DS::Table.new(rows: months, id: "plan-months-table", label: t("retirement_plans.months.table_label", year: year),
+                           row_class: ->(month) { "bg-warning/10" if short?(month) }, row_opts: ->(month) { { data: { month: month.month } } }) do |table| %>
+    <% table.with_column(t("retirement_plans.months.month"), row_header: true) do |month| %>
+      <%= month_name(month) %>
+      <% markers_in(month).each do |name| %>
+        <span class="block text-xs text-secondary"><%= name %></span>
+      <% end %>
+    <% end %>
+    <% table.with_column(t("retirement_plans.planner.columns.contribution"), numeric: true, class: "privacy-sensitive text-secondary") { |month| money(month.contribution) } %>
+    <% table.with_column(t("retirement_plans.planner.columns.withdrawal"), numeric: true, class: "privacy-sensitive text-secondary") { |month| money(month.withdrawal) } %>
+    <% table.with_column(t("retirement_plans.planner.columns.growth"), numeric: true, class: "privacy-sensitive text-secondary") { |month| money(month.growth) } %>
+    <% table.with_column(t("retirement_plans.months.end_value"), numeric: true, class: "privacy-sensitive") { |month| money(month.end_value) } %>
+    <% table.with_column(t("retirement_plans.planner.columns.end_value_real"), numeric: true, class: "privacy-sensitive text-secondary") { |month| money(month.end_value_real) } %>
+  <% end %>
+
+  <% if months.any? { |month| short?(month) } %>
+    <p class="text-xs text-secondary" data-months-short><%= t("retirement_plans.months.short") %></p>
+  <% end %>
+</div>

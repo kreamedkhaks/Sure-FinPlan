@@ -4,7 +4,7 @@ class SharesightAccount::FundingMirrorTest < ActiveSupport::TestCase
   setup do
     @family = families(:dylan_family)
     item = @family.sharesight_items.create!(name: "Sharesight", client_id: "client-id", client_secret: "client-secret")
-    @account = @family.accounts.create!(name: "CMC Invest", balance: 0, currency: "AUD", accountable: Investment.new)
+    @account = @family.accounts.create!(name: "CMC Invest", balance: 0, currency: "AUD", accountable: Investment.new(subtype: "brokerage"))
     @bank = @family.accounts.create!(name: "CommBank", balance: 0, currency: "AUD", accountable: Depository.new)
     @sharesight_account = item.sharesight_accounts.create!(
       name: "Shares", sharesight_account_id: "42", currency: "AUD", current_balance: 0, cash_balance: 0,

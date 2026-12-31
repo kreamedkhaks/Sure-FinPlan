@@ -675,6 +675,16 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     assert_equal %w[average average], Account.where(id: account_ids).pluck(:cost_basis_method)
   end
 
+  test "an investment saved without a subtype comes back with what its name says, or as other" do
+    ndjson = build_ndjson([ "My Roth IRA", "Individual" ].map.with_index { |name, index|
+      { type: "Account", data: { id: "untyped-#{index}", name: name, balance: "100", currency: "USD", accountable_type: "Investment", accountable: {} } }
+    })
+
+    account_ids = Family::DataImporter.new(@family, ndjson).import![:account_ids]
+
+    assert_equal({ "My Roth IRA" => "roth_ira", "Individual" => "other" }, Account.where(id: account_ids).to_h { |account| [ account.name, account.subtype ] })
+  end
+
   test "imports non-destructive account status from ndjson" do
     ndjson = build_ndjson([
       {
@@ -2200,7 +2210,7 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     )
     source_account = source_family.accounts.create!(
       name: "Round Trip Investment",
-      accountable: Investment.new,
+      accountable: Investment.new(subtype: "brokerage"),
       balance: 25_000,
       currency: "USD"
     )
@@ -4600,7 +4610,7 @@ class Family::DataImporterTest < ActiveSupport::TestCase
 
   test "a round trip keeps each trade's and transaction's activity label" do
     source = Family.create!(name: "Label Source", currency: "USD", locale: "en", date_format: "%Y-%m-%d")
-    account = source.accounts.create!(name: "Label Round Trip", accountable: Investment.new, balance: 0, cash_balance: 0, currency: "USD")
+    account = source.accounts.create!(name: "Label Round Trip", accountable: Investment.new(subtype: "brokerage"), balance: 0, cash_balance: 0, currency: "USD")
     security = Security.create!(ticker: "LRT#{SecureRandom.hex(3).upcase}", name: "Label Round Trip")
     create_trade(security, account: account, qty: 2, price: 50, date: 3.days.ago.to_date).trade.update!(investment_activity_label: "Reinvestment")
     account.entries.create!(date: 2.days.ago.to_date, amount: -100, currency: "USD", name: "Deposit",
@@ -4866,7 +4876,7 @@ class Family::DataImporterTest < ActiveSupport::TestCase
 
   test "a round trip keeps a trade's fee and the exchange rates on trades, transactions and split lines" do
     source = Family.create!(name: "Rate Source", currency: "USD", locale: "en", date_format: "%Y-%m-%d")
-    account = source.accounts.create!(name: "Rate Round Trip", accountable: Investment.new, balance: 0, cash_balance: 0, currency: "USD")
+    account = source.accounts.create!(name: "Rate Round Trip", accountable: Investment.new(subtype: "brokerage"), balance: 0, cash_balance: 0, currency: "USD")
     security = Security.create!(ticker: "FEE#{SecureRandom.hex(3).upcase}", name: "Fee Round Trip")
     day = 3.days.ago.to_date
     Security::Price.insert_all((day..Date.current).map { |date| { security_id: security.id, date: date, price: 100, currency: "USD" } })
@@ -5012,7 +5022,7 @@ class Family::DataImporterTest < ActiveSupport::TestCase
   # entry's, which can differ; each keeps its own on a round trip.
   test "a round trip keeps a trade's cash in its own currency, apart from the trade's" do
     source = Family.create!(name: "Cash Source", currency: "USD", locale: "en", date_format: "%Y-%m-%d")
-    account = source.accounts.create!(name: "Cash Round Trip", accountable: Investment.new, balance: 0, cash_balance: 0, currency: "USD")
+    account = source.accounts.create!(name: "Cash Round Trip", accountable: Investment.new(subtype: "brokerage"), balance: 0, cash_balance: 0, currency: "USD")
     security = Security.create!(ticker: "CSH#{SecureRandom.hex(3).upcase}", name: "Cash Round Trip")
     day = 3.days.ago.to_date
     Security::Price.insert_all((day..Date.current).map { |date| { security_id: security.id, date: date, price: 100, currency: "USD" } })
@@ -5135,7 +5145,7 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     # 40 at $20, and a sale of 10 that names the $20 lot.
     def lot_export(switch_to: nil)
       source = Family.create!(name: "Lot Source", currency: "USD", locale: "en", date_format: "%Y-%m-%d")
-      account = source.accounts.create!(name: "Lot Round Trip", accountable: Investment.new, balance: 0, cash_balance: 0, currency: "USD")
+      account = source.accounts.create!(name: "Lot Round Trip", accountable: Investment.new(subtype: "brokerage"), balance: 0, cash_balance: 0, currency: "USD")
       account.update!(cost_basis_method: "fifo")
       security = Security.create!(ticker: "LRT#{SecureRandom.hex(3).upcase}", name: "Lot Round Trip")
       Security::Price.insert_all((3.days.ago.to_date..Date.current).map { |date| { security_id: security.id, date: date, price: 30, currency: "USD" } })
@@ -5163,7 +5173,7 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     # into a fresh family, and returns the imported position's cost basis.
     def round_trip_cost_basis(method, trades)
       source = Family.create!(name: "Order Source", currency: "USD", locale: "en", date_format: "%Y-%m-%d")
-      account = source.accounts.create!(name: "Order Round Trip", accountable: Investment.new, balance: 0, cash_balance: 0, currency: "USD")
+      account = source.accounts.create!(name: "Order Round Trip", accountable: Investment.new(subtype: "brokerage"), balance: 0, cash_balance: 0, currency: "USD")
       account.update!(cost_basis_method: method)
       security = Security.create!(ticker: "ORT#{SecureRandom.hex(3).upcase}", name: "Order Round Trip")
       day = 2.days.ago.to_date

@@ -15,7 +15,7 @@ class LunchflowItem::LifecycleTest < ActiveSupport::TestCase
     account.update!(accountable: Depository.new)
     depository_details = Sync.create!(syncable: provider_item).tap(&:perform).reload.sync_stats["data_quality_details"]
 
-    account.update!(accountable: Investment.new)
+    account.update!(accountable: Investment.new(subtype: "brokerage"))
     investment_details = Sync.create!(syncable: provider_item).tap(&:perform).reload.sync_stats["data_quality_details"]
 
     account.update!(accountable: Crypto.new)
@@ -33,7 +33,7 @@ class LunchflowItem::LifecycleTest < ActiveSupport::TestCase
     { "lf_count_investment" => Investment, "lf_count_crypto" => Crypto, "lf_count_depository" => Depository }.each do |account_id, type|
       record = provider_item.lunchflow_accounts.create!(account_id: account_id, name: account_id, currency: "USD")
       account, _link = link_provider_account(record)
-      account.update!(accountable: type.new)
+      account.update!(accountable: type == Investment ? type.new(subtype: "brokerage") : type.new)
     end
     provider_item.lunchflow_accounts.where.not(account_id: %w[lf_count_investment lf_count_crypto lf_count_depository]).destroy_all
 

@@ -119,7 +119,7 @@ class ProviderItemSyncCompleteEventsTest < ActiveSupport::TestCase
     def connection_with_linked_accounts(provider)
       family = families(:dylan_family)
       accounts = 2.times.map do |i|
-        family.accounts.create!(name: "Linked #{provider} #{i}", balance: 0, currency: "USD", accountable: Investment.new)
+        family.accounts.create!(name: "Linked #{provider} #{i}", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
       end
 
       case provider

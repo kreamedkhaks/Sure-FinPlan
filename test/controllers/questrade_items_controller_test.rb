@@ -152,11 +152,13 @@ class QuestradeItemsControllerTest < ActionDispatch::IntegrationTest
       assert_difference "AccountProvider.count", 1 do
         post link_accounts_questrade_items_url, params: {
           selected_account_ids: [ questrade_account.id ],
-          accountable_type: "Investment"
+          accountable_type: "Investment",
+          account_subtypes: { questrade_account.id => "rrsp" }
         }
       end
     end
 
+    assert_equal "rrsp", questrade_account.reload.current_account.subtype
     assert_redirected_to accounts_path
   end
 
@@ -198,12 +200,23 @@ class QuestradeItemsControllerTest < ActionDispatch::IntegrationTest
     assert_difference "Account.count", 1 do
       post complete_account_setup_questrade_item_url(@questrade_item), params: {
         accounts: {
-          questrade_account.id.to_s => { account_type: "investment", balance: "3000" }
+          questrade_account.id.to_s => { account_type: "investment", subtype: "non-registered", balance: "3000" }
         }
       }
     end
 
     assert_redirected_to accounts_path
+  end
+
+  test "an investment account without a type is not created" do
+    questrade_account = @questrade_item.questrade_accounts.create!(name: "Margin", questrade_account_id: "33333333", account_type: "Margin", currency: "CAD", current_balance: 1)
+
+    assert_no_difference "Account.count" do
+      post complete_account_setup_questrade_item_url(@questrade_item), params: { accounts: { questrade_account.id => { account_type: "investment", subtype: "" } } }
+    end
+
+    assert_redirected_to setup_accounts_questrade_item_path(@questrade_item)
+    assert_equal I18n.t("investments.subtype_required"), flash[:alert]
   end
 
   test "complete_account_setup ignores hostless return_to and falls back to accounts" do
@@ -218,7 +231,7 @@ class QuestradeItemsControllerTest < ActionDispatch::IntegrationTest
     post complete_account_setup_questrade_item_url(@questrade_item), params: {
       return_to: "///evil.com",
       accounts: {
-        questrade_account.id.to_s => { account_type: "investment", balance: "3000" }
+        questrade_account.id.to_s => { account_type: "investment", subtype: "non-registered", balance: "3000" }
       }
     }
 
@@ -237,7 +250,7 @@ class QuestradeItemsControllerTest < ActionDispatch::IntegrationTest
     post complete_account_setup_questrade_item_url(@questrade_item), params: {
       return_to: "/accounts?tab=manual",
       accounts: {
-        questrade_account.id.to_s => { account_type: "investment", balance: "3000" }
+        questrade_account.id.to_s => { account_type: "investment", subtype: "non-registered", balance: "3000" }
       }
     }
 

@@ -335,11 +335,11 @@ class Demo::Generator
       @chase_sapphire = family.accounts.create!(accountable: CreditCard.new, name: "Chase Sapphire Reserve", balance: 0, currency: "USD")
 
       # Investment accounts (USD + GBP)
-      @vanguard_401k     = family.accounts.create!(accountable: Investment.new, name: "Vanguard 401(k)", balance: 0, currency: "USD")
-      @schwab_brokerage  = family.accounts.create!(accountable: Investment.new, name: "Charles Schwab Brokerage", balance: 0, currency: "USD")
-      @fidelity_roth_ira = family.accounts.create!(accountable: Investment.new, name: "Fidelity Roth IRA", balance: 0, currency: "USD")
-      @hsa_investment    = family.accounts.create!(accountable: Investment.new, name: "Fidelity HSA Investment", balance: 0, currency: "USD")
-      @uk_isa           = family.accounts.create!(accountable: Investment.new, name: "Vanguard UK ISA", balance: 0, currency: "GBP")
+      @vanguard_401k     = family.accounts.create!(accountable: Investment.new(subtype: "401k"), name: "Vanguard 401(k)", balance: 0, currency: "USD")
+      @schwab_brokerage  = family.accounts.create!(accountable: Investment.new(subtype: "brokerage"), name: "Charles Schwab Brokerage", balance: 0, currency: "USD")
+      @fidelity_roth_ira = family.accounts.create!(accountable: Investment.new(subtype: "roth_ira"), name: "Fidelity Roth IRA", balance: 0, currency: "USD")
+      @hsa_investment    = family.accounts.create!(accountable: Investment.new(subtype: "hsa"), name: "Fidelity HSA Investment", balance: 0, currency: "USD")
+      @uk_isa           = family.accounts.create!(accountable: Investment.new(subtype: "isa"), name: "Vanguard UK ISA", balance: 0, currency: "GBP")
 
       # Property (USD)
       @home = family.accounts.create!(accountable: Property.new, name: "Primary Residence", balance: 0, currency: "USD")

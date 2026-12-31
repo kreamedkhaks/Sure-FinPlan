@@ -4,13 +4,15 @@ class Simplefin::AccountTypeMapperTest < ActiveSupport::TestCase
   test "holdings present implies Investment" do
     inf = Simplefin::AccountTypeMapper.infer(name: "Vanguard Brokerage", holdings: [ { symbol: "VTI" } ])
     assert_equal "Investment", inf.accountable_type
-    assert_nil inf.subtype
+    assert_equal "brokerage", inf.subtype
+    assert_nil Simplefin::AccountTypeMapper.infer(name: "Individual", holdings: [ { symbol: "VTI" } ]).subtype
   end
 
   test "explicit retirement tokens map to exact subtypes" do
     cases = {
       "My Roth IRA" => "roth_ira",
-      "401k Fidelity" => "401k"
+      "401k Fidelity" => "401k",
+      "Vanguard 401(k)" => "401k"
     }
     cases.each do |name, expected_subtype|
       inf = Simplefin::AccountTypeMapper.infer(name: name, holdings: [ { symbol: "VTI" } ])

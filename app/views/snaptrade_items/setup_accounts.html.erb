@@ -114,13 +114,17 @@
               <h3 class="font-medium text-primary"><%= t("snaptrade_items.setup_accounts.available_accounts", default: "Available Accounts") %></h3>
 
               <% @unlinked_accounts.each do |snaptrade_account| %>
-                <div class="border border-primary rounded-lg p-4 hover:bg-surface transition-colors">
+                <div class="border border-primary rounded-lg p-4 hover:bg-surface transition-colors"
+                     data-controller="account-type-selector"
+                     data-account-type-selector-account-id-value="<%= snaptrade_account.id %>">
                   <div class="flex items-center gap-3">
                     <input type="checkbox"
                            id="account_<%= snaptrade_account.id %>"
                            name="account_ids[]"
                            value="<%= snaptrade_account.id %>"
                            checked
+                           data-account-type-selector-target="account"
+                           data-action="account-type-selector#updateSubtype"
                            class="cursor-pointer">
                     <label for="account_<%= snaptrade_account.id %>" class="flex-1 cursor-pointer">
                       <h4 class="font-medium text-primary"><%= snaptrade_account.name %></h4>
@@ -139,7 +143,7 @@
                       <% end %>
                     </label>
                   </div>
-                  <div class="mt-3 pl-7" data-controller="stop-propagation" data-action="click->stop-propagation#stop">
+                  <div class="mt-3 pl-7 space-y-3" data-controller="stop-propagation" data-action="click->stop-propagation#stop dropdown:select->account-type-selector#updateSubtype">
                     <%= render DS::Select.new(
                       form: form,
                       method: "account_types[#{snaptrade_account.id}]",
@@ -147,6 +151,11 @@
                       selected: snaptrade_account.suggested_account_type,
                       label: t("snaptrade_items.setup_accounts.account_type_label")
                     ) %>
+                    <div data-account-type-selector-target="subtypeContainer">
+                      <div class="subtype-select hidden" data-type="Investment">
+                        <%= render "investments/subtype_select", name: "account_subtypes[#{snaptrade_account.id}]", account_name: "#{snaptrade_account.name} #{snaptrade_account.account_type}" %>
+                      </div>
+                    </div>
                     <label for="sync_start_<%= snaptrade_account.id %>" class="block text-xs text-secondary mb-1">
                       <%= t("snaptrade_items.setup_accounts.sync_start_date_label", default: "Import transactions from:") %>
                     </label>

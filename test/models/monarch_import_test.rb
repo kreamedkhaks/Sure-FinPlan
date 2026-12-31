@@ -8,14 +8,27 @@ class MonarchImportTest < ActiveSupport::TestCase
       balances_csv: file_fixture("imports/monarch_balances.csv").read,
       transactions_csv: file_fixture("imports/monarch_transactions.csv").read
     )
+    # Its name doesn't say what kind of investment it is, so the person has to.
+    mapping("Old Savings").update!(choices: { "type" => "Investment:brokerage" })
   end
 
   test "attaching the exports suggests a choice for every account" do
     mappings = @import.ordered_account_mappings
 
     assert_equal [ "Checking", "Card", "Old Savings" ], mappings.map(&:key)
-    assert_equal %w[Depository CreditCard Investment], mappings.map(&:type)
+    assert_equal %w[Depository CreditCard Investment:brokerage], mappings.map(&:type)
     assert @import.publishable?
+  end
+
+  test "an account suggested as an investment needs its type, unless its name says it or it is skipped" do
+    old = mapping("Old Savings")
+    old.update_column(:value, old.value.merge("type" => "Investment"))
+    assert_not @import.reload.publishable?
+
+    mapping("Old Savings").update!(choices: { "include" => false })
+    assert @import.reload.publishable?
+
+    assert_equal "Investment:roth_ira", Import::AccountTypeChoice.suggest(type: "Investment", name: "My Roth IRA").to_s
   end
 
   test "an invalid choice stops the import from being publishable" do
@@ -138,7 +151,7 @@ class MonarchImportTest < ActiveSupport::TestCase
   end
 
   test "a destination that gained a trade after the choices were saved stops the import" do
-    account = @family.accounts.create!(name: "My Brokerage", balance: 500, currency: "USD", accountable: Investment.new)
+    account = @family.accounts.create!(name: "My Brokerage", balance: 500, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     opening = account.entries.create!(date: Date.new(2024, 1, 3), amount: 500, currency: "USD", name: "Opening balance",
       entryable: Valuation.new(kind: "opening_anchor"))
     mapping("Old Savings").update!(mappable: account, choices: { "closed" => true })
@@ -185,8 +198,8 @@ class MonarchImportTest < ActiveSupport::TestCase
   end
 
   test "accounts with holdings or trades can't be destinations" do
-    plain = @family.accounts.create!(name: "Plain", balance: 0, currency: "USD", accountable: Investment.new)
-    traded = @family.accounts.create!(name: "Traded", balance: 0, currency: "USD", accountable: Investment.new)
+    plain = @family.accounts.create!(name: "Plain", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
+    traded = @family.accounts.create!(name: "Traded", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "MONA", name: "Monarch Test")
     traded.entries.create!(date: Date.new(2024, 1, 2), amount: 10, currency: "USD", name: "Buy",
       entryable: Trade.new(security: security, qty: 1, price: 10, currency: "USD"))

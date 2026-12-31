@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class IndexaCapitalItemsController < ApplicationController
+  include InvestmentSubtypeRequirable
   ALLOWED_ACCOUNTABLE_TYPES = %w[Depository CreditCard Investment Loan OtherAsset OtherLiability Crypto Property Vehicle].freeze
 
   before_action :set_indexa_capital_item, only: [ :show, :edit, :update, :destroy, :sync, :setup_accounts, :complete_account_setup ]
@@ -102,6 +103,12 @@ class IndexaCapitalItemsController < ApplicationController
     end
 
     accountable_type = params[:accountable_type] || "Depository"
+    account_subtypes = params[:account_subtypes] || {}
+    if investment_subtype_missing?(selected_ids.index_with { accountable_type }, account_subtypes)
+      redirect_to select_accounts_indexa_capital_items_path(accountable_type: accountable_type), alert: t("investments.subtype_required"), status: :see_other
+      return
+    end
+
     created_count = 0
     already_linked_count = 0
     invalid_count = 0
@@ -120,7 +127,7 @@ class IndexaCapitalItemsController < ApplicationController
       end
 
       # Create Sure account and link
-      link_indexa_capital_account(indexa_capital_account, accountable_type)
+      link_indexa_capital_account(indexa_capital_account, accountable_type, account_subtypes[indexa_capital_account.id])
       created_count += 1
     rescue => e
       Rails.logger.error "IndexaCapitalItemsController#link_accounts - Failed to link account: #{e.message}"
@@ -178,6 +185,13 @@ class IndexaCapitalItemsController < ApplicationController
   def complete_account_setup
     account_ids = Array(params[:account_ids]).reject(&:blank?)
     sync_start_dates = params[:sync_start_dates] || {}
+    account_subtypes = params[:account_subtypes] || {}
+
+    unlinked_ids = @indexa_capital_item.unlinked_indexa_capital_accounts.where(id: account_ids).pluck(:id)
+    if investment_subtype_missing?(unlinked_ids.index_with { "Investment" }, account_subtypes)
+      redirect_to setup_accounts_indexa_capital_item_path(@indexa_capital_item), alert: t("investments.subtype_required"), status: :see_other
+      return
+    end
 
     # Accounts the form showed but the user left unchecked are skipped for good, so
     # they stop resurfacing as "needs setup" and the importer stops fetching them.
@@ -213,7 +227,7 @@ class IndexaCapitalItemsController < ApplicationController
       # sync_start_date update) rolls back the Account row instead of leaving
       # an orphan that is also wrongly counted as "created".
       ActiveRecord::Base.transaction do
-        account = create_account_from_indexa_capital(indexa_capital_account, "Investment", {})
+        account = create_account_from_indexa_capital(indexa_capital_account, "Investment", { subtype: account_subtypes[indexa_capital_account_id] })
         indexa_capital_account.ensure_account_provider!(account)
         indexa_capital_account.update!(sync_start_date: sync_start_date) if sync_start_date
       end
@@ -266,14 +280,14 @@ class IndexaCapitalItemsController < ApplicationController
       %i[username document password].all? { |field| permitted.fetch(field, @indexa_capital_item.public_send(field)).present? }
     end
 
-    def link_indexa_capital_account(indexa_capital_account, accountable_type)
+    def link_indexa_capital_account(indexa_capital_account, accountable_type, subtype)
       accountable_class = validated_accountable_class(accountable_type)
 
       account = Current.family.accounts.create!(
         name: indexa_capital_account.name,
         balance: indexa_capital_account.current_balance || 0,
         currency: indexa_capital_account.currency || "EUR",
-        accountable: accountable_class.new
+        accountable: accountable_class.new(accountable_type == "Investment" ? { subtype: subtype } : {})
       )
 
       account.auto_share_with_family! if Current.family.share_all_by_default?
@@ -285,8 +299,7 @@ class IndexaCapitalItemsController < ApplicationController
       accountable_class = validated_accountable_class(accountable_type)
       accountable_attrs = {}
 
-      # Set subtype if the accountable supports it
-      if config[:subtype].present? && accountable_class.respond_to?(:subtypes)
+      if accountable_class::SUBTYPES.key?(config[:subtype])
         accountable_attrs[:subtype] = config[:subtype]
       end
 

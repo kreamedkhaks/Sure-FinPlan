@@ -127,7 +127,7 @@ class RemovePlaidHoldingsAheadOfTheirSnapshotMigrationTest < ActiveSupport::Test
                                   name: "Second Plaid", currency: "USD", current_balance: 100,
                                   raw_holdings_payload: { "holdings" => @payload })
     second_account = Account.create!(family: @account.family, name: "Second", balance: 100, currency: "USD",
-                                     accountable: Investment.new)
+                                     accountable: Investment.new(subtype: "brokerage"))
     second_provider = AccountProvider.create!(account: second_account, provider: second)
     stale_one = plaid_row(@msft, Date.current, 9)
     stale_two = second_account.holdings.create!(security: @msft, date: Date.current, qty: 9, price: 50, amount: 450,
