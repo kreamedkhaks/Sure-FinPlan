@@ -40,7 +40,7 @@ class Planning::SectionsControllerTest < ActionDispatch::IntegrationTest
   test "each is a step in the menu, marked as the one open" do
     PAGES.each_value do |path|
       get path
-      assert_select "#planning-steps a", count: 8
+      assert_select "#planning-steps a", count: 7
       assert_select "#planning-steps a[aria-current=page][href='#{path}']", count: 1
       assert_select "#planning-steps-menu a[href='#{path}']"
     end

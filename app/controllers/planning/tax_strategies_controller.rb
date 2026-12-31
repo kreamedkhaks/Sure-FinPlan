@@ -41,7 +41,8 @@ class Planning::TaxStrategiesController < ApplicationController
   # in its own frame.
   def impact
     set_paths
-    @place = params[:place].to_i.clamp(0, IMPACTS.size - 1)
+    @place = params[:place] == "1" ? 1 : 0
+    @metric = RetirementPlan::StrategyPath::METRICS.keys.find { |metric| metric == params[:metric] }
   end
 
   def chance

@@ -9,6 +9,16 @@ module TaxHomeHelper
     options_for_select(options, selected)
   end
 
+  # Where a plan or a milestone that moves it has the household taxed: "Columbus,
+  # Ohio". Nil without a state.
+  def tax_home_name(home)
+    tables = RetirementPlan::Taxes::Tables
+    return if home.tax_state.blank?
+
+    place = home.tax_place&.split("/", 2)&.last
+    [ (tables.elsewhere?(home.tax_place) ? t("planning.tax_home.elsewhere") : place), tables.state_name(home.tax_state) ].compact.join(", ")
+  end
+
   # What kind of place has a tax there, and what is counted until one is chosen.
   def tax_place_note(code)
     rules = RetirementPlan::Taxes::Tables.local(code)

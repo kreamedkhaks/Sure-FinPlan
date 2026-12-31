@@ -509,6 +509,7 @@ Rails.application.routes.draw do
     get :chart
     get :months
     get :monte_carlo
+    get :tax_year
     resources :streams, only: %i[new create edit update destroy], controller: "retirement_plans/streams" do
       # The form's own method for each: a line still to be added has no id.
       patch :preview, on: :member

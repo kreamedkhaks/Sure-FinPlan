@@ -35,6 +35,14 @@
       <p class="text-xs text-secondary"><%= t("#{scope}.order_hint") %></p>
     </fieldset></div>
 
+    <% if milestone.preset == RetirementPlan::Milestone::MOVE && milestone.retirement_plan.bracket_taxes? %>
+      <% panel.with_step(key: "taxes", icon: "landmark", label: t("#{scope}.steps.taxes"), summary: texts["taxes"]) do %>
+        <div class="py-3 space-y-4">
+          <p class="text-sm text-secondary"><%= t("#{scope}.taxes_hint") %></p>
+          <%= render "planning/tax_home", f: f, state: :tax_state, place: :tax_place, local_rate: :tax_local_rate_percent %>
+        </div>
+      <% end %>
+    <% end %>
     <% panel.with_step(key: "settings", icon: "settings-2", label: t("#{scope}.steps.settings"), summary: texts["settings"]) do %>
       <% %i[active show_on_chart warn_if_never].each do |setting| %>
         <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(setting), label: t("#{scope}.#{setting}"), width: :none) do %>

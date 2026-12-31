@@ -29,7 +29,7 @@
     <% end %>
   </div>
 
-  <div class="grid grid-cols-1 @4xl:grid-cols-2 gap-4">
+  <div class="grid grid-cols-1 @4xl:grid-cols-2 items-start gap-4">
     <% Planning::TaxStrategiesController::IMPACTS.each_index do |place| %>
       <%= render impact(place) %>
     <% end %>
@@ -47,6 +47,8 @@
       <% end %>
     <% end %>
   </div>
+
+  <%= render RetirementPlans::StrategyEffectsComponent.new(path: path, saved: without, saved_name: t("retirement_plans.strategy_impact.without"), currency: plan.user.family.currency, accounts: helpers.plan_account_names(plan)) %>
 
   <section class="space-y-3">
     <h2 class="text-sm font-semibold text-primary"><%= t("retirement_plans.strategy_overview.details") %></h2>

@@ -33,6 +33,11 @@ module PlanningHelper
     t("retirement_plans.withdrawal_order_text.order", order: names.join(", "))
   end
 
+  # The names of the accounts that fund a plan, by id.
+  def plan_account_names(plan)
+    plan.user.family.accounts.where(id: plan.funding_account_ids).pluck(:id, :name).to_h
+  end
+
   # A plan's rate, without zeros it does not need: 7%, 0.1%.
   def plan_percentage(rate)
     number_to_percentage(rate * 100, precision: 2, strip_insignificant_zeros: true)

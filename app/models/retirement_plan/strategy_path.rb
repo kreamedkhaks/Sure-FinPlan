@@ -88,7 +88,58 @@ class RetirementPlan::StrategyPath
     Payback.new(year: year, age: year - simulation.birth_year, extra: extra, saved: saved) if extra > NOTABLE && saved > NOTABLE
   end
 
+  # Over the whole plan, in today's money. The rate is a fraction.
+  def average_rate
+    figure("effective_rate")
+  end
+
+  def total_tax
+    simulation.lifetime_taxes
+  end
+
+  def total_converted
+    converted.values.sum
+  end
+
+  # What has to come out of pre-tax accounts, spent or not.
+  def required
+    simulation.lifetime_by_account { |record| record.accounts.required }.values.sum
+  end
+
+  def penalties
+    simulation.lifetime_penalties
+  end
+
+  # What income adds to Medicare, and what it takes off marketplace insurance.
+  # Nil without insurance that goes by it.
+  def surcharges
+    health_total(:surcharge)
+  end
+
+  def subsidies
+    health_total(:subsidy)
+  end
+
+  # What comes out of each account over the plan, and what of it moves to a Roth,
+  # by the accounts' ids.
+  def withdrawn
+    @withdrawn ||= simulation.lifetime_by_account { |record| record.accounts.withdrawals }
+  end
+
+  def converted
+    @converted ||= simulation.lifetime_by_account(&:converted)
+  end
+
+  # The years in which pre-tax money comes out past the strategy's limit.
+  def years_over_limit
+    simulation.records.select(&:over_limit).map(&:year)
+  end
+
   private
+    def health_total(part)
+      simulation.rows.sum { |row| simulation.taxes_in(row.year).public_send(part) } if simulation.lifetime_health
+    end
+
     def each_year
       simulation.rows.to_h { |row| [ row.year, yield(row) ] }
     end

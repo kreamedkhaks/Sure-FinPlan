@@ -23,7 +23,7 @@ class RetirementPlans::StrategyChanceComponent < ViewComponent::Base
     change = @with - @without
     return t("retirement_plans.strategy_overview.chance_same") if change.abs < NOTABLE
 
-    t("retirement_plans.strategy_overview.chance_#{change.positive? ? "more" : "less"}", points: helpers.number_with_precision(change.abs * 100, precision: 0))
+    t("retirement_plans.strategy_overview.chance_#{change.positive? ? "more" : "less"}", count: (change.abs * 100).round)
   end
 
   def percent(rate)

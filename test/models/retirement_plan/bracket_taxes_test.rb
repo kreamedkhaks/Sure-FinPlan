@@ -63,6 +63,29 @@ class RetirementPlan::BracketTaxesTest < ActiveSupport::TestCase
     assert_not plan.update(tax_state: "ZZ")
   end
 
+  test "a milestone that moves the plan changes its state tax, also when it waits for money" do
+    plan = set_up(state: "OH", place: "OH/Columbus")
+    move = plan.custom_milestones.create!(name: "Texas", preset: "move", tax_state: "TX", criteria_attributes: [ { subject: "year", operator: "in", year: 2035 } ])
+    taxed = ->(year) { RetirementPlan.find(plan.id).simulation(as_of: @as_of).taxes_in(year).then { |bill| (bill.state + bill.local).positive? } }
+
+    assert_equal [ true, false ], [ taxed.(2034), taxed.(2035) ]
+
+    move.criteria.sole.update!(subject: "metric", operator: "reaches", metric: "savings", target: "today", amount: 1, year: nil)
+    assert_not taxed.(2028)
+
+    move.update!(active: false)
+    assert taxed.(2035)
+    move.update!(active: true, preset: "custom")
+    assert taxed.(2035)
+  end
+
+  test "a copy of a plan moves too" do
+    plan = set_up(state: "OH")
+    plan.custom_milestones.create!(name: "Texas", preset: "move", tax_state: "TX", criteria_attributes: [ { subject: "year", operator: "in", year: 2035 } ])
+
+    assert_equal [ "TX" ], plan.start_what_if!.tax_moves.values.map(&:state)
+  end
+
   test "the tables are only for a family that uses the dollar" do
     @user.family.update!(currency: "EUR")
     assert_not RetirementPlan.new(user: @user, tax_by_bracket: true).bracket_taxes?

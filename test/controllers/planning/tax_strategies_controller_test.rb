@@ -81,6 +81,25 @@ class Planning::TaxStrategiesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "adds up what a strategy changes over the plan and which accounts pay" do
+    follow_strategy
+    get planning_tax_strategy_path
+
+    assert_select "#strategy-effects-figures [data-effect=total_tax]"
+    assert_select "#strategy-effects-figures [data-effect=surcharges]", { count: 0 }, "has no insurance"
+    assert_select "#strategy-effects-accounts [data-effect]", text: /Converted from #{accounts(:investment).name}/
+  end
+
+  test "a page of the common strategies has its own heading" do
+    get compare_planning_tax_strategy_path(plan_id: @plan.id)
+    assert_select "h2", text: I18n.t("planning.tax_strategies.compare.title")
+  end
+
+  test "the old address of the optimizer leads here" do
+    get "/planning/optimization"
+    assert_redirected_to "/planning/tax_strategy"
+  end
+
   test "says what a strategy does to the chance of success" do
     follow_strategy
     get chance_planning_tax_strategy_path(plan_id: @plan.id)

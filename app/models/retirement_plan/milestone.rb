@@ -2,6 +2,8 @@
 # amount. RetirementPlan::Timeline works out when its criteria are met; the
 # plan's streams can start or end with it.
 class RetirementPlan::Milestone < ApplicationRecord
+  include RetirementPlan::TaxHome
+
   # What each type starts with. They differ in nothing else.
   DEBT_FREE = { subject: "metric", metric: "debt", operator: "falls_to", target: "today", amount: 0 }.freeze
   SPENDING_MULTIPLE = { subject: "metric", metric: "savings", operator: "reaches", target: "multiple" }.freeze
@@ -22,6 +24,8 @@ class RetirementPlan::Milestone < ApplicationRecord
     "chubby_fire" => { icon: "flame", criterion: SPENDING_MULTIPLE.merge(amount: 37) },
     "fat_fire" => { icon: "flame", criterion: SPENDING_MULTIPLE.merge(amount: 50) }
   }.freeze
+  # The type that can say where the household pays tax from then on.
+  MOVE = "move".freeze
   NAME_LIMIT = 60
   NOTES_LIMIT = 2_000
   ICONS = (PRESETS.values.pluck(:icon) + %w[car dog landmark gift piggy-bank star sun trees umbrella trophy stethoscope ship]).uniq.freeze
@@ -57,6 +61,11 @@ class RetirementPlan::Milestone < ApplicationRecord
 
   def to_timeline
     RetirementPlan::Timeline::Milestone.new(id: id, criteria: kept_criteria.map(&:to_timeline))
+  end
+
+  # Whether it changes where the plan pays state and local tax.
+  def moves?
+    preset == MOVE && tax_state.present?
   end
 
   def starting_streams

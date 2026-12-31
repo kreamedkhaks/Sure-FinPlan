@@ -56,6 +56,7 @@ class RetirementPlan::MonteCarloCache
                                             savings_rate safe_withdrawal_rate return_volatility success_target
                                             pay_growth_rate part_time_share part_time_from part_time_to own_income
                                             tax_by_bracket tax_joint tax_state tax_place tax_local_rate insurance_household_size partner_birth_year birth_month partner_birth_month]),
+        moves: plan.tax_moves.transform_values(&:to_h),
         income: projection.annual_income, expenses: projection.annual_expenses, living_costs: projection.annual_living_costs,
         milestones: plan.milestone_inputs(as_of: as_of).then { |inputs|
           [ inputs[:milestones].map { |m| [ m.id, m.criteria.map(&:to_h) ] }, wealth_read(inputs[:wealth], plan, as_of), accounts_read(inputs[:account_detail]) ]

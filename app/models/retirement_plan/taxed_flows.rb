@@ -39,6 +39,7 @@ class RetirementPlan::TaxedFlows
     @savings = savings
     @health = health
     @returned = {}
+    @incomes = {}
   end
 
   # Each year's RetirementPlan::Stretches.
@@ -51,6 +52,13 @@ class RetirementPlan::TaxedFlows
   def bills
     settle
     @bills
+  end
+
+  # The RetirementPlan::Taxes::Income a year's bill is on. A year that is not
+  # whole has it as if it were.
+  def income_in(year)
+    settle
+    @incomes.fetch(year)
   end
 
   private
@@ -97,9 +105,10 @@ class RetirementPlan::TaxedFlows
       [ bill * year.share, bill_on(year, income.drawing(with_one_off - drawn), coverage) - bill ]
     end
 
-    # Keeps the income, which later years' surcharges go by: the last one asked
-    # about is the one the year settles on.
+    # Keeps the income, also for the surcharges of later years: the last one
+    # asked about is the one the year settles on.
     def bill_on(year, income, coverage)
+      @incomes[year.year] = income
       bill = @taxes.bill(year.year, income)
       return bill unless @health
 

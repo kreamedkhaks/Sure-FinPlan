@@ -222,10 +222,10 @@ class RetirementPlan::Simulation
     @savings = savings
     @moments = moments
     @accounts = accounts
-    @taxes = taxes
-    @health = health if taxes && streams.any?(&:coverage)
+    @taxes = taxes&.with_moments(moments)
+    @health = health.with_taxes(@taxes) if health && taxes && streams.any?(&:coverage)
     # Its limits are something a strategy can aim for without any insurance.
-    @strategy_health = health
+    @strategy_health = health&.with_taxes(@taxes) if @taxes
     @savings_mix = savings_mix
     @return_rate = expected_annual_return.to_d
     @inflation_rate = inflation_rate.to_d
@@ -292,6 +292,26 @@ class RetirementPlan::Simulation
     taxed_flows.bills.fetch(year - first_year) * (1 / growth_to_year(year - first_year)) if @taxes
   end
 
+  # The plan's years but one already begun: brackets are for a whole one.
+  def whole_years
+    (first_year_fraction == 1 ? first_year : first_year + 1)..last_year
+  end
+
+  # The key of the state a year is taxed in; nil without one.
+  def tax_state_in(year)
+    @taxes&.state_in(year)
+  end
+
+  # How one of its #whole_years comes to its tax, in today's money. Nil for
+  # another, and as in #taxes_in.
+  def tax_year(year)
+    return if @taxes.nil? || !whole_years.cover?(year)
+
+    income = taxed_flows.income_in(year)
+    RetirementPlan::TaxYear.new(year: year, age: year - birth_year, state: tax_state_in(year), bill: taxes_in(year), income: income.total,
+                                next_rate: @taxes.next_rate(year, income), returns: @taxes.filled(year, income)).in_money_of(growth_to_year(year - first_year).to_f)
+  end
+
   # All the plan pays in tax, in today's money; nil as in #taxes_in.
   def lifetime_taxes
     rows.sum(BigDecimal("0")) { |row| taxes_in(row.year).total } if @taxes
@@ -301,6 +321,14 @@ class RetirementPlan::Simulation
   # what it takes off, in today's money. Nil without such insurance.
   def lifetime_health
     rows.sum(BigDecimal("0")) { |row| taxes_in(row.year).health } if @health
+  end
+
+  # What accounts give over the plan, in today's money, by account id. The block
+  # is given each year's RetirementPlan::AccountLedger::Record for its amounts.
+  def lifetime_by_account
+    records.each_with_object(Hash.new(BigDecimal("0"))) do |record, sums|
+      yield(record).each { |id, amount| sums[id] += amount / inflation_to_end_of(record.year) }
+    end
   end
 
   # And in penalties for taking money out early.

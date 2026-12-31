@@ -44,9 +44,9 @@ class RetirementPlans::StrategyOverviewComponent < ViewComponent::Base
   # One of the page's two charts, which each show any metric.
   def impact(place, metric: nil)
     RetirementPlans::StrategyImpactComponent.new(
-      metric: metric.presence_in(RetirementPlan::StrategyPath::METRICS.keys) || Planning::TaxStrategiesController::IMPACTS.fetch(place),
+      metric: metric || Planning::TaxStrategiesController::IMPACTS.fetch(place),
       path: path, other: without, currency: plan.user.family.currency, id: "strategy-impact-#{place}",
-      href: ->(one) { impact_planning_tax_strategy_path(place: place, metric: one, plan_id: plan.id) }
+      href: ->(one) { Rails.application.routes.url_helpers.impact_planning_tax_strategy_path(place: place, metric: one, plan_id: plan.id) }
     )
   end
 

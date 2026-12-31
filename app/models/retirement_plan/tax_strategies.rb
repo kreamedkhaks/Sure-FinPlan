@@ -58,7 +58,7 @@ module RetirementPlan::TaxStrategies
     RetirementPlan::TaxStrategies.follows?(attributes)
   end
 
-  # Nil for a plan that follows none, or doesn't work tax out by the brackets.
+  # Nil for a plan that follows none, has switched it off or doesn't work tax out by the brackets.
   def tax_strategy(as_of:)
     strategy_from(attributes.slice(*STRATEGY_ATTRIBUTES), as_of: as_of)
   end

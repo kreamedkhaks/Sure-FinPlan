@@ -1,0 +1,8 @@
+<%= render DS::Dialog.new(width: "lg") do |dialog| %>
+  <% dialog.with_header(title: t("retirement_plans.tax_years.title"), subtitle: t("retirement_plans.tax_years.subtitle")) %>
+  <% dialog.with_body do %>
+    <%= turbo_frame_tag "plan-tax-year-frame" do %>
+      <%= render RetirementPlans::TaxYearComponent.new(plan: @retirement_plan, simulation: @outlook.simulation, tax_year: @tax_year, as_of: @as_of) %>
+    <% end %>
+  <% end %>
+<% end %>

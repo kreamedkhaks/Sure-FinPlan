@@ -328,8 +328,11 @@ en:
         switch_on: Switch on
         delete: Delete
         settings: Plan settings
+        taxes: "State and local tax: %{place}"
       form:
+        taxes_hint: Your plan pays this state's and city's taxes from the first January on or after the move.
         steps:
+          taxes: Taxes after the move
           settings: In your plan
           look: Notes and icon
         settings:
@@ -337,6 +340,7 @@ en:
           off_chart: Used, and not shown on your charts
           "off": Switched off
           no_notes: No notes
+          same_taxes: Same as before
         name: Name
         name_placeholder: Reach $1M
         when: When it happens

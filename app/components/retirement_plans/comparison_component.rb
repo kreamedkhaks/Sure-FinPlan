@@ -31,6 +31,7 @@ class RetirementPlans::ComparisonComponent < ViewComponent::Base
 
     RetirementPlans::StrategyChartComponent.new(
       path: path, saved: saved, name: strategy_name, saved_name: plan_names.first, currency: currency, measure: @measure,
+      accounts: helpers.plan_account_names(comparison.first.plan),
       href: ->(measure) { planning_comparison_path(first: comparison.first.plan.id, second: comparison.second.plan.id, measure: measure) }
     )
   end

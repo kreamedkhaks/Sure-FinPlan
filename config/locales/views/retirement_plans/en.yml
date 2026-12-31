@@ -308,8 +308,12 @@ en:
       chance_loading: Working out your chance of success…
       chance_unknown: Not available
       chance_same: No change
-      chance_more: "%{points} points higher"
-      chance_less: "%{points} points lower"
+      chance_more:
+        one: "%{count} point higher"
+        other: "%{count} points higher"
+      chance_less:
+        one: "%{count} point lower"
+        other: "%{count} points lower"
       details: Details by year
       note: Amounts are in today's money, on your plan's expected growth. A strategy can gain from tax, and from keeping money in accounts that grow faster. This is an estimate, not tax advice.
     strategy_results:
@@ -358,6 +362,29 @@ en:
         net_worth: Your net worth at each year end, in today's money, before any tax still owed on it.
       payback: "Costs %{extra} more tax by age %{age}, then saves %{saved} after that."
       heirs: "Your heirs owe %{amount} less tax on what you leave them."
+    strategy_effects:
+      title: Over the whole plan
+      difference: Difference
+      with: Strategy
+      span: "%{first} to %{last}"
+      lines:
+        total_tax: Tax
+        average_rate: Effective tax rate
+        heirs_tax: Heirs' tax at the end
+        total_converted: Converted to a Roth
+        required: Required withdrawals
+        surcharges: Medicare surcharges
+        subsidies: Insurance subsidies
+        penalties: Early withdrawal penalties
+      accounts:
+        title: Which accounts pay
+        withdrawn: "Taken out of %{account}"
+        converted: "Converted from %{account}"
+        note: Amounts are in today's money, over the whole plan. Required withdrawals count even when you don't spend them. Conversions are on top of what is taken out.
+      over_limit:
+        one: "Pre-tax money still comes out past the strategy's limit in 1 year: %{years}."
+        other: "Pre-tax money still comes out past the strategy's limit in %{count} years: %{years}."
+      over_limit_why: Required withdrawals are the usual reason.
     withdrawal_order:
       title: Withdrawal order
       body: When a year costs more than it brings in, the money comes from these, top to bottom. Drag them to change the order. Amounts are in today's money.
@@ -397,6 +424,31 @@ en:
       retired: "%{year}, retired"
       no_state: Add the state you live in to count state and local tax.
       assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from cash first, then crypto, taxable and retirement accounts. An investment account's gain goes by its cost basis, or half its balance when that isn't known. Interest and dividends are taxed each year. Required withdrawals from pre-tax accounts start at 73, or 75 if you were born in 1960 or later. Tax credits aren't counted."
+    tax_years:
+      title: Tax year by year
+      subtitle: How the year's income fills the federal brackets, in today's money.
+      open: See how this year's tax adds up
+      choose: Select a year to see its brackets. Amounts are in today's money.
+      previous: "Go back to %{year}"
+      next: "Go on to %{year}"
+      income: Income
+      tax: Tax
+      average_rate: Average rate
+      average_rate_hint: Tax as a share of all income
+      next_rate: Next dollar
+      next_rate_hint: Tax on $100 more out of a pre-tax account
+      deduction: Deduction
+      bands:
+        income: Income brackets
+        gains: Investment gains brackets
+        yours: Your income brackets
+        theirs: Your partner's income brackets
+        your_gains: Your investment gains brackets
+        their_gains: Your partner's investment gains brackets
+      none: Nothing left to tax after the deduction.
+      filled: "%{amount} of %{size}"
+      filled_open: "%{amount}, no upper limit"
+      room: "%{amount} more fits in the %{rate} bracket."
     months:
       title: Month by month
       subtitle: What goes in and out of your portfolio each month. The last column is in today's money, and the others in the money of that month.

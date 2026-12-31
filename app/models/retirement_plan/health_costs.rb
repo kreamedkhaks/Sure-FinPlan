@@ -32,11 +32,14 @@ class RetirementPlan::HealthCosts
 
   # `household_size` is the people on the tax return, with those the plan
   # doesn't know of; nil for the ones it does.
-  def initialize(taxes:, inflation_rate: 0, state: nil, household_size: nil)
+  def initialize(taxes:, inflation_rate: 0, household_size: nil)
     @taxes = taxes
     @inflation = 1 + inflation_rate.to_f
-    @first_person, @each_further = MARKETPLACE[:poverty].fetch(state.presence&.to_sym, MARKETPLACE[:poverty][:usual])
     @household_size = household_size
+  end
+
+  def with_taxes(taxes)
+    self.class.new(taxes: taxes, inflation_rate: @inflation - 1, household_size: @household_size)
   end
 
   # A RetirementPlan::Taxes::Bill with only these in it. `before` is the income
@@ -108,7 +111,8 @@ class RetirementPlan::HealthCosts
     end
 
     def poverty(year, size)
-      (@first_person + @each_further * (size - 1)) * level(year, MARKETPLACE[:year])
+      first_person, each_further = MARKETPLACE[:poverty].fetch(@taxes.state_in(year), MARKETPLACE[:poverty][:usual])
+      (first_person + each_further * (size - 1)) * level(year, MARKETPLACE[:year])
     end
 
     def level(year, table_year)

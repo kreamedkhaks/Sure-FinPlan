@@ -15,7 +15,9 @@ class RetirementPlan::AccountLedger
   # `harvested` the gain taken in each as it did, and `shielded` what pre-tax
   # accounts were spared. `allowance` is what the pool was held to for that, nil
   # without one, and `taxed_income` what the bill is on, nil without one.
-  Record = Data.define(:year, :opening, :paid_in, :contribution, :workplace, :withdrawal, :accounts, :sources, :bill, :converted, :harvested, :shielded, :allowance, :taxed_income)
+  # `over_limit` says that pre-tax money came out although income was past what
+  # the strategy holds withdrawals to.
+  Record = Data.define(:year, :opening, :paid_in, :contribution, :workplace, :withdrawal, :accounts, :sources, :bill, :converted, :harvested, :shielded, :allowance, :taxed_income, :over_limit)
 
   # What came out of an account: `amount` with the `penalty` in it, of which
   # `income` and `gain` were taxed as such. Both are nil without tax.
@@ -23,6 +25,8 @@ class RetirementPlan::AccountLedger
 
   # A conversion can come out without a penalty from the fifth year after it.
   CONVERSION_YEARS = 5
+  # Dollars a year can be over a limit by from rounding alone.
+  ROUNDING = 2.0
   # A year as it goes with some months: the RetirementPlan::AccountPool::Year,
   # what it is taxed on, what is converted and harvested as it ends, what was
   # shielded, and the allowance.
@@ -69,7 +73,8 @@ class RetirementPlan::AccountLedger
 
     @records << Record.new(year: year.year, opening: opening, paid_in: @paid_in, contribution: contribution, workplace: workplace, withdrawal: withdrawal,
                            accounts: after_converting(passed, outcome.converted), sources: sources_of(passed, taxed: bill), bill: bill, converted: outcome.converted,
-                           harvested: outcome.harvested, shielded: outcome.shielded, allowance: outcome.allowance, taxed_income: (year.income.drawing(outcome.taxed) if bill))
+                           harvested: outcome.harvested, shielded: outcome.shielded, allowance: outcome.allowance, taxed_income: (year.income.drawing(outcome.taxed) if bill),
+                           over_limit: bill.present? && over_limit?(outcome, year))
     carry(passed, opening, contribution - workplace, workplace, year.share) if bill
     outcome.harvested.each { |id, gain| @savings.fetch(id).add_basis(gain) }
     convert(outcome.converted, year.year)
@@ -120,6 +125,13 @@ class RetirementPlan::AccountLedger
 
         sum + drawn_from(id, taken, passed.early_growth.fetch(id, 0))
       end
+    end
+
+    def over_limit?(outcome, year)
+      return false unless @strategy&.shields_in?(year.year) && year.share == 1
+      return false if outcome.passed.withdrawals.none? { |id, _| pot(id).tax == :deferred }
+
+      room(year, outcome.taxed - RetirementPlan::Taxes::Drawn.new(income: ROUNDING)).zero?
     end
 
     # Under the strategy's target and limits, on top of the plan's income and

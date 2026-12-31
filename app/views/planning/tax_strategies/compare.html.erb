@@ -1,8 +1,8 @@
 <%= render layout: "planning/sections/page", locals: { section: :tax_strategy, plan: @retirement_plan, outlook: @outlook } do %>
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h2 class="text-lg font-semibold text-primary"><%= t(".title") %></h2>
-      <p class="text-sm text-secondary mt-1"><%= t(".body") %></p>
+      <h2 class="text-lg font-semibold text-primary"><%= t("planning.tax_strategies.compare.title") %></h2>
+      <p class="text-sm text-secondary mt-1"><%= t("planning.tax_strategies.compare.body") %></p>
     </div>
     <%= render DS::Link.new(text: t("planning.tax_strategies.setup.back"), variant: "ghost", size: "sm", icon: "arrow-left", href: planning_tax_strategy_path(plan_id: params[:plan_id])) %>
   </div>

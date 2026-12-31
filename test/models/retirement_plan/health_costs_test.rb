@@ -75,8 +75,8 @@ class RetirementPlan::HealthCostsTest < ActiveSupport::TestCase
   end
 
   private
-    def costs(birth_years: [ 1967 ], joint: false, inflation_rate: 0, **options)
-      RetirementPlan::HealthCosts.new(taxes: RetirementPlan::Taxes.new(birth_years: birth_years, joint: joint, inflation_rate: inflation_rate), inflation_rate: inflation_rate, **options)
+    def costs(birth_years: [ 1967 ], joint: false, inflation_rate: 0, state: nil, **options)
+      RetirementPlan::HealthCosts.new(taxes: RetirementPlan::Taxes.new(birth_years: birth_years, joint: joint, inflation_rate: inflation_rate, state: state), inflation_rate: inflation_rate, **options)
     end
 
     def withdrawal(amount)

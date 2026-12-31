@@ -159,7 +159,8 @@ class RetirementPlan::Optimizer
   private
     def first_round
       orders = @depth.every_order ? self.orders : [ @plan.withdrawal_sources ]
-      usual = RetirementPlan::CommonStrategies::ALL.each_value.map { |settings| try(settings, @plan.withdrawal_sources) }
+      usual = RetirementPlan::CommonStrategies::ALL.values.select { |settings| (RetirementPlan::TaxStrategies::MODULES - useful).none? { |one| settings["strategy_#{one}"] } }
+                                                   .map { |settings| try(settings, @plan.withdrawal_sources) }
       best_of(self.orders.map { |order| try({}, order) } + targets.product(modules, orders).map { |target, does, order| try({ **target, **does }, order) } + usual)
     end
 
@@ -180,10 +181,13 @@ class RetirementPlan::Optimizer
 
     # Every mix of what the plan has accounts for.
     def modules
-      useful = RetirementPlan::TaxStrategies::MODULES.select do |one|
+      (1..useful.size).flat_map { |size| useful.combination(size).to_a }.map { |some| some.to_h { |one| [ "strategy_#{one}", true ] } }
+    end
+
+    def useful
+      @useful ||= RetirementPlan::TaxStrategies::MODULES.select do |one|
         one == "harvests" ? pool.pots.any?(&:brokerage?) : pool.pots.any? { |pot| pot.tax == :deferred }
       end
-      (1..useful.size).flat_map { |size| useful.combination(size).to_a }.map { |some| some.to_h { |one| [ "strategy_#{one}", true ] } }
     end
 
     def orders
@@ -199,12 +203,12 @@ class RetirementPlan::Optimizer
     def limits
       @limits ||= begin
         each = [
-          *RetirementPlan::TaxStrategies::GAINS_BRACKETS.map { |rate| { "strategy_gains_limit" => rate } }, { "strategy_avoids_niit" => true },
+          *(RetirementPlan::TaxStrategies::GAINS_BRACKETS.map { |rate| { "strategy_gains_limit" => rate } } + [ { "strategy_avoids_niit" => true } ] if pool.pots.any? { |pot| pot.source.in?(%i[crypto taxable]) }),
           *(RetirementPlan::HealthCosts::SURCHARGE_TIERS.map { |tier| { "strategy_surcharge_tier" => tier } } if @plan.health_coverage?(:medicare)),
           *(RetirementPlan::HealthCosts::SUBSIDY_LIMITS.map { |limit| { "strategy_subsidy_limit" => limit } } if @plan.health_coverage?(:marketplace))
         ]
         ceilings = each.grep_v(->(limit) { limit.key?("strategy_gains_limit") }).group_by { |limit| limit.keys.first }
-        [ *each, ceilings.map { |name, some| name == "strategy_subsidy_limit" ? some.last : some.first }.reduce(:merge) ].uniq
+        [ *each, ceilings.map { |name, some| name == "strategy_subsidy_limit" ? some.last : some.first }.reduce(:merge) ].compact.uniq
       end
     end
 
