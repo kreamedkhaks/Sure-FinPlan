@@ -89,7 +89,10 @@ class RetirementPlan::AccountLedger
   end
 
   private
+    # A search for a strategy simulates the plan for seconds on end, so it lets
+    # other requests go first, as RetirementPlan::MonteCarlo does.
     def advance(stretches, year, allowance: nil)
+      Thread.pass
       @pool.advance(@balances, year: year.year, stretches: stretches, paid_in: @paid_in, allowance: allowance)
     end
 

@@ -44,7 +44,7 @@ class Planning::TaxStrategiesController < ApplicationController
   end
 
   def chance
-    @chances = [ @retirement_plan, @retirement_plan.without_strategy ].map { |plan| RetirementPlan::MonteCarloCache.fetch(plan, as_of: @as_of)&.fetch(:success_rate) }
+    @chances = [ @retirement_plan, @retirement_plan.without_strategy ].map { |plan| RetirementPlan::MonteCarloCache.success_rate(plan, as_of: @as_of) }
   end
 
   def search

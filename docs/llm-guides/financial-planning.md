@@ -386,4 +386,10 @@ group also needs a name in `planning.sections.groups` and a color in
 Runs use 5,000 paths, or 2,000 when accounts are replayed one by one
 (`MonteCarlo::ACCOUNT_PATHS`). The seed comes from the user, so two plans meet
 the same markets. The result loads in its own lazy frame; keep it out of the
-page's own render.
+page's own render. The whole result is about thirty runs, so a page that shows
+only the chance of success asks for `MonteCarloCache.success_rate`.
+
+A calculation goes on after its page is closed, and slows every other request to
+the same server process meanwhile. One that takes seconds needs a `Thread.pass`
+in its inner loop, as in `MonteCarlo#run` and `AccountLedger#advance`, so that
+other pages go first.

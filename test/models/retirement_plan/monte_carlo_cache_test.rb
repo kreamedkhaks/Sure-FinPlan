@@ -37,6 +37,22 @@ class RetirementPlan::MonteCarloCacheTest < ActiveSupport::TestCase
     assert_equal expected, RetirementPlan::MonteCarloCache.fetch(plan, as_of: @as_of)
   end
 
+  test "the chance of success alone is one run, and the same as the whole result's" do
+    whole = RetirementPlan::MonteCarloCache.result(plan, as_of: @as_of)
+    %i[heatmap stress_success_rate confident_year].each { |part| RetirementPlan::MonteCarlo.any_instance.expects(part).never }
+
+    assert_equal whole[:success_rate], RetirementPlan::MonteCarloCache.success_rate(plan, as_of: @as_of)
+    RetirementPlan.any_instance.expects(:monte_carlo).never
+    assert_equal whole[:success_rate], RetirementPlan::MonteCarloCache.success_rate(plan, as_of: @as_of)
+  end
+
+  test "the chance of success is read from a whole result that is already there" do
+    whole = RetirementPlan::MonteCarloCache.fetch(plan, as_of: @as_of)
+    RetirementPlan.any_instance.expects(:monte_carlo).never
+
+    assert_equal whole[:success_rate], RetirementPlan::MonteCarloCache.success_rate(plan, as_of: @as_of)
+  end
+
   test "a plan with nothing to run caches nothing, so a later fetch tries again" do
     RetirementPlan.any_instance.expects(:monte_carlo).twice.returns(nil)
 
