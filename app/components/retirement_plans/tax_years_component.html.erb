@@ -1,0 +1,21 @@
+<%# On a narrow screen the chart above stays in view, over the table's own header. %>
+<section id="plan-tax-years" class="mt-10 space-y-3 isolate">
+  <div>
+    <h2 class="text-sm font-medium text-secondary"><%= t("retirement_plans.tax_years.title") %></h2>
+    <% if linked? %><p class="text-sm text-secondary mt-1"><%= t("retirement_plans.tax_years.choose") %></p><% end %>
+  </div>
+  <%= render DS::Table.new(rows: years, id: "plan-tax-years-table", sticky_header: true, label: t("retirement_plans.tax_years.title"), row_opts: ->(row) { { data: { year: row.year } } }) do |table| %>
+    <% table.with_column(t("retirement_plans.planner.columns.year"), row_header: true) do |row| %>
+      <% if linked? %>
+        <%= link_to row.year, path_to(row.year), class: "hover:underline focus-ring rounded-sm", title: t("retirement_plans.tax_years.open"), data: { turbo_frame: :modal } %>
+      <% else %>
+        <%= row.year %>
+      <% end %>
+    <% end %>
+    <% table.with_column(t("retirement_plans.planner.columns.age")) { |row| row.age.to_s } %>
+    <% table.with_column(t("retirement_plans.tax_years.income"), numeric: true, class: "privacy-sensitive text-secondary") { |row| money(row.income) } %>
+    <% table.with_column(t("retirement_plans.tax_years.tax"), numeric: true, class: "privacy-sensitive") { |row| money(row.bill.total) } %>
+    <% table.with_column(t("retirement_plans.tax_years.average_rate"), numeric: true, class: "text-secondary") { |row| rate(row.average_rate) } %>
+    <% table.with_column(t("retirement_plans.tax_years.next_rate"), numeric: true, class: "text-secondary") { |row| rate(row.next_rate) } %>
+  <% end %>
+</section>

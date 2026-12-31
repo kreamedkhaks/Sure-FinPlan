@@ -8,20 +8,9 @@ module RetirementPlan::BracketTaxes
   ASSUMED_AGE = 40
 
   included do
-    normalizes :tax_state, :tax_place, with: ->(value) { value.presence }
-    before_validation :drop_tax_place_elsewhere
+    include RetirementPlan::TaxHome
 
-    validates :tax_state, inclusion: { in: ->(_) { RetirementPlan::Taxes::Tables.states.map(&:last) } }, allow_nil: true
     validates :insurance_household_size, numericality: { only_integer: true, in: 1..20 }, allow_nil: true
-    validates :tax_local_rate, numericality: { greater_than_or_equal_to: 0, less_than: 1 }, allow_nil: true
-  end
-
-  def tax_local_rate_percent
-    tax_local_rate && tax_local_rate * 100
-  end
-
-  def tax_local_rate_percent=(percent)
-    self.tax_local_rate = BigDecimal(percent.to_s.strip, exception: false)&./(100)
   end
 
   # The tables are in dollars.
@@ -34,16 +23,20 @@ module RetirementPlan::BracketTaxes
     return unless bracket_taxes?
 
     @taxes ||= {}
-    key = [ as_of, tax_birth_years(as_of), inflation_rate, tax_state, tax_joint, tax_place, tax_local_rate ]
-    @taxes[key] ||= RetirementPlan::Taxes.new(birth_years: tax_birth_years(as_of), inflation_rate: inflation_rate, state: tax_state,
-                                              joint: tax_joint, place: tax_place, local_rate: tax_local_rate)
+    key = [ as_of, tax_birth_years(as_of), inflation_rate, tax_residence, tax_joint, tax_moves ]
+    @taxes[key] ||= RetirementPlan::Taxes.new(birth_years: tax_birth_years(as_of), inflation_rate: inflation_rate, joint: tax_joint, **tax_residence.to_h, moves: tax_moves)
+  end
+
+  # Where its milestones take the household, by their ids.
+  def tax_moves
+    active_milestones.select(&:moves?).to_h { |milestone| [ milestone.id, milestone.tax_residence ] }
   end
 
   # What income changes about health insurance. Nil as #taxes is.
   def health_costs(as_of:)
     return unless bracket_taxes?
 
-    RetirementPlan::HealthCosts.new(taxes: taxes(as_of: as_of), inflation_rate: inflation_rate, state: tax_state, household_size: insurance_household_size)
+    RetirementPlan::HealthCosts.new(taxes: taxes(as_of: as_of), inflation_rate: inflation_rate, household_size: insurance_household_size)
   end
 
   # Whether any of its lines is insurance whose price goes by income: any at
@@ -68,11 +61,6 @@ module RetirementPlan::BracketTaxes
     # Of this year's income, given as RetirementPlan::Taxes.income takes it.
     def tax_on(received, as_of:)
       received.any? ? taxes(as_of: as_of).bill(as_of.year, RetirementPlan::Taxes.income(received)).total : 0
-    end
-
-    def drop_tax_place_elsewhere
-      self.tax_place = nil unless RetirementPlan::Taxes::Tables.place?(tax_state, tax_place)
-      self.tax_local_rate = nil unless RetirementPlan::Taxes::Tables.elsewhere?(tax_place)
     end
 
     # How taking money out of an account is taxed, for a

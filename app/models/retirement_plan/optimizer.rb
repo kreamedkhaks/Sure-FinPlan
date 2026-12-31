@@ -3,9 +3,9 @@
 #
 # Every try is the whole plan simulated again, on the expected path, retiring
 # when the plan does. A coarse search goes through brackets, tools and orders.
-# The best few are then tried with the limits health insurance goes by, and those
-# with an age to stop converting at or a cap on each year. A plan that runs short
-# never ranks above one that lasts.
+# The best few are then tried with a limit that keeps gains untaxed and those
+# health insurance goes by, and the ones that convert with an age to stop at or a
+# cap on each year. A plan that runs short never ranks above one that lasts.
 class RetirementPlan::Optimizer
   # What a goal goes by, and whether more of it is better.
   GOALS = { "estate" => [ :net_estate, 1 ], "taxes" => [ :taxes, -1 ], "net_worth" => [ :net_worth, 1 ],
@@ -30,7 +30,7 @@ class RetirementPlan::Optimizer
   # takes off: nil without any that depends on it.
   Try = Data.define(:settings, :lasts, :depletion_year, :net_estate, :taxes, :net_worth, :penalties, :health) do
     def strategy?
-      settings["strategy_bracket"].present?
+      settings["strategy_bracket"].present? && settings["strategy_on"]
     end
   end
 
@@ -60,9 +60,9 @@ class RetirementPlan::Optimizer
     @current ||= try(@plan.attributes.slice(*RetirementPlan::TaxStrategies::STRATEGY_ATTRIBUTES), @plan.withdrawal_sources)
   end
 
-  # The same without its strategy; nil when it has none.
+  # The same with its strategy switched off; nil when it has none on.
   def without_strategy
-    @without_strategy ||= try({}, @plan.withdrawal_sources) if current.strategy?
+    @without_strategy ||= changed(current, { "strategy_on" => false }) if current.strategy?
   end
 
   # A strategy that wasn't searched for, such as one the user set.
@@ -136,14 +136,15 @@ class RetirementPlan::Optimizer
       changes.map { |change| changed(one, change) }
     end
 
-    # Each limit that health insurance gives a reason for, and the usual two
-    # together.
+    # Each limit that the plan's investments or its health insurance give a reason
+    # for, and the usual two of insurance together.
     def limits
       @limits ||= begin
         subsidy = @plan.health_coverage?(:marketplace) ? RetirementPlan::HealthCosts::SUBSIDY_LIMITS.map { |limit| { "strategy_subsidy_limit" => limit } } : []
         surcharge = @plan.health_coverage?(:medicare) ? RetirementPlan::HealthCosts::SURCHARGE_TIERS.map { |tier| { "strategy_surcharge_tier" => tier } } : []
         both = [ subsidy.last.merge(surcharge.first) ] if subsidy.any? && surcharge.any?
-        [ *subsidy, *surcharge, *both ]
+        gains = pool.pots.any? { |pot| pot.source.in?(%i[crypto taxable]) } ? [ { "strategy_gains_limit" => true } ] : []
+        [ *gains, *subsidy, *surcharge, *both ]
       end
     end
 
@@ -178,7 +179,7 @@ class RetirementPlan::Optimizer
     # Every attribute, so that using one try undoes another.
     def settings_of(strategy, sources)
       blank = { "strategy_bracket" => nil, "strategy_converts" => false, "strategy_shields" => false, "conversions_from_age" => nil, "conversions_until_age" => nil,
-                "conversions_yearly_cap" => nil, "strategy_subsidy_limit" => nil, "strategy_surcharge_tier" => nil }
+                "conversions_yearly_cap" => nil, "strategy_subsidy_limit" => nil, "strategy_surcharge_tier" => nil, "strategy_gains_limit" => false, "strategy_on" => true }
       blank.merge(strategy, "withdrawal_order" => sources == RetirementPlan::AccountPool::SOURCES ? [] : sources.map(&:to_s))
     end
 

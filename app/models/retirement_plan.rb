@@ -558,10 +558,14 @@ class RetirementPlan < ApplicationRecord
                                                   milestones: timeline_milestones, **retirement_on_calendar(retirement_year))
     end
 
-    def timeline_milestones
+    def active_milestones
       # Once loaded, they may have changes to try out that aren't saved.
       milestones = custom_milestones.loaded? ? custom_milestones : custom_milestones.includes(:criteria)
-      @timeline_milestones ||= milestones.select(&:active?).map(&:to_timeline)
+      @active_milestones ||= milestones.select(&:active?)
+    end
+
+    def timeline_milestones
+      @timeline_milestones ||= active_milestones.map(&:to_timeline)
     end
 
     # Everything beside the savings, from a simulation of the bare balances:

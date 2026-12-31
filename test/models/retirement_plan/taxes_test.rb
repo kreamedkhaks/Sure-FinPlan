@@ -207,6 +207,44 @@ class RetirementPlan::TaxesTest < ActiveSupport::TestCase
     assert_operator alabama.bill(2027, income.call(interest: 50_000)).state, :>, alabama.bill(2027, income.call(withdrawals: 50_000)).state
   end
 
+  test "a move changes the state and city that tax a household from the first January on or after it" do
+    ohio, texas = [ { state: "OH", place: "OH/Columbus" }, { state: "TX" } ]
+    paid = income([ person(pay: 100_000) ])
+    moving = taxes(**ohio, moves: { "move" => RetirementPlan::Taxes::Residence.new(**texas) })
+    bills = ->(moment) { moving.with_moments({ "move" => moment }.compact).then { |settled| [ 2029, 2030, 2031 ].map { |year| settled.bill(year, paid) } } }
+    before, after = [ ohio, texas ].map { |home| [ 2029, 2030, 2031 ].map { |year| taxes(**home).bill(year, paid) } }
+
+    assert_equal [ before[0], after[1], after[2] ], bills.(RetirementPlan::Timeline::Moment.new(year: 2030, month: 1))
+    assert_equal [ before[0], before[1], after[2] ], bills.(RetirementPlan::Timeline::Moment.new(year: 2030, month: 6))
+    assert_equal before, bills.(nil), "never happens"
+    assert_equal %i[OH TX], [ 2029, 2030 ].map { |year| moving.with_moments({ "move" => RetirementPlan::Timeline::Moment.new(year: 2030) }).state_in(year) }
+  end
+
+  test "the later of two moves counts" do
+    moves = { "first" => "TX", "second" => "CA" }.transform_values { |state| RetirementPlan::Taxes::Residence.new(state: state) }
+    settled = taxes(state: "OH", moves: moves).with_moments({ "second" => RetirementPlan::Timeline::Moment.new(year: 2035), "first" => RetirementPlan::Timeline::Moment.new(year: 2030) })
+
+    assert_equal %i[OH TX CA], [ 2029, 2034, 2035 ].map { |year| settled.state_in(year) }
+  end
+
+  test "brackets fill up to what is taxed, gains on top, and add up to the tax" do
+    earned = income([ person ], withdrawals: 60_000, gains: 40_000)
+    filled = taxes.filled(2027, earned).sole
+
+    assert_in_delta 100_000, filled.deduction + filled.income + filled.gains
+    assert_in_delta filled.income, filled.income_bands.sum(&:amount)
+    assert_in_delta filled.gains, filled.gains_bands.sum(&:amount)
+    assert filled.gains_bands.first.amount.positive? && filled.gains_bands.second.amount.positive?
+    assert_nil filled.income_bands.last.upto
+    assert_in_delta taxes.bill(2027, earned).federal, (filled.income_bands + filled.gains_bands).sum { |band| band.amount * band.rate / 100 }, 0.01
+  end
+
+  test "the next dollar counts what it pushes up of gains and brings in of Social Security" do
+    assert_in_delta 0.22, taxes.next_rate(2027, income([ person ], withdrawals: 100_000)), 0.001
+    assert_in_delta 0.27, taxes.next_rate(2027, income([ person ], withdrawals: 50_000, gains: 40_000)), 0.001
+    assert_in_delta 0.12 * 1.85, taxes(birth_years: [ 1950 ]).next_rate(2030, income([ person(social_security: 30_000) ], withdrawals: 40_000)), 0.001
+  end
+
   private
     def taxes(birth_years: [ 1980 ], **options)
       RetirementPlan::Taxes.new(birth_years: birth_years, **options)

@@ -19,12 +19,12 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
 | Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
 | Income and spending | Presets in groups, raises, part-time years that can start and end with a milestone, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate, an estimated price for marketplace insurance and Medicare | Spousal and survivor benefits |
-| Milestones | By date, age, another milestone, or an amount, including one account's balance | |
+| Milestones | By date, age, another milestone, or an amount, including one account's balance; a move can change the state and city that tax the plan | |
 | Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time | Bonds |
 | Withdrawals | An order by type of money that the user can change, and a chosen account for savings | Savings priorities, a cash reserve |
-| Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, for plans in dollars | Other countries' brackets |
+| Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, and each year's rates and filled brackets, for plans in dollars | Other countries' brackets |
 | Health insurance | The marketplace subsidy and Medicare's surcharges from each year's income, on lines with those presets, in dollars | Medicaid, premiums of a chosen plan |
-| Optimizer | Roth conversions and pre-tax withdrawals held to a federal bracket, a lower limit for the insurance subsidy or Medicare's surcharges, a search over them and the withdrawal order by estate, tax, net worth or insurance costs, charted by year against the plan and tried as a What If, which is still compared with the plan's own strategy | Income limits in dollars, gain harvesting, tax that follows each simulated market |
+| Optimizer | Roth conversions and pre-tax withdrawals held to a federal bracket, a lower limit for untaxed gains, the insurance subsidy or Medicare's surcharges, a switch that keeps a strategy's settings, a search over them and the withdrawal order by estate, tax, net worth or insurance costs, charted by year against the plan, with what each changes over the plan and in each account, and tried as a What If, which is still compared with the plan's own strategy | Income limits in dollars, gain harvesting, tax that follows each simulated market |
 | Estate | What is left at the end of the plan after debts, heirs' tax, costs, charity and federal estate tax, and in the comparison of two plans | State estate tax, trusts, tax on a home's gain |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
 
@@ -115,7 +115,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `withdrawal_order.rb`: which type of money pays first.
 - `tax_strategy.rb`: a bracket to stay within and what is done up to it; `tax_strategies.rb` a plan's own. `AccountLedger` carries it out, inside the year that settles its tax.
 - `optimizer.rb`: searches for the best one, and works out how much of its gain is only from unspent required withdrawals sitting in an account that grows less (`#idle`); `optimizer_cache.rb` keeps the answer. On a What If the search goes by `TaxStrategies#with_saved_strategy`, so what a try is compared with stays put.
-- `strategy_path.rb`: tax, estate and net worth by year under one strategy, for `StrategyChartComponent` on Optimize and Compare. `Optimizer#path_of` and `Comparison::Side#path` give one; the cache holds none.
+- `strategy_path.rb`: tax, estate and net worth by year under one strategy, and what it adds up to over the plan and in each account, for `StrategyChartComponent` and `StrategyEffectsComponent` on Optimize and Compare. Years past the limit count only for a strategy that holds withdrawals back. `Optimizer#path_of` and `Comparison::Side#path` give one; the cache holds none.
 - `estate.rb`: what the plan leaves behind; `estate_terms.rb` the rates a plan takes off it.
 - `account_cost.rb`: how much of an investment account is cost, from its holdings.
 - `required_withdrawals.rb`: what has to come out of pre-tax accounts, by age.
@@ -235,6 +235,17 @@ shared by all their plans.
 - **A strategy's insurance limits lower its bracket.** `AccountLedger` takes the
   smaller room of the two, in years where the limit matters: with marketplace
   insurance, or two years ahead of Medicare.
+- **A gains limit lowers it too.** With `strategy_gains_limit`, `Taxes#gains_room`
+  counts gains on top of other income and stops at the end of their 0% bracket,
+  in every year. Gains that have to be taken can still go over it.
+- **A strategy switched off keeps its settings.** With `strategy_on` false,
+  `tax_strategy` is nil. Ask that, not the bracket, whether a plan follows one;
+  `strategy_set?` says whether there is one to switch on.
+- **A move changes state and local tax from a January.** `Taxes` holds a
+  `Residence` for each `move` milestone with a state, and `Simulation` settles
+  them with `Taxes#with_moments`: each counts from the first whole year on or
+  after it. Ask `Taxes#state_in` for a year's state, not the plan's `tax_state`,
+  in anything worked out by the year.
 - **Brackets need dollars.** `bracket_taxes?` is true only for a family whose
   currency is USD. Otherwise each income carries its own rate. An income with
   `own_tax_rate`, and any one-off, keeps its rate either way.
@@ -269,6 +280,9 @@ Know these before comparing a plan with another tool:
   without is an amount that keeps up with inflation.
 - Simulated markets replay the yearly flows and tax of the expected path, so tax
   does not change with the market.
+- The year of a move is taxed all in one state: the old one, unless the move
+  comes in January. Home costs, insurance prices and the plan's current income
+  still go by the state it starts in.
 - Tax is paid evenly over the year, without early or late instalments.
 - One-off amounts without a month come as the year starts. What a year
   brings in pays for the rest of that year before any of it is saved.

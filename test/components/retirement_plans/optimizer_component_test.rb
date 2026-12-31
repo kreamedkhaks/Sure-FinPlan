@@ -58,7 +58,7 @@ class RetirementPlans::OptimizerComponentTest < ViewComponent::TestCase
 
     def try(net_estate:, lasts: true, depletion_year: nil, health: nil, limits: {})
       settings = { "strategy_bracket" => 12, "strategy_converts" => true, "strategy_shields" => false, "conversions_from_age" => nil, "conversions_until_age" => nil,
-                   "conversions_yearly_cap" => nil, "withdrawal_order" => [], "strategy_subsidy_limit" => nil, "strategy_surcharge_tier" => nil, **limits }
+                   "conversions_yearly_cap" => nil, "withdrawal_order" => [], "strategy_subsidy_limit" => nil, "strategy_surcharge_tier" => nil, "strategy_gains_limit" => false, "strategy_on" => true, **limits }
       RetirementPlan::Optimizer::Try.new(settings: settings, lasts: lasts, depletion_year: depletion_year, net_estate: net_estate, taxes: 100_000, net_worth: net_estate, penalties: 0, health: health)
     end
 end

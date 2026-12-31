@@ -101,6 +101,30 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-local-tax-missing]", text: /Ohio/
   end
 
+  test "every whole year of a plan opens on how its tax adds up" do
+    plan, = plan_with_salary
+    get tax_year_retirement_plan_url(year: 2040, plan_id: plan.id)
+    assert_response :not_found
+
+    plan.update!(tax_by_bracket: true, tax_state: "OH")
+    plan.custom_milestones.create!(name: "Move", preset: "move", tax_state: "TX", criteria_attributes: [ { subject: "year", operator: "in", year: 2040 } ])
+    get planning_taxes_url
+    assert_select "#plan-tax-years-table [data-year='2040'] a[data-turbo-frame=modal]"
+    assert_select "#retirement-plan-taxes [data-tax=state]", text: /#{I18n.t("retirement_plans.taxes.state")}/
+
+    get tax_year_retirement_plan_url(year: 2039, plan_id: plan.id)
+    assert_response :success
+    assert_select "#plan-tax-year[data-year='2039']", text: /Ohio/
+    assert_select "#plan-tax-year [data-brackets]"
+    assert_select "#plan-tax-year a[href*='year=2040']"
+    get tax_year_retirement_plan_url(year: 2040, plan_id: plan.id)
+    assert_select "#plan-tax-year", { text: /Ohio/, count: 0 }
+
+    patch preview_retirement_plan_url, params: { topic: "taxes", retirement_plan: { tax_joint: "1" } }
+    assert_select "#plan-tax-years-table"
+    assert_select "#plan-tax-years-table a", { count: 0 }, "leads to the saved plan"
+  end
+
   test "a plan with its own rates shows no table of taxes, and is offered one" do
     get planning_taxes_url
     assert_select "#retirement-plan-taxes", count: 0

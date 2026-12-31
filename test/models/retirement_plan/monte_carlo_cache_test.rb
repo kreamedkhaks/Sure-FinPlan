@@ -68,6 +68,15 @@ class RetirementPlan::MonteCarloCacheTest < ActiveSupport::TestCase
     end
   end
 
+  test "the key changes with where a move takes the plan" do
+    @plan.update!(tax_by_bracket: true)
+    move = @plan.custom_milestones.create!(name: "Move", preset: "move", tax_state: "TX", criteria_attributes: [ { subject: "year", operator: "in", year: 2040 } ])
+    before = key
+
+    move.update!(tax_state: "OH")
+    assert_not_equal before, key
+  end
+
   # Spending that stops in 2040 leaves no simulation retiring in the end-age
   # year 2070, so the funded assets must reach the key some other way.
   test "the key changes with the funded assets when the spending stops before the end age" do

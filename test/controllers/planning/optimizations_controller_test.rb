@@ -118,6 +118,35 @@ class Planning::OptimizationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-strategy=without] form"
   end
 
+  test "a charted strategy says what it changes over the plan and which accounts pay" do
+    get results_planning_optimization_path(plan_id: @plan.id)
+
+    assert_select "#strategy-effects-figures [data-effect=total_tax]"
+    assert_select "#strategy-effects-figures [data-effect=average_rate]", text: /%/
+    assert_select "#strategy-effects-figures [data-effect=surcharges]", { count: 0 }, "has no insurance"
+    assert_select "#strategy-effects-accounts [data-effect]", text: /Taken out of #{accounts(:investment).name}/
+    assert_select "#strategy-effects-accounts [data-effect]", text: /Converted from #{accounts(:investment).name}/
+  end
+
+  test "a strategy can be switched off and on again, keeping its settings" do
+    get planning_optimization_path(plan_id: @plan.id)
+    assert_select "#strategy-switch", count: 0
+
+    @plan.update!(strategy_bracket: 12, strategy_converts: true, strategy_gains_limit: true)
+    get planning_optimization_path(plan_id: @plan.id)
+    assert_select "#strategy-switch button", text: I18n.t("planning.optimizations.own.turn_off")
+
+    patch planning_optimization_path(plan_id: @plan.id), params: { retirement_plan: { strategy_on: "false" } }
+    draft = @plan.reload.what_if
+    assert_equal [ 12, true, true, false ], draft.values_at(:strategy_bracket, :strategy_converts, :strategy_gains_limit, :strategy_on)
+    assert @plan.strategy_on?
+
+    get planning_optimization_path(plan_id: draft.id)
+    assert_select "#strategy-switch button", text: I18n.t("planning.optimizations.own.turn_on")
+    assert_select "#plan-conversions", count: 0
+    assert_select "#own-strategy form input[name='retirement_plan[strategy_on]'][value=true]", { minimum: 1 }, "setting one by hand switches it on"
+  end
+
   test "a strategy that can't be is refused, and opens nothing" do
     patch planning_optimization_path(plan_id: @plan.id), params: { retirement_plan: { strategy_bracket: "12", strategy_converts: "1", conversions_from_age: "70", conversions_until_age: "65" } }
 

@@ -24,10 +24,11 @@ module PlanningHelper
     end
   end
 
-  # What a tax strategy does, from a plan's settings for it.
+  # What a tax strategy does, from a plan's settings for it. One switched off
+  # does nothing.
   def tax_strategy_name(settings)
     converts, shields, bracket = settings.values_at("strategy_converts", "strategy_shields", "strategy_bracket")
-    does = { [ true, true ] => "both", [ true, false ] => "converts", [ false, true ] => "shields" }[[ converts, shields ]] if bracket
+    does = { [ true, true ] => "both", [ true, false ] => "converts", [ false, true ] => "shields" }[[ converts, shields ]] if bracket && settings["strategy_on"] != false
     does ? t("retirement_plans.optimizer.names.#{does}", rate: bracket) : t("retirement_plans.optimizer.no_strategy")
   end
 
@@ -38,9 +39,10 @@ module PlanningHelper
   def tax_strategy_details(settings, plan:, usual_order:)
     age, cap, subsidy, surcharge, order = settings.values_at("conversions_until_age", "conversions_yearly_cap", "strategy_subsidy_limit", "strategy_surcharge_tier", "withdrawal_order")
     parts = []
-    if settings["strategy_bracket"]
+    if settings["strategy_bracket"] && settings["strategy_on"] != false
       parts << t("retirement_plans.optimizer.until_age", age: age) if age
       parts << t("retirement_plans.optimizer.yearly_cap", amount: Money.new(cap.round, plan.user.family.currency).format(precision: 0)) if cap
+      parts << t("retirement_plans.optimizer.gains_limit") if settings["strategy_gains_limit"]
       parts << t("retirement_plans.optimizer.subsidy_limit", limit: subsidy) if subsidy
       parts << t("retirement_plans.optimizer.surcharge_tiers.#{surcharge}") if surcharge
     end
@@ -55,6 +57,11 @@ module PlanningHelper
     held = plan.account_pool(as_of: Date.current).pool.pots.map(&:source) | [ :tax_free ]
     names = order.map(&:to_sym).select { |source| source.in?(held) }.map { |source| t("retirement_plans.withdrawal_order.sources.#{source}") }
     t("retirement_plans.optimizer.order", order: names.join(", "))
+  end
+
+  # The names of the accounts that fund a plan, by id.
+  def plan_account_names(plan)
+    plan.user.family.accounts.where(id: plan.funding_account_ids).pluck(:id, :name).to_h
   end
 
   # A plan's rate, without zeros it does not need: 7%, 0.1%.

@@ -54,11 +54,15 @@ class RetirementPlansController < ApplicationController
   def months
     raise ActiveRecord::RecordNotFound unless @retirement_plan.persisted?
 
-    @as_of = frame_as_of
-    @outlook = outlook_of(@retirement_plan)
-    raise ActiveRecord::RecordNotFound unless @outlook.simulation
+    set_year
+  end
 
-    @year = params[:year].to_i.clamp(@outlook.simulation.first_year, @outlook.simulation.last_year)
+  # How one year of the plan comes to its tax, in a dialog.
+  def tax_year
+    raise ActiveRecord::RecordNotFound unless @retirement_plan.persisted? && @retirement_plan.bracket_taxes?
+
+    set_year
+    @tax_year = @outlook.simulation.tax_year(@year) || raise(ActiveRecord::RecordNotFound)
   end
 
   # The changes in the panel, kept. One refused leaves the page as it was
@@ -87,6 +91,15 @@ class RetirementPlansController < ApplicationController
       # one to show is decided here: a saved plan with a
       # retirement year to run to.
       @monte_carlo_available = @topic == "chance" && @retirement_plan.persisted? && (@outlook.simulation.present? || @outlook.solution.present?)
+    end
+
+    # The year of the saved plan that a dialog is about.
+    def set_year
+      @as_of = frame_as_of
+      @outlook = outlook_of(@retirement_plan)
+      raise ActiveRecord::RecordNotFound unless @outlook.simulation
+
+      @year = params[:year].to_i.clamp(@outlook.simulation.first_year, @outlook.simulation.last_year)
     end
 
     def outlook_of(plan)

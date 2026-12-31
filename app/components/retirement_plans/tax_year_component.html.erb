@@ -1,0 +1,48 @@
+<div class="space-y-6" id="plan-tax-year" data-year="<%= tax_year.year %>">
+  <div class="flex items-center justify-between gap-3">
+    <% { tax_year.year - 1 => %w[previous chevron-left], tax_year.year + 1 => %w[next chevron-right] }.each_with_index do |(other, (key, icon)), index| %>
+      <% if index == 1 %>
+        <h3 class="text-sm font-medium text-primary tabular-nums" aria-live="polite"><%= title %></h3>
+      <% end %>
+      <% if (path = path_to(other)) %>
+        <%= render DS::Link.new(variant: "icon", icon: icon, href: path, title: t("retirement_plans.tax_years.#{key}", year: other), aria_label: t("retirement_plans.tax_years.#{key}", year: other)) %>
+      <% else %>
+        <span class="w-9 h-9" aria-hidden="true"></span>
+      <% end %>
+    <% end %>
+  </div>
+
+  <div class="grid grid-cols-2 gap-4">
+    <%= render DS::Stat.new(label: t("retirement_plans.tax_years.average_rate"), value: rate(tax_year.average_rate), hint: t("retirement_plans.tax_years.average_rate_hint")) %>
+    <%= render DS::Stat.new(label: t("retirement_plans.tax_years.next_rate"), value: rate(tax_year.next_rate), hint: t("retirement_plans.tax_years.next_rate_hint")) %>
+  </div>
+
+  <dl class="space-y-2">
+    <%= render DS::DetailRow.new(label: t("retirement_plans.tax_years.income"), value: money(tax_year.income), value_class: "privacy-sensitive tabular-nums") %>
+    <%= render DS::DetailRow.new(label: t("retirement_plans.tax_years.deduction"), value: money(deduction), value_class: "privacy-sensitive tabular-nums") %>
+    <% taxes.each do |name, amount| %>
+      <%= render DS::DetailRow.new(label: name, value: money(amount), value_class: "privacy-sensitive tabular-nums") %>
+    <% end %>
+  </dl>
+
+  <% if brackets.empty? %>
+    <p class="text-sm text-secondary"><%= t("retirement_plans.tax_years.none") %></p>
+  <% end %>
+  <% brackets.each do |set| %>
+    <section class="space-y-3" data-brackets>
+      <h4 class="text-sm font-medium text-primary"><%= set.name %></h4>
+      <% set.bands.each do |band| %>
+        <div class="space-y-1">
+          <div class="flex justify-between gap-2 text-sm">
+            <span class="text-primary tabular-nums"><%= rate(band.rate / 100.0) %></span>
+            <span class="text-secondary tabular-nums privacy-sensitive"><%= filled_text(set, band) %></span>
+          </div>
+          <%= render DS::SegmentedBar.new(segments: [ { label: rate(band.rate / 100.0), weight: set.filled_share(band), color: "var(--color-planning)" } ], track: true, legend: false) %>
+        </div>
+      <% end %>
+      <% if set.room %>
+        <p class="text-xs text-subdued privacy-sensitive"><%= t("retirement_plans.tax_years.room", amount: money(set.room), rate: set.rate) %></p>
+      <% end %>
+    </section>
+  <% end %>
+</div>

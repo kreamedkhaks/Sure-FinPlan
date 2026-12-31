@@ -116,6 +116,28 @@ class Planning::MilestonesControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Name/, response.parsed_body["error"])
   end
 
+  test "a move can change where the plan pays state and local tax" do
+    get new_planning_milestone_url(preset: "move")
+    assert_select "select[name='milestone[tax_state]']", count: 0
+
+    @plan.update!(tax_by_bracket: true)
+    get new_planning_milestone_url(preset: "home")
+    assert_select "select[name='milestone[tax_state]']", count: 0
+    get new_planning_milestone_url(preset: "move")
+    assert_select "select[name='milestone[tax_state]']"
+
+    post planning_milestones_url, params: { milestone: { name: "Move", preset: "move", tax_state: "OH", tax_place: "OH/elsewhere", tax_local_rate_percent: "1.5",
+                                                         criteria_attributes: { "0" => { subject: "year", operator: "in", year: @year + 5 } } } }
+    move = @plan.custom_milestones.first
+    assert_equal [ "OH", "OH/elsewhere", BigDecimal("0.015") ], move.values_at(:tax_state, :tax_place, :tax_local_rate)
+
+    follow_redirect!
+    assert_select "[data-milestone-row='#{move.id}'] [data-milestone-taxes]", text: /Ohio/
+    patch preview_planning_milestone_url(move), params: { milestone: { tax_state: "TX" } }
+    assert_select "template[data-step=taxes]", text: "Texas"
+    assert_equal "OH", move.reload.tax_state
+  end
+
   test "a refused form says why" do
     post planning_milestones_url, params: { milestone: { name: "", preset: "custom", criteria_attributes: { "0" => { subject: "year", operator: "in", year: "" } } } }
 

@@ -13,3 +13,4 @@
   <p class="text-xs text-secondary"><%= t("retirement_plans.strategy_chart.hints.#{measure}") %></p>
   <%= render chart %>
 </section>
+<%= render RetirementPlans::StrategyEffectsComponent.new(path: @path, saved: @saved, saved_name: @saved_name, currency: @currency, accounts: @accounts) %>

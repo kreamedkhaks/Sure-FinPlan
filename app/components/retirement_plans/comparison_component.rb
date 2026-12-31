@@ -48,7 +48,7 @@ class RetirementPlans::ComparisonComponent < ViewComponent::Base
     return unless saved && path
 
     RetirementPlans::StrategyChartComponent.new(
-      path: path, saved: saved, name: strategy_name, saved_name: plan_names.first, currency: currency, measure: @measure || goal,
+      path: path, saved: saved, name: strategy_name, saved_name: plan_names.first, currency: currency, measure: @measure || goal, accounts: helpers.plan_account_names(comparison.first.plan),
       href: ->(measure) { planning_comparison_path(first: comparison.first.plan.id, second: comparison.second.plan.id, goal: goal, measure: measure) }
     )
   end

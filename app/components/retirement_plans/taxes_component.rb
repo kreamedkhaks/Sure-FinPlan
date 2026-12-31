@@ -14,7 +14,7 @@ class RetirementPlans::TaxesComponent < ApplicationComponent
   # Each year with whether it is a retired one.
   def years
     @years ||= begin
-      whole = ((simulation.as_of.yday == 1 ? simulation.first_year : simulation.first_year + 1)..simulation.last_year).to_a
+      whole = simulation.whole_years.to_a
       retired = whole.find { |year| simulation.retired_in?(year) }
       working = whole.first unless whole.first == retired
       { working => false, retired => true }.compact.reject { |year, _| year.nil? }
@@ -57,10 +57,16 @@ class RetirementPlans::TaxesComponent < ApplicationComponent
 
     def name_of(kind)
       case kind
-      when :state then plan.tax_state ? t("retirement_plans.taxes.state_of", state: tables.state_name(plan.tax_state)) : t("retirement_plans.taxes.state")
-      when :local then place ? t("retirement_plans.taxes.local_of", place: place) : t("retirement_plans.taxes.local")
+      when :state then state ? t("retirement_plans.taxes.state_of", state: tables.state_name(state)) : t("retirement_plans.taxes.state")
+      when :local then place && state == plan.tax_state ? t("retirement_plans.taxes.local_of", place: place) : t("retirement_plans.taxes.local")
       else t("retirement_plans.taxes.#{kind}")
       end
+    end
+
+    # The one that taxes both years; nil when a move comes between them.
+    def state
+      states = years.keys.map { |year| simulation.tax_state_in(year) }.uniq
+      states.first.to_s.presence if states.one?
     end
 
     def place
