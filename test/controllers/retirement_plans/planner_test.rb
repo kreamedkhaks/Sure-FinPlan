@@ -28,7 +28,6 @@ class RetirementPlans::PlannerTest < ActionDispatch::IntegrationTest
     assert_select "[data-planner-needs='retirement_date']"
   end
 
-  # The savings are gone by 2045.
   test "a year of the plan opens month by month, with the way to the years beside it" do
     plan = RetirementPlan.create!(user: @user, birth_year: 1980, end_age: 90, retirement_date: Date.new(2045, 7, 1))
     plan.streams.create!(kind: "expense", name: "Living", annual_amount: 10_000, source: "manual")
@@ -43,7 +42,6 @@ class RetirementPlans::PlannerTest < ActionDispatch::IntegrationTest
     assert_select "#plan-months-table tbody tr", count: 12
     assert_select "#plan-months-table tr[data-month='7']", text: /#{I18n.t("retirement_plans.planner.milestones.names.retirement")}/
     assert_select "turbo-frame#plan-months a[href]", count: 2
-    assert_select "[data-months-short]", count: 1
 
     get path.(2300)
     assert_select "#plan-months-of-year[data-year='2070']"

@@ -43,6 +43,8 @@ en:
         retirement_month: Month you retire
         end_age: Plan to age
         birth_year: Year of birth
+        birth_month: Month of birth
+        partner_birth_month: Your partner's month of birth
         living_costs: Living costs
         amount: Amount
         safe_withdrawal_rate_percent: Safe withdrawal rate
@@ -324,7 +326,6 @@ en:
       table_label: "%{year} month by month"
       month: Month
       end_value: End of month
-      short: The shaded months need more money than your plan can take out.
     planner:
       add_spending: Add spending
       settings: Open the plan's inputs

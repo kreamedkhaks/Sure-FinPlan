@@ -92,7 +92,8 @@ The built-in FI milestones and Coast FI are checked at each month's end too
 reach the success target (`MonteCarlo#confident_year`), the ages a page shows (the one someone turns that year) and
 the ages tax and required withdrawals go by.
 
-A month of birth, blank for January, sets the month an account opens in and the
+A month of birth, blank for January and asked for by the setup and the planner's
+inputs, sets the month an account opens in and the
 month a new plan retires in. The pool says which months accounts open in
 (`AccountPool#openings_in`), and a stretch ends before each.
 
