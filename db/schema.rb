@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2439,6 +2439,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_170000) do
     t.index ["retirement_plan_id"], name: "index_retirement_plan_accounts_on_retirement_plan_id"
   end
 
+  create_table "retirement_plan_contributions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "stream_id", null: false
+    t.uuid "account_id"
+    t.string "funding", default: "always", null: false
+    t.decimal "own_rate", precision: 5, scale: 4, default: "0.0", null: false
+    t.decimal "employer_rate", precision: 5, scale: 4, default: "0.0", null: false
+    t.string "limit_kind", default: "us", null: false
+    t.decimal "yearly_limit", precision: 19, scale: 4
+    t.boolean "roth_employer", default: false, null: false
+    t.boolean "roth_catch_up", default: false, null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_retirement_plan_contributions_on_account_id"
+    t.index ["stream_id"], name: "index_retirement_plan_contributions_on_stream_id"
+    t.check_constraint "(limit_kind::text = ANY (ARRAY['us'::character varying, 'custom'::character varying, 'none'::character varying]::text[])) AND (limit_kind::text <> 'custom'::text OR yearly_limit > 0::numeric)", name: "chk_retirement_plan_contributions_limit"
+    t.check_constraint "funding::text = ANY (ARRAY['always'::character varying, 'income'::character varying]::text[])", name: "chk_retirement_plan_contributions_funding"
+    t.check_constraint "own_rate >= 0::numeric AND own_rate <= 1::numeric AND employer_rate >= 0::numeric AND employer_rate <= 1::numeric", name: "chk_retirement_plan_contributions_rates"
+  end
+
   create_table "retirement_plan_milestone_criteria", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "milestone_id", null: false
     t.integer "position", default: 0, null: false
@@ -2514,9 +2534,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_170000) do
     t.decimal "part_time_share", precision: 5, scale: 4
     t.integer "part_time_from"
     t.integer "part_time_to"
-    t.decimal "contribution_rate", precision: 5, scale: 4, default: "0.0", null: false
-    t.decimal "match_rate", precision: 5, scale: 4, default: "0.0", null: false
-    t.decimal "match_up_to", precision: 5, scale: 4, default: "0.0", null: false
     t.boolean "own_tax_rate", default: false, null: false
     t.string "home_cost"
     t.decimal "home_rate", precision: 8, scale: 6
@@ -2547,7 +2564,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_170000) do
     t.check_constraint "source::text = ANY (ARRAY['seeded_living_costs'::character varying, 'seeded_loan'::character varying, 'seeded_home'::character varying, 'manual'::character varying]::text[])", name: "chk_retirement_plan_streams_source"
     t.check_constraint "part_time_share IS NULL OR part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plan_streams_part_time_share"
     t.check_constraint "tax_rate >= 0::numeric AND tax_rate < 1::numeric", name: "chk_retirement_plan_streams_tax_rate"
-    t.check_constraint "contribution_rate >= 0::numeric AND contribution_rate <= 1::numeric AND match_up_to >= 0::numeric AND match_up_to <= 1::numeric AND match_rate >= 0::numeric", name: "chk_retirement_plan_streams_contributions"
     t.check_constraint "start_month IS NULL OR start_month >= 1 AND start_month <= 12", name: "chk_retirement_plan_streams_start_month"
     t.check_constraint "end_month IS NULL OR end_month >= 1 AND end_month <= 12", name: "chk_retirement_plan_streams_end_month"
     t.check_constraint "part_time_from_month IS NULL OR part_time_from_month >= 1 AND part_time_from_month <= 12", name: "chk_retirement_plan_streams_part_time_from_month"
@@ -3750,6 +3766,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_170000) do
   add_foreign_key "retirement_plan_account_settings", "retirement_plans", on_delete: :cascade
   add_foreign_key "retirement_plan_accounts", "accounts", on_delete: :cascade
   add_foreign_key "retirement_plan_accounts", "retirement_plans", on_delete: :cascade
+  add_foreign_key "retirement_plan_contributions", "accounts", on_delete: :nullify
+  add_foreign_key "retirement_plan_contributions", "retirement_plan_streams", column: "stream_id", on_delete: :cascade
   add_foreign_key "retirement_plan_milestone_criteria", "accounts", on_delete: :nullify
   add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "milestone_id", on_delete: :cascade
   add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "other_milestone_id"

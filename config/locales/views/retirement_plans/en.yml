@@ -69,9 +69,8 @@ en:
         stream:
           growth_rate_percent: Growth above inflation
           tax_rate_percent: Estimated tax
-          contribution_rate_percent: You put in a workplace plan
-          match_rate_percent: Employer matches
-          match_up_to_percent: On the first
+          contribution_rate_percent: You put in retirement accounts
+          employer_rate_percent: Employer adds
           start_year: Starts in
           end_year: Ends in
       hints:
@@ -89,9 +88,8 @@ en:
         stream:
           growth_rate_percent: A year
           tax_rate_percent: Share of the amount
-          contribution_rate_percent: Share of pay, before tax
-          match_rate_percent: Of what you put in
-          match_up_to_percent: Share of pay
+          contribution_rate_percent: Share of pay
+          employer_rate_percent: Share of pay
       modes:
         traditional: Retire at an age I choose
         fire: Retire as early as the money allows
@@ -175,8 +173,8 @@ en:
       no_spending: Nothing added yet. Your living costs and loan repayments are added the first time you keep changes to your plan or add your salary.
       partners: "%{type}, your partner's"
       taxed: "before %{rate} tax"
-      contributes: "%{rate} into a workplace plan"
-      contributes_matched: "%{rate} into a workplace plan, plus %{match} from the employer"
+      contributes: "%{rate} into retirement"
+      contributes_matched: "%{rate} into retirement, plus %{match} from the employer"
       part_time: "%{share} pay %{from} to %{to}"
       columns:
         name: Name
@@ -793,12 +791,50 @@ en:
         tax_rate_hint: The amount above is before tax. Enter 0 if it is take-home pay.
         chosen_tax_rate_hint: Leave it blank to use your plan's tax brackets. Enter 0 if no tax is due on it.
         chosen_tax_rate_placeholder: From tax brackets
-        contributions: 401(k) and employer match
-        contribution_rate: You put in (% of pay)
-        contribution_rate_hint: Taken before tax. The plan doesn't check it against the yearly limit.
-        match_rate: Employer matches (%)
-        match_up_to: On the first (% of pay)
-        match_hint: "For \"50% of the first 6%\", enter 50 and 6."
+        contributions: Contributions
+        contribution:
+          add: Add contribution
+          add_hint: Save part of this pay before it reaches your cash, like a 401(k) or an HSA.
+          employer_accounts: Employer retirement accounts
+          other_accounts: Other retirement accounts
+          no_accounts: You have no retirement account in this plan yet.
+          without_account: Add it without an account
+          new_account: New account
+          account: Account
+          account_hint: Where the money goes
+          automatic: "First retirement account"
+          funding: Funding
+          fundings:
+            always: Always fund
+            income: Fund with income
+          funding_hints:
+            always: If income falls short, the rest comes from your other accounts.
+            income: Only as much as your income leaves after spending.
+          own_rate: Your contribution
+          employer_rate: Employer contribution
+          of_pay: Share of this pay
+          limit: Yearly limit
+          limit_kinds:
+            us: U.S. limit
+            custom: Custom limit
+            none: No limit
+          yearly_limit: Your limit
+          yearly_limit_hint: For yours and your employer's together, in today's money. It rises with inflation.
+          limits:
+            employee: "In %{year} you can put in up to %{amount}."
+            both: "In %{year} up to %{amount} can go in, your employer's part included."
+            hsa: "In %{year} up to %{amount} can go in, or %{family} when your plan covers a family, your employer's part included."
+            total: "With your employer's part, up to %{amount} can go in."
+            catch_up:
+              1: "From age %{age} you can add %{amount}."
+              3: "From age %{age} you can add %{amount}, and from 60 to 63 %{more}."
+            grows: Your plan raises these with inflation each year after that.
+          mechanics: Mechanics
+          roth_employer: Roth employer contributions
+          roth_employer_hint: Your employer's part goes to a Roth account instead of a traditional one, and is taxed as income now.
+          roth_catch_up: Roth catch-up contributions
+          roth_catch_up_hint: What you add over the usual limit from age 50 goes to a Roth account, after tax.
+          remove: Remove contribution
         part_time: Part-time years
         part_time_share: Part-time pay (% of full pay)
         part_time_share_hint: 50 for half pay. Any spending your pay no longer covers comes out of your savings.

@@ -3,7 +3,7 @@
 <% percent = ->(rate) { number_to_percentage(rate, precision: 2, strip_insignificant_zeros: true) } %>
 <% extras = [
      (t("retirement_plans.show.taxed", rate: percent.(stream.tax_rate_percent)) if stream.tax_rate.positive? && !stream.taxed_by_bracket?),
-     (retirement_stream_contributions(stream) if stream.contribution_rate.positive?),
+     (retirement_stream_contributions(stream) if (stream.contribution_rate + stream.employer_rate).positive?),
      (retirement_stream_part_time(stream) if stream.part_time?),
      (t("retirement_plans.show.fixed") if !stream.indexed),
      (t("retirement_plans.show.growth.#{stream.growth_rate.positive? ? "faster" : "slower"}", rate: percent.(stream.growth_rate_percent.abs)) if stream.indexed && !stream.growth_rate.zero?)

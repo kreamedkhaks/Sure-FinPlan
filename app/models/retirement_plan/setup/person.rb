@@ -161,17 +161,12 @@ class RetirementPlan::Setup::Person
       [ line("salary", figure(:salary), tax: tax, **span, **workplace_plan), line("bonus", figure(:bonus), tax: tax, **span) ]
     end
 
-    # The employer's part as a match in full, up to its share of pay. More than
-    # they put in is a match of over 100% on all of that.
+    # An employer that matches adds nothing for someone who puts in nothing.
     def workplace_plan
       own, employer = figure(:contribution_percent), figure(:match_percent)
       return {} if own.zero?
 
-      if employer <= own
-        { contribution_rate_percent: own, match_rate_percent: 100, match_up_to_percent: employer }
-      else
-        { contribution_rate_percent: own, match_rate_percent: [ employer / own * 100, 999 ].min.to_d.round(2), match_up_to_percent: own }
-      end
+      { contribution_rate_percent: own, employer_rate_percent: employer }
     end
 
     def pension_line

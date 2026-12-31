@@ -211,6 +211,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
   test "a salary added to a plan has it go by its own income" do
     plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
     plan.streams.create!(kind: "expense", name: "Living costs", annual_amount: 30_000)
+    workplace = families(:dylan_family).accounts.create!(name: "Workplace 401(k)", currency: "USD", balance: 50_000, accountable: Investment.new(subtype: "401k"), owner: @user)
     visit retirement_plan_path
 
     click_button I18n.t("retirement_plans.inputs.tabs.income")
@@ -224,9 +225,18 @@ class RetirementPlansTest < ApplicationSystemTestCase
       find("[data-step=tax] > summary").click
       fill_in "retirement_plan_stream[tax_rate_percent]", with: "25"
       find("[data-step=contributions] > summary").click
-      fill_in "retirement_plan_stream[contribution_rate_percent]", with: "6"
-      fill_in "retirement_plan_stream[match_rate_percent]", with: "50"
-      fill_in "retirement_plan_stream[match_up_to_percent]", with: "6"
+      add_contribution_to "Workplace 401(k)"
+      within("[data-contribution-form-target=contribution]") do
+        assert_text I18n.t("retirement_plans.streams.form.contribution.funding_hints.always")
+        assert_text "25,500"
+        find("[name$='[own_rate_percent]']").set("6")
+        find("[name$='[employer_rate_percent]']").set("3")
+      end
+      # One that is taken out again before saving leaves nothing behind.
+      add_contribution_to "Workplace 401(k)"
+      assert_selector "[data-contribution-form-target=contribution]", count: 2
+      all("[data-contribution-form-target=contribution]").last.click_button I18n.t("retirement_plans.streams.form.contribution.remove")
+      assert_selector "[data-contribution-form-target=contribution]", count: 1
       click_button I18n.t("planning.panel.add")
     end
 
@@ -235,7 +245,8 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_text I18n.t("retirement_plans.show.income_explainer.own")
     salary = plan.streams.find_by!(name: "Main job")
     assert_equal [ 104_000, true, "salary" ], [ salary.annual_amount, salary.end_at_retirement, salary.income_type ]
-    assert_equal BigDecimal("0.03"), salary.employer_rate
+    assert_equal [ [ workplace.id, "always", "us", BigDecimal("0.06"), BigDecimal("0.03") ] ],
+                 salary.contributions.pluck(:account_id, :funding, :limit_kind, :own_rate, :employer_rate)
     assert plan.reload.own_income?
   end
 
@@ -545,6 +556,11 @@ class RetirementPlansTest < ApplicationSystemTestCase
   private
     def keep
       I18n.t("retirement_plans.inputs.keep")
+    end
+
+    def add_contribution_to(account)
+      click_button I18n.t("retirement_plans.streams.form.contribution.add")
+      find("[data-contribution-accounts] button", text: account).click
     end
 
     def plan_with_spending

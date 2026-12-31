@@ -62,7 +62,7 @@ class RetirementPlan::MonteCarloCacheTest < ActiveSupport::TestCase
   # A result cached by older code is not read back under a changed shape or
   # engine. A literal, so a change that forgets to raise it fails here.
   test "the key carries the cache's version" do
-    assert key.start_with?("retirement_plan/monte_carlo/v18/"), key
+    assert key.start_with?("retirement_plan/monte_carlo/v19/"), key
   end
 
   test "the key is the same for the same inputs, and changes with each input the run reads" do

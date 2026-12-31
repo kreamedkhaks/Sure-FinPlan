@@ -7,7 +7,7 @@ class RetirementPlan::LineYearsTest < ActiveSupport::TestCase
     user = users(:family_admin)
     RetirementPlan.where(user: user).delete_all
     @plan = RetirementPlan.create!(user: user, birth_year: 1986, end_age: 90, retirement_date: Date.new(2046, 1, 1), streams_seeded_on: AS_OF, own_income: true, inflation_rate: 0)
-    @pay = line("income", "Salary", 100_000, income_type: "salary", tax_rate: BigDecimal("0.25"), contribution_rate: BigDecimal("0.06"), match_rate: 1, match_up_to: BigDecimal("0.06"), end_anchor: "retirement")
+    @pay = line("income", "Salary", 100_000, income_type: "salary", tax_rate: BigDecimal("0.25"), contribution_rate_percent: 6, employer_rate_percent: 6, end_anchor: "retirement")
     @pension = line("income", "Pension", 20_000, income_type: "pension", start_year: 2050)
     @gift = line("one_off_income", "Gift", 5_000, start_year: 2030)
     @living = line("expense", "Living", 40_000)

@@ -1,0 +1,45 @@
+<%# locals: (f:) %>
+<%# What goes from an income into retirement accounts, and the ways to add more. %>
+<% scope = "retirement_plans.streams.form.contribution"
+   plan = f.object.retirement_plan
+   employer, others = RetirementPlan::Contribution.accounts_for(plan)
+   accounts = employer + others
+   rules = accounts.to_h { |account| [ account.id, RetirementPlan::Contribution.rule_for(account) ] }.merge("" => RetirementPlan::Contribution.rule_for(nil))
+   rules = {} unless Current.family.currency == "USD"
+   options = { accounts: accounts, employer: employer, others: others, rules: rules } %>
+<%= tag.div class: "py-3 space-y-3", data: { controller: "contribution-form", contribution_form_rules_value: rules.compact.to_json, contribution_form_roth_value: (plan.bracket_taxes? ? %w[workplace 457b] : []).to_json, action: "contribution-form:changed->plan-panel#changed" } do %>
+  <div class="space-y-3" data-contribution-form-target="list">
+    <%= f.fields_for :contributions do |fields| %>
+      <%= render "retirement_plans/streams/contribution", f: fields, **options %>
+    <% end %>
+  </div>
+  <template data-contribution-form-target="template">
+    <%= f.fields_for :contributions, RetirementPlan::Contribution.new(stream: RetirementPlan::Stream.new(retirement_plan: RetirementPlan.new)), child_index: "NEW_INDEX" do |fields| %>
+      <%= render "retirement_plans/streams/contribution", f: fields, **options %>
+    <% end %>
+  </template>
+
+  <%= render DS::Popover.new(variant: :button, placement: "bottom-start", offset: 6, max_width: "22rem", mobile_fullwidth: false, no_padding: true) do |popover| %>
+    <% popover.with_button(text: t("#{scope}.add"), variant: "secondary", size: "sm", icon: "plus", type: "button") %>
+    <% popover.with_custom_content do %>
+      <div class="w-80 max-w-full max-h-96 overflow-y-auto p-2 space-y-3" data-contribution-accounts>
+        <% { employer_accounts: employer, other_accounts: others }.each do |group, held| %>
+          <% next if held.empty? %>
+          <section>
+            <h3 class="px-2 pb-1 text-xs font-medium text-secondary"><%= t("#{scope}.#{group}") %></h3>
+            <% held.each do |account| %>
+              <%= render "retirement_plans/streams/contribution_choice", image: "landmark", name: account.name, detail: account.balance_money.format(precision: 0), account_id: account.id %>
+            <% end %>
+          </section>
+        <% end %>
+        <% if accounts.empty? %>
+          <p class="px-2 text-sm text-secondary"><%= t("#{scope}.no_accounts") %></p>
+          <%= render "retirement_plans/streams/contribution_choice", image: "plus", name: t("#{scope}.without_account"), detail: nil, account_id: "" %>
+        <% end %>
+        <%= render DS::Link.new(text: t("#{scope}.new_account"), variant: "ghost", size: "sm", icon: "plus", full_width: true, frame: :modal,
+                                href: new_account_path(return_to: f.object.persisted? ? edit_retirement_plan_stream_path(f.object, plan_id: plan.id) : planning_income_path)) %>
+      </div>
+    <% end %>
+  <% end %>
+  <p class="text-xs text-secondary"><%= t("#{scope}.add_hint") %></p>
+<% end %>

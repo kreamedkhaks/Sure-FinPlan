@@ -114,9 +114,7 @@
       <% end %>
 
       <% panel.with_step(key: "contributions", icon: "piggy-bank", label: t("#{scope}.contributions"), summary: texts["contributions"], hidden: !stream.work?, data: { retirement_stream_form_target: "work" }) do %>
-        <%= row.(:contribution_rate_percent, f, label: t("planning.panel.contribution_rate"), hint: t("#{scope}.contribution_rate_hint"), unit: "%") { percent.(f, :contribution_rate_percent, min: 0, max: 100) } %>
-        <%= row.(:match_rate_percent, f, label: t("planning.panel.match_rate"), hint: t("#{scope}.match_hint"), unit: "%") { percent.(f, :match_rate_percent, min: 0) } %>
-        <%= row.(:match_up_to_percent, f, label: t("planning.panel.match_up_to"), hint: t("planning.panel.match_up_to_hint"), unit: "%") { percent.(f, :match_up_to_percent, min: 0, max: 100) } %>
+        <%= render "retirement_plans/streams/contributions", f: f %>
       <% end %>
 
       <% panel.with_step(key: "part_time", icon: "clock", label: t("#{scope}.part_time"), summary: texts["part_time"], hidden: !regular, data: { retirement_stream_form_target: "regular" }) do %>

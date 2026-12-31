@@ -1,0 +1,8 @@
+<%# locals: (image:, name:, detail:, account_id:) %>
+<%# An account that a contribution can go into, in the list that adds one. %>
+<%= tag.button type: "button", class: "flex items-center gap-3 w-full min-h-11 px-2 rounded-md text-left text-sm text-primary hover:bg-container-inset-hover focus-ring",
+               data: { action: "contribution-form#add DS--popover#close", contribution_form_account_param: account_id } do %>
+  <%= icon(image, size: "sm") %>
+  <span class="grow min-w-0"><%= name %></span>
+  <% if detail %><span class="text-xs text-secondary tabular-nums whitespace-nowrap privacy-sensitive"><%= detail %></span><% end %>
+<% end %>

@@ -10,7 +10,7 @@ class Planning::SectionsControllerTest < ActionDispatch::IntegrationTest
     RetirementPlan.where(user: [ @user, users(:family_member) ]).delete_all
     @year = Date.current.year
     @plan = RetirementPlan.create!(user: @user, birth_year: @year - 40, retirement_date: Date.new(@year + 20, 1, 1), streams_seeded_on: Date.current, own_income: true)
-    @pay = @plan.streams.create!(kind: "income", name: "Salary", income_type: "salary", annual_amount: 90_000, tax_rate: 0.2, contribution_rate: 0.05, end_anchor: "retirement")
+    @pay = @plan.streams.create!(kind: "income", name: "Salary", income_type: "salary", annual_amount: 90_000, tax_rate: 0.2, contribution_rate_percent: 5, end_anchor: "retirement")
     @living = @plan.streams.create!(kind: "expense", name: "Living", annual_amount: 30_000)
     sign_in @user
     ensure_tailwind_build
@@ -100,7 +100,7 @@ class Planning::SectionsControllerTest < ActionDispatch::IntegrationTest
     accounts(:investment).balances.create!(date: Date.current, balance: 10_000, currency: "USD")
     get planning_flows_url
 
-    assert_select "[data-section-group=saving] [data-section-item='#{@pay.id}']", text: /5%/
+    assert_select "[data-section-group=saving] [data-section-item='#{@pay.contributions.first.id}']", text: /5%/
     order = @plan.account_pool(as_of: Date.current).pool.order_in(@year + 20).map(&:id)
     assert_equal order, css_select("[data-section-group=drawing] [data-section-item]").map { |item| item["data-section-item"] }.first(order.size)
     assert_select "select[name=savings_account_id]"
@@ -123,6 +123,8 @@ class Planning::SectionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "no more is taken out than the accounts held" do
+    # What always goes in would go in and out again.
+    @pay.contributions.first.update!(funding: "income")
     @plan.streams.create!(kind: "expense", name: "Yachts", annual_amount: 5_000_000)
     get planning_flows_url
 

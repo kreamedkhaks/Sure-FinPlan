@@ -12,7 +12,7 @@ class RetirementPlan::Inputs
     tax_by_bracket tax_joint tax_state tax_place tax_local_rate_percent insurance_household_size
   ].concat(RetirementPlan::TypeGrowth::STORED.map { |type| :"#{type}_growth_rate_percent" }).freeze
   RETIREMENT = %i[retirement_age retirement_month].freeze
-  STREAM = %i[amount growth_rate_percent tax_rate_percent contribution_rate_percent match_rate_percent match_up_to_percent start_year end_year start_month end_month].freeze
+  STREAM = %i[amount growth_rate_percent tax_rate_percent contribution_rate_percent employer_rate_percent start_year end_year start_month end_month].freeze
 
   attr_reader :plan
 

@@ -45,11 +45,27 @@ module RetirementPlansHelper
     "#{kind} · #{timing}"
   end
 
-  # What goes from pay into a workplace plan, and what the employer adds.
-  def retirement_stream_contributions(stream)
+  # What goes from pay into retirement accounts, and what the employer adds: of
+  # an income, or of one of its contributions.
+  def retirement_stream_contributions(stream, own: stream.contribution_rate, employer: stream.employer_rate)
     percent = ->(rate) { number_to_percentage(rate * 100, precision: 2, strip_insignificant_zeros: true) }
-    key = stream.employer_rate.positive? ? "contributes_matched" : "contributes"
-    t("retirement_plans.show.#{key}", rate: percent.(stream.contribution_rate), match: percent.(stream.employer_rate))
+    key = employer.positive? ? "contributes_matched" : "contributes"
+    t("retirement_plans.show.#{key}", rate: percent.(own), match: percent.(employer))
+  end
+
+  # What the yearly limit of a kind of account comes to, in words.
+  def contribution_limit_text(rule)
+    table = RetirementPlan::ContributionLimits::TABLE.dig(:limits, rule)
+    money = ->(amount) { Money.new(amount, "USD").format(precision: 0) }
+    caught_up = table.fetch(:catch_up, [])
+    scope = "retirement_plans.streams.form.contribution.limits"
+    [
+      t("#{scope}.#{table[:family] ? "hsa" : table[:both] ? "both" : "employee"}", year: RetirementPlan::ContributionLimits::YEAR, amount: money.(table[:both] || table[:employee]),
+                                                                                    family: money.(table[:family].to_i)),
+      (t("#{scope}.total", amount: money.(table[:total])) if table[:total]),
+      (t("#{scope}.catch_up.#{caught_up.size}", amount: money.(caught_up.first.last), more: money.(caught_up.second.to_a.last.to_i), age: caught_up.first.first) if caught_up.any?),
+      t("#{scope}.grows")
+    ].compact.join(" ")
   end
 
   # What a line can be, by group.
@@ -121,7 +137,7 @@ module RetirementPlansHelper
       "time" => retirement_stream_timing(stream),
       "change" => retirement_stream_change(stream),
       "tax" => stream.taxed_by_bracket? ? t("planning.panel.by_bracket") : (percent.(stream.tax_rate_percent) if stream.tax_rate&.positive?),
-      "contributions" => (retirement_stream_contributions(stream) if stream.contribution_rate.to_d.positive?),
+      "contributions" => (retirement_stream_contributions(stream) if (stream.contribution_rate + stream.employer_rate).positive?),
       "part_time" => (retirement_stream_part_time(stream) if stream.part_time?)
     }.transform_values { |text| text&.upcase_first || t("planning.panel.none") }
     icon = DS::FilledIcon.new(icon: RetirementPlans::LinesSectionComponent.icon_of(stream), hex_color: RetirementPlans::LinesSectionComponent.color_of(stream), size: "lg", rounded: true)

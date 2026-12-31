@@ -1,0 +1,47 @@
+<%# locals: (f:, accounts:, employer:, others:, rules:) %>
+<%# One contribution. The contribution-form controller shows what its account and its limit use. %>
+<% contribution = f.object
+   scope = "retirement_plans.streams.form.contribution"
+   gone = contribution.marked_for_destruction?
+   in_dollars = rules.any?
+   # One it already has stays a choice after it stops funding the plan.
+   former = [ contribution.account ].compact - accounts
+   groups = { employer_accounts: employer, other_accounts: others + former }.reject { |_, held| held.empty? }
+              .map { |group, held| [ t("#{scope}.#{group}"), held.map { |account| [ account.name, account.id ] } ] }
+   row = ->(field, width: :wide, **options, &block) { render(RetirementPlans::PanelRowComponent.new(field: f.field_id(field), width: width, **options), &block) }
+   percent = ->(field) { render(RetirementPlans::NumberFieldComponent.new(form: f, field: field, value: contribution.public_send(field), step: 1, min: 0, max: 100)) }
+   follows = { action: "contribution-form#update" } %>
+<%= tag.div class: "rounded-xl bg-container-inset px-4 divide-y divide-subdued", hidden: gone,
+            data: { contribution_form_target: "contribution", added: contribution.new_record?, plan_panel_gone: (true if gone && contribution.new_record?) } do %>
+  <%= f.hidden_field :_destroy, value: (gone ? "1" : "0"), data: { field: "destroy", plan_panel_chosen: true, action: "change->contribution-form#update" } %>
+  <%= row.(:account_id, label: t("#{scope}.account"), hint: t("#{scope}.account_hint")) do %>
+    <%= f.select :account_id, grouped_options_for_select(groups, contribution.account_id), { label: false, include_blank: (t("#{scope}.automatic") if contribution.account_id.nil?) }, { data: { field: "account", **follows } } %>
+  <% end %>
+  <%= row.(:funding, label: t("#{scope}.funding"), hint: t("#{scope}.funding_hints.#{contribution.funding}"), hint_data: { field: "fundingHint" }) do %>
+    <%= f.select :funding, RetirementPlan::Contribution::FUNDINGS.map { |funding| [ t("#{scope}.fundings.#{funding}"), funding, { data: { hint: t("#{scope}.funding_hints.#{funding}") } } ] },
+                 { label: false }, { data: { field: "funding", **follows } } %>
+  <% end %>
+  <%= row.(:own_rate_percent, label: t("#{scope}.own_rate"), hint: t("#{scope}.of_pay"), width: :narrow, unit: "%") { percent.(:own_rate_percent) } %>
+  <%= row.(:employer_rate_percent, label: t("#{scope}.employer_rate"), hint: t("#{scope}.of_pay"), width: :narrow, unit: "%") { percent.(:employer_rate_percent) } %>
+  <%= row.(:limit_kind, label: t("#{scope}.limit")) do %>
+    <%= f.select :limit_kind, (RetirementPlan::Contribution::LIMITS - (in_dollars ? [] : %w[us])).map { |kind| [ t("#{scope}.limit_kinds.#{kind}"), kind ] },
+                 { label: false }, { data: { field: "limit", **follows } } %>
+  <% end %>
+  <div data-field="customLimit" <%= "hidden" if contribution.limit_kind != "custom" %>>
+    <%= row.(:yearly_limit, label: t("#{scope}.yearly_limit"), hint: t("#{scope}.yearly_limit_hint")) do %>
+      <%= render RetirementPlans::NumberFieldComponent.new(form: f, field: :yearly_limit, value: contribution.yearly_limit, min: 0, symbol: Money::Currency.new(contribution.stream&.currency || Current.family.currency).symbol) %>
+    <% end %>
+  </div>
+  <% rules.values.compact.uniq.each do |rule| %>
+    <%= tag.p contribution_limit_text(rule), class: "py-3 text-xs text-secondary", hidden: contribution.limit_kind != "us" || rules[contribution.account_id.to_s] != rule, data: { limit_rule: rule } %>
+  <% end %>
+  <div data-field="mechanics" <%= "hidden" unless contribution.roth_choices? %>>
+    <h4 class="pt-3 text-xs font-medium text-secondary"><%= t("#{scope}.mechanics") %></h4>
+    <% %i[roth_employer roth_catch_up].each do |choice| %>
+      <%= row.(choice, label: t("#{scope}.#{choice}"), hint: t("#{scope}.#{choice}_hint"), width: :none) { f.toggle choice } %>
+    <% end %>
+  </div>
+  <div class="py-2">
+    <%= render DS::Button.new(text: t("#{scope}.remove"), variant: "ghost", size: "sm", icon: "trash-2", type: "button", data: { action: "contribution-form#remove" }) %>
+  </div>
+<% end %>

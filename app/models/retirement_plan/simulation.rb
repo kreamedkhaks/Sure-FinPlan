@@ -51,6 +51,19 @@
 # paid. With `health`, a RetirementPlan::HealthCosts, streams with a `coverage`
 # get what the year's income changes about their price.
 class RetirementPlan::Simulation
+  # What goes from an income into one account. `own` and `employer` are shares of
+  # the stream's amount, and `always` whether theirs goes in when the year
+  # doesn't save as much. `pretax` says theirs goes in before tax, which with a
+  # `relief_rate` the amount already has the saving of in it. `rule` is a limit of
+  # RetirementPlan::ContributionLimits, and `yearly_limit` one in today's money.
+  # `earner` is whose pay it is, as RetirementPlan::Stream::EARNERS has them. A
+  # nil `account_id` leaves the account to the pool.
+  Contribution = Data.define(:account_id, :own, :employer, :always, :pretax, :relief_rate, :earner, :rule, :yearly_limit, :roth_employer, :roth_catch_up) do
+    def initialize(own:, account_id: nil, employer: 0, always: false, pretax: true, relief_rate: 0, earner: 0, rule: nil, yearly_limit: nil, roth_employer: false, roth_catch_up: false)
+      super(account_id:, own: own.to_d, employer: employer.to_d, always:, pretax:, relief_rate: relief_rate.to_d, earner:, rule:, yearly_limit: yearly_limit&.to_d, roth_employer:, roth_catch_up:)
+    end
+  end
+
   # A span of spending or income. `start_year` nil runs from the
   # reference year; `end_year` nil runs to the end age. It runs from the start
   # of `start_month` to the end of `end_month`, the whole of both years when
@@ -64,7 +77,7 @@ class RetirementPlan::Simulation
   # offset in years ]. RetirementPlan::Timeline puts years in their place
   # before a simulation reads the stream.
   #
-  # `workplace_share` is the part of an income that goes into a workplace plan.
+  # `contributions` are the Contributions that go from an income into accounts.
   #
   # `part_time` is a stretch of years on a share of the amount, and `working`
   # marks income that stops the day its owner retires: of a retirement year
@@ -72,11 +85,11 @@ class RetirementPlan::Simulation
   # income is taxed when its amount is before tax. `coverage` marks an expense as
   # health insurance: :marketplace or :medicare. `id` is the plan's line it
   # comes from.
-  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working, :treatment, :workplace_share, :start_month, :end_month, :id, :coverage) do
+  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working, :treatment, :contributions, :start_month, :end_month, :id, :coverage) do
     def initialize(kind:, annual_amount:, start_year: nil, end_year: nil, indexed: true, valued_on: nil, seeded: false, growth_rate: 0, every_years: nil,
-                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false, treatment: nil, workplace_share: 0, start_month: nil, end_month: nil, id: nil, coverage: nil)
+                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false, treatment: nil, contributions: [], start_month: nil, end_month: nil, id: nil, coverage: nil)
       super(kind: kind.to_s, annual_amount: annual_amount.to_d, start_year:, end_year:, indexed:, valued_on:, seeded:, growth_rate: growth_rate.to_d, every_years:,
-            repayment:, start_link:, end_link:, part_time:, working:, treatment:, workplace_share:, start_month:, end_month:, id:, coverage:)
+            repayment:, start_link:, end_link:, part_time:, working:, treatment:, contributions:, start_month:, end_month:, id:, coverage:)
     end
 
     def linked?
@@ -215,7 +228,7 @@ class RetirementPlan::Simulation
     end
   end
 
-  def initialize(as_of:, current_assets:, annual_contribution:, expected_annual_return:, inflation_rate:, streams:, retirement_year:, birth_year:, end_age:, retirement_on: nil, savings: nil, moments: {}, accounts: nil, taxes: nil, health: nil, savings_mix: nil)
+  def initialize(as_of:, current_assets:, annual_contribution:, expected_annual_return:, inflation_rate:, streams:, retirement_year:, birth_year:, end_age:, retirement_on: nil, savings: nil, moments: {}, accounts: nil, taxes: nil, health: nil, savings_mix: nil, limits: nil)
     @as_of = as_of.to_date
     @current_assets = current_assets.to_d
     @annual_contribution = annual_contribution.to_d
@@ -227,6 +240,7 @@ class RetirementPlan::Simulation
     # Its limits are something a strategy can aim for without any insurance.
     @strategy_health = health&.with_taxes(@taxes) if @taxes
     @savings_mix = savings_mix
+    @limits = limits
     @return_rate = expected_annual_return.to_d
     @inflation_rate = inflation_rate.to_d
     @streams = streams
@@ -597,16 +611,15 @@ class RetirementPlan::Simulation
         n = year - first_year
         spans = spans_of(year)
         received = spans.map { |span| amounts(year, "income", span) }
-        taxed = received.flatten(1).select { |stream, _| stream.treatment }.map { |stream, amount| [ stream.treatment, amount ] }
+        put_in = RetirementPlan::PaySavings.new(received, left: @limits&.in_year(year, share: part_of_year(n), prices: growth_to_year(n)))
 
         RetirementPlan::TaxedFlows::Year.new(
           year: year, share: part_of_year(n), growth: growth_over(part_of_year(n)),
-          parts: spans.zip(received, one_offs_in(year, spans)).map { |span, income, one_offs|
-            RetirementPlan::Stretch::Part.new(share: span.share, month: span.month, one_offs: one_offs, net: span.retired ? net_income(year, span) : saving_net(year, n, span),
-                                              workplace: income.sum(BigDecimal("0")) { |stream, amount| amount * stream.workplace_share })
+          parts: spans.zip(put_in.spans, one_offs_in(year, spans)).map { |span, saved, one_offs|
+            RetirementPlan::Stretch::Part.new(share: span.share, month: span.month, one_offs: one_offs, workplace: saved.flexible, fixed: saved.fixed,
+                                              net: (span.retired ? net_income(year, span) : saving_net(year, n, span)) - saved.lost - saved.fixed.values.sum)
           },
-          untaxed: taxed.sum(BigDecimal("0")) { |treatment, amount| amount * (1 - treatment.counted_share + treatment.untaxed_share) },
-          income: RetirementPlan::Taxes.income(taxed), coverage: (coverage_in(year, spans) if @health)
+          untaxed: put_in.untaxed, income: RetirementPlan::Taxes.income(put_in.taxed), coverage: (coverage_in(year, spans) if @health)
         )
       end
     end

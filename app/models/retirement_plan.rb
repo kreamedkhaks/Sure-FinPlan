@@ -7,7 +7,7 @@ class RetirementPlan < ApplicationRecord
   include Variants, AccountGrowth, TypeGrowth, Homes, BracketTaxes, WithdrawalOrder, EstateTerms, TaxStrategies
 
   belongs_to :user
-  has_many :streams, class_name: "RetirementPlan::Stream", dependent: :destroy
+  has_many :streams, -> { preload(contributions: :account) }, class_name: "RetirementPlan::Stream", inverse_of: :retirement_plan, dependent: :destroy
   has_many :custom_milestones, -> { in_order }, class_name: "RetirementPlan::Milestone", dependent: :destroy
   has_many :funding_links, class_name: "RetirementPlan::FundingAccount", dependent: :destroy
 
@@ -477,6 +477,11 @@ class RetirementPlan < ApplicationRecord
     last.present? && last >= retirement_year
   end
 
+  # What can go into its retirement accounts a year.
+  def contribution_limits
+    RetirementPlan::ContributionLimits.new(birth_years: [ birth_year, partner_birth_year || birth_year ], inflation_rate: inflation_rate, family: partner? || children.present?)
+  end
+
   # The streams the simulation reads: each converted into the family's
   # currency at `as_of`'s rate, those with no rate left out.
   def converted_streams(as_of:)
@@ -549,6 +554,7 @@ class RetirementPlan < ApplicationRecord
         end_age: end_age,
         taxes: taxes(as_of: as_of),
         health: health_costs(as_of: as_of),
+        limits: contribution_limits,
         **milestone_inputs(as_of: as_of)
       }
     end

@@ -18,7 +18,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
 | Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
-| Income and spending | Presets in groups, raises, part-time years that can start and end with a milestone, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate, an estimated price for marketplace insurance and Medicare | Spousal and survivor benefits |
+| Income and spending | Presets in groups, raises, part-time years that can start and end with a milestone, repeating and one-time amounts, contributions from pay to several accounts with the employer's part, yearly U.S. or own limits and Roth choices, a Social Security estimate, an estimated price for marketplace insurance and Medicare | Spousal and survivor benefits; contributions with dates of their own |
 | Milestones | By date, age, another milestone, or an amount, including one account's balance; a move can change the state and city that tax the plan | |
 | Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time | Bonds |
 | Withdrawals | An order by type of money that the user can change, and a chosen account for savings | Savings priorities, a cash reserve |
@@ -42,6 +42,7 @@ RetirementPlan::Timeline.simulate         settles when milestones happen, earlie
         ↓
 RetirementPlan::Simulation                one row per calendar year to the end age, moved month by month
   ├─ Savings                              what a year puts away, for a plan without its own income
+  ├─ PaySavings → ContributionLimits      what pay puts into retirement accounts, within the yearly limits
   ├─ Stretch                              months in a row that move the same money
   ├─ AccountPool → Walk                   which account money leaves, grows in, goes into
   ├─ TaxedFlows → Taxes                   the year's tax, withdrawals included
@@ -122,6 +123,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `account_ledger.rb`: one record a year of what each account gave, how it was taxed and what was left.
 - `taxed_flows.rb`, `taxed_savings.rb`: tax on what leaves the accounts.
 - `stream.rb`: a line of income or spending. `preset.rb` is what a line can be, such as travel, with its group, icon and usual dates. `line_years.rb` is what each comes to in every year.
+- `contribution.rb`: what goes from an income into one account. `pay_savings.rb` works out a year of them, and `contribution_limits.rb` the most that can go in.
 - `milestone.rb`, `milestone_criterion.rb`: milestones the user adds. `milestones.rb` is the built-in FI ones.
 - `monte_carlo.rb`, `account_replay.rb`, `monte_carlo_cache.rb`: simulated markets.
 - `inputs.rb`: changes made in the planner's panel, for a preview or a save.
@@ -144,7 +146,7 @@ Views and JavaScript:
 - `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart. `PanelComponent` is one of its items opened in place of the list: rows, and a section for each further step that unfolds where it is. `TimelineComponent` is when an item starts and ends, as handles that snap to milestones: a drag goes by whole years. `MomentFieldComponent` is the menu for either end: now, a milestone, an age or a month. `NumberFieldComponent` is an amount or a percentage, with arrows that change it by a step that suits its size.
 - `app/views/planning/`, `app/views/retirement_plans/`, with the planner's panel in `inputs/` and its fields in `PlanInputsHelper`.
 - `app/views/layouts/shared/_mode_switch.html.erb`, `_planning_sidebar.html.erb`; `_planning_steps.html.erb` for the steps on a phone; `ApplicationHelper#planning_nav_items` for the menu.
-- `app/javascript/controllers/`: `plan_setup*`, `plan_inputs`, `projection_chart`, `milestone_form`, `account_setting_form`, `retirement_stream_form`, `plan_timeline`, `number_step` and `tax_home` controllers.
+- `app/javascript/controllers/`: `plan_setup*`, `plan_inputs`, `projection_chart`, `milestone_form`, `contribution_form`, `account_setting_form`, `retirement_stream_form`, `plan_timeline`, `number_step` and `tax_home` controllers.
 
 Tests mirror these paths, with system tests in `test/system/planning_mode_test.rb`,
 `planning_milestones_test.rb` and `retirement_plans_test.rb`.
@@ -158,6 +160,7 @@ Locales are in `config/locales/views/planning/`, `views/retirement_plans/` and
 | --- | --- |
 | `retirement_plans` | A plan's settings, with growth rates by account type in `growth_rates`. A user has one `main` plan; a What If draft has `what_if_of_id`. |
 | `retirement_plan_streams` | Its income and spending lines |
+| `retirement_plan_contributions` | What goes from an income into a retirement account. No account means the plan's first one. |
 | `retirement_plan_milestones`, `retirement_plan_milestone_criteria` | Milestones and the conditions that make them happen |
 | `retirement_plan_accounts` | The accounts chosen to fund it. No rows means every eligible one. |
 | `retirement_plan_account_settings` | An account's growth, fee, dividends, access, owner and cost basis (`paid_in`). No row means its type's rate, no fee and the usual access rules of its kind. |
@@ -197,6 +200,15 @@ shared by all their plans.
 - **Three places move money by the month.** `Stretch#through`, `AccountPool::Walk`
   and the Float replays (`MonteCarlo#replay`, `AccountReplay`) follow the same
   order within a month. Change them together: with no volatility they must agree.
+- **A contribution says how it is funded.** `always` is taken off what the year
+  has left before anything else, so a year that falls short draws on the other
+  accounts for it. `income` puts in no more than the year saves. The employer's
+  part always goes in. `Stretch::Part` has the first as `fixed` and the second as
+  `workplace`.
+- **A deposit has an account and a tax treatment.** `AccountPool#deposit_to`
+  sends money that was taxed to the owner's Roth and the rest to their pre-tax
+  account, whichever was named. Without such an account it goes to the named
+  one. `AccountGrowth` adds an empty Roth when a Roth choice needs one.
 - **Early access rules apply by default.** A setting's `access` is `usual`, which
   `AccountSuggestion#access` works out: 10% before 59½ for U.S. retirement
   accounts, 20% before 65 for an HSA, and none for a 457(b). It goes by the
@@ -299,6 +311,12 @@ Know these before comparing a plan with another tool:
   treated as a Roth IRA, and the five years a Roth has to be open are left out.
 - HSA withdrawals are all taxed as income, as a plan doesn't say which spending
   is medical.
+- An employer adds a flat share of pay. A match that depends on what the user puts
+  in isn't modeled.
+- Contribution limits rise with the plan's inflation without rounding, and the
+  income limits on IRAs are left out. What a limit keeps out stays in the pay. A
+  partner has their own limits, and family HSA limits apply to a household with a partner or children.
+- Contributions to an IRA or HSA are taken off income like those to a 401(k).
 - Social Security is estimated as if today's pay were earned over a whole career.
 - In net worth, property grows at its own rate, else the plan's property rate,
   or keeps pace with inflation without either, and vehicles lose 15% a year. Neither funds the plan.
@@ -327,6 +345,7 @@ Review these every year. Each file names its sources.
 | `config/us_state_retirement_tax.yml` | State rules for retirement income | 2026, some 2025 |
 | `config/us_local_tax.yml` | City, county and school district taxes | December 2026 |
 | `config/us_health_insurance.yml` | Medicare premiums and surcharges, poverty level, subsidy shares and marketplace prices by state | 2027 |
+| `config/us_contribution_limits.yml` | Yearly limits on retirement accounts and HSAs | 2027 |
 | `config/us_household_spending.yml` | Typical spending | 2025 |
 | `config/us_home_costs.yml` | Property tax by state, home insurance and upkeep | 2024 by state, 2025 average |
 | `required_withdrawals.rb` | Starting ages and the IRS table | Table from 2022 |

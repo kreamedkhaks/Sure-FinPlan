@@ -144,7 +144,7 @@ class RetirementPlan::AccountLedgerTest < ActiveSupport::TestCase
 
   test "pay put into a workplace plan comes out taxed, and other savings do not" do
     treatment = RetirementPlan::Taxes::Treatment.new(kind: :pay, earner: 0, counted_share: 1.to_d, untaxed_share: 0.1.to_d)
-    salary = RetirementPlan::Simulation::Stream.new(kind: "income", annual_amount: 100_000, end_year: 2036, treatment: treatment, workplace_share: 0.1.to_d)
+    salary = RetirementPlan::Simulation::Stream.new(kind: "income", annual_amount: 100_000, end_year: 2036, treatment: treatment, contributions: [ RetirementPlan::Simulation::Contribution.new(own: 0.1.to_d) ])
     simulation = simulate({ pot("cash", :cash) => 0, pot("401k", :retirement, tax: :deferred) => 0 }, spending: 50_000, streams: [ salary ], retirement_year: 2037)
 
     assert_equal 10_000, simulation.workplace_savings.first
@@ -184,7 +184,7 @@ class RetirementPlan::AccountLedgerTest < ActiveSupport::TestCase
   # An income with a tax rate of its own has no treatment, and its workplace
   # savings go into the 401(k) all the same.
   test "pay taxed at its own rate still fills the workplace plan" do
-    salary = RetirementPlan::Simulation::Stream.new(kind: "income", annual_amount: 100_000, end_year: 2036, workplace_share: 0.1.to_d)
+    salary = RetirementPlan::Simulation::Stream.new(kind: "income", annual_amount: 100_000, end_year: 2036, contributions: [ RetirementPlan::Simulation::Contribution.new(own: 0.1.to_d) ])
     simulation = simulate({ pot("cash", :cash, tax: :taxable) => 0, pot("401k", :retirement, tax: :deferred) => 0 }, spending: 50_000, streams: [ salary ], retirement_year: 2037)
 
     assert_equal 10_000, simulation.records.first.workplace
