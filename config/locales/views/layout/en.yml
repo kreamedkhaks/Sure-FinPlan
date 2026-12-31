@@ -29,6 +29,7 @@ en:
         planning_flows: Flows
         planning_compare: Compare
         planning_optimize: Optimize
+        planning_tax_strategy: Tax strategy
         planning_chance: Chance of success
         planning_taxes: Taxes
         planning_growth: Growth and inflation

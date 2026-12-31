@@ -1,0 +1,81 @@
+<div id="strategy-results-found" class="@container space-y-6">
+  <% if winner.nil? %>
+    <%= render DS::Alert.new(message: t("retirement_plans.strategy_results.nothing_better", count: results.count)) %>
+  <% else %>
+    <div class="text-center py-2">
+      <% if gain(winner) %>
+        <p class="text-4xl @2xl:text-5xl font-bold text-success tabular-nums privacy-sensitive" data-strategy-gain><%= gain(winner) %></p>
+      <% end %>
+      <p class="text-primary mt-2"><%= headline %></p>
+      <p class="text-sm text-secondary mt-1"><%= t("retirement_plans.strategy_results.tried", count: results.count) %></p>
+    </div>
+
+    <%= render DS::Card.new(id: "strategy-winner", class: "gap-4") do %>
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="min-w-0">
+          <p class="flex items-center gap-2 text-sm font-medium text-planning"><%= helpers.icon("trophy", size: "sm", color: "current") %><%= t("retirement_plans.strategy_results.winner") %></p>
+          <h3 class="text-xl font-semibold text-primary mt-1"><%= winner.name %></h3>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <% if used?(winner) %>
+            <%= render DS::Pill.new(label: t("retirement_plans.strategy_results.used"), tone: :info, marker: false) %>
+          <% else %>
+            <%= render RetirementPlans::TryStrategyComponent.new(plan: plan, settings: winner.try.settings, name: winner.name, variant: "primary") %>
+          <% end %>
+          <%= render DS::Link.new(text: t("retirement_plans.strategy_results.alternatives"), variant: "secondary", href: helpers.compare_planning_tax_strategy_path(plan_id: plan.id)) %>
+        </div>
+      </div>
+      <% if winner.chips.any? %>
+        <div class="flex flex-wrap gap-1.5">
+          <% winner.chips.each do |chip| %><%= render DS::Pill.new(label: chip, tone: :info, marker: false, wrap: true) %><% end %>
+        </div>
+      <% end %>
+      <% if reasons.any? %>
+        <p class="text-sm text-primary privacy-sensitive" data-strategy-reasons><%= reasons.join(" ") %></p>
+      <% end %>
+      <p class="text-xs text-subdued"><%= t("retirement_plans.strategy_results.safe") %></p>
+    <% end %>
+
+    <%= render impact %>
+
+    <section class="space-y-3">
+      <h3 class="text-sm font-semibold text-primary"><%= t("retirement_plans.strategy_results.top") %></h3>
+      <ol id="top-strategies" class="space-y-2">
+        <% rows.each do |row| %>
+          <li data-strategy="<%= row.place %>">
+            <%= render DS::Disclosure.new(variant: :card, body_class: "mt-4") do |disclosure| %>
+              <% disclosure.with_summary_content do %>
+                <span class="flex items-center gap-3">
+                  <span class="shrink-0 flex items-center justify-center size-7 rounded-full bg-planning/10 text-planning text-sm font-semibold tabular-nums"><%= row.place %></span>
+                  <span class="min-w-0 grow">
+                    <span class="block text-sm font-medium text-primary"><%= row.name %></span>
+                    <% if row.chips.any? %>
+                      <span class="block text-xs text-secondary mt-0.5 privacy-sensitive"><%= row.chips.join(" · ") %></span>
+                    <% end %>
+                  </span>
+                  <% if gain(row) %>
+                    <span class="shrink-0 text-sm font-semibold text-success tabular-nums privacy-sensitive"><%= t("retirement_plans.strategy_results.gain.#{%w[estate net_worth].include?(goal) ? "more" : "less"}", amount: gain(row)) %></span>
+                  <% end %>
+                  <%= helpers.disclosure_chevron %>
+                </span>
+              <% end %>
+              <dl class="grid grid-cols-1 @lg:grid-cols-2 gap-x-8 gap-y-1 text-sm">
+                <% figures(row).each do |metric, amount| %>
+                  <div class="flex justify-between gap-4"><dt class="text-secondary"><%= t("tax_strategies.metrics.#{metric}.name") %></dt><dd class="text-primary tabular-nums privacy-sensitive"><%= amount %></dd></div>
+                <% end %>
+              </dl>
+              <div class="mt-4">
+                <% if used?(row) %>
+                  <%= render DS::Pill.new(label: t("retirement_plans.strategy_results.used"), tone: :info, marker: false) %>
+                <% else %>
+                  <%= render RetirementPlans::TryStrategyComponent.new(plan: plan, settings: row.try.settings, name: row.name) %>
+                <% end %>
+              </div>
+            <% end %>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+    <p class="text-xs text-subdued"><%= t("retirement_plans.strategy_overview.note") %></p>
+  <% end %>
+</div>

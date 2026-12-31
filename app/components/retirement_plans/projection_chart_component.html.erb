@@ -2,7 +2,7 @@
   <div class="flex gap-3" style="padding-top: <%= headroom %>px">
     <div class="hidden @xl:block relative w-12 shrink-0" style="height: <%= plot_height %>px">
       <% ticks.each do |tick| %>
-        <span class="absolute right-0 translate-y-1/2 text-xs text-subdued tabular-nums whitespace-nowrap" style="bottom: <%= bottom_of(tick) %>px"><%= helpers.short_money(money(tick)) %></span>
+        <span class="absolute right-0 translate-y-1/2 text-xs text-subdued tabular-nums whitespace-nowrap" style="bottom: <%= bottom_of(tick) %>px"><%= short(tick) %></span>
       <% end %>
     </div>
 
@@ -33,19 +33,19 @@
               <% end %>
               <template>
                 <p class="text-xs text-secondary mb-1"><%= t("retirement_plans.planner.milestones.in_year", year: row.year, age: row.age) %></p>
-                <p class="font-medium tabular-nums"><%= money(headline(row)).format(precision: 0) %></p>
+                <p class="font-medium tabular-nums"><%= exact(headline(row)) %></p>
                 <p class="text-xs text-secondary mb-2"><%= headline_label %></p>
                 <dl class="text-xs space-y-1">
                   <% if (range = range_in(row)) %>
                     <div class="flex justify-between gap-6">
                       <dt class="text-secondary"><%= t("retirement_plans.planner.legend.range") %></dt>
-                      <dd class="tabular-nums"><%= helpers.short_money(money(range.first)) %> – <%= helpers.short_money(money(range.last)) %></dd>
+                      <dd class="tabular-nums"><%= short(range.first) %> – <%= short(range.last) %></dd>
                     </div>
                   <% end %>
                   <% if (other = compared_in(row)) %>
                     <div class="flex justify-between gap-6">
                       <dt class="text-secondary"><%= compared_name %></dt>
-                      <dd class="tabular-nums"><%= money(other).format(precision: 0) %></dd>
+                      <dd class="tabular-nums"><%= exact(other) %></dd>
                     </div>
                   <% end %>
                   <% parts_in(row).reverse_each do |part| %>

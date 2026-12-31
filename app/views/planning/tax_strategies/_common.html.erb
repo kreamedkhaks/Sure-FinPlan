@@ -1,0 +1,10 @@
+<%# locals: (plan:) %>
+<%# Strategies ready to use: choosing one is the whole answer. %>
+<h2 class="text-2xl font-semibold text-primary"><%= t(".title") %></h2>
+<p class="text-secondary mt-2 mb-6"><%= t(".body") %></p>
+<%= form_with url: planning_tax_strategy_path(plan_id: params[:plan_id]), method: :patch, id: "common-strategies", class: "divide-y divide-subdued" do %>
+  <% RetirementPlan::CommonStrategies::ALL.each_key do |key| %>
+    <div class="py-1"><%= render DS::ChoiceRow.new(title: t("tax_strategies.common.#{key}.name"), description: t("tax_strategies.common.#{key}.hint"), icon: common_strategy_icon(key), type: "submit", name: "common", value: key) %></div>
+  <% end %>
+<% end %>
+<div class="mt-8"><%= render DS::Link.new(text: t("planning.tax_strategies.setup.back"), variant: "ghost", icon: "arrow-left", href: setup_planning_tax_strategy_path(plan_id: params[:plan_id])) %></div>

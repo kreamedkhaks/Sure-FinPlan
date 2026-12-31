@@ -1,0 +1,26 @@
+<%# locals: (plan:) %>
+<%# What to search for and how thoroughly, which starts the search. %>
+<% goals = RetirementPlan::Optimizer::GOALS.keys %>
+<% goals -= %w[health surcharges] unless plan.health_coverage? %>
+<%= form_with url: search_planning_tax_strategy_path, method: :get, id: "strategy-search", data: { controller: "form-steps", action: "keydown.enter->form-steps#enter" } do |f| %>
+  <div class="flex justify-center mb-4">
+    <%= render DS::StepDots.new(steps: %w[goal depth].map { |step| t("planning.tax_strategies.steps.#{step}.title") }, label: t("planning.tax_strategies.setup.steps"), dot_data: { form_steps_target: "dot", action: "form-steps#goTo" }) %>
+  </div>
+  <%= hidden_field_tag :plan_id, plan.id, id: nil %>
+  <%= hidden_field_tag :goal, RetirementPlan::Optimizer::DEFAULT_GOAL, id: nil %>
+  <%= render layout: "planning/tax_strategies/step", locals: { step: "goal", choice: true, first: true } do %>
+    <div class="space-y-1">
+      <% goals.each do |goal| %>
+        <%= render DS::ChoiceRow.new(title: t("tax_strategies.goals.#{goal}.name"), description: t("tax_strategies.goals.#{goal}.hint"), icon: goal_icon(goal), data: { action: "form-steps#choose", field: "goal", value: goal }) %>
+      <% end %>
+    </div>
+  <% end %>
+  <%= render layout: "planning/tax_strategies/step", locals: { step: "depth", choice: true } do %>
+    <div class="space-y-1">
+      <% { "quick" => "zap", "standard" => "scan-search", "deep" => "microscope", "extreme" => "atom" }.each do |depth, icon| %>
+        <%= render DS::ChoiceRow.new(title: t("tax_strategies.depths.#{depth}.name"), description: t("tax_strategies.depths.#{depth}.hint"), icon: icon, type: "submit", name: "depth", value: depth) %>
+      <% end %>
+    </div>
+  <% end %>
+  <%= render "planning/tax_strategies/step_buttons" %>
+<% end %>

@@ -224,6 +224,8 @@ class RetirementPlan::Simulation
     @accounts = accounts
     @taxes = taxes
     @health = health if taxes && streams.any?(&:coverage)
+    # Its limits are something a strategy can aim for without any insurance.
+    @strategy_health = health
     @savings_mix = savings_mix
     @return_rate = expected_annual_return.to_d
     @inflation_rate = inflation_rate.to_d
@@ -306,6 +308,21 @@ class RetirementPlan::Simulation
     accounts ? records.sum(BigDecimal("0")) { |record| record.accounts.penalty / inflation_to_end_of(record.year) } : BigDecimal("0")
   end
 
+  # All that came in and was looked at for tax, in today's money, and what had to
+  # come out of pre-tax accounts. Both need accounts and tax.
+  def lifetime_income
+    records.sum(BigDecimal("0")) { |record| record.taxed_income.total.to_d / inflation_to_end_of(record.year) }
+  end
+
+  def lifetime_required
+    records.sum(BigDecimal("0")) { |record| record.accounts.required.values.sum / inflation_to_end_of(record.year) }
+  end
+
+  # What Medicare adds for the plan's income, in today's money.
+  def lifetime_surcharges
+    rows.sum(BigDecimal("0")) { |row| taxes_in(row.year).surcharge } if @taxes
+  end
+
   # What the accounts still hold at the end that was never taxed, in today's
   # money: `income` as it comes out, and `gain`. Nil without both accounts and
   # tax.
@@ -322,6 +339,13 @@ class RetirementPlan::Simulation
 
     records
     ledger.untaxed_by_year.to_h { |year, held| [ year, held.transform_values { |amount| amount.to_d / inflation_to_end_of(year) } ] }
+  end
+
+  # What a year's tax is on, in today's money: `taxable` after federal
+  # deductions, and `total` all that came in. Needs accounts and tax.
+  def taxed_in(year)
+    income = records.fetch(year - first_year).taxed_income
+    { taxable: @taxes.taxable(year, income), total: income.total }.transform_values { |amount| amount.to_d / inflation_to_end_of(year) }
   end
 
   # The part of each year's contribution that goes into a workplace plan.
@@ -534,7 +558,7 @@ class RetirementPlan::Simulation
     end
 
     def ledger
-      @ledger ||= RetirementPlan::AccountLedger.new(accounts, taxes: @taxes, health: @health)
+      @ledger ||= RetirementPlan::AccountLedger.new(accounts, taxes: @taxes, health: @strategy_health)
     end
 
     # Each year before tax. Before retirement: the contribution, less manual

@@ -1,0 +1,20 @@
+<%= render DS::Table.new(rows: rows, id: "strategy-table", label: t("planning.tax_strategies.compare.title"), row_opts: ->(row) { { data: { strategy: row.key } } }) do |table| %>
+  <% table.with_column(t("retirement_plans.strategy_table.strategy"), row_header: true) do |row| %>
+    <span class="block font-medium text-primary min-w-56 whitespace-normal"><%= row.name %></span>
+    <span class="block text-xs font-normal text-secondary whitespace-normal"><%= row.details %></span>
+  <% end %>
+  <% columns.each do |column| %>
+    <% table.with_column(t("tax_strategies.metrics.#{column}.name"), numeric: true, class: "privacy-sensitive") do |row| %>
+      <% if best?(column, row) %>
+        <span class="inline-flex items-center gap-1 font-semibold text-success"><%= helpers.icon("star", size: "xs", color: "current") %><span class="sr-only"><%= t("retirement_plans.strategy_table.best") %></span><%= text(column, row) %></span>
+      <% else %>
+        <%= text(column, row) %>
+      <% end %>
+    <% end %>
+  <% end %>
+  <% table.with_column("") do |row| %>
+    <% if RetirementPlan::CommonStrategies::ALL.key?(row.key) %>
+      <%= render RetirementPlans::TryStrategyComponent.new(plan: plan, settings: row.try.settings, name: row.name, size: "sm") %>
+    <% end %>
+  <% end %>
+<% end %>

@@ -1,0 +1,13 @@
+<%= render DS::Card.new(class: "h-full justify-center gap-3", data: { strategy_chance: true }) do %>
+  <div>
+    <p class="text-base font-semibold text-primary"><%= known? ? headline : t("retirement_plans.strategy_overview.chance_unknown") %></p>
+    <p class="text-sm text-secondary"><%= t("retirement_plans.strategy_overview.chance") %></p>
+  </div>
+  <% if known? %>
+    <dl class="space-y-1 text-sm">
+      <% rates.each do |key, rate| %>
+        <div class="flex justify-between gap-4"><dt class="text-secondary"><%= t("retirement_plans.strategy_impact.#{key}") %></dt><dd class="font-medium text-primary tabular-nums"><%= percent(rate) %></dd></div>
+      <% end %>
+    </dl>
+  <% end %>
+<% end %>

@@ -18,11 +18,23 @@ class DS::Sparkline < DesignSystemComponent
   attr_reader :series, :aria_label, :css, :label_format
 
   # series: [ [Date, Numeric], ... ] in display order.
-  def initialize(series:, aria_label:, css: "w-full text-success", label_format: "%b")
+  # plain: only the line, over a tint, stretched to the element's size. For the
+  # shape of a long series, whose dates are then not shown.
+  def initialize(series:, aria_label:, css: "w-full text-success", label_format: "%b", plain: false)
     @series = series
+    @plain = plain
     @aria_label = aria_label
     @css = css
     @label_format = label_format
+  end
+
+  def plain?
+    @plain
+  end
+
+  # The line closed along the bottom.
+  def area_points
+    "#{points.first.first.round(1)},#{BASELINE_Y} #{polyline_points} #{points.last.first.round(1)},#{BASELINE_Y}"
   end
 
   def points

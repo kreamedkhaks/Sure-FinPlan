@@ -161,6 +161,54 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
     assert_not optimizer.possible?
   end
 
+  test "tries every module and mix of them, and only what the plan has accounts for" do
+    mixes = ->(found) { found.tried.values.select(&:strategy?).map { |one| RetirementPlan::TaxStrategies::MODULES.select { |name| one.settings["strategy_#{name}"] } }.uniq }
+    found = optimizer(depth: "quick").tap(&:ranked)
+    assert_equal [ %w[converts], %w[converts shields], %w[shields] ], mixes.call(found).sort
+
+    open_brokerage
+    found = optimizer(depth: "quick").tap(&:ranked)
+    assert_equal 7, mixes.call(found).size
+  end
+
+  test "a deeper search tries more, never finds less, and aims for more kinds of target" do
+    quick, standard = %w[quick standard].map { |depth| optimizer(depth: depth).tap(&:ranked) }
+
+    assert_operator quick.tried.size, :<, standard.tried.size
+    assert_operator standard.ranked.first.net_estate, :>=, quick.ranked.first.net_estate
+    kinds = optimizer(depth: "extreme").send(:targets).map { |target| target.fetch("strategy_target", "bracket") }.uniq
+    assert_equal RetirementPlan::TaxStrategies::TARGETS.keys, kinds
+  end
+
+  test "a search goes on from where it ran out of time" do
+    whole = optimizer(depth: "quick").tap(&:ranked)
+    stopped = optimizer(depth: "quick")
+    assert_not stopped.advance(seconds: -1)
+    assert_empty stopped.tried
+
+    part = whole.tried.first(5).to_h
+    resumed = optimizer(depth: "quick", tried: part)
+    assert resumed.advance(seconds: 60)
+    assert_equal whole.ranked, resumed.ranked
+  end
+
+  test "the lowest tax rate and the fewest required withdrawals are goals too" do
+    %w[rate required].each do |goal|
+      found = optimizer(goal: goal, depth: "quick")
+      assert found.better?(found.ranked.first), goal
+    end
+    assert_not_includes RetirementPlan::Optimizer.goals_for(@plan), "surcharges"
+  end
+
+  test "every common strategy can be used" do
+    RetirementPlan::CommonStrategies::ALL.each do |key, settings|
+      @plan.assign_attributes(RetirementPlan::TaxStrategies::BLANK.merge(settings))
+      assert @plan.valid?, key
+      assert @plan.tax_strategy(as_of: @as_of), key
+    end
+    assert_equal 13, RetirementPlan::CommonStrategies::ALL.size
+  end
+
   private
     def optimizer(**options)
       RetirementPlan::Optimizer.new(RetirementPlan.find(@plan.id), balance_sheet: balance_sheet, as_of: @as_of, **options)

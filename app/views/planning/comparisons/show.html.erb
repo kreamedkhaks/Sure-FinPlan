@@ -15,7 +15,6 @@
     <% end %>
   <% else %>
     <%= styled_form_with url: planning_comparison_path, method: :get, class: "grid grid-cols-1 @xl:grid-cols-2 gap-4", data: { controller: "auto-submit-form" } do |f| %>
-      <%= hidden_field_tag :goal, @goal, id: nil if @goal %>
       <% options = @plans.map { |plan| [ plan_name(plan), plan.id ] } %>
       <%= f.select :first, options_for_select(options, @first.id), { label: t(".first") }, data: { auto_submit_form_target: "auto" } %>
       <%= f.select :second, options_for_select(options, @second.id), { label: t(".second") }, data: { auto_submit_form_target: "auto" } %>
@@ -25,6 +24,6 @@
       <%= render "planning/plans/what_if", plan: draft, comparing: true %>
     <% end %>
 
-    <%= render RetirementPlans::ComparisonComponent.new(comparison: @comparison, currency: Current.family.currency, goal: @goal, measure: params[:measure].presence_in(RetirementPlans::StrategyChartComponent::MEASURES)) %>
+    <%= render RetirementPlans::ComparisonComponent.new(comparison: @comparison, currency: Current.family.currency, measure: params[:measure].presence_in(RetirementPlans::StrategyChartComponent::MEASURES)) %>
   <% end %>
 </div>

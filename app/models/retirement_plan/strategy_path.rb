@@ -1,7 +1,17 @@
 # A plan's path as a tax strategy is judged by it, year by year in today's
 # money: the tax paid, what the estate would keep if the plan ended then, and
-# the net worth. Each is a Hash by year.
+# the rest of METRICS. Each is a Hash by year.
 class RetirementPlan::StrategyPath
+  # What a metric's years come to over the plan: their sum for a :flow, the last
+  # for a :stock, and for a :rate the whole plan's. `wanted` is whether :more or
+  # :less of it is better, nil where that depends.
+  Metric = Data.define(:kind, :wanted)
+  METRICS = {
+    "taxes" => Metric.new(:flow, :less), "effective_rate" => Metric.new(:rate, :less), "net_worth" => Metric.new(:stock, :more), "net_legacy" => Metric.new(:stock, :more),
+    "taxable_income" => Metric.new(:flow, nil), "withdrawals" => Metric.new(:flow, nil), "required" => Metric.new(:flow, :less), "surcharges" => Metric.new(:flow, :less),
+    "conversions" => Metric.new(:flow, nil), "harvesting" => Metric.new(:flow, nil), "shielding" => Metric.new(:flow, nil)
+  }.freeze
+
   # Differences in tax below this are rounding.
   NOTABLE = 100
 
@@ -24,7 +34,7 @@ class RetirementPlan::StrategyPath
   end
 
   def taxes
-    @taxes ||= by_year { |row| simulation.taxes_in(row.year).total }
+    @taxes ||= each_year { |row| simulation.taxes_in(row.year).total }
   end
 
   def estate
@@ -33,6 +43,28 @@ class RetirementPlan::StrategyPath
 
   def net_worth
     @net_worth ||= estates.transform_values { |estate| estate.gross - estate.debts }
+  end
+
+  # A metric's amount by year.
+  def by_year(metric)
+    (@metrics ||= {})[metric] ||= case metric
+    when "taxes" then taxes
+    when "net_worth" then net_worth
+    when "net_legacy" then estate
+    when "effective_rate" then taxes.to_h { |year, tax| [ year, share(tax, taxed.fetch(year).fetch(:total)) ] }
+    when "taxable_income" then taxed.transform_values { |income| income.fetch(:taxable) }
+    when "surcharges" then each_year { |row| simulation.taxes_in(row.year).surcharge }
+    else by_record { |record| of_record(metric, record) }
+    end
+  end
+
+  # And over the whole plan, as METRICS says.
+  def figure(metric)
+    case METRICS.fetch(metric).kind
+    when :flow then by_year(metric).values.sum
+    when :stock then by_year(metric).values.last
+    when :rate then share(taxes.values.sum, taxed.values.sum { |income| income.fetch(:total) })
+    end
   end
 
   # What the heirs owe on what is left when the plan ends.
@@ -57,14 +89,37 @@ class RetirementPlan::StrategyPath
   end
 
   private
-    def by_year
+    def each_year
       simulation.rows.to_h { |row| [ row.year, yield(row) ] }
+    end
+
+    def by_record
+      simulation.records.to_h { |record| [ record.year, yield(record).to_d / simulation.inflation_to_end_of(record.year) ] }
+    end
+
+    def of_record(metric, record)
+      case metric
+      when "withdrawals" then record.withdrawal
+      when "required" then record.accounts.required.values.sum
+      when "conversions" then record.converted.values.sum
+      when "harvesting" then record.harvested.values.sum
+      when "shielding" then record.shielded
+      end
+    end
+
+    # What each year's tax is on.
+    def taxed
+      @taxed ||= each_year { |row| simulation.taxed_in(row.year) }
+    end
+
+    def share(part, whole)
+      whole.positive? ? part / whole : BigDecimal("0")
     end
 
     def estates
       @estates ||= begin
         untaxed = simulation.untaxed_by_year
-        by_year do |row|
+        each_year do |row|
           beside = @beside.fetch(row.year)
           held = untaxed.fetch(row.year)
           RetirementPlan::Estate.new(terms: @terms, savings: row.end_value_real, untaxed: held.fetch(:income), gain: held.fetch(:gain),

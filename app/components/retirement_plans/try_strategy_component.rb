@@ -1,17 +1,16 @@
 # frozen_string_literal: true
 
-# The button that opens a strategy the optimizer found as a What If.
+# The button that opens a strategy as a What If.
 class RetirementPlans::TryStrategyComponent < ViewComponent::Base
-  attr_reader :plan, :settings, :goal, :name, :full_width
+  attr_reader :plan, :settings, :name, :variant, :size
 
   # @param settings [Hash] as in RetirementPlan::Optimizer::Try
-  # @param goal [String] what it was found for, which the comparison leads with
   # @param name [String] the strategy's, for assistive tech
-  def initialize(plan:, settings:, goal:, name:, full_width: false)
+  def initialize(plan:, settings:, name:, variant: "secondary", size: "md")
     @plan = plan
     @settings = settings
-    @goal = goal
     @name = name
-    @full_width = full_width
+    @variant = variant
+    @size = size
   end
 end

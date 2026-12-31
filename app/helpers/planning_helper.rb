@@ -24,37 +24,13 @@ module PlanningHelper
     end
   end
 
-  # What a tax strategy does, from a plan's settings for it.
-  def tax_strategy_name(settings)
-    converts, shields, bracket = settings.values_at("strategy_converts", "strategy_shields", "strategy_bracket")
-    does = { [ true, true ] => "both", [ true, false ] => "converts", [ false, true ] => "shields" }[[ converts, shields ]] if bracket
-    does ? t("retirement_plans.optimizer.names.#{does}", rate: bracket) : t("retirement_plans.optimizer.no_strategy")
-  end
-
-  # What sets a strategy apart from others of the same name, and its withdrawal
-  # order where that isn't the plan's own; nil without any.
-  # @param settings [Hash] as in RetirementPlan::Optimizer::Try
-  # @param usual_order [Array<String>] the plan's own
-  def tax_strategy_details(settings, plan:, usual_order:)
-    age, cap, subsidy, surcharge, order = settings.values_at("conversions_until_age", "conversions_yearly_cap", "strategy_subsidy_limit", "strategy_surcharge_tier", "withdrawal_order")
-    parts = []
-    if settings["strategy_bracket"]
-      parts << t("retirement_plans.optimizer.until_age", age: age) if age
-      parts << t("retirement_plans.optimizer.yearly_cap", amount: Money.new(cap.round, plan.user.family.currency).format(precision: 0)) if cap
-      parts << t("retirement_plans.optimizer.subsidy_limit", limit: subsidy) if subsidy
-      parts << t("retirement_plans.optimizer.surcharge_tiers.#{surcharge}") if surcharge
-    end
-    parts << withdrawal_order_text(order, plan) if order != usual_order
-    parts.join(". ").presence
-  end
-
   # The types of money the plan has, first to last.
   def withdrawal_order_text(order, plan)
-    return t("retirement_plans.optimizer.usual_order") if order.empty?
+    return t("retirement_plans.withdrawal_order_text.usual") if order.empty?
 
     held = plan.account_pool(as_of: Date.current).pool.pots.map(&:source) | [ :tax_free ]
     names = order.map(&:to_sym).select { |source| source.in?(held) }.map { |source| t("retirement_plans.withdrawal_order.sources.#{source}") }
-    t("retirement_plans.optimizer.order", order: names.join(", "))
+    t("retirement_plans.withdrawal_order_text.order", order: names.join(", "))
   end
 
   # A plan's rate, without zeros it does not need: 7%, 0.1%.

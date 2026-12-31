@@ -1,0 +1,7 @@
+<%= render layout: "planning/sections/page", locals: { section: :tax_strategy, plan: @retirement_plan, outlook: @outlook } do %>
+  <% if @path %>
+    <div id="strategy-setup" class="max-w-xl mx-auto py-4 sm:py-10"><%= render "planning/tax_strategies/#{@path}", plan: @retirement_plan %></div>
+  <% else %>
+    <%= render "planning/tax_strategies/start", plan: @retirement_plan %>
+  <% end %>
+<% end %>

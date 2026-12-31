@@ -233,64 +233,128 @@ en:
         selling_costs: Cost of selling property
         admin_costs: Legal and admin costs
         federal_tax: Federal estate tax
-        net: What your estate keeps
+        net: Net legacy
         charity: To charity
         to_heirs: To your heirs
     new_roth: Converted to a Roth
-    conversions:
-      title: What you convert each year
-      body: Money moved from pre-tax accounts to a Roth, and all the tax you pay that year. In today's money.
-      converted: Converted
-      taxes: Tax that year
-    optimizer:
-      strategies: Tax strategies
-      strategy: Strategy
-      current: Your plan now
-      saved: "%{name}'s own strategy"
-      trying: Trying now
-      charted: Strategy to chart
-      no_strategy: No tax strategy
-      nothing_better: Nothing we tried beats your plan as it is.
-      nothing_better_saved: "Nothing we tried beats %{name}'s own strategy."
-      found: These are the best strategies we found for your plan.
-      idle: "%{part} of that comes from required withdrawals you don't spend. They build up in %{held_in}, which grows %{rate} a year, and this strategy leaves fewer of them. If that money went to %{invested_in} instead, the same strategy would add %{gain}."
-      idle_all: "All of that comes from required withdrawals you don't spend. They build up in %{held_in}, which grows %{rate} a year, and this strategy leaves fewer of them. If that money went to %{invested_in} instead, the same strategy wouldn't add anything."
-      better:
-        estate: "The best strategy adds %{amount} to what your estate keeps."
-        taxes: "The best strategy saves %{amount} of tax over your plan."
-        net_worth: "The best strategy leaves %{amount} more net worth at the end."
-        health: "The best strategy saves %{amount} on health insurance over your plan."
-      until_age: "Stops converting at %{age}"
-      yearly_cap: "Converts at most %{amount} a year"
-      subsidy_limit: "Stays under %{limit}% of the poverty level while you have marketplace insurance"
-      surcharge_tiers:
-        "0": Avoids Medicare surcharges
-        "1": Accepts the first Medicare surcharge
-        "2": Accepts the first two Medicare surcharges
-      usual_order: Uses the usual withdrawal order
+    withdrawal_order_text:
+      usual: Usual withdrawal order
       order: "Spends in this order: %{order}"
-      names:
-        converts: "Convert to a Roth, up to the %{rate}% bracket"
-        shields: "Keep pre-tax withdrawals within the %{rate}% bracket"
-        both: "Convert to a Roth and keep pre-tax withdrawals within the %{rate}% bracket"
-      columns:
-        net_estate: Your estate keeps
-        taxes: Lifetime tax
-        health: Insurance surcharges less subsidies
-        net_worth: Net worth at the end
-      try: Try it
-      try_this: "Try it: %{name}"
-      note: Amounts are in today's money, on your plan's expected growth. A strategy can gain from tax, and from keeping money in accounts that grow faster. This is an estimate, not tax advice. Check your chance of success after you choose one.
+    strategy_impact:
+      with: With strategy
+      without: No strategy
+      change: Change
+      more: more in
+      less: less in
+      same: No change in
+      choose: "Showing %{metric}. Choose another figure"
+      todays_money: In today's money.
+      sentences:
+        taxes:
+          more: "Your strategy costs you an additional %{amount} in taxes over the life of your plan."
+          less: "Your strategy saves you %{amount} in taxes over the life of your plan."
+          same: Your strategy doesn't change your taxes over the life of your plan.
+        effective_rate:
+          more: "Your strategy raises your average effective tax rate by %{amount}."
+          less: "Your strategy lowers your average effective tax rate by %{amount}."
+          same: Your strategy doesn't change your average effective tax rate.
+        net_worth:
+          more: "Your strategy increases your net worth at the end of your plan by %{amount}."
+          less: "Your strategy decreases your net worth at the end of your plan by %{amount}."
+          same: Your strategy doesn't change your net worth at the end of your plan.
+        net_legacy:
+          more: "Your strategy increases what you leave behind by %{amount}."
+          less: "Your strategy decreases what you leave behind by %{amount}."
+          same: Your strategy doesn't change what you leave behind.
+        taxable_income:
+          more: "Your strategy adds %{amount} of taxable income over the life of your plan."
+          less: "Your strategy avoids %{amount} of taxable income over the life of your plan."
+          same: Your strategy doesn't change your taxable income over the life of your plan.
+        withdrawals:
+          more: "Your strategy withdraws %{amount} more over the life of your plan."
+          less: "Your strategy withdraws %{amount} less over the life of your plan."
+          same: Your strategy doesn't change what you withdraw over the life of your plan.
+        required:
+          more: "Your strategy adds %{amount} of required withdrawals over the life of your plan."
+          less: "Your strategy avoids %{amount} of required withdrawals over the life of your plan."
+          same: Your strategy doesn't change your required withdrawals.
+        surcharges:
+          more: "Your strategy adds %{amount} of Medicare surcharges over the life of your plan."
+          less: "Your strategy avoids %{amount} of Medicare surcharges over the life of your plan."
+          same: Your strategy doesn't change your Medicare surcharges.
+        conversions:
+          more: "Your strategy moves %{amount} to Roth accounts over the life of your plan."
+          less: "Your strategy moves %{amount} less to Roth accounts over the life of your plan."
+          same: Your strategy converts nothing to Roth accounts.
+        harvesting:
+          more: "Your strategy realizes %{amount} of gains early over the life of your plan."
+          less: "Your strategy realizes %{amount} less in gains early over the life of your plan."
+          same: Your strategy harvests no gains.
+        shielding:
+          more: "Your strategy keeps %{amount} of withdrawals out of tax-deferred accounts over the life of your plan."
+          less: "Your strategy keeps %{amount} less of withdrawals out of tax-deferred accounts over the life of your plan."
+          same: Your strategy shields no withdrawals.
+    strategy_overview:
+      title: Tax strategy
+      "off": "Off"
+      module_off: "Off"
+      module_idle: Nothing to do in this plan
+      module_years: "%{module} by year"
+      optimize: Optimize
+      optimize_hint: Find the best strategy for your goals.
+      compare: Compare
+      compare_hint: Explore and compare alternative strategies.
+      chance: Chance of success impact
+      chance_loading: Working out your chance of success…
+      chance_unknown: Not available
+      chance_same: No change
+      chance_more: "%{points} points higher"
+      chance_less: "%{points} points lower"
+      details: Details by year
+      note: Amounts are in today's money, on your plan's expected growth. A strategy can gain from tax, and from keeping money in accounts that grow faster. This is an estimate, not tax advice.
+    strategy_results:
+      winner: Winner
+      gained:
+        estate: gained in net legacy vs. no strategy
+        taxes: less in lifetime taxes vs. no strategy
+        net_worth: gained in net worth vs. no strategy
+        rate: off your effective tax rate vs. no strategy
+        required: less in required withdrawals vs. no strategy
+        surcharges: less in Medicare surcharges vs. no strategy
+        health: less for health insurance vs. no strategy
+      gain:
+        more: "+%{amount}"
+        less: "-%{amount}"
+      lasts: The best strategy we found for your plan.
+      tried:
+        one: "%{count} strategy evaluated."
+        other: "%{count} strategies evaluated."
+      nothing_better:
+        one: "%{count} strategy evaluated. It doesn't beat no strategy for this goal."
+        other: "%{count} strategies evaluated. None beats no strategy for this goal."
+      top: Top strategies
+      apply: Apply strategy
+      apply_this: "Apply strategy: %{name}"
+      alternatives: Explore alternatives
+      used: In your plan
+      safe: Applying it opens a What If. Your plan stays as it is until you keep the changes.
+      idle: "%{part} of the gain comes from required withdrawals you don't spend. They build up in %{held_in}, which grows %{rate} a year, and this strategy leaves fewer of them. If that money went to %{invested_in} instead, the same strategy would add %{gain}."
+      idle_all: "All of the gain comes from required withdrawals you don't spend. They build up in %{held_in}, which grows %{rate} a year, and this strategy leaves fewer of them. If that money went to %{invested_in} instead, the same strategy wouldn't add anything."
+    strategy_table:
+      strategy: Strategy
+      current: Your strategy
+      none_hint: Your plan without a tax strategy.
+      best: "Best:"
     strategy_chart:
       title: Year by year against your plan
       show: What to chart
       measures:
         taxes: Tax
-        estate: Estate
+        estate: Net legacy
         net_worth: Net worth
       hints:
         taxes: The tax you pay each year, in today's money.
-        estate: What your estate would keep if your plan ended that year, in today's money.
+        estate: "Net legacy is what your heirs would receive after taxes, costs, and debt if your plan ended that year, in today's money."
         net_worth: Your net worth at each year end, in today's money, before any tax still owed on it.
       payback: "Costs %{extra} more tax by age %{age}, then saves %{saved} after that."
       heirs: "Your heirs owe %{amount} less tax on what you leave them."
@@ -394,24 +458,7 @@ en:
       answers: Answers
       difference: Difference
       by_year: Net worth at each year end
-      other_strategies: See all strategies
-      goals:
-        estate:
-          more: "Your estate keeps %{amount} more."
-          less: "Your estate keeps %{amount} less."
-          same: Your estate keeps the same.
-        taxes:
-          more: "You pay %{amount} more tax over the plan."
-          less: "You pay %{amount} less tax over the plan."
-          same: You pay the same tax over the plan.
-        net_worth:
-          more: "You end with %{amount} more net worth."
-          less: "You end with %{amount} less net worth."
-          same: You end with the same net worth.
-        health:
-          more: "Your income adds %{amount} to health insurance."
-          less: "You save %{amount} on health insurance."
-          same: Health insurance costs the same.
+      other_strategies: Back to tax strategy
       note: Amounts are in today's money. Net worth is before any tax still owed on it. The difference is the second plan less the first.
       unprojected: "Nothing to project yet, so no figures: %{plans}. Check its year of birth, retirement date and spending."
       year_at_age: "%{year}, at %{age}"
@@ -427,7 +474,7 @@ en:
         retirement: Retires
         at_retirement: Net worth when you retire
         at_end: Net worth at the end
-        net_estate: What your estate keeps
+        net_estate: Net legacy
         taxes: Tax over the whole plan
         health: Insurance surcharges less subsidies
         penalties: Early withdrawal penalties

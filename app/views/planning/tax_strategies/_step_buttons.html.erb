@@ -1,0 +1,9 @@
+<%# locals: (finish: nil) %>
+<div class="flex items-center justify-between gap-3 mt-8">
+  <%= render DS::Link.new(text: t("planning.tax_strategies.setup.back"), variant: "ghost", icon: "arrow-left", href: setup_planning_tax_strategy_path(plan_id: params[:plan_id]), data: { form_steps_target: "leave" }) %>
+  <%= render DS::Button.new(text: t("planning.tax_strategies.setup.back"), variant: "ghost", icon: "arrow-left", type: "button", hidden: true, data: { form_steps_target: "back", action: "form-steps#back" }) %>
+  <%= render DS::Button.new(text: t("planning.tax_strategies.setup.continue"), variant: "primary", type: "button", hidden: true, data: { form_steps_target: "next", action: "form-steps#next" }) %>
+  <% if finish %>
+    <%= render DS::Button.new(text: finish, variant: "primary", type: "submit", hidden: true, data: { form_steps_target: "finish" }) %>
+  <% end %>
+</div>

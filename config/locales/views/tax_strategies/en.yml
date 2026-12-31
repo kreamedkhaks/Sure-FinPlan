@@ -1,0 +1,194 @@
+---
+en:
+  tax_strategies:
+    none: No strategy
+    name: "%{does} %{target}"
+    does:
+      converts: Convert
+      shields: Shield
+      harvests: Harvest
+      converts_shields: Convert and shield
+      converts_harvests: Convert and harvest
+      shields_harvests: Shield and harvest
+      converts_shields_harvests: Convert, shield, and harvest
+    to:
+      bracket: "to %{rate}%"
+      surcharge: "below IRMAA cliff %{number}"
+      subsidy: "below %{limit}% FPL"
+      income: "to %{amount} of taxable income"
+    chips:
+      gains: "Gains at %{rate}%"
+      niit: No NIIT
+      surcharge: "Below IRMAA cliff %{number}"
+      subsidy: "Below %{limit}% FPL"
+      strategy:
+        between: "Ages %{from} to %{to}"
+        from: "From %{from}"
+        until: "Until %{to}"
+      converts:
+        between: "Converts from %{from} to %{to}"
+        from: "Converts from %{from}"
+        until: "Converts until %{to}"
+        cap: "Converts up to %{amount} a year"
+      shields:
+        between: "Shields from %{from} to %{to}"
+        from: "Shields from %{from}"
+        until: "Shields until %{to}"
+      harvests:
+        between: "Harvests from %{from} to %{to}"
+        from: "Harvests from %{from}"
+        until: "Harvests until %{to}"
+        cap: "Harvests up to %{amount} a year"
+    targets:
+      bracket:
+        name: Tax bracket
+        hint: Fill an income tax bracket each year.
+        explain: Fill this marginal rate without crossing into the next. Deductions and taxed Social Security count.
+      surcharge:
+        name: IRMAA cliff
+        hint: Stay below a Medicare surcharge (IRMAA) income threshold.
+        explain: Stay below this Medicare premium surcharge tier. Medicare goes by your income two years earlier.
+      subsidy:
+        name: ACA / FPL
+        hint: Keep income below a federal poverty level multiple to preserve ACA premium subsidies.
+        explain: Stay below this multiple of the federal poverty level.
+      income:
+        name: Income target
+        hint: Set a specific income target.
+        field: "Taxable income a year (%{currency})"
+        explain: A yearly taxable income, adjusted for inflation.
+    modules:
+      converts:
+        name: Roth conversions
+        hint: Convert from tax-deferred to Roth accounts to fill your target each year.
+      shields:
+        name: Withdrawal shielding
+        hint: Cap tax-deferred withdrawals at your target, shifting the excess to tax-free sources.
+      harvests:
+        name: Gain harvesting
+        hint: Realize capital gains at favorable rates to reset your cost basis.
+    limits:
+      gains:
+        name: Capital gains bracket
+        hint: Stay within a specific capital gains tax bracket.
+        field: Stay within
+      niit:
+        name: Avoid NIIT
+        hint: Cap income to avoid the 3.8% net investment income tax.
+      surcharge:
+        name: Avoid IRMAA surcharges
+        hint: Cap income to avoid Medicare premium surcharges, starting two years before Medicare.
+        field: Stay below
+      subsidy:
+        name: Preserve ACA subsidies
+        hint: Cap income to preserve subsidies in years with marketplace insurance.
+        field: Stay below
+    options:
+      bracket: "%{rate}%: up to %{amount} of taxable income"
+      gains:
+        "0": "0%, tax-free: up to %{amount} of taxable income"
+        "15": "15%: up to %{amount} of taxable income"
+      no_surcharge: "Cliff 1, no surcharges: below %{amount}"
+      surcharge: "Cliff %{number}, adds %{adds} a month: below %{amount}"
+      subsidy:
+        "100": "100% FPL: largest subsidies"
+        "138": "138% FPL: Medicaid boundary"
+        "150": "150% FPL: most help with cost sharing"
+        "200": "200% FPL: some help with cost sharing"
+        "250": "250% FPL: last level with help on cost sharing"
+        "300": "300% FPL: premium subsidies only"
+        "400": "400% FPL: where subsidies end"
+    common:
+      convert_shield_12:
+        name: Convert and shield to 12%
+        hint: Convert to Roth and cap tax-deferred withdrawals up to the 12% bracket ceiling.
+      convert_shield_22:
+        name: Convert and shield to 22%
+        hint: Convert to Roth and cap tax-deferred withdrawals up to the 22% bracket ceiling.
+      convert_shield_24:
+        name: Convert and shield to 24%
+        hint: Convert to Roth and cap tax-deferred withdrawals up to the 24% bracket ceiling.
+      harvest_12:
+        name: Convert, shield, and harvest to 12%
+        hint: Convert, shield, and harvest gains at 0% up to the 12% bracket ceiling.
+      harvest_22:
+        name: Convert, shield, and harvest to 22%
+        hint: Convert, shield, and harvest gains at 15% up to the 22% bracket ceiling.
+      harvest_24:
+        name: Convert, shield, and harvest to 24%
+        hint: Convert, shield, and harvest gains at 15% up to the 24% bracket ceiling.
+      cliff_1:
+        name: Convert and shield below IRMAA cliff 1
+        hint: Convert to Roth and cap withdrawals to avoid all Medicare surcharges.
+      cliff_2:
+        name: Convert and shield below IRMAA cliff 2
+        hint: Convert to Roth and cap withdrawals, accepting the first Medicare surcharge.
+      ceilings_12:
+        name: Convert, shield, and harvest to 12% under all ceilings
+        hint: Fill the 12% bracket while respecting the NIIT, IRMAA, and ACA ceilings.
+      ceilings_22:
+        name: Convert, shield, and harvest to 22% under all ceilings
+        hint: Fill the 22% bracket while respecting the NIIT, IRMAA, and ACA ceilings.
+      ceilings_24:
+        name: Convert, shield, and harvest to 24% under all ceilings
+        hint: Fill the 24% bracket while respecting the NIIT, IRMAA, and ACA ceilings.
+      shield_10:
+        name: Shield to 10%
+        hint: Cap tax-deferred withdrawals at the 10% bracket ceiling.
+      shield_35:
+        name: Shield to 35%
+        hint: Cap tax-deferred withdrawals at the 35% bracket ceiling.
+    goals:
+      estate:
+        name: Higher net legacy
+        hint: Estate value after taxes, costs, and debt.
+        searching: Maximizing net legacy
+      taxes:
+        name: Lower lifetime taxes
+        hint: Cumulative tax liability over the life of your plan.
+        searching: Minimizing lifetime taxes
+      net_worth:
+        name: Higher net worth
+        hint: Total assets minus liabilities at the end of your plan.
+        searching: Maximizing net worth
+      rate:
+        name: Lower effective tax rate
+        hint: Average effective tax rate across your plan.
+        searching: Minimizing your effective tax rate
+      required:
+        name: Lower required withdrawals
+        hint: Required minimum distributions (RMDs) over your plan.
+        searching: Minimizing required withdrawals
+      surcharges:
+        name: Lower Medicare surcharges
+        hint: Income-related Medicare premium surcharges (IRMAA) over your plan.
+        searching: Minimizing Medicare surcharges
+      health:
+        name: Cheapest health insurance
+        hint: Medicare surcharges less ACA subsidies over your plan.
+        searching: Minimizing health insurance costs
+    depths:
+      quick:
+        name: Quick
+        hint: Get fast results based on typical strategies.
+      standard:
+        name: Standard
+        hint: Explore every bracket and module, with common constraints.
+      deep:
+        name: Deep
+        hint: Search more targets, constraints, ages, and caps.
+      extreme:
+        name: Extreme
+        hint: Test the widest range of configurations. This takes the longest.
+    metrics:
+      taxes: { name: Tax liability, inline: taxes, hint: "Income and payroll tax, a year." }
+      effective_rate: { name: Effective tax rate, inline: effective tax rate, hint: Tax as a share of the year's income. }
+      net_legacy: { name: Net legacy, inline: net legacy, hint: "What your heirs would receive after taxes, costs, and debt if your plan ended that year." }
+      net_worth: { name: Net worth, inline: net worth, hint: Everything you own less everything you owe. }
+      taxable_income: { name: Taxable income, inline: taxable income, hint: Federal taxable income after deductions. }
+      withdrawals: { name: Withdrawals, inline: withdrawals, hint: What comes out of your accounts to live on. }
+      required: { name: Required withdrawals (RMDs), inline: required withdrawals, hint: What has to come out of tax-deferred accounts by age. }
+      surcharges: { name: Medicare surcharges (IRMAA), inline: Medicare surcharges, hint: What your income adds to Medicare premiums. }
+      conversions: { name: Roth conversions, inline: Roth conversions, hint: Moved from tax-deferred to Roth accounts. }
+      harvesting: { name: Gain harvesting, inline: harvested gains, hint: Gains realized to reset cost basis. }
+      shielding: { name: Withdrawal shielding, inline: shielded withdrawals, hint: Tax-deferred withdrawals avoided by using other accounts. }

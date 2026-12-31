@@ -1,3 +1,9 @@
+<% if plain? %>
+<svg viewBox="<%= DS::Sparkline::LEFT_PAD %> 10 <%= DS::Sparkline::SPAN.to_i %> 54" preserveAspectRatio="none" class="<%= css %>" role="img" aria-label="<%= aria_label %>">
+  <polygon points="<%= area_points %>" fill="currentColor" opacity="0.15" />
+  <polyline points="<%= polyline_points %>" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
+</svg>
+<% else %>
 <svg viewBox="0 0 <%= DS::Sparkline::WIDTH %> <%= DS::Sparkline::HEIGHT %>" class="<%= css %>" role="img" aria-label="<%= aria_label %>">
   <polyline points="<%= polyline_points %>"
             fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.7" />
@@ -11,3 +17,4 @@
           fill="currentColor" opacity="0.5" font-size="9"><%= text %></text>
   <% end %>
 </svg>
+<% end %>

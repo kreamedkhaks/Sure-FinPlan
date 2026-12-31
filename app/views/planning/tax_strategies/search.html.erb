@@ -1,0 +1,11 @@
+<%= render layout: "planning/sections/page", locals: { section: :tax_strategy, plan: @retirement_plan, outlook: @outlook } do %>
+  <div id="strategy-search-results" class="max-w-4xl mx-auto space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-2xl font-semibold text-primary"><%= t("tax_strategies.goals.#{@goal}.searching") %></h2>
+      <%= render DS::Link.new(text: t(".change"), variant: "secondary", size: "sm", icon: "sliders-horizontal", href: setup_planning_tax_strategy_path(path: "optimize", plan_id: params[:plan_id])) %>
+    </div>
+    <%= turbo_frame_tag "strategy-results", src: results_planning_tax_strategy_path(goal: @goal, depth: @depth, plan_id: @retirement_plan.id), target: "_top" do %>
+      <%= render "planning/tax_strategies/progress", count: nil %>
+    <% end %>
+  </div>
+<% end %>

@@ -11,9 +11,11 @@ class RetirementPlan::AccountLedger
   # pool worked it out, `sources` what each account gave, in the order they
   # paid, and `bill` the year's RetirementPlan::Taxes::Bill, nil for a plan that
   # doesn't work tax out. `paid_in` is the opening one, as the pool takes it.
-  # `converted` is what moved from each account to a Roth as the year ended, and `allowance` what the
-  # pool was held to, nil without one.
-  Record = Data.define(:year, :opening, :paid_in, :contribution, :workplace, :withdrawal, :accounts, :sources, :bill, :converted, :allowance)
+  # `converted` is what moved from each account to a Roth as the year ended,
+  # `harvested` the gain taken in each as it did, and `shielded` what pre-tax
+  # accounts were spared. `allowance` is what the pool was held to for that, nil
+  # without one, and `taxed_income` what the bill is on, nil without one.
+  Record = Data.define(:year, :opening, :paid_in, :contribution, :workplace, :withdrawal, :accounts, :sources, :bill, :converted, :harvested, :shielded, :allowance, :taxed_income)
 
   # What came out of an account: `amount` with the `penalty` in it, of which
   # `income` and `gain` were taxed as such. Both are nil without tax.
@@ -22,8 +24,13 @@ class RetirementPlan::AccountLedger
   # A conversion can come out without a penalty from the fifth year after it.
   CONVERSION_YEARS = 5
   # A year as it goes with some months: the RetirementPlan::AccountPool::Year,
-  # what it is taxed on, what is converted as it ends, and the allowance.
-  Outcome = Data.define(:passed, :taxed, :converted, :allowance)
+  # what it is taxed on, what is converted and harvested as it ends, what was
+  # shielded, and the allowance.
+  Outcome = Data.define(:passed, :taxed, :converted, :harvested, :shielded, :allowance) do
+    def initialize(passed:, taxed: nil, converted: {}, harvested: {}, shielded: 0, allowance: nil)
+      super
+    end
+  end
 
   # `untaxed_by_year` is #untaxed as each year ended, for a plan that works tax out.
   attr_reader :records, :untaxed_by_year
@@ -56,13 +63,15 @@ class RetirementPlan::AccountLedger
   # records it.
   def pass(year, stretches, bill: nil)
     opening = @balances
-    outcome = bill ? outcome(stretches, year) : Outcome.new(passed: advance(stretches, year), taxed: nil, converted: {}, allowance: nil)
+    outcome = bill ? outcome(stretches, year) : Outcome.new(passed: advance(stretches, year))
     passed = outcome.passed
     contribution, workplace, withdrawal = %i[contribution workplace withdrawn].map { |amount| stretches.sum(&amount) }
 
     @records << Record.new(year: year.year, opening: opening, paid_in: @paid_in, contribution: contribution, workplace: workplace, withdrawal: withdrawal,
-                           accounts: after_converting(passed, outcome.converted), sources: sources_of(passed, taxed: bill), bill: bill, converted: outcome.converted, allowance: outcome.allowance)
+                           accounts: after_converting(passed, outcome.converted), sources: sources_of(passed, taxed: bill), bill: bill, converted: outcome.converted,
+                           harvested: outcome.harvested, shielded: outcome.shielded, allowance: outcome.allowance, taxed_income: (year.income.drawing(outcome.taxed) if bill))
     carry(passed, opening, contribution - workplace, workplace, year.share) if bill
+    outcome.harvested.each { |id, gain| @savings.fetch(id).add_basis(gain) }
     convert(outcome.converted, year.year)
     @untaxed_by_year[year.year] = untaxed if bill
     @balances = @records.last.accounts.balances
@@ -85,14 +94,23 @@ class RetirementPlan::AccountLedger
       return @outcome.last if @outcome && @outcome.first == key
 
       strategy = @strategy if year.share == 1
-      passed = advance(stretches, year)
-      allowance = room(year, taxed_on(passed, year) { |pot| pot.tax != :deferred }) if strategy&.shield
+      passed = unshielded = advance(stretches, year)
+      allowance = room(year, taxed_on(passed, year) { |pot| pot.tax != :deferred }) if strategy&.shields_in?(year.year)
       passed = advance(stretches, year, allowance: allowance) if allowance
       taxed = taxed_on(passed, year)
       converted = strategy&.converts_in?(year.year) ? conversions_in(passed, year, taxed) : {}
       converted.each { |id, amount| taxed += RetirementPlan::Taxes::Drawn.of(pot(id).owner, income: @savings.fetch(id).taxed_part_of(amount).income) }
+      harvested = strategy&.harvests_in?(year.year) ? harvests_in(passed, year, taxed) : {}
+      harvested.each { |id, gain| taxed += RetirementPlan::Taxes::Drawn.of(pot(id).owner, gain: gain) }
 
-      Outcome.new(passed: passed, taxed: taxed, converted: converted, allowance: allowance).tap { |outcome| @outcome = [ key, outcome ] }
+      outcome = Outcome.new(passed: passed, taxed: taxed, converted: converted, harvested: harvested, allowance: allowance,
+                            shielded: allowance ? [ pretax_from(unshielded) - pretax_from(passed), 0 ].max : 0)
+      @outcome = [ key, outcome ]
+      outcome
+    end
+
+    def pretax_from(passed)
+      passed.withdrawals.sum { |id, amount| pot(id).tax == :deferred ? amount : 0 }
     end
 
     # What a year is taxed on, of all its accounts or of those the block picks.
@@ -104,22 +122,21 @@ class RetirementPlan::AccountLedger
       end
     end
 
-    # Under the strategy's bracket and limits, on top of the plan's income and
-    # `taxed`.
-    def room(year, taxed)
-      held = @pool.pots.select { |pot| pot.tax == :deferred }.group_by(&:owner).transform_values { |pots| pots.sum { |pot| @balances.fetch(pot.id) }.to_f }
-      theirs = held.fetch(:partner, 0) + held.fetch(:both, 0) / 2
-      share = held.values.sum.positive? ? theirs / held.values.sum : 0
-      income = year.income.drawing(taxed)
-      under_bracket = @taxes.room(year.year, income, bracket: @strategy.bracket, partner_share: share)
-      return under_bracket unless @health && year.coverage
+    # Under the strategy's target and limits, on top of the plan's income and
+    # `taxed`: how much more can come out of the accounts of a kind of `tax`.
+    def room(year, taxed, tax: :deferred)
+      @strategy.room(year.year, year.income.drawing(taxed), taxes: @taxes, health: @health, coverage: year.coverage,
+                     partner_share: partner_share(tax), as: tax == :taxable ? :gain : :income)
+    end
 
-      [ under_bracket, @health.room(year.year, income, year.coverage, @strategy, partner_share: share) ].min
+    def partner_share(tax)
+      held = @pool.pots.select { |pot| pot.tax == tax }.group_by(&:owner).transform_values { |pots| pots.sum { |pot| @balances.fetch(pot.id) }.to_f }
+      held.values.sum.positive? ? (held.fetch(:partner, 0) + held.fetch(:both, 0) / 2) / held.values.sum : 0
     end
 
     # From each account in turn, of what the year leaves in it.
     def conversions_in(passed, year, taxed)
-      left = [ room(year, taxed), @strategy.cap_in(year.year) ].compact.min
+      left = [ room(year, taxed), @strategy.conversion_cap_in(year.year) ].compact.min
       @pool.convertible.each_with_object({}) do |pot, converted|
         amount = [ passed.balances.fetch(pot.id), left ].min.to_d.round(2, :down)
         next unless amount.positive?
@@ -127,6 +144,27 @@ class RetirementPlan::AccountLedger
         converted[pot.id] = amount
         left -= amount
       end
+    end
+
+    # Of the gain each account ends the year with. Selling and buying back the
+    # same day leaves its balance as it was.
+    def harvests_in(passed, year, taxed)
+      left = [ room(year, taxed, tax: :taxable), @strategy.harvest_cap_in(year.year) ].compact.min
+      @pool.pots.select { |pot| pot.tax == :taxable && !pot.locked }.each_with_object({}) do |pot, harvested|
+        savings = @savings.fetch(pot.id).dup
+        savings.move(withdrawn: passed.withdrawals.fetch(pot.id, 0), growth: passed.growth.fetch(pot.id) - passed.fees.fetch(pot.id))
+        savings.add_basis(yearly_income_of(pot, @balances, year.share))
+        gain = [ savings.gain, left ].min.floor(2)
+        next unless gain.positive?
+
+        harvested[pot.id] = gain
+        left -= gain
+      end
+    end
+
+    # The interest and dividends of a year, taxed as they are paid.
+    def yearly_income_of(pot, opening, share)
+      opening.fetch(pot.id) * (pot.interest_rate + pot.dividend_rate) * share
     end
 
     def after_converting(passed, converted)
@@ -192,7 +230,7 @@ class RetirementPlan::AccountLedger
         savings = @savings.fetch(pot.id)
         savings.move(withdrawn: passed.withdrawals.fetch(pot.id, 0), growth: passed.growth.fetch(pot.id) - passed.fees.fetch(pot.id))
         # Taxed already, so it isn't a gain when it comes out.
-        savings.add_basis(opening.fetch(pot.id) * (pot.interest_rate + pot.dividend_rate) * share)
+        savings.add_basis(yearly_income_of(pot, opening, share))
       end
       @savings.fetch(@pool.reinvested_to).add_as(:taxable, passed.reinvested)
       @savings.fetch(@pool.savings_to).add_as(pot(@pool.savings_to).tax, saved)

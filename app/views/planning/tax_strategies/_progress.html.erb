@@ -1,0 +1,6 @@
+<%# locals: (count:) %>
+<div class="flex flex-col items-center gap-3 py-16 text-center" role="status">
+  <%= icon("loader-circle", size: "lg", class: "motion-safe:animate-spin") %>
+  <p class="text-sm font-medium text-primary"><%= count ? t("planning.tax_strategies.progress.tried", count: count) : t("planning.tax_strategies.progress.starting") %></p>
+  <p class="text-sm text-secondary"><%= t("planning.tax_strategies.progress.body") %></p>
+</div>
