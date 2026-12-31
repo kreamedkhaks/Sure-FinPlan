@@ -27,7 +27,7 @@ module RetirementPlansHelper
   # The years of a line's lower pay, and the share of pay it is.
   def retirement_stream_part_time(stream)
     t("retirement_plans.show.part_time", share: number_to_percentage(stream.part_time_share_percent, precision: 2, strip_insignificant_zeros: true),
-                                         from: stream_month(stream.part_time_from, stream.part_time_from_month), to: stream_month(stream.part_time_to, stream.part_time_to_month))
+                                         from: part_time_edge(stream, :part_time_from), to: part_time_edge(stream, :part_time_to))
   end
 
   # An income's type, and whose it is.
@@ -140,6 +140,13 @@ module RetirementPlansHelper
   end
 
   private
+    # Either end of part-time years, as its milestone or its month.
+    def part_time_edge(stream, side)
+      return stream_month(stream.public_send(side), stream.public_send(:"#{side}_month")) if stream.public_send(:"#{side}_anchor").nil?
+
+      stream.public_send(:"#{side}_at_retirement") ? t("planning.milestones.retirement") : stream.public_send(:"#{side}_milestone")&.name
+    end
+
     # The milestone one end is tied to, in words; nil for a plain year.
     def retirement_stream_edge(stream, side)
       return if stream.public_send(:"#{side}_anchor").nil?

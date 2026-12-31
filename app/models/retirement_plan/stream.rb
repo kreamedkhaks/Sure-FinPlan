@@ -42,6 +42,8 @@ class RetirementPlan::Stream < ApplicationRecord
 
   anchors :start, milestone: :start_milestone, retirement: :start_at_retirement
   anchors :end, milestone: :end_milestone, retirement: :end_at_retirement
+  anchors :part_time_from, milestone: :part_time_from_milestone, retirement: :part_time_from_at_retirement
+  anchors :part_time_to, milestone: :part_time_to_milestone, retirement: :part_time_to_at_retirement
 
   before_validation :default_currency, on: :create
   before_validation :follow_frequency, if: -> { @frequency }
@@ -77,8 +79,8 @@ class RetirementPlan::Stream < ApplicationRecord
   validates :tax_rate, numericality: { greater_than_or_equal_to: 0, less_than: 1 }
   with_options if: :part_time? do
     validates :part_time_share, numericality: { greater_than_or_equal_to: 0, less_than: 1 }
-    validates :part_time_from, numericality: { only_integer: true }
-    validates :part_time_to, numericality: { only_integer: true, greater_than_or_equal_to: ->(stream) { stream.part_time_from || 0 } }
+    validates :part_time_from, numericality: { only_integer: true }, unless: :part_time_from_anchor
+    validates :part_time_to, numericality: { only_integer: true, greater_than_or_equal_to: ->(stream) { stream.part_time_from || 0 } }, unless: :part_time_to_anchor
     validate :part_time_ends_no_earlier_than_it_starts
   end
   validate :percent_inputs_are_numbers
@@ -151,7 +153,7 @@ class RetirementPlan::Stream < ApplicationRecord
 
   # Whether any part of a part-time stretch is filled in.
   def part_time?
-    [ part_time_share, part_time_from, part_time_to ].any?
+    [ part_time_share, part_time_from, part_time_to, part_time_from_anchor, part_time_to_anchor ].any?
   end
 
   # The span its type usually has: work until retirement, a benefit from it.
@@ -258,10 +260,15 @@ class RetirementPlan::Stream < ApplicationRecord
     RetirementPlan::Simulation::Stream.new(id:, kind:, annual_amount: amount * kept, treatment:, start_year:, end_year:, start_month:, end_month:, indexed:, coverage:,
                                            valued_on: follows_home? ? date : valued_on, seeded: source != "manual" && kind == "expense", growth_rate: simulated_growth_rate, every_years:,
                                            repayment: repayment?, start_link:, end_link:, workplace_share: (contribution_rate + employer_rate) / kept,
-                                           part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to, from_month: part_time_from_month, to_month: part_time_to_month) if part_time?))
+                                           part_time: (simulated_part_time if part_time?))
   end
 
   private
+    def simulated_part_time
+      RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to, from_month: part_time_from_month, to_month: part_time_to_month,
+                                            from_link: ([ part_time_from_anchor, "from", 0 ] if part_time_from_anchor), to_link: ([ part_time_to_anchor, "until", 0 ] if part_time_to_anchor))
+    end
+
     def follow_frequency
       one_off = @frequency.in?(%w[once repeats])
       self.kind = if taxed? then one_off ? "one_off_income" : "income"
@@ -325,7 +332,7 @@ class RetirementPlan::Stream < ApplicationRecord
         self.earner ||= "you"
       else
         self.income_type = self.earner = nil
-        self.part_time_share = self.part_time_from = self.part_time_to = self.part_time_from_month = self.part_time_to_month = nil
+        self.part_time_share = self.part_time_from = self.part_time_to = self.part_time_from_anchor = self.part_time_to_anchor = nil
         percent_inputs.delete(:part_time_share)
       end
       unless taxed?
@@ -349,9 +356,13 @@ class RetirementPlan::Stream < ApplicationRecord
 
       self.start_year = nil if start_anchor
       self.end_year = nil if end_anchor
+      self.part_time_from = nil if part_time_from_anchor
+      self.part_time_to = nil if part_time_to_anchor
       # A month is of a year. A one-off without one is paid in its first.
       self.start_month = nil if start_year.nil?
       self.end_month = nil if end_year.nil?
+      self.part_time_from_month = nil if part_time_from.nil?
+      self.part_time_to_month = nil if part_time_to.nil?
       self.start_offset_years ||= 0
       self.end_offset_years ||= 0
     end
@@ -359,12 +370,12 @@ class RetirementPlan::Stream < ApplicationRecord
     # Only the plan's own milestones, and no years ahead of one that waits on
     # money, which nobody knows until it comes.
     def milestones_can_place_it
-      { start: start_milestone_id, end: end_milestone_id }.each do |side, id|
+      { start: start_milestone_id, end: end_milestone_id, part_time_from: part_time_from_milestone_id, part_time_to: part_time_to_milestone_id }.each do |side, id|
         next if id.nil?
 
         if !retirement_plan&.custom_milestones&.exists?(id: id)
           errors.add(:"#{side}_milestone", :invalid)
-        elsif public_send(:"#{side}_offset_years").to_i.negative? && !retirement_plan.dated_milestone?(id)
+        elsif side.in?(%i[start end]) && public_send(:"#{side}_offset_years").to_i.negative? && !retirement_plan.dated_milestone?(id)
           errors.add(:"#{side}_offset_years", :before_an_amount)
         end
       end

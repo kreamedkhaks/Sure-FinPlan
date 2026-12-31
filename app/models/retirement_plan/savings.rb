@@ -16,9 +16,26 @@
 # Sure does not see in the spending was never taken off the savings.
 class RetirementPlan::Savings
   Repayment = Data.define(:annual_amount, :end_year)
-  # From the start of a month of one year to the end of a month of another.
-  PartTime = Data.define(:share, :from, :to, :from_month, :to_month) do
-    def initialize(share:, from:, to:, from_month: nil, to_month: nil) = super
+  # From the start of a month of one year to the end of a month of another. The
+  # links tie either end to a milestone, as those of a
+  # RetirementPlan::Simulation::Stream do. Once settled, no `to` runs on.
+  PartTime = Data.define(:share, :from, :to, :from_month, :to_month, :from_link, :to_link) do
+    def initialize(share:, from: nil, to: nil, from_month: nil, to_month: nil, from_link: nil, to_link: nil) = super
+
+    def linked?
+      from_link.present? || to_link.present?
+    end
+
+    # With the months its milestones give it; nil when it never starts.
+    def settle(moments)
+      timeline = RetirementPlan::Timeline
+      starts = from_link ? timeline.start_of(from_link, moments) : timeline.month_at(from, from_month || 1)
+      return if starts.nil?
+
+      ends = to_link ? timeline.end_of(to_link, moments) : timeline.month_at(to, to_month || 12)
+      first, last = timeline.edge_of(:start, starts), timeline.edge_of(:end, ends)
+      self.class.new(share: share, from: first[:start_year], from_month: first[:start_month], to: last[:end_year], to_month: last[:end_month])
+    end
 
     # In a month, or of a whole year.
     def share_in(year, month = nil)
@@ -34,7 +51,8 @@ class RetirementPlan::Savings
 
       def share_in_month(year, month)
         month ||= 1
-        (year * 12 + month).between?(from * 12 + (from_month || 1), to * 12 + (to_month || 12)) ? share : 1
+        at = year * 12 + month
+        at >= from * 12 + (from_month || 1) && (to.nil? || at <= to * 12 + (to_month || 12)) ? share : 1
       end
   end
 

@@ -55,7 +55,8 @@ module RetirementPlan::Variants
         { "milestone_id" => ids.fetch(row["milestone_id"]), "other_milestone_id" => ids[row["other_milestone_id"]] }
       end
       copy_rows(streams) do |row|
-        { "retirement_plan_id" => copy.id, "start_milestone_id" => ids[row["start_milestone_id"]], "end_milestone_id" => ids[row["end_milestone_id"]] }
+        { "retirement_plan_id" => copy.id, "start_milestone_id" => ids[row["start_milestone_id"]], "end_milestone_id" => ids[row["end_milestone_id"]],
+          "part_time_from_milestone_id" => ids[row["part_time_from_milestone_id"]], "part_time_to_milestone_id" => ids[row["part_time_to_milestone_id"]] }
       end
       copy_rows(funding_links) { { "retirement_plan_id" => copy.id } }
       copy_rows(account_settings) { { "retirement_plan_id" => copy.id } }

@@ -21,6 +21,7 @@ export default class extends Controller {
     "endLink",
     "indexed",
     "growth",
+    "dated",
     "month",
     "about",
   ];
@@ -81,6 +82,12 @@ export default class extends Controller {
     this.#show(this.startLinkTarget, this.startAnchorTarget.value);
     if (!once) this.#show(this.endLinkTarget, this.endAnchorTarget.value);
     this.#show(this.growthTarget, this.indexedTarget.checked);
+
+    // A year is for what no milestone decides.
+    for (const part of this.datedTargets) {
+      const anchor = document.getElementById(part.dataset.anchor);
+      this.#show(part, !anchor.disabled && anchor.value === "");
+    }
 
     for (const text of this.aboutTargets) {
       text.hidden = text.dataset.preset !== this.presetTarget.value;

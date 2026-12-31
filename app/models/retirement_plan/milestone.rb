@@ -67,6 +67,15 @@ class RetirementPlan::Milestone < ApplicationRecord
     retirement_plan.streams.where(end_milestone_id: id)
   end
 
+  # The income whose part-time years start or end with it.
+  def slowing_streams
+    retirement_plan.streams.where(part_time_from_milestone_id: id)
+  end
+
+  def resuming_streams
+    retirement_plan.streams.where(part_time_to_milestone_id: id)
+  end
+
   # Criteria of the plan's other milestones that follow this one.
   def followers
     RetirementPlan::MilestoneCriterion.where(other_milestone_id: id)
@@ -87,7 +96,7 @@ class RetirementPlan::Milestone < ApplicationRecord
   # without the link it would start now.
   def remove(moments)
     moment = moments[id]
-    waiting = moment ? [] : (starting_streams.pluck(:name) + followers.includes(:milestone).map { |criterion| criterion.milestone.name }).uniq
+    waiting = moment ? [] : (starting_streams.pluck(:name) + slowing_streams.pluck(:name) + followers.includes(:milestone).map { |criterion| criterion.milestone.name }).uniq
     if waiting.any?
       errors.add(:base, :waited_for, names: waiting.to_sentence)
       return false
@@ -96,6 +105,8 @@ class RetirementPlan::Milestone < ApplicationRecord
     transaction do
       starting_streams.each { |stream| stream.update!(start_anchor: nil, **RetirementPlan::Timeline.edge_of(:start, RetirementPlan::Timeline.start_of(stream.start_link, moments))) }
       ending_streams.each { |stream| stream.update!(end_anchor: nil, **RetirementPlan::Timeline.edge_of(:end, RetirementPlan::Timeline.end_of(stream.end_link, moments))) }
+      slowing_streams.each { |stream| stream.update!(part_time_from_anchor: nil, **first_part_time_month(moment)) }
+      resuming_streams.each { |stream| stream.update!(part_time_to_anchor: nil, **last_part_time_month(moment)) }
       followers.each { |criterion| criterion.settle!(moment) }
       reload.destroy!
     end
@@ -108,10 +119,23 @@ class RetirementPlan::Milestone < ApplicationRecord
 
   # What starts, ends or follows with it, by name.
   def tied_names
-    { starting: starting_streams.pluck(:name), ending: ending_streams.pluck(:name), following: followers.includes(:milestone).map { |criterion| criterion.milestone.name }.uniq }
+    { starting: (starting_streams.pluck(:name) + slowing_streams.pluck(:name)).uniq, ending: (ending_streams.pluck(:name) + resuming_streams.pluck(:name)).uniq, following: followers.includes(:milestone).map { |criterion| criterion.milestone.name }.uniq }
   end
 
   private
+    def first_part_time_month(moment)
+      first = RetirementPlan::Timeline.date_of(moment.from)
+      { part_time_from: first[:year], part_time_from_month: first[:month] }
+    end
+
+    # The one before it, or the plan's last when it is never reached.
+    def last_part_time_month(moment)
+      return { part_time_to: retirement_plan.birth_year + retirement_plan.end_age } if moment.nil?
+
+      last = RetirementPlan::Timeline.date_of(moment.from - 1)
+      { part_time_to: last[:year], part_time_to_month: last[:month] }
+    end
+
     # Something set some years ahead of this one needs its date known, so its
     # criteria cannot come to wait on money.
     def keeps_its_date_for_years_ahead
