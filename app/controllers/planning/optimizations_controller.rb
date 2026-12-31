@@ -3,13 +3,18 @@
 class Planning::OptimizationsController < ApplicationController
   include PlanningSection
 
-  before_action :set_goal, except: :update
+  before_action :set_goal
 
   # The search's own lazy frame, as it runs the plan many times over.
   def results
     raise ActiveRecord::RecordNotFound unless @retirement_plan.persisted?
 
-    @results = RetirementPlan::OptimizerCache.fetch(@retirement_plan, goal: @goal, balance_sheet: balance_sheet, as_of: @as_of)
+    saved = @retirement_plan.with_saved_strategy
+    @results = RetirementPlan::OptimizerCache.fetch(saved, goal: @goal, balance_sheet: balance_sheet, as_of: @as_of)
+    return if @results.nil?
+
+    @optimizer = RetirementPlan::Optimizer.new(saved, goal: @goal, balance_sheet: balance_sheet, as_of: @as_of)
+    @trying = @optimizer.attempt(@retirement_plan.strategy_settings) if @retirement_plan.strategy_settings != saved.strategy_settings
   end
 
   def update
@@ -19,9 +24,8 @@ class Planning::OptimizationsController < ApplicationController
     if @retirement_plan.valid?
       draft = open_draft
       Current.user.select_retirement_plan(draft)
-      redirect_to planning_comparison_path(first: draft.what_if_of_id, second: draft.id), status: :see_other, notice: t(".success")
+      redirect_to planning_comparison_path(first: draft.what_if_of_id, second: draft.id, goal: params[:goal] && @goal), status: :see_other, notice: t(".success")
     else
-      set_goal
       render :show, status: :unprocessable_entity
     end
   end

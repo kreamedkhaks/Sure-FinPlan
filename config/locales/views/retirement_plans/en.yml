@@ -246,8 +246,12 @@ en:
       strategies: Tax strategies
       strategy: Strategy
       current: Your plan now
+      saved: "%{name}'s own strategy"
+      trying: Trying now
+      charted: Strategy to chart
       no_strategy: No tax strategy
       nothing_better: Nothing we tried beats your plan as it is.
+      nothing_better_saved: "Nothing we tried beats %{name}'s own strategy."
       found: These are the best strategies we found for your plan.
       idle: "%{part} of that comes from required withdrawals you don't spend. They build up in %{held_in}, which grows %{rate} a year, and this strategy leaves fewer of them. If that money went to %{invested_in} instead, the same strategy would add %{gain}."
       idle_all: "All of that comes from required withdrawals you don't spend. They build up in %{held_in}, which grows %{rate} a year, and this strategy leaves fewer of them. If that money went to %{invested_in} instead, the same strategy wouldn't add anything."
@@ -277,6 +281,19 @@ en:
       try: Try it
       try_this: "Try it: %{name}"
       note: Amounts are in today's money, on your plan's expected growth. A strategy can gain from tax, and from keeping money in accounts that grow faster. This is an estimate, not tax advice. Check your chance of success after you choose one.
+    strategy_chart:
+      title: Year by year against your plan
+      show: What to chart
+      measures:
+        taxes: Tax
+        estate: Estate
+        net_worth: Net worth
+      hints:
+        taxes: The tax you pay each year, in today's money.
+        estate: What your estate would keep if your plan ended that year, in today's money.
+        net_worth: Your net worth at each year end, in today's money, before any tax still owed on it.
+      payback: "Costs %{extra} more tax by age %{age}, then saves %{saved} after that."
+      heirs: "Your heirs owe %{amount} less tax on what you leave them."
     withdrawal_order:
       title: Withdrawal order
       body: When a year costs more than it brings in, the money comes from these, top to bottom. Drag them to change the order. Amounts are in today's money.
@@ -377,6 +394,24 @@ en:
       answers: Answers
       difference: Difference
       by_year: Net worth at each year end
+      other_strategies: See all strategies
+      goals:
+        estate:
+          more: "Your estate keeps %{amount} more."
+          less: "Your estate keeps %{amount} less."
+          same: Your estate keeps the same.
+        taxes:
+          more: "You pay %{amount} more tax over the plan."
+          less: "You pay %{amount} less tax over the plan."
+          same: You pay the same tax over the plan.
+        net_worth:
+          more: "You end with %{amount} more net worth."
+          less: "You end with %{amount} less net worth."
+          same: You end with the same net worth.
+        health:
+          more: "Your income adds %{amount} to health insurance."
+          less: "You save %{amount} on health insurance."
+          same: Health insurance costs the same.
       note: Amounts are in today's money. Net worth is before any tax still owed on it. The difference is the second plan less the first.
       unprojected: "Nothing to project yet, so no figures: %{plans}. Check its year of birth, retirement date and spending."
       year_at_age: "%{year}, at %{age}"
@@ -394,6 +429,7 @@ en:
         at_end: Net worth at the end
         net_estate: What your estate keeps
         taxes: Tax over the whole plan
+        health: Insurance surcharges less subsidies
         penalties: Early withdrawal penalties
     net_worth:
       today: Today

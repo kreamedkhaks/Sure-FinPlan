@@ -3,18 +3,43 @@
     <%= render DS::Alert.new(variant: :warning, message: t("retirement_plans.comparison.unprojected", plans: unprojected.to_sentence)) %>
   <% end %>
 
+  <% if comparison.trial? %>
+    <div id="tried-strategy" class="space-y-1">
+      <h2 class="text-lg font-medium text-primary"><%= strategy_name %></h2>
+      <% if strategy_details %>
+        <p class="text-sm text-secondary privacy-sensitive"><%= strategy_details %></p>
+      <% end %>
+      <% if headline %>
+        <p class="text-sm text-primary privacy-sensitive" data-strategy-headline><%= headline %></p>
+      <% end %>
+      <div class="pt-2">
+        <%= render DS::Link.new(text: t("retirement_plans.comparison.other_strategies"), variant: "secondary", size: "sm", icon: "arrow-left", href: planning_optimization_path(plan_id: comparison.second.plan.id, goal: goal)) %>
+      </div>
+    </div>
+  <% end %>
+
   <%= render DS::Card.new do %>
-    <%= render DS::Table.new(rows: lines, id: "plan-comparison-answers", label: t("retirement_plans.comparison.answers"),
+    <%= render DS::Table.new(rows: lines, id: "plan-comparison-answers", class: "@container", label: t("retirement_plans.comparison.answers"),
                              row_opts: ->(line) { { data: { comparison: line.key } } }) do |table| %>
       <% table.with_column("", row_header: true) { |line| t("retirement_plans.comparison.lines.#{line.key}") } %>
       <% table.with_column(plan_names.first, numeric: true, class: "privacy-sensitive") { |line| line.first } %>
-      <% table.with_column(plan_names.second, numeric: true, class: "privacy-sensitive") { |line| line.second } %>
-      <% table.with_column(t("retirement_plans.comparison.difference"), numeric: true, class: "privacy-sensitive text-secondary") { |line| line.difference } %>
+      <% table.with_column(plan_names.second, numeric: true, class: "privacy-sensitive") do |line| %>
+        <%= line.second %>
+        <%# On a phone the difference has no column of its own. %>
+        <span class="block text-xs text-secondary @md:hidden"><%= line.difference %></span>
+      <% end %>
+      <% table.with_column(t("retirement_plans.comparison.difference"), numeric: true, hide_below: :md, class: "privacy-sensitive text-secondary") { |line| line.difference } %>
     <% end %>
     <p class="text-xs text-subdued mt-3"><%= t("retirement_plans.comparison.note") %></p>
   <% end %>
 
-  <% if chart %>
+  <% if (tried = strategy_chart) %>
+    <%= helpers.turbo_frame_tag "strategy-chart", class: "block" do %>
+      <%= render DS::Card.new do %>
+        <%= render tried %>
+      <% end %>
+    <% end %>
+  <% elsif chart %>
     <%= render DS::Card.new do %>
       <h2 class="text-sm font-medium text-primary mb-3"><%= t("retirement_plans.planner.chart") %></h2>
       <%= render chart %>

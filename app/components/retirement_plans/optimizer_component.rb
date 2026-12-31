@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-# The best strategies found for a plan, against the plan as it is. Formatting
-# only: the figures come from a RetirementPlan::OptimizerCache::Results.
+# The best strategies found for a plan, against the plan as it is: for a What If,
+# against the strategy of the plan it is of, with the one it tries marked.
+# Formatting only: the figures come from a RetirementPlan::OptimizerCache::Results.
 class RetirementPlans::OptimizerComponent < ViewComponent::Base
   Row = Data.define(:key, :name, :details, :try)
   # The part of a gain from which it is said what else it comes from.
@@ -9,16 +10,25 @@ class RetirementPlans::OptimizerComponent < ViewComponent::Base
 
   attr_reader :plan, :results, :goal
 
-  def initialize(plan:, results:, goal:)
+  # @param trying [RetirementPlan::Optimizer::Try, nil] what an open What If tries
+  # @param optimizer [RetirementPlan::Optimizer, nil] what the chart's years come from
+  # @param strategy [String, nil] the key of the row to chart
+  # @param measure [String, nil] what to chart of it
+  def initialize(plan:, results:, goal:, trying: nil, optimizer: nil, strategy: nil, measure: nil)
     @plan = plan
     @results = results
     @goal = goal
+    @trying = trying
+    @optimizer = optimizer
+    @strategy = strategy
+    @measure = measure
   end
 
   def rows
-    [
-      Row.new(key: "current", name: t("retirement_plans.optimizer.current"), details: (describe(current) if current.strategy?), try: current),
+    @rows ||= [
+      Row.new(key: "current", name: saved_name, details: (describe(current) if current.strategy? || plan.what_if?), try: current),
       *(Row.new(key: "without", name: t("retirement_plans.optimizer.no_strategy"), details: nil, try: results.without) if results.without),
+      *(Row.new(key: "trying", name: describe(@trying), details: details_of(@trying), try: @trying) if @trying && [ *results.without, *better ].none? { |try| tried?(try) }),
       *better.each_with_index.map { |try, place| Row.new(key: "best-#{place + 1}", name: describe(try), details: details_of(try), try: try) }
     ]
   end
@@ -26,7 +36,7 @@ class RetirementPlans::OptimizerComponent < ViewComponent::Base
   # What the best one adds to the goal, in words, or that nothing beats the plan.
   def headline
     best = better.first
-    return t("retirement_plans.optimizer.nothing_better") if best.nil?
+    return nothing_better if best.nil?
     # One that covers more of the plan's spending ranks first even with less of
     # what the goal goes by.
     return t("retirement_plans.optimizer.found") unless gain_of(best).positive?
@@ -54,7 +64,37 @@ class RetirementPlans::OptimizerComponent < ViewComponent::Base
   end
 
   def usable?(row)
-    row.key != "current"
+    row.key != "current" && !trying?(row)
+  end
+
+  def trying?(row)
+    row.key != "current" && tried?(row.try)
+  end
+
+  # The strategies that can be charted against the plan.
+  def charted
+    rows.drop(1)
+  end
+
+  # The one asked for, else the one being tried, else the best.
+  def chosen
+    @chosen ||= charted.find { |row| row.key == @strategy } || charted.find { |row| trying?(row) } || charted.find { |row| row.key == "best-1" } || charted.first
+  end
+
+  def chart
+    return if @optimizer.nil? || chosen.nil?
+
+    path, saved = @optimizer.path_of(chosen.try), @optimizer.path_of(current)
+    RetirementPlans::StrategyChartComponent.new(path: path, saved: saved, name: chosen.name, saved_name: saved_name, currency: plan.user.family.currency, measure: @measure,
+                                                href: ->(measure) { results_planning_optimization_path(goal: goal, plan_id: plan.id, strategy: chosen.key, measure: measure) })
+  end
+
+  def measure
+    @measure
+  end
+
+  def option_name(row)
+    [ row.name, row.details ].compact.join(". ")
   end
 
   def money(amount)
@@ -64,6 +104,18 @@ class RetirementPlans::OptimizerComponent < ViewComponent::Base
   private
     def current
       results.current
+    end
+
+    def saved_name
+      plan.what_if? ? t("retirement_plans.optimizer.saved", name: helpers.plan_name(plan.baseline)) : t("retirement_plans.optimizer.current")
+    end
+
+    def nothing_better
+      plan.what_if? ? t("retirement_plans.optimizer.nothing_better_saved", name: helpers.plan_name(plan.baseline)) : t("retirement_plans.optimizer.nothing_better")
+    end
+
+    def tried?(try)
+      @trying.present? && try.settings == @trying.settings
     end
 
     # Only what serves the goal better than the plan does by more than rounding.
@@ -96,25 +148,6 @@ class RetirementPlans::OptimizerComponent < ViewComponent::Base
     end
 
     def details_of(try)
-      settings = try.settings
-      parts = []
-      parts << t("retirement_plans.optimizer.until_age", age: settings["conversions_until_age"]) if settings["conversions_until_age"]
-      parts << t("retirement_plans.optimizer.yearly_cap", amount: money(settings["conversions_yearly_cap"])) if settings["conversions_yearly_cap"]
-      parts << t("retirement_plans.optimizer.subsidy_limit", limit: settings["strategy_subsidy_limit"]) if settings["strategy_subsidy_limit"]
-      parts << t("retirement_plans.optimizer.surcharge_tiers.#{settings["strategy_surcharge_tier"]}") if settings["strategy_surcharge_tier"]
-      parts << order_of(settings["withdrawal_order"]) if settings["withdrawal_order"] != plan.withdrawal_order
-      parts.join(". ").presence
-    end
-
-    # The types the plan has, first to last.
-    def order_of(order)
-      return t("retirement_plans.optimizer.usual_order") if order.empty?
-
-      names = order.map(&:to_sym).select { |source| source.in?(held) }.map { |source| t("retirement_plans.withdrawal_order.sources.#{source}") }
-      t("retirement_plans.optimizer.order", order: names.join(", "))
-    end
-
-    def held
-      @held ||= plan.account_pool(as_of: Date.current).pool.pots.map(&:source) | [ :tax_free ]
+      helpers.tax_strategy_details(try.settings, plan: plan, usual_order: current.settings["withdrawal_order"])
     end
 end

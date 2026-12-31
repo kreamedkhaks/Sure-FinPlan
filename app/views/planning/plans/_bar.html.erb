@@ -6,21 +6,7 @@
     <div class="lg:hidden"><%= render "planning/plans/menu", plan: plan %></div>
 
     <% if plan.what_if? %>
-      <div id="what-if" class="space-y-3">
-        <%= render DS::Alert.new(message: t("planning.plans.bar.what_if_note", name: plan_name(plan.baseline))) %>
-        <div class="flex flex-wrap gap-2">
-          <%= render DS::Link.new(text: t("planning.plans.bar.compare"), variant: "primary", size: "sm", icon: "scale",
-                                  href: planning_comparison_path(first: plan.baseline.id, second: plan.id)) %>
-          <%= render DS::Button.new(text: t("planning.plans.bar.keep"), variant: "secondary", size: "sm", icon: "check",
-                                    href: planning_plan_what_if_path(plan.baseline), method: :patch,
-                                    confirm: t("planning.plans.bar.confirm_keep", name: plan_name(plan.baseline))) %>
-          <%= render DS::Link.new(text: t("planning.plans.bar.save_as"), variant: "secondary", size: "sm", icon: "copy",
-                                  href: new_planning_plan_path(from: plan.id), frame: :modal) %>
-          <%= render DS::Button.new(text: t("planning.plans.bar.discard"), variant: "secondary", size: "sm", icon: "undo-2",
-                                    href: planning_plan_what_if_path(plan.baseline), method: :delete,
-                                    confirm: t("planning.plans.bar.confirm_discard")) %>
-        </div>
-      </div>
+      <%= render "planning/plans/what_if", plan: plan %>
     <% end %>
   <% end %>
 <% end %>
