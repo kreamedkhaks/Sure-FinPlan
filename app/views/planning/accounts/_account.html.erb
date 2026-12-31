@@ -1,7 +1,7 @@
-<%# locals: (row:, plan:, setting: nil) %>
+<%# locals: (row:, plan:, color:, setting: nil) %>
 <% account = row.account %>
 <%= tag.div class: "flex items-center gap-3 py-3", data: { planning_account: account.id, role: row.role } do %>
-  <%= render "accounts/logo", account: account, size: "md" %>
+  <%= render DS::FilledIcon.new(icon: plan_account_icon(account), hex_color: color, size: "lg", rounded: true) %>
 
   <div class="min-w-0 grow">
     <div class="flex items-center gap-2 min-w-0">
@@ -18,16 +18,16 @@
     <% end %>
   </div>
 
-  <p class="text-sm <%= row.role == :switched_off ? "text-subdued" : "text-primary" %> tabular-nums whitespace-nowrap privacy-sensitive"><%= format_money(account.balance_money) %></p>
+  <p class="text-sm <%= row.role == :switched_off ? "text-subdued" : "text-primary" %> tabular-nums whitespace-nowrap privacy-sensitive"><%= account.balance_money.format(precision: 0) %></p>
 
   <%# The empty slots keep the balances in one line across the groups. %>
   <div class="w-9 shrink-0">
     <% if row.role == :funds %>
       <%= render DS::Link.new(variant: "icon", icon: "settings-2", href: edit_planning_account_setting_path(account, plan_id: plan.id), frame: :_top,
                               "aria-label": t("planning.accounts.index.edit_terms", account: account.name)) %>
-    <% elsif account.property? %>
-      <%= render DS::Link.new(variant: "icon", icon: "settings-2", href: edit_planning_home_path(account, plan_id: plan.id), frame: :_top,
-                              "aria-label": t("planning.accounts.index.edit_home", account: account.name)) %>
+    <% elsif !row.switchable? %>
+      <%= render DS::Link.new(variant: "icon", icon: "settings-2", href: account.property? ? edit_planning_home_path(account, plan_id: plan.id) : edit_planning_belonging_path(account, plan_id: plan.id), frame: :_top,
+                              "aria-label": t("planning.accounts.index.#{account.property? ? "edit_home" : "edit_belonging"}", account: account.name)) %>
     <% end %>
   </div>
 

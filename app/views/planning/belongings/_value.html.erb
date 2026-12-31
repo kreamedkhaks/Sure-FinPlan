@@ -1,0 +1,14 @@
+<%# locals: (f:, belonging:) %>
+<%# What something is worth, or how much is owed. Only shown where the balance is
+    someone else's to change. %>
+<% account = belonging.account
+   label = t("planning.belongings.form.#{account.accountable.classification == "liability" ? "owed" : "value"}") %>
+<% if belonging.editable? %>
+  <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:value), label: label, width: :wide) do %>
+    <%= render RetirementPlans::NumberFieldComponent.new(form: f, field: :value, value: belonging.value, symbol: Money::Currency.new(account.currency).symbol, min: (0 unless account.balance.negative?), placeholder: "0", required: true) %>
+  <% end %>
+<% else %>
+  <%= render RetirementPlans::PanelRowComponent.new(label: label, hint: t("planning.belongings.form.#{account.linked? ? "connected" : "shared"}"), width: :none) do %>
+    <span class="text-sm font-medium text-primary tabular-nums whitespace-nowrap privacy-sensitive"><%= account.balance_money.format(precision: 0) %></span>
+  <% end %>
+<% end %>

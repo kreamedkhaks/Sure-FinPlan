@@ -3,7 +3,7 @@
   <div id="planning-net-worth" class="space-y-3">
     <%= render DS::Stat.new(label: t("planning.overviews.show.net_worth"), value: short_money_tag(balance_sheet.net_worth_money), prominent: true, value_class: "privacy-sensitive") %>
     <%= render DS::SegmentedBar.new(size: :md, segments: balance_sheet.assets.account_groups.map { |group|
-          { label: group.name, weight: group.weight, color: group.color }
+          { label: group.name, weight: group.weight, color: account_roles.groups.find { |roles| roles.key == group.key }&.color || group.color }
         }) %>
     <p class="text-xs text-subdued privacy-sensitive">
       <%= t("planning.overviews.show.net_worth_hint", assets: short_money(balance_sheet.assets.total_money), debts: short_money(balance_sheet.liabilities.total_money)) %>

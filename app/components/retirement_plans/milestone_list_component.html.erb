@@ -1,13 +1,14 @@
-<div class="space-y-6" id="milestone-list">
+<div class="space-y-8" id="milestone-list">
   <% if missed.any? %>
     <%= render DS::Alert.new(variant: :warning, message: t("planning.milestones.list.missed", names: missed.to_sentence, count: missed.size)) %>
   <% end %>
 
   <% sections.each do |key, entries| %>
-    <%= render DS::Section.new(title: t("planning.milestones.list.sections.#{key}"), count: entries.size) do %>
+    <section>
+      <h2 class="text-sm font-semibold text-primary mb-2"><%= t("planning.milestones.list.sections.#{key}") %></h2>
       <% entries.each do |entry| %>
-        <%= tag.div class: "flex items-center gap-3 px-4 py-3", data: { milestone_row: entry.key } do %>
-          <span class="shrink-0 w-8 h-8 rounded-full bg-container-inset text-secondary flex items-center justify-center" aria-hidden="true"><%= helpers.icon(entry.icon, size: "sm", color: "current") %></span>
+        <%= tag.div class: "flex items-center gap-3 py-3", data: { milestone_row: entry.key } do %>
+          <%= render DS::FilledIcon.new(icon: entry.icon, hex_color: color_of(entry), size: "lg", rounded: true) %>
           <div class="min-w-0 grow">
             <p class="text-sm font-medium text-primary truncate">
               <% if entry.milestone %>
@@ -44,11 +45,11 @@
           <% end %>
         <% end %>
       <% end %>
-    <% end %>
+    </section>
   <% end %>
 
   <%= render DS::Menu.new(variant: "button", placement: "bottom-start", max_height: "60vh") do |menu| %>
-    <% menu.with_button(text: t("planning.milestones.list.add"), variant: "ghost", size: "sm", icon: "plus") %>
+    <% menu.with_button(text: t("planning.milestones.list.add"), variant: "primary", icon: "plus", full_width: true) %>
     <% RetirementPlan::Milestone::PRESETS.each do |preset, options| %>
       <% menu.with_item(variant: "link", text: t("retirement_plans.milestones.presets.#{preset}"), icon: options[:icon],
                         href: helpers.new_planning_milestone_path(preset: preset, plan_id: plan.id), data: { turbo_frame: RetirementPlans::SectionComponent::FRAME }) %>

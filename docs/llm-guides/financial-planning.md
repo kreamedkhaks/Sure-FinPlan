@@ -129,7 +129,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 
 Controllers and routes:
 
-- `app/controllers/planning/`: overview, income, expenses, assets, flows, accounts, account settings, milestones, plans, What If, comparison and setup.
+- `app/controllers/planning/`: overview, income, expenses, assets, belongings (what is owned or owed beside the savings, added and changed in a panel), homes, flows, accounts, account settings, milestones, plans, What If, comparison and setup.
 - `app/controllers/retirement_plans_controller.rb`, `retirement_plans/streams_controller.rb`: the planner page and its lines. With a `topic`, the planner is the page for its chance of success, taxes or growth.
 - `app/controllers/concerns/planning_modeable.rb`: which mode a page shows in.
 - `app/controllers/concerns/retirement_plan_scoped.rb`: which plan a page works on.
@@ -138,6 +138,7 @@ Controllers and routes:
 
 Views and JavaScript:
 
+- `app/models/retirement_plan/belonging.rb`: a property, vehicle, valuable or debt as Planning adds and changes it. It is saved as an account, and has the icon, group and color every planning page shows it with. `Outlook#net_worth(changed:)` draws one that isn't saved.
 - `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart. `PanelComponent` is one of its items opened in place of the list: rows, and a section for each further step that unfolds where it is. `TimelineComponent` is when an item starts and ends, as handles that snap to milestones: a drag goes by whole years. `MomentFieldComponent` is the menu for either end: now, a milestone, an age or a month. `NumberFieldComponent` is an amount or a percentage, with arrows that change it by a step that suits its size.
 - `app/views/planning/`, `app/views/retirement_plans/`, with the planner's panel in `inputs/` and its fields in `PlanInputsHelper`.
 - `app/views/layouts/shared/_mode_switch.html.erb`, `_planning_sidebar.html.erb`; `_planning_steps.html.erb` for the steps on a phone; `ApplicationHelper#planning_nav_items` for the menu.

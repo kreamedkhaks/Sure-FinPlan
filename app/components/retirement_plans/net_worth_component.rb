@@ -8,9 +8,16 @@ class RetirementPlans::NetWorthComponent < ViewComponent::Base
 
   attr_reader :net_worth, :currency
 
-  def initialize(net_worth:, currency:)
+  # @param today [Boolean] whether today's is among the figures, for a page that
+  #   doesn't have it already
+  def initialize(net_worth:, currency:, today: true)
     @net_worth = net_worth
     @currency = currency
+    @today = today
+  end
+
+  def today?
+    @today
   end
 
   def rows

@@ -31,6 +31,18 @@ class Planning::HomesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#planning-account-#{@home.id}-role", text: "In your net worth, growing 4% a year"
   end
 
+  test "what a property is worth changes with the rest" do
+    patch preview_planning_home_url(@home), params: { retirement_plan_home: { value: "900,000", property_tax: "1", property_tax_unit: "percent", insurance: "", upkeep: "", association: "" } }
+    assert_response :success
+    assert_select "template[data-step=costs]", text: "$9,000 a year"
+    assert_not_equal 900_000, @home.reload.balance
+
+    patch planning_home_url(@home), params: { retirement_plan_home: { value: "900,000", property_tax: "1", property_tax_unit: "percent", insurance: "", upkeep: "", association: "" } }
+    assert_redirected_to planning_assets_path
+    assert_equal 900_000, @home.reload.balance
+    assert_equal 9_000, @plan.streams.find_by!(home_cost: "property_tax").current_annual_amount
+  end
+
   test "expenses it would count twice are listed, and removed when checked" do
     twice = @plan.streams.create!(kind: "expense", name: "Home upkeep", annual_amount: 8_760)
     get edit_planning_home_url(@home)
