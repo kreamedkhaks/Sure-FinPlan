@@ -29,6 +29,20 @@ module RetirementPlan::TaxStrategies
     strategy_from(attributes.slice(*STRATEGY_ATTRIBUTES), as_of: as_of)
   end
 
+  # The settings a strategy changes, as RetirementPlan::Optimizer::Try has them.
+  def strategy_settings
+    attributes.slice(*STRATEGY_ATTRIBUTES, "withdrawal_order")
+  end
+
+  # What a strategy is compared with. For a What If that is the draft, any other
+  # change to it included, with the strategy of the plan it is of: a copy, not
+  # to be saved. Otherwise the plan as it is.
+  def with_saved_strategy
+    return self unless what_if?
+
+    self.class.find(id).tap { |draft| draft.assign_attributes(baseline.strategy_settings) }
+  end
+
   # The plan's simulation with other STRATEGY_ATTRIBUTES and withdrawal order,
   # without saving them, and with money that has to come out but isn't spent in
   # another account than usual, if given. The rest is worked out once for all

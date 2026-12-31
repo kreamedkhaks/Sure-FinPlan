@@ -56,10 +56,10 @@ class Planning::OptimizationsControllerTest < ActionDispatch::IntegrationTest
     settings = css_select("[data-strategy=best-1] input[name^='retirement_plan']").group_by { |input| input["name"] }.transform_values { |inputs| inputs.map { |input| input["value"] } }
 
     assert_no_changes -> { @plan.reload.attributes } do
-      patch planning_optimization_path(plan_id: @plan.id), params: settings.to_h { |name, values| [ name, name.end_with?("[]") ? values : values.first ] }
+      patch planning_optimization_path(plan_id: @plan.id, goal: "estate"), params: settings.to_h { |name, values| [ name, name.end_with?("[]") ? values : values.first ] }
     end
     draft = @plan.reload.what_if
-    assert_redirected_to planning_comparison_path(first: @plan.id, second: draft.id)
+    assert_redirected_to planning_comparison_path(first: @plan.id, second: draft.id, goal: "estate")
     assert_equal I18n.t("planning.optimizations.update.success"), flash[:notice]
     assert draft.tax_strategy(as_of: Date.current)
 
@@ -69,6 +69,46 @@ class Planning::OptimizationsControllerTest < ActionDispatch::IntegrationTest
     end
     get planning_optimization_path(plan_id: draft.id)
     assert_select "#plan-conversions"
+  end
+
+  test "the results stay while one of them is tried, against the plan's own strategy" do
+    get results_planning_optimization_path(plan_id: @plan.id)
+    before = figures_by_strategy
+    try_strategy "best-1"
+    draft = @plan.reload.what_if
+
+    get results_planning_optimization_path(plan_id: draft.id)
+    assert_equal before, figures_by_strategy
+    assert_select "[data-strategy=current]", text: /Main plan's own strategy/
+    assert_select "[data-strategy=best-1]", text: /#{I18n.t("retirement_plans.optimizer.trying")}/
+    assert_select "[data-strategy=best-1] form, [data-strategy-card=best-1] form", count: 0
+    assert_select "[data-strategy=best-2] form[action*='#{draft.id}']"
+  end
+
+  test "a strategy the search didn't come up with is listed while it is tried" do
+    patch planning_optimization_path(plan_id: @plan.id, goal: "taxes"), params: { retirement_plan: { strategy_bracket: "35", strategy_converts: "1", conversions_until_age: "66" } }
+
+    get results_planning_optimization_path(plan_id: @plan.reload.what_if.id, goal: "taxes")
+    assert_select "[data-strategy=trying]", text: /35%.*66/m
+    assert_select "#strategy-chart option[selected][value=trying]"
+  end
+
+  test "charts the best strategy's years against the plan, or the one asked for" do
+    get results_planning_optimization_path(plan_id: @plan.id)
+    assert_select "#strategy-chart [data-strategy-chart=taxes] [data-chart-compared]"
+    assert_select "#strategy-chart option[selected][value=best-1]"
+
+    get results_planning_optimization_path(plan_id: @plan.id, strategy: "best-2", measure: "estate")
+    assert_select "#strategy-chart [data-strategy-chart=estate]"
+    assert_select "#strategy-chart option[selected][value=best-2]"
+  end
+
+  test "has every strategy as a card with its button, for a phone" do
+    get results_planning_optimization_path(plan_id: @plan.id)
+
+    assert_equal css_select("[data-strategy]").map { |row| row["data-strategy"] }, css_select("[data-strategy-card]").map { |card| card["data-strategy-card"] }
+    assert_select "[data-strategy-card=best-1] form button"
+    assert_select "[data-strategy-card=current] form", count: 0
   end
 
   test "a strategy can be taken off again" do
@@ -115,6 +155,15 @@ class Planning::OptimizationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+    def figures_by_strategy
+      css_select("[data-strategy]").to_h { |row| [ row["data-strategy"], row.css("td.tabular-nums").map { |cell| cell.text.strip } ] }
+    end
+
+    def try_strategy(key)
+      settings = css_select("[data-strategy=#{key}] input[name^='retirement_plan']").group_by { |input| input["name"] }.transform_values { |inputs| inputs.map { |input| input["value"] } }
+      patch planning_optimization_path(plan_id: @plan.id), params: settings.to_h { |name, values| [ name, name.end_with?("[]") ? values : values.first ] }
+    end
+
     def hold(amounts)
       amounts.each do |account, amount|
         account.balances.delete_all

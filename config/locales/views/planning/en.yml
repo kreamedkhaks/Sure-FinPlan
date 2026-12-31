@@ -231,7 +231,7 @@ en:
         any: Any
         try: Try it
       update:
-        success: You're trying this strategy as a What If. Keep or discard it on any of your plan's pages.
+        success: You're trying this strategy as a What If. Keep or discard it here, or on any of your plan's pages.
       results:
         nothing: There's nothing to optimize yet. Choose accounts that fund your plan first.
     estates:

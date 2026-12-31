@@ -24,7 +24,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Withdrawals | An order by type of money that the user can change, and a chosen account for savings | Savings priorities, a cash reserve |
 | Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, and each year's rates and filled brackets, for plans in dollars | Other countries' brackets |
 | Health insurance | The marketplace subsidy and Medicare's surcharges from each year's income, on lines with those presets, in dollars | Medicaid, premiums of a chosen plan |
-| Optimizer | Roth conversions and pre-tax withdrawals held to a federal bracket, a lower limit for untaxed gains, the insurance subsidy or Medicare's surcharges, a switch that keeps a strategy's settings, a search over them and the withdrawal order by estate, tax, net worth or insurance costs, tried as a What If | Income limits in dollars, gain harvesting, tax that follows each simulated market |
+| Optimizer | Roth conversions and pre-tax withdrawals held to a federal bracket, a lower limit for untaxed gains, the insurance subsidy or Medicare's surcharges, a switch that keeps a strategy's settings, a search over them and the withdrawal order by estate, tax, net worth or insurance costs, charted by year against the plan and tried as a What If, which is still compared with the plan's own strategy | Income limits in dollars, gain harvesting, tax that follows each simulated market |
 | Estate | What is left at the end of the plan after debts, heirs' tax, costs, charity and federal estate tax, and in the comparison of two plans | State estate tax, trusts, tax on a home's gain |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
 
@@ -114,7 +114,8 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `health_costs.rb`: what income adds to the price of health insurance or takes off; `premium_estimate.rb` what a line for it starts at.
 - `withdrawal_order.rb`: which type of money pays first.
 - `tax_strategy.rb`: a bracket to stay within and what is done up to it; `tax_strategies.rb` a plan's own. `AccountLedger` carries it out, inside the year that settles its tax.
-- `optimizer.rb`: searches for the best one, and works out how much of its gain is only from unspent required withdrawals sitting in an account that grows less (`#idle`); `optimizer_cache.rb` keeps the answer.
+- `optimizer.rb`: searches for the best one, and works out how much of its gain is only from unspent required withdrawals sitting in an account that grows less (`#idle`); `optimizer_cache.rb` keeps the answer. On a What If the search goes by `TaxStrategies#with_saved_strategy`, so what a try is compared with stays put.
+- `strategy_path.rb`: tax, estate and net worth by year under one strategy, for `StrategyChartComponent` on Optimize and Compare. `Optimizer#path_of` and `Comparison::Side#path` give one; the cache holds none.
 - `estate.rb`: what the plan leaves behind; `estate_terms.rb` the rates a plan takes off it.
 - `account_cost.rb`: how much of an investment account is cost, from its holdings.
 - `required_withdrawals.rb`: what has to come out of pre-tax accounts, by age.

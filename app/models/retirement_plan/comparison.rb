@@ -9,6 +9,11 @@ class RetirementPlan::Comparison
     def net_estate = estate&.net
     def taxes = simulation&.lifetime_taxes
     def penalties = simulation&.lifetime_penalties
+    def health = simulation&.lifetime_health
+
+    def path
+      RetirementPlan::StrategyPath.of(simulation: simulation, net_worth: net_worth, terms: plan.estate_terms)
+    end
   end
 
   # A year's end. A plan that has ended by then, or has nothing to project,
@@ -24,6 +29,12 @@ class RetirementPlan::Comparison
   def initialize(first, second, balance_sheet:, as_of:)
     @as_of = as_of
     @first, @second = [ first, second ].map { |plan| side(plan, balance_sheet) }
+  end
+
+  # Whether the second plan is a What If of the first that tries another tax
+  # strategy.
+  def trial?
+    second.plan.what_if_of_id == first.plan.id && second.plan.strategy_settings != first.plan.strategy_settings
   end
 
   def difference(figure)

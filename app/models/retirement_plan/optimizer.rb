@@ -65,9 +65,20 @@ class RetirementPlan::Optimizer
     @without_strategy ||= changed(current, { "strategy_on" => false }) if current.strategy?
   end
 
+  # A strategy that wasn't searched for, such as one the user set.
+  # @param settings [Hash] as in Try
+  def attempt(settings)
+    try(settings.except("withdrawal_order"), sources_in(settings))
+  end
+
+  # A try's years, for a chart.
+  def path_of(one)
+    RetirementPlan::StrategyPath.of(simulation: simulate(one.settings.except("withdrawal_order"), sources_of(one)), net_worth: net_worth, terms: @plan.estate_terms)
+  end
+
   # What is owned and owed beside the savings, which no strategy changes.
   def others
-    @others ||= outlook.net_worth(balance_sheet: @balance_sheet).at_end.then do |row|
+    @others ||= net_worth.at_end.then do |row|
       { property: row.property, other: row.vehicles + row.other, debts: row.debts }
     end
   end
@@ -107,6 +118,10 @@ class RetirementPlan::Optimizer
       pot.growth_rate - pot.fee_rate
     end
 
+    def net_worth
+      @net_worth ||= outlook.net_worth(balance_sheet: @balance_sheet)
+    end
+
     def outlook
       @outlook ||= RetirementPlan::Outlook.new(@plan, as_of: @as_of)
     end
@@ -138,12 +153,20 @@ class RetirementPlan::Optimizer
     end
 
     def sources_of(one)
-      one.settings.fetch("withdrawal_order").map(&:to_sym).presence || RetirementPlan::AccountPool::SOURCES
+      sources_in(one.settings)
+    end
+
+    def sources_in(settings)
+      settings.fetch("withdrawal_order").map(&:to_sym).presence || RetirementPlan::AccountPool::SOURCES
+    end
+
+    def simulate(strategy, sources, reinvested_to: nil)
+      @plan.simulation_trying(strategy, sources: sources, as_of: @as_of, retirement_year: outlook.simulation.retirement_year, retirement_on: outlook.simulation.retirement_on,
+                              reinvested_to: reinvested_to)
     end
 
     def try(strategy, sources, reinvested_to: nil)
-      simulation = @plan.simulation_trying(strategy, sources: sources, as_of: @as_of, retirement_year: outlook.simulation.retirement_year, retirement_on: outlook.simulation.retirement_on,
-                                           reinvested_to: reinvested_to)
+      simulation = simulate(strategy, sources, reinvested_to: reinvested_to)
       untaxed = simulation.untaxed_at_end
       savings = [ simulation.rows.last.end_value_real, 0 ].max
       estate = RetirementPlan::Estate.new(terms: @plan.estate_terms, savings: savings, untaxed: untaxed.fetch(:income), gain: untaxed.fetch(:gain), **others)

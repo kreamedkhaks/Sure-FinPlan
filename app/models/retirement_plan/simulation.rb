@@ -336,6 +336,14 @@ class RetirementPlan::Simulation
     ledger.untaxed.transform_values { |amount| amount.to_d / inflation_to_end_of(last_year) }
   end
 
+  # The same as each year ends, by year.
+  def untaxed_by_year
+    return unless accounts && @taxes
+
+    records
+    ledger.untaxed_by_year.to_h { |year, held| [ year, held.transform_values { |amount| amount.to_d / inflation_to_end_of(year) } ] }
+  end
+
   # The part of each year's contribution that goes into a workplace plan.
   def workplace_savings
     @workplace_savings ||= stretches.map { |year| year.sum(&:workplace) }

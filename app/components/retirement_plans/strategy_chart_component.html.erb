@@ -1,0 +1,15 @@
+<section class="space-y-3" data-strategy-chart="<%= measure %>">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-sm font-medium text-primary"><%= t("retirement_plans.strategy_chart.title") %></h2>
+    <%= render DS::SegmentedControl.new(aria_label: t("retirement_plans.strategy_chart.show"), class: "max-w-full overflow-x-auto") do |control| %>
+      <% RetirementPlans::StrategyChartComponent::MEASURES.each do |one| %>
+        <% control.with_segment(label(one), active: one == measure, href: href(one)) %>
+      <% end %>
+    <% end %>
+  </div>
+  <% if reasons.any? %>
+    <p class="text-sm text-primary privacy-sensitive" data-strategy-reasons><%= reasons.join(" ") %></p>
+  <% end %>
+  <p class="text-xs text-secondary"><%= t("retirement_plans.strategy_chart.hints.#{measure}") %></p>
+  <%= render chart %>
+</section>

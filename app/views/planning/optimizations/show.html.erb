@@ -23,7 +23,7 @@
       <% end %>
     </section>
 
-    <%= render "planning/optimizations/own", plan: @retirement_plan %>
+    <%= render "planning/optimizations/own", plan: @retirement_plan, goal: @goal %>
     <%= render RetirementPlans::ConversionsComponent.new(plan: @retirement_plan, simulation: @outlook.simulation) %>
   <% end %>
 <% end %>

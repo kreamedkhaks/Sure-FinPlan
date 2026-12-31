@@ -42,6 +42,41 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
     assert_in_delta outlook(@plan).estate(balance_sheet: balance_sheet).net, optimizer.current.net_estate, 1
   end
 
+  test "a try's years add up to its figures" do
+    found = optimizer
+    best = found.ranked.find(&:strategy?)
+    path = found.path_of(best)
+
+    assert_in_delta best.taxes, path.taxes.values.sum, 1
+    assert_in_delta best.net_estate, path.estate.values.last, 1
+    assert_in_delta best.net_worth, path.net_worth.values.last, 1
+    assert_equal (@year..@year + 28).to_a, path.estate.keys
+  end
+
+  test "tells tax paid early from tax saved later" do
+    found = optimizer
+    path, saved = found.path_of(found.attempt(@plan.strategy_settings.merge("strategy_bracket" => 22, "strategy_converts" => true))), found.path_of(found.current)
+    payback = path.payback_against(saved)
+
+    extra = path.taxes.sum { |year, amount| year <= payback.year ? amount - saved.taxes[year] : 0 }
+    assert_in_delta extra, payback.extra, 1
+    assert_in_delta path.taxes.values.sum - saved.taxes.values.sum, payback.extra - payback.saved, 1
+    assert_nil saved.payback_against(saved)
+    assert_in_delta saved.heirs_tax - path.heirs_tax, path.heirs_saving_against(saved), 1
+    assert_nil saved.heirs_saving_against(path)
+  end
+
+  test "a What If is compared with its plan's strategy, and its own other changes" do
+    @plan.update!(strategy_bracket: 12, strategy_converts: true)
+    draft = @plan.start_what_if!
+    draft.update!(strategy_bracket: 24, end_age: 85)
+    saved = draft.with_saved_strategy
+
+    assert_equal [ 12, 85 ], [ saved.strategy_bracket, saved.end_age ]
+    assert_equal 24, draft.reload.strategy_bracket
+    assert_same @plan, @plan.with_saved_strategy
+  end
+
   test "searching saves nothing" do
     assert_no_changes -> { @plan.reload.attributes } do
       optimizer.ranked

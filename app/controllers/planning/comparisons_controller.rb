@@ -6,6 +6,7 @@ class Planning::ComparisonsController < ApplicationController
 
   def show
     @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.compare"), nil ] ]
+    @goal = params[:goal].presence_in(RetirementPlan::Optimizer::GOALS.keys)
     return if @second.nil?
 
     @comparison = RetirementPlan::Comparison.new(@first, @second, balance_sheet: Current.family.balance_sheet, as_of: Date.current)
