@@ -1,0 +1,19 @@
+<%# locals: (name:, account_name:, selected: nil, required: false) %>
+<%# The investment type of an account about to be created, starting from what
+    its name suggests. account_type_selector_controller makes it required while
+    it applies to an account that is being added. %>
+<% id = name.parameterize(separator: "_") %>
+<div class="form-field">
+  <div class="form-field__body">
+    <%= label_tag id, class: "form-field__label" do %>
+      <%= t("investments.form.subtype_label") %><span class="text-destructive ml-0.5">*</span>
+    <% end %>
+    <%= select_tag name,
+          grouped_options_for_select(Investment.subtypes_grouped_for_select(currency: Current.family&.currency), selected.presence || Investment.suggested_subtype(account_name)),
+          id: id,
+          prompt: t("investments.form.subtype_prompt"),
+          class: "form-field__input",
+          required: required,
+          data: { required_subtype: true, action: "change->account-type-selector#clearWarning" } %>
+  </div>
+</div>

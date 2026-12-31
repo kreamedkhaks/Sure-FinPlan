@@ -40,7 +40,7 @@ class FamilyTest < ActiveSupport::TestCase
 
   test "missing_data_provider? is false under the keyless securities fallback" do
     family = Family.create!(name: "Fallback", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     trade = Trade.new(security: securities(:aapl), qty: 1, price: 100, currency: "USD", investment_activity_label: "Buy")
     account.entries.create!(name: "Buy AAPL", date: 1.day.ago.to_date, amount: 100, currency: "USD", entryable: trade)
 
@@ -904,7 +904,7 @@ class FamilyTest < ActiveSupport::TestCase
 
   test "stale_exchange_rate_dates names the currency of a current holding" do
     family = families(:empty)
-    account = family.accounts.create!(name: "Brokerage", balance: 1, currency: family.currency, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", balance: 1, currency: family.currency, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "JPH#{SecureRandom.hex(2)}", name: "Tokyo Listed")
     account.holdings.create!(security: security, date: Date.current, qty: 1, price: 1_000, amount: 1_000, currency: "JPY")
     ExchangeRate.create!(from_currency: "JPY", to_currency: family.currency, date: 30.days.ago.to_date, rate: 0.0067)
@@ -916,7 +916,7 @@ class FamilyTest < ActiveSupport::TestCase
   # uses, and holding cost converts that currency.
   test "currencies_without_exchange_rate includes currencies only a trade uses" do
     family = families(:empty)
-    account = family.accounts.create!(name: "Brokerage", balance: 1, currency: family.currency, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", balance: 1, currency: family.currency, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "SEK#{SecureRandom.hex(2)}", name: "Stockholm Listed")
     account.entries.create!(name: "Buy", date: Date.current, amount: 100, currency: family.currency,
                             entryable: Trade.new(security: security, qty: 1, price: 1000, currency: "SEK"))
@@ -947,7 +947,7 @@ class FamilyTest < ActiveSupport::TestCase
   test "exchange rate notes read their currencies from the cache on a repeat load" do
     Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
     family = families(:empty)
-    account = family.accounts.create!(name: "Brokerage", balance: 1, currency: family.currency, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", balance: 1, currency: family.currency, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "SEK#{SecureRandom.hex(2)}", name: "Stockholm Listed")
     account.entries.create!(name: "Buy", date: Date.current, amount: 100, currency: family.currency,
                             entryable: Trade.new(security: security, qty: 1, price: 1000, currency: "SEK"))
@@ -971,7 +971,7 @@ class FamilyTest < ActiveSupport::TestCase
   # current holdings, so it must not read back the wider in-use list.
   test "a cached in-use list does not make an old trade's currency stale" do
     family = families(:empty)
-    account = family.accounts.create!(name: "Brokerage", balance: 1, currency: family.currency, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", balance: 1, currency: family.currency, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "JPT#{SecureRandom.hex(2)}", name: "Tokyo Listed")
     account.entries.create!(name: "Old buy", date: 400.days.ago.to_date, amount: 100, currency: family.currency,
                             entryable: Trade.new(security: security, qty: 1, price: 1000, currency: "JPY"))
@@ -1004,7 +1004,7 @@ class FamilyTest < ActiveSupport::TestCase
   test "stale_exchange_rate_dates names a newly held currency once a sync starts" do
     Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
     family = families(:empty)
-    account = family.accounts.create!(name: "Brokerage", balance: 1, currency: family.currency, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", balance: 1, currency: family.currency, accountable: Investment.new(subtype: "brokerage"))
     assert_empty Family.find(family.id).stale_exchange_rate_dates
 
     security = Security.create!(ticker: "JPH#{SecureRandom.hex(2)}", name: "Tokyo Listed")
@@ -1020,7 +1020,7 @@ class FamilyTest < ActiveSupport::TestCase
   test "cached exchange rate note currencies expire after a day without sync activity" do
     Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
     family = families(:empty)
-    account = family.accounts.create!(name: "Brokerage", balance: 1, currency: family.currency, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", balance: 1, currency: family.currency, accountable: Investment.new(subtype: "brokerage"))
     assert_empty Family.find(family.id).currencies_without_exchange_rate
     assert_empty Family.find(family.id).stale_exchange_rate_dates
 

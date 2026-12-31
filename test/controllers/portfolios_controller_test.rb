@@ -196,7 +196,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     assert_nil kpi_card_hint("day_change"), "every fixture position must have a previous snapshot, or this proves nothing"
 
     security = Security.create!(ticker: "HALF", name: "Half covered")
-    second_broker = @family.accounts.create!(name: "Second broker", balance: 900, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    second_broker = @family.accounts.create!(name: "Second broker", balance: 900, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     Holding.create!(account: accounts(:investment), security: security, date: 1.day.ago.to_date, qty: 1, price: 100, amount: 100, currency: "USD")
     Holding.create!(account: accounts(:investment), security: security, date: Date.current, qty: 1, price: 120, amount: 120, currency: "USD")
     Holding.create!(account: second_broker, security: security, date: Date.current, qty: 9, price: 100, amount: 900, currency: "USD")
@@ -245,7 +245,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     as_of = I18n.t("portfolios.kpi_row.as_of", date: I18n.l(Date.current, format: :long))
     assert_equal as_of, kpi_card_hint("value")
 
-    @family.accounts.create!(name: "Euro broker", balance: 500, currency: "EUR", accountable: Investment.new, owner: @user)
+    @family.accounts.create!(name: "Euro broker", balance: 500, currency: "EUR", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     get portfolio_path
     assert_response :success
 
@@ -282,7 +282,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
 
   test "the value chart retains a closed broker's history when the active brokers have no exchange rate" do
     move_investments_to_currency_without_rate("JPY")
-    broker = @family.accounts.create!(name: "Former broker", balance: 500, currency: "USD", accountable: Investment.new, owner: @user)
+    broker = @family.accounts.create!(name: "Former broker", balance: 500, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     day = 5.days.ago.to_date
     lay_balance account: broker, date: day, opening: 500, closing: 500
     broker.update!(status: "disabled", disabled_at: day + 2.days)
@@ -312,7 +312,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
 
   test "the value chart still draws when only some accounts convert" do
     InvestmentStatement.new(@family, user: @user).investment_accounts.each { |account| seed_end_balances(account) }
-    yen = @family.accounts.create!(name: "Yen broker", balance: 50_000, currency: "JPY", accountable: Investment.new, owner: @user)
+    yen = @family.accounts.create!(name: "Yen broker", balance: 50_000, currency: "JPY", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     seed_end_balances(yen)
 
     get portfolio_path(period: "last_30_days")
@@ -886,7 +886,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
 
   test "accounts grid links every countable investment account to its holdings tab and skips excluded shares" do
     other = users(:family_member)
-    shared = @family.accounts.create!(name: "Shared brokerage", balance: 500, currency: "USD", accountable: Investment.new, owner: other)
+    shared = @family.accounts.create!(name: "Shared brokerage", balance: 500, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: other)
     shared.share_with!(@user, permission: "read_only", include_in_finances: false)
 
     get portfolio_path
@@ -938,7 +938,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
   test "accounts with the same name are listed in id order" do
     same = %w[f d b].map do |digit|
       @family.accounts.create!(id: "#{digit * 8}-0000-4000-8000-000000000000", name: "Same brokerage", balance: 100,
-                               currency: "USD", accountable: Investment.new, owner: @user)
+                               currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     end
 
     get portfolio_path
@@ -955,7 +955,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     user = users(:empty)
     enable_preview(user)
     sign_in user
-    user.family.accounts.create!(name: "Excluded brokerage", balance: 100, currency: "USD", accountable: Investment.new,
+    user.family.accounts.create!(name: "Excluded brokerage", balance: 100, currency: "USD", accountable: Investment.new(subtype: "brokerage"),
                                  owner: user, exclude_from_reports: true)
 
     get portfolio_path
@@ -988,7 +988,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
 
   test "holdings table lists a position with no exchange rate, its value unavailable" do
     ExchangeRate.stubs(:provider).returns(nil)
-    account = @family.accounts.create!(owner: @user, name: "Brokerage JPY", balance: 750_000, cash_balance: 0, currency: "JPY", accountable: Investment.new)
+    account = @family.accounts.create!(owner: @user, name: "Brokerage JPY", balance: 750_000, cash_balance: 0, currency: "JPY", accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "JPL", name: "Tokyo Listed")
     Holding.create!(account: account, security: security, date: Date.current, qty: 5, price: 150_000, amount: 750_000, currency: "JPY")
 
@@ -1006,7 +1006,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
 
   test "holdings table counts the positions a row's value leaves out" do
     ExchangeRate.stubs(:provider).returns(nil)
-    account = @family.accounts.create!(owner: @user, name: "Brokerage JPY", balance: 750_000, cash_balance: 0, currency: "JPY", accountable: Investment.new)
+    account = @family.accounts.create!(owner: @user, name: "Brokerage JPY", balance: 750_000, cash_balance: 0, currency: "JPY", accountable: Investment.new(subtype: "brokerage"))
     Holding.create!(account: account, security: securities(:aapl), date: Date.current, qty: 5, price: 150_000, amount: 750_000, currency: "JPY")
 
     get portfolio_path
@@ -1056,7 +1056,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     # One security, a known basis in one account and none in another: the row
     # warns, yet still shows the average cost of the position that has one.
     partial = Security.create!(ticker: "PARTIAL", name: "Partly known basis")
-    second_broker = accounts(:investment).family.accounts.create!(name: "Second broker", balance: 10, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    second_broker = accounts(:investment).family.accounts.create!(name: "Second broker", balance: 10, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     Holding.create!(account: accounts(:investment), security: partial, date: Date.current, qty: 1, price: 10, amount: 10, currency: "USD", cost_basis: 8, cost_basis_locked: true)
     Holding.create!(account: second_broker, security: partial, date: Date.current, qty: 1, price: 10, amount: 10, currency: "USD")
 
@@ -1123,7 +1123,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
 
   test "a day change that covers only some positions says how many" do
     security = Security.create!(ticker: "HALF", name: "Half covered")
-    second_broker = @family.accounts.create!(name: "Second broker", balance: 900, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    second_broker = @family.accounts.create!(name: "Second broker", balance: 900, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     Holding.create!(account: accounts(:investment), security: security, date: 1.day.ago.to_date, qty: 1, price: 100, amount: 100, currency: "USD")
     Holding.create!(account: accounts(:investment), security: security, date: Date.current, qty: 1, price: 120, amount: 120, currency: "USD")
     Holding.create!(account: second_broker, security: security, date: Date.current, qty: 9, price: 100, amount: 900, currency: "USD")
@@ -1139,8 +1139,8 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
   test "a partial day change counts only the positions it could cover" do
     ExchangeRate.stubs(:provider).returns(nil)
     security = Security.create!(ticker: "HALF", name: "Half covered")
-    second_broker = @family.accounts.create!(name: "Second broker", balance: 900, cash_balance: 0, currency: "USD", accountable: Investment.new)
-    yen_broker = @family.accounts.create!(name: "Brokerage JPY", balance: 150_000, cash_balance: 0, currency: "JPY", accountable: Investment.new)
+    second_broker = @family.accounts.create!(name: "Second broker", balance: 900, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
+    yen_broker = @family.accounts.create!(name: "Brokerage JPY", balance: 150_000, cash_balance: 0, currency: "JPY", accountable: Investment.new(subtype: "brokerage"))
     Holding.create!(account: accounts(:investment), security: security, date: 1.day.ago.to_date, qty: 1, price: 100, amount: 100, currency: "USD")
     Holding.create!(account: accounts(:investment), security: security, date: Date.current, qty: 1, price: 120, amount: 120, currency: "USD")
     Holding.create!(account: second_broker, security: security, date: Date.current, qty: 9, price: 100, amount: 900, currency: "USD")
@@ -1219,7 +1219,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
   # The filter picks among the accounts the unfiltered page shows, so an id
   # outside them is ignored rather than looked up.
   test "the account filter ignores an account the page does not show" do
-    other_family_account = families(:empty).accounts.create!(name: "Elsewhere", balance: 100, currency: "USD", accountable: Investment.new)
+    other_family_account = families(:empty).accounts.create!(name: "Elsewhere", balance: 100, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
 
     [ accounts(:depository).id, other_family_account.id, "not-an-id" ].each do |account_id|
       get portfolio_path(account_id: account_id)
@@ -1241,7 +1241,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
 
     def link_investment_account(index)
       account = @family.accounts.create!(name: "Linked brokerage #{index}", balance: 1_000, currency: "USD",
-                                         accountable: Investment.new, owner: @user)
+                                         accountable: Investment.new(subtype: "brokerage"), owner: @user)
       provider = LunchflowAccount.create!(lunchflow_item: lunchflow_items(:one), account_id: "lf_portfolio_#{index}",
                                           name: account.name, currency: "USD")
       AccountProvider.create!(account: account, provider: provider)
@@ -1275,7 +1275,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     end
 
     def create_second_aapl_account(qty:, price:)
-      account = @family.accounts.create!(owner: @user, name: "Second Brokerage", balance: qty * price, cash_balance: 0, currency: "USD", accountable: Investment.new)
+      account = @family.accounts.create!(owner: @user, name: "Second Brokerage", balance: qty * price, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
       Holding.create!(account: account, security: securities(:aapl), date: Date.current, qty: qty, price: price, amount: qty * price, currency: "USD")
       account
     end
@@ -1287,7 +1287,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     # its per-holding trades query) would show up in the count.
     def build_portfolio(accounts:, securities:, existing_accounts: nil)
       accounts = existing_accounts || Array.new(accounts) do |i|
-        @family.accounts.create!(owner: @user, name: "Bulk #{i}", balance: 1000 * securities, cash_balance: 50, currency: "USD", accountable: Investment.new)
+        @family.accounts.create!(owner: @user, name: "Bulk #{i}", balance: 1000 * securities, cash_balance: 50, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
       end
       securities = Array.new(securities) do |i|
         Security.create!(ticker: "B#{SecureRandom.hex(3).upcase}#{i}", name: "Bulk security #{i}")
@@ -1315,7 +1315,7 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     # it would count in the day change if its currency converted.
     def foreign_broker_holding(currency, ticker:, cost_basis: nil)
       broker = @family.accounts.create!(name: "#{currency} broker", balance: 1_200, cash_balance: 0, currency: currency,
-                                        accountable: Investment.new, owner: @user)
+                                        accountable: Investment.new(subtype: "brokerage"), owner: @user)
       security = Security.create!(ticker: ticker, name: "#{currency} listed")
       Holding.create!(account: broker, security: security, date: 1.day.ago.to_date, qty: 1, price: 1_000, amount: 1_000, currency: currency, cost_basis: cost_basis)
       Holding.create!(account: broker, security: security, date: Date.current, qty: 1, price: 1_200, amount: 1_200, currency: currency, cost_basis: cost_basis)

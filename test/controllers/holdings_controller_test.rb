@@ -20,7 +20,7 @@ class HoldingsControllerTest < ActionDispatch::IntegrationTest
   test "the holdings list reads every row's average cost together" do
     trade_queries = [ 2, 4 ].map do |count|
       account = @account.family.accounts.create!(name: "Batch #{count}", balance: 0, cash_balance: 0, currency: "USD",
-                                                 accountable: Investment.new, cost_basis_method: "fifo")
+                                                 accountable: Investment.new(subtype: "brokerage"), cost_basis_method: "fifo")
       count.times do |i|
         security = Security.create!(ticker: "HB#{count}#{i}", name: "HB#{count}#{i}")
         entry = account.entries.create!(name: "Buy", date: 2.days.ago.to_date, amount: 100, currency: "USD",
@@ -302,7 +302,7 @@ class HoldingsControllerTest < ActionDispatch::IntegrationTest
   # reset restates both securities, as a remap restates its target, so the
   # lots match the holdings straight away rather than at the next sync.
   test "reset_security restates both securities' lots" do
-    account = users(:family_admin).family.accounts.create!(name: "Reset lots", balance: 1000, cash_balance: 1000, currency: "USD", accountable: Investment.new)
+    account = users(:family_admin).family.accounts.create!(name: "Reset lots", balance: 1000, cash_balance: 1000, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     item = users(:family_admin).family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     provider = AccountProvider.create!(account: account, provider: item.coinstats_accounts.create!(name: "Provider", currency: "USD"))
     original = Security.create!(ticker: "RSTA", name: "RSTA")
@@ -584,7 +584,7 @@ class HoldingsControllerTest < ActionDispatch::IntegrationTest
     # bought five days ago at 200.
     def linked_account_with_trade(family)
       account = family.accounts.create!(
-        name: "Linked brokerage", balance: 10_000, cash_balance: 10_000, currency: "USD", accountable: Investment.new
+        name: "Linked brokerage", balance: 10_000, cash_balance: 10_000, currency: "USD", accountable: Investment.new(subtype: "brokerage")
       )
       item = family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
       account.account_providers.create!(provider: item.coinstats_accounts.create!(name: "Provider", currency: "USD"))

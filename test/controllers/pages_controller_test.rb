@@ -79,7 +79,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
 
   test "dashboard lists a top holding with no exchange rate without a value" do
     ExchangeRate.stubs(:provider).returns(nil)
-    account = @family.accounts.create!(owner: @user, name: "Brokerage JPY", balance: 750_000, cash_balance: 0, currency: "JPY", accountable: Investment.new)
+    account = @family.accounts.create!(owner: @user, name: "Brokerage JPY", balance: 750_000, cash_balance: 0, currency: "JPY", accountable: Investment.new(subtype: "brokerage"))
     Holding.create!(account: account, security: Security.create!(ticker: "JPL", name: "Tokyo Listed"), date: Date.current, qty: 5, price: 150_000, amount: 750_000, currency: "JPY")
 
     get root_path
@@ -96,7 +96,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
 
   test "dashboard notes the positions a top holding's value leaves out" do
     ExchangeRate.stubs(:provider).returns(nil)
-    account = @family.accounts.create!(owner: @user, name: "Brokerage JPY", balance: 750_000, cash_balance: 0, currency: "JPY", accountable: Investment.new)
+    account = @family.accounts.create!(owner: @user, name: "Brokerage JPY", balance: 750_000, cash_balance: 0, currency: "JPY", accountable: Investment.new(subtype: "brokerage"))
     Holding.create!(account: account, security: securities(:aapl), date: Date.current, qty: 5, price: 150_000, amount: 750_000, currency: "JPY")
 
     get root_path

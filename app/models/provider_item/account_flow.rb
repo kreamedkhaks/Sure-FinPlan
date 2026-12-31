@@ -24,6 +24,7 @@ class ProviderItem::AccountFlow
   class AccountNotFoundError < StandardError; end
   class InvalidAccountNameError < StandardError; end
   class AccountAlreadyLinkedError < StandardError; end
+  class InvestmentSubtypeMissingError < StandardError; end
 
   NavigationResult = Data.define(:target, :flash_type, :message)
 
@@ -147,12 +148,14 @@ class ProviderItem::AccountFlow
     )
   end
 
-  def link_new_accounts_result(account_ids:, accountable_type:, account_extras: {})
+  def link_new_accounts_result(account_ids:, accountable_type:, account_subtypes: {}, account_extras: {})
     return navigation(:new_account, :alert, I18n.t("#{i18n_scope}.link_accounts.no_accounts_selected")) if account_ids.blank?
     return navigation(:new_account, :alert, I18n.t("#{i18n_scope}.link_accounts.invalid_account_type")) unless supported_account_type?(accountable_type)
     return navigation(:settings_providers, :alert, I18n.t("#{i18n_scope}.link_accounts.select_connection")) unless selected?
 
-    link_navigation_result(link_new_accounts!(account_ids: account_ids, accountable_type: accountable_type, account_extras: account_extras))
+    link_navigation_result(link_new_accounts!(account_ids: account_ids, accountable_type: accountable_type, account_subtypes: account_subtypes, account_extras: account_extras))
+  rescue InvestmentSubtypeMissingError
+    navigation(:new_account, :alert, I18n.t("investments.subtype_required"))
   rescue ActiveRecord::RecordInvalid => e
     # A rejected extra field, such as an out-of-range date: nothing was linked.
     navigation(:new_account, :alert, e.record.errors.full_messages.to_sentence)
@@ -195,7 +198,10 @@ class ProviderItem::AccountFlow
 
   # `account_extras` holds the provider's setup extra fields for each account
   # id, saved with the link so the first sync reads them.
-  def link_new_accounts!(account_ids:, accountable_type:, account_extras: {})
+  # `account_subtypes` holds the investment type chosen for each account id.
+  # Raises InvestmentSubtypeMissingError, linking nothing, when an investment
+  # account has none.
+  def link_new_accounts!(account_ids:, accountable_type:, account_subtypes: {}, account_extras: {})
     raise ArgumentError, "Unsupported #{provider_name} account type: #{accountable_type}" unless supported_account_type?(accountable_type)
 
     created_accounts = []
@@ -223,15 +229,21 @@ class ProviderItem::AccountFlow
           next
         end
 
+        accountable_attributes = provider_account_class.default_accountable_attributes(accountable_type)
+        subtype = account_subtypes[account_id.to_s]
+        accountable_attributes = accountable_attributes.merge(subtype: subtype) if accountable_type == "Investment" && Investment::SUBTYPES.key?(subtype)
+
         attributes = provider_account.new_account_attributes(
           accountable_type,
           {
             name: account_name,
             balance: 0,
             currency: provider_account.currency.presence || provider_account_class.currency_for(account_data),
-            accountable_attributes: provider_account_class.default_accountable_attributes(accountable_type)
+            accountable_attributes: accountable_attributes
           }
         )
+        raise InvestmentSubtypeMissingError if accountable_type == "Investment" && attributes.dig(:accountable_attributes, :subtype).blank?
+
         account = Account.create_and_sync(attributes.merge(family: family, accountable_type: accountable_type), skip_initial_sync: true, anchor_opening_balance: anchor_new_accounts?)
 
         AccountProvider.create!(account: account, provider: provider_account)

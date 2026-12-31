@@ -56,7 +56,9 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   # @param name [String, nil] what the legend calls the plan the columns show
   # @param adjustable [Boolean] make retirement a handle to drag along the
   #   years, for the `plan-inputs` controller around the chart
-  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_amounts: nil, compared_name: nil, name: nil, parts: [], measure: nil, amounts: nil, breakdown: {}, plot_height: PLOT_HEIGHT, adjustable: false)
+  # @param months_path [Proc, nil] called with a year, the path to its months,
+  #   which choosing its column then opens
+  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_amounts: nil, compared_name: nil, name: nil, parts: [], measure: nil, amounts: nil, breakdown: {}, plot_height: PLOT_HEIGHT, adjustable: false, months_path: nil)
     @simulation = simulation
     @markers = markers
     @currency = currency
@@ -72,10 +74,19 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
     @breakdown = breakdown
     @plot_height = plot_height
     @adjustable = adjustable
+    @months_path = months_path
   end
 
   def adjustable?
     @adjustable
+  end
+
+  def months?
+    @months_path.present?
+  end
+
+  def months_path(row)
+    @months_path&.call(row.year)
   end
 
   # A picture hides what is in it from assistive tech, so with a handle in the

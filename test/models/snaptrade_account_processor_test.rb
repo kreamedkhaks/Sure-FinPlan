@@ -14,7 +14,7 @@ class SnaptradeAccountProcessorTest < ActiveSupport::TestCase
       balance: 50000,
       cash_balance: 1500,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     @snaptrade_account.ensure_account_provider!(@account)
     @snaptrade_account.reload

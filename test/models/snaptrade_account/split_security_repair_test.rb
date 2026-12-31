@@ -21,7 +21,7 @@ class SnaptradeAccount::SplitSecurityRepairTest < ActiveSupport::TestCase
       balance: 6000,
       cash_balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     @snaptrade_account.ensure_account_provider!(@account)
     @provider_id = @snaptrade_account.reload.account_provider.id
@@ -184,7 +184,7 @@ class SnaptradeAccount::SplitSecurityRepairTest < ActiveSupport::TestCase
 
   test "another account's holdings and trades on the duplicate row are untouched" do
     seed_observed_split
-    other = @family.accounts.create!(name: "Other", balance: 1000, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    other = @family.accounts.create!(name: "Other", balance: 1000, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     create_trade(@row_a, account: other, qty: 3, date: 4.days.ago.to_date, price: 100)
     other_holding = other.holdings.create!(security: @row_a, date: Date.current, qty: 3, price: 100, amount: 300, currency: "USD")
 
@@ -209,7 +209,7 @@ class SnaptradeAccount::SplitSecurityRepairTest < ActiveSupport::TestCase
   end
 
   test "a non-SnapTrade account is skipped" do
-    manual = @family.accounts.create!(name: "Manual", balance: 6000, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    manual = @family.accounts.create!(name: "Manual", balance: 6000, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     create_trade(@row_a, account: manual, qty: 10, date: 20.days.ago.to_date, price: 100)
     manual.holdings.create!(security: @row_b, date: Date.current, qty: 10, price: 300, amount: 3000, currency: "USD")
     before = [ manual.trades.pluck(:security_id), manual.holdings.pluck(:security_id) ]
@@ -428,7 +428,7 @@ class SnaptradeAccount::SplitSecurityRepairTest < ActiveSupport::TestCase
   end
 
   test "the rake task says when the account is not SnapTrade-linked" do
-    manual = @family.accounts.create!(name: "Manual", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    manual = @family.accounts.create!(name: "Manual", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
 
     output, = with_env_overrides("DRY_RUN" => nil) do
       capture_io { Rake::Task["snaptrade:repair_split_securities"].invoke(manual.id) }

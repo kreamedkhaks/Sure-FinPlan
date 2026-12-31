@@ -7,14 +7,14 @@ class AccountImport < Import
         mapping = mappings.account_types.find_by(key: row.entity_type)
         # The mapping value is user-supplied, so resolve it through the
         # Accountable allow-list rather than constantize (CWE-470).
-        accountable_class = Accountable.from_type(mapping&.value)
-        raise ArgumentError, "Unsupported account type: #{mapping&.value.inspect}" unless accountable_class
+        choice = Import::AccountTypeChoice.parse(mapping&.value)
+        raise ArgumentError, "Unsupported account type: #{mapping&.value.inspect}" unless choice.complete?
 
         account = family.accounts.build(
           name: row.name,
           balance: row.amount.to_d,
           currency: row.currency,
-          accountable: accountable_class.new,
+          accountable: choice.build_accountable,
           import: self
         )
 

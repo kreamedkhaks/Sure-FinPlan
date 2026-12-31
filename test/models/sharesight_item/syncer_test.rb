@@ -64,7 +64,7 @@ class SharesightItem::SyncerTest < ActiveSupport::TestCase
     # A linked Sharesight portfolio whose trades settle into a manual account.
     def setup_portfolio_with_manual_settlement
       bank = @item.family.accounts.create!(name: "Macquarie CMA", balance: 0, currency: "AUD", accountable: Depository.new)
-      account = @item.family.accounts.create!(name: "Shares", balance: 0, currency: "AUD", accountable: Investment.new)
+      account = @item.family.accounts.create!(name: "Shares", balance: 0, currency: "AUD", accountable: Investment.new(subtype: "brokerage"))
       sharesight_account = @item.sharesight_accounts.create!(
         name: "Shares", sharesight_account_id: "42", currency: "AUD", current_balance: 2100, cash_balance: 0,
         raw_holdings_payload: [

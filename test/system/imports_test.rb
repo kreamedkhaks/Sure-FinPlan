@@ -127,7 +127,7 @@ class ImportsTest < ApplicationSystemTestCase
     all("form").each do |form|
       within(form) do
         select = form.find("select")
-        select "Depository", from: select["id"]
+        select "Bank account", from: select["id"]
         sleep 0.5
       end
     end
@@ -276,6 +276,10 @@ class ImportsTest < ApplicationSystemTestCase
 
     assert_selector "h1", text: "Check each Monarch account"
     find("select[aria-label='Type of Card']").select("Loan")
+    click_on "Review import"
+    assert_text "Choose an investment type for Old Savings"
+    assert_equal "Loan", find("select[aria-label='Type of Card']").value
+    find("select[aria-label='Type of Old Savings']").select("Roth IRA")
     click_toggle "Old Savings is open"
     assert_selector "td", text: "Closed"
     click_toggle "Transactions for every account"
@@ -297,6 +301,7 @@ class ImportsTest < ApplicationSystemTestCase
     accounts = @user.family.accounts
     assert_equal "Loan", accounts.find_by!(name: "Card").accountable_type
     assert accounts.find_by!(name: "Old Savings").disabled?
+    assert_equal "roth_ira", accounts.find_by!(name: "Old Savings").subtype
     assert_equal 0, accounts.where(name: %w[Checking Card]).joins(:entries).where(entries: { entryable_type: "Transaction" }).count
   end
 

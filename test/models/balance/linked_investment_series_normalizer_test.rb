@@ -6,7 +6,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Linked Investment",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     pending_date = 5.days.ago.to_date
     posted_date = 2.days.ago.to_date
@@ -35,7 +35,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
   end
 
   test "trim_to_supported_history drops the points before the common supported start" do
-    account = families(:empty).accounts.create!(name: "Linked Investment", balance: 0, currency: "USD", accountable: Investment.new)
+    account = families(:empty).accounts.create!(name: "Linked Investment", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     account.entries.create!(date: 3.days.ago.to_date, name: "Deposit", amount: -100, currency: "USD", source: "plaid", entryable: Transaction.new)
     values = (0..5).map do |offset|
       date = 5.days.ago.to_date + offset
@@ -61,7 +61,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
 
     # An unlinked account (no sourced entries, no provider holdings) has no
     # supported-history start, so the series is returned untouched.
-    manual = families(:empty).accounts.create!(name: "Manual", balance: 0, currency: "USD", accountable: Investment.new)
+    manual = families(:empty).accounts.create!(name: "Manual", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     assert_same series, Balance::LinkedInvestmentSeriesNormalizer.trim_to_supported_history(series, account_ids: [ manual.id ])
   end
 
@@ -69,7 +69,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
   # drop the leading points, and the totals it renders (first and last value,
   # read by Series#trend) are those of the trimmed points.
   test "aggregate_account_ids trims the aggregate to the common supported start" do
-    account = families(:empty).accounts.create!(name: "Linked Investment", balance: 0, currency: "USD", accountable: Investment.new)
+    account = families(:empty).accounts.create!(name: "Linked Investment", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     (0..5).each do |offset|
       account.balances.create!(date: 5.days.ago.to_date + offset, balance: offset * 100, currency: "USD", start_non_cash_balance: offset * 100)
     end
@@ -89,8 +89,8 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
   # The sparkline aggregate starts where every linked account has history;
   # only the family investment series opt into the earliest start.
   test "aggregate_account_ids keeps the latest common start across several brokers" do
-    older = families(:empty).accounts.create!(name: "Older Broker", balance: 0, currency: "USD", accountable: Investment.new)
-    newer = families(:empty).accounts.create!(name: "Newer Broker", balance: 0, currency: "USD", accountable: Investment.new)
+    older = families(:empty).accounts.create!(name: "Older Broker", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
+    newer = families(:empty).accounts.create!(name: "Newer Broker", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     (0..5).each do |offset|
       date = 5.days.ago.to_date + offset
       older.balances.create!(date: date, balance: 100, currency: "USD", start_non_cash_balance: 100)
@@ -109,9 +109,9 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
   end
 
   test "trim_to_supported_history starts at the latest or the earliest broker's history" do
-    older = families(:empty).accounts.create!(name: "Older Broker", balance: 0, currency: "USD", accountable: Investment.new)
-    newer = families(:empty).accounts.create!(name: "Newer Broker", balance: 0, currency: "USD", accountable: Investment.new)
-    manual = families(:empty).accounts.create!(name: "Manual", balance: 0, currency: "USD", accountable: Investment.new)
+    older = families(:empty).accounts.create!(name: "Older Broker", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
+    newer = families(:empty).accounts.create!(name: "Newer Broker", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
+    manual = families(:empty).accounts.create!(name: "Manual", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     older.entries.create!(date: 4.days.ago.to_date, name: "Deposit", amount: -100, currency: "USD", source: "plaid", entryable: Transaction.new)
     newer.entries.create!(date: 2.days.ago.to_date, name: "Deposit", amount: -200, currency: "USD", source: "plaid", entryable: Transaction.new)
     values = (0..5).map do |offset|
@@ -141,13 +141,13 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Linked Investment",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     manual_account = families(:empty).accounts.create!(
       name: "Manual Investment",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     linked_activity_date = 20.days.ago.to_date
@@ -174,7 +174,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Manual Investment",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     manual_account.set_opening_anchor_balance(balance: 50, date: 5.days.ago.to_date)
 
@@ -189,7 +189,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Linked Investment Trade First",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     trade_date = 2.years.ago.to_date
     later_valuation_date = 6.months.ago.to_date
@@ -223,7 +223,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Unlinked Account",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     assert account.unlinked?
 
@@ -247,7 +247,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Linked With Anchor Balance",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     coinstats_account = coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -294,7 +294,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Linked Exact Date",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     coinstats_account = coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -339,7 +339,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Linked Daily Exact",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     coinstats_account = coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -382,7 +382,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Linked Exact Anchor Date",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     coinstats_account = coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -424,7 +424,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Empty Linked Account",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     coinstats_account = coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -450,7 +450,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Established Linked Account",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     coinstats_account = coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -493,7 +493,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Gains View Account",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     coinstats_account = coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -535,7 +535,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Holdings View Account",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     coinstats_account = coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -577,7 +577,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Early Trade Later Anchor",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     coinstats_account = coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -621,7 +621,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Anchor Is Earliest",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     coinstats_account = coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -664,7 +664,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
       name: "Linked Holdings First",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     coinstats_account = coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -721,7 +721,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
   # history starts, when that is also the first provider activity date. A
   # first activity after holdings already started is not that date.
   test "resets_point_on? is true only where supported history starts at the first provider activity" do
-    account = families(:empty).accounts.create!(name: "Linked Reset Date", balance: 0, currency: "USD", accountable: Investment.new)
+    account = families(:empty).accounts.create!(name: "Linked Reset Date", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     account_provider = account.account_providers.create!(provider: coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD"))
     holdings_start_date = 10.days.ago.to_date
@@ -777,7 +777,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
 
   test "a manual account's transactions do not shorten a mixed group's linked history" do
     linked = linked_investment_account
-    manual = families(:empty).accounts.create!(name: "Manual", balance: 0, currency: "USD", accountable: Investment.new)
+    manual = families(:empty).accounts.create!(name: "Manual", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     add_activity(linked, date: 20.days.ago.to_date, source: "simplefin")
     add_activity(manual, date: 5.days.ago.to_date)
 
@@ -807,7 +807,7 @@ class Balance::LinkedInvestmentSeriesNormalizerTest < ActiveSupport::TestCase
 
   private
     def linked_investment_account
-      account = families(:empty).accounts.create!(name: "Linked", balance: 0, currency: "USD", accountable: Investment.new)
+      account = families(:empty).accounts.create!(name: "Linked", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
       coinstats_item = account.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
       account.account_providers.create!(provider: coinstats_item.coinstats_accounts.create!(name: "Provider", currency: "USD"))
       account

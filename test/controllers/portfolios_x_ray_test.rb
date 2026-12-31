@@ -304,7 +304,7 @@ class PortfoliosXRayTest < ActionDispatch::IntegrationTest
 
     def hold(name, currency: "USD", cash: 0, **amounts)
       account = @user.family.accounts.create!(name: name, balance: amounts.values.sum + cash, cash_balance: cash,
-                                              currency: currency, accountable: Investment.new, owner: @user)
+                                              currency: currency, accountable: Investment.new(subtype: "brokerage"), owner: @user)
       amounts.each do |asset_class, amount|
         security = Security.create!(ticker: "T#{SecureRandom.hex(6)}", exchange_operating_mic: "XNAS", offline: true,
                                     asset_class: (asset_class.to_s unless asset_class == :unclassified))

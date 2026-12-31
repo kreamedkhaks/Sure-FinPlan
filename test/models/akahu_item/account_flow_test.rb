@@ -22,8 +22,8 @@ class AkahuItem::AccountFlowTest < ActiveSupport::TestCase
     [ "LOAN", -250_000, "Loan" ] => [ 250_000, 250_000, nil ],
     [ "CHECKING", -40, "Loan" ] => [ 40, 40, nil ],
     [ "KIWISAVER", 10_000, "Investment" ] => [ 10_000, 0, "retirement" ],
-    [ "INVESTMENT", 2000, "Investment" ] => [ 2000, 0, nil ],
-    [ "CHECKING", 100, "Investment" ] => [ 100, 0, nil ],
+    [ "INVESTMENT", 2000, "Investment" ] => [ 2000, 0, "brokerage" ],
+    [ "CHECKING", 100, "Investment" ] => [ 100, 0, "brokerage" ],
     [ "LOAN", -250_000, "Depository" ] => [ -250_000, -250_000, nil ]
   }.freeze
 
@@ -32,7 +32,7 @@ class AkahuItem::AccountFlowTest < ActiveSupport::TestCase
     @flow.stubs(:fetch_accounts).returns(payloads.map { |payload| AkahuItem::AccountFlow.with_kit_id(payload) })
 
     STARTING_CASES.each_with_index do |((_, _, chosen_type), expected), index|
-      with_memory_cache { @flow.link_new_accounts!(account_ids: [ "acc_new_#{index}" ], accountable_type: chosen_type) }
+      with_memory_cache { @flow.link_new_accounts!(account_ids: [ "acc_new_#{index}" ], accountable_type: chosen_type, account_subtypes: investment_choice("acc_new_#{index}", chosen_type, expected.last)) }
       account = @item.akahu_accounts.find_by!(account_id: "acc_new_#{index}").account
 
       assert_equal [ "ANZ - Akahu acc_new_#{index}", chosen_type, "NZD", *expected ],
@@ -41,8 +41,8 @@ class AkahuItem::AccountFlowTest < ActiveSupport::TestCase
     end
   end
 
-  # The setup form preselects Akahu's suggested depository subtype, and no other
-  # type's, so that is what an unchanged form submits.
+  # The setup form preselects Akahu's suggested subtype, and an investment
+  # Akahu suggests none for has one picked.
   test "an account set up from an unchanged form starts as main created it" do
     payloads = STARTING_CASES.keys.each_with_index.map { |(akahu_type, value, _), index| akahu_payload("acc_setup_#{index}", akahu_type, value) }
     @flow.stubs(:fetch_accounts).returns(payloads.map { |payload| AkahuItem::AccountFlow.with_kit_id(payload) })
@@ -51,7 +51,9 @@ class AkahuItem::AccountFlowTest < ActiveSupport::TestCase
 
     @flow.complete_setup!(
       account_types: akahu_accounts.zip(STARTING_CASES.keys).to_h { |akahu_account, (_, _, chosen_type)| [ akahu_account.id.to_s, chosen_type ] },
-      account_subtypes: akahu_accounts.to_h { |akahu_account| [ akahu_account.id.to_s, akahu_account.suggested_account_type == "Depository" ? akahu_account.suggested_subtype.to_s : "" ] }
+      account_subtypes: akahu_accounts.zip(STARTING_CASES).to_h { |akahu_account, ((_, _, chosen_type), expected)|
+        [ akahu_account.id.to_s, chosen_type == "Investment" ? expected.last : (akahu_account.suggested_account_type == "Depository" ? akahu_account.suggested_subtype.to_s : "") ]
+      }
     )
 
     actual = akahu_accounts.map { |akahu_account| akahu_account.reload.account.then { |account| [ account.balance, account.cash_balance, account.accountable.try(:subtype) ] } }
@@ -195,6 +197,10 @@ class AkahuItem::AccountFlowTest < ActiveSupport::TestCase
   end
 
   private
+    def investment_choice(account_id, chosen_type, subtype)
+      chosen_type == "Investment" ? { account_id => subtype } : {}
+    end
+
     def akahu_payload(id, account_type, current)
       { _id: id, name: "Akahu #{id}", type: account_type, connection: { _id: "conn_anz", name: "ANZ" }, balance: { currency: "NZD", current: current } }
     end

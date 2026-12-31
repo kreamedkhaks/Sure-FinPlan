@@ -5,7 +5,9 @@ de:
       edit: "%{account} bearbeiten"
     form:
       none: Keine
+      subtype_label: Investmenttyp
       subtype_prompt: Investmenttyp auswählen
+    subtype_required: Wähle für jedes Anlagekonto einen Investmenttyp. Es wurde nichts hinzugefügt.
     new:
       title: Kontostand eingeben
     show:
@@ -188,6 +190,36 @@ de:
       epf:
         short: "EPF"
         long: "Employees' Provident Fund"
+      non-registered:
+        short: Nicht registriert
+        long: Nicht registriertes Anlagekonto
+      fhsa:
+        short: FHSA
+        long: FHSA (Sparkonto für den ersten Immobilienkauf)
+      rdsp:
+        short: RDSP
+        long: RDSP (registrierter Sparplan für Menschen mit Behinderung)
+      dpsp:
+        short: DPSP
+        long: DPSP (aufgeschobener Gewinnbeteiligungsplan)
+      prpp:
+        short: PRPP
+        long: PRPP (gemeinschaftlicher registrierter Altersvorsorgeplan)
+      lif:
+        short: LIF
+        long: LIF (lebenslanger Einkommensfonds)
+      lrif:
+        short: LRIF
+        long: LRIF (gebundener Altersvorsorge-Einkommensfonds)
+      prif:
+        short: PRIF
+        long: PRIF (vorgeschriebener registrierter Altersvorsorge-Einkommensfonds)
+      rlif:
+        short: RLIF
+        long: RLIF (beschränkter lebenslanger Einkommensfonds)
+      assurance_vie:
+        short: AV
+        long: Assurance Vie
     value_tooltip:
       cash: Bargeld
       holdings: Positionen

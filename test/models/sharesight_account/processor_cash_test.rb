@@ -23,7 +23,7 @@ class SharesightAccount::ProcessorCashTest < ActiveSupport::TestCase
   setup do
     @family = families(:dylan_family)
     @item = @family.sharesight_items.create!(name: "Sharesight", client_id: "client-id", client_secret: "client-secret")
-    @account = @family.accounts.create!(name: "CMC Invest", balance: 0, currency: "AUD", accountable: Investment.new)
+    @account = @family.accounts.create!(name: "CMC Invest", balance: 0, currency: "AUD", accountable: Investment.new(subtype: "brokerage"))
     @sharesight_account = @item.sharesight_accounts.create!(
       name: "Shares", sharesight_account_id: "42", currency: "AUD", current_balance: 4850, cash_balance: 0,
       raw_holdings_payload: HOLDINGS, raw_trades_payload: TRADES, raw_payouts_payload: PAYOUTS

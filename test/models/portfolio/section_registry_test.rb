@@ -200,7 +200,7 @@ class Portfolio::SectionRegistryTest < ActiveSupport::TestCase
   test "the KPI row counts an account with no balance as zero" do
     before = registry.sections.find { |s| s[:key] == "kpis" }[:locals][:kpis][:value]
 
-    empty = @family.accounts.create!(name: "Empty brokerage", balance: 100, currency: "USD", accountable: Investment.new, owner: @user)
+    empty = @family.accounts.create!(name: "Empty brokerage", balance: 100, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     empty.update_column(:balance, nil)
     @statement = InvestmentStatement.new(@family, user: @user)
     assert_includes @statement.investment_accounts, empty, "the premise: the statement reads the account with no balance"
@@ -213,8 +213,8 @@ class Portfolio::SectionRegistryTest < ActiveSupport::TestCase
   # Created in reverse name order, so the cards come back by name only if the
   # query asks for it.
   test "the accounts section lists the cards in name order" do
-    zeta = @family.accounts.create!(name: "Zeta brokerage", balance: 100, currency: "USD", accountable: Investment.new, owner: @user)
-    alpha = @family.accounts.create!(name: "Alpha brokerage", balance: 100, currency: "USD", accountable: Investment.new, owner: @user)
+    zeta = @family.accounts.create!(name: "Zeta brokerage", balance: 100, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
+    alpha = @family.accounts.create!(name: "Alpha brokerage", balance: 100, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     @statement = InvestmentStatement.new(@family, user: @user)
 
     cards = registry.sections.find { |s| s[:key] == "accounts" }[:locals][:accounts]
@@ -252,8 +252,8 @@ class Portfolio::SectionRegistryTest < ActiveSupport::TestCase
   end
 
   test "the account cards ignore case when ordering by name" do
-    lower = @family.accounts.create!(name: "alpha brokerage", balance: 100, currency: "USD", accountable: Investment.new, owner: @user)
-    upper = @family.accounts.create!(name: "Beta brokerage", balance: 100, currency: "USD", accountable: Investment.new, owner: @user)
+    lower = @family.accounts.create!(name: "alpha brokerage", balance: 100, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
+    upper = @family.accounts.create!(name: "Beta brokerage", balance: 100, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     @statement = InvestmentStatement.new(@family, user: @user)
 
     cards = registry.sections.find { |s| s[:key] == "accounts" }[:locals][:accounts]
@@ -266,7 +266,7 @@ class Portfolio::SectionRegistryTest < ActiveSupport::TestCase
   test "the account cards sort an accented name with its letter, whatever its case" do
     names = [ "Zebra brokerage", "Épargne", "Fidelity", "acme brokerage" ]
     names.each do |name|
-      @family.accounts.create!(name: name, balance: 100, currency: "USD", accountable: Investment.new, owner: @user)
+      @family.accounts.create!(name: name, balance: 100, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     end
     @statement = InvestmentStatement.new(@family, user: @user)
 
@@ -280,7 +280,7 @@ class Portfolio::SectionRegistryTest < ActiveSupport::TestCase
   test "the account cards keep non-Latin names apart" do
     ids = { "甲" => "11111111-0000-4000-8000-000000000000", "乙" => "99999999-0000-4000-8000-000000000000" }
     ids.each do |name, id|
-      @family.accounts.create!(id: id, name: name, balance: 100, currency: "USD", accountable: Investment.new, owner: @user)
+      @family.accounts.create!(id: id, name: name, balance: 100, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     end
     @statement = InvestmentStatement.new(@family, user: @user)
 
@@ -299,7 +299,7 @@ class Portfolio::SectionRegistryTest < ActiveSupport::TestCase
     balances = { "Zulu brokerage" => [ 300, "USD" ], "Æble brokerage" => [ 140, "EUR" ],
                  "Bravo brokerage" => [ 250, "USD" ], "écu brokerage" => [ 50, "USD" ] }
     created = balances.to_h do |name, (balance, currency)|
-      [ name, @family.accounts.create!(name: name, balance: balance, currency: currency, accountable: Investment.new, owner: @user) ]
+      [ name, @family.accounts.create!(name: name, balance: balance, currency: currency, accountable: Investment.new(subtype: "brokerage"), owner: @user) ]
     end
     @user.update_manual_account_order("investment", [ created["Zulu brokerage"].id, created["écu brokerage"].id ])
 
@@ -325,7 +325,7 @@ class Portfolio::SectionRegistryTest < ActiveSupport::TestCase
   test "manual card order keeps each account group together" do
     names = [ "Zed brokerage", "Yak brokerage", "Bee coin", "Ant coin" ]
     created = names.to_h do |name|
-      accountable = name.end_with?("coin") ? Crypto.new : Investment.new
+      accountable = name.end_with?("coin") ? Crypto.new : Investment.new(subtype: "brokerage")
       [ name, @family.accounts.create!(name: name, balance: 100, currency: "USD", accountable: accountable, owner: @user) ]
     end
     @user.update_manual_account_order("investment", [ created["Zed brokerage"].id, created["Yak brokerage"].id ])
@@ -341,9 +341,9 @@ class Portfolio::SectionRegistryTest < ActiveSupport::TestCase
   # A balance the database holds as NULL (validations keep it out of forms,
   # not out of the column) sorts as 0 rather than failing the page.
   test "a card with no balance sorts as zero" do
-    empty = @family.accounts.create!(name: "Empty brokerage", balance: 100, currency: "USD", accountable: Investment.new, owner: @user)
+    empty = @family.accounts.create!(name: "Empty brokerage", balance: 100, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     empty.update_column(:balance, nil)
-    small = @family.accounts.create!(name: "Small brokerage", balance: 1, currency: "USD", accountable: Investment.new, owner: @user)
+    small = @family.accounts.create!(name: "Small brokerage", balance: 1, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     @user.update!(default_account_order: "balance_asc")
     @statement = InvestmentStatement.new(@family, user: @user)
 
@@ -369,7 +369,7 @@ class Portfolio::SectionRegistryTest < ActiveSupport::TestCase
   test "account cards with the same name are ordered by id whatever order the statement returns" do
     same = %w[f d b].map do |digit|
       @family.accounts.create!(id: "#{digit * 8}-0000-4000-8000-000000000000", name: "Same brokerage", balance: 100,
-                               currency: "USD", accountable: Investment.new, owner: @user)
+                               currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     end
     @statement.stubs(:investment_accounts).returns(@family.accounts.where(id: same.map(&:id)).order(id: :desc))
 

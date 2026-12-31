@@ -104,7 +104,7 @@ class Transfer::CreatorTest < ActiveSupport::TestCase
 
   test "creates funds_movement for investment to investment transfer (rollover)" do
     # Rollover case: investment → investment should stay as funds_movement
-    other_investment = @family.accounts.create!(name: "IRA", balance: 5000, currency: "USD", accountable: Investment.new)
+    other_investment = @family.accounts.create!(name: "IRA", balance: 5000, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
 
     creator = Transfer::Creator.new(
       family: @family,

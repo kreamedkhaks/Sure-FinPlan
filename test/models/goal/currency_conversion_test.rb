@@ -97,7 +97,7 @@ class Goal::CurrencyConversionTest < ActiveSupport::TestCase
   end
 
   test "investment contributions are converted after excluding market gains" do
-    eur = @family.accounts.create!(name: "EUR investments", accountable: Investment.new, currency: "EUR", balance: 1_000)
+    eur = @family.accounts.create!(name: "EUR investments", accountable: Investment.new(subtype: "brokerage"), currency: "EUR", balance: 1_000)
     goal = goal_on("USD", [ [ eur, nil ] ])
     goal.market_flows = { eur.id => 200 }
     rate("EUR", "USD", 1.2)

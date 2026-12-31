@@ -102,7 +102,7 @@ class IndexaCapitalItemTest < ActiveSupport::TestCase
 
     account = Account.create!(
       family: @family, name: "Linked Fund", balance: 1000, currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     AccountProvider.create!(account: account, provider: indexa_capital_accounts(:mutual_fund))
 
@@ -121,7 +121,7 @@ class IndexaCapitalItemTest < ActiveSupport::TestCase
   end
 
   test "sync_status_summary does not ask to set up an ignored account" do
-    account = Account.create!(family: @family, name: "Fund", balance: 1000, currency: "EUR", accountable: Investment.new)
+    account = Account.create!(family: @family, name: "Fund", balance: 1000, currency: "EUR", accountable: Investment.new(subtype: "brokerage"))
     AccountProvider.create!(account: account, provider: indexa_capital_accounts(:mutual_fund))
     indexa_capital_accounts(:pension_plan).ignore!
 
@@ -138,7 +138,7 @@ class IndexaCapitalItemTest < ActiveSupport::TestCase
     [ indexa_capital_accounts(:mutual_fund), indexa_capital_accounts(:pension_plan) ].each do |ica|
       account = Account.create!(
         family: @family, name: ica.name, balance: 1000, currency: "EUR",
-        accountable: Investment.new
+        accountable: Investment.new(subtype: "brokerage")
       )
       AccountProvider.create!(account: account, provider: ica)
     end
@@ -149,7 +149,7 @@ class IndexaCapitalItemTest < ActiveSupport::TestCase
   test "sync_status_summary with partial setup" do
     account = Account.create!(
       family: @family, name: "Fund", balance: 1000, currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     AccountProvider.create!(account: account, provider: indexa_capital_accounts(:mutual_fund))
 

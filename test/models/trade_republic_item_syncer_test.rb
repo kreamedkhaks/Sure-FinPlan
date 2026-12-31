@@ -59,7 +59,7 @@ class TradeRepublicItemSyncerTest < ActiveSupport::TestCase
     family = @item.family
     accounts = {
       trade_republic_accounts(:main_account) => family.accounts.create!(
-        name: "TR Portfolio", balance: 0, currency: "EUR", accountable: Investment.new
+        name: "TR Portfolio", balance: 0, currency: "EUR", accountable: Investment.new(subtype: "brokerage")
       ),
       trade_republic_accounts(:cash_account) => family.accounts.create!(
         name: "TR Cash", balance: 0, currency: "EUR", accountable: Depository.new

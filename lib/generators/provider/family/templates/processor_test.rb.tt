@@ -15,7 +15,7 @@ class <%= class_name %>Account::ProcessorTest < ActiveSupport::TestCase
       balance: 10000,
       currency: "USD",
 <% if investment_provider? -%>
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
 <% else -%>
       accountable: Depository.new
 <% end -%>

@@ -16,7 +16,7 @@ class TradeRepublicAccountActivitiesProcessorTest < ActiveSupport::TestCase
       balance: 0,
       cash_balance: 0,
       currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     @tr_account.ensure_account_provider!(@account)
     @tr_account.reload
