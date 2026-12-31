@@ -96,6 +96,17 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
     assert_equal [ 10_200, 10_404 ], records[1, 2].map { |record| record.converted.values.sum }
   end
 
+  test "conversions and harvests draw on the chosen accounts only, and on all when none of those is left" do
+    brokerages = %w[old new].map { |id| pot(id, kind: :taxable, tax: :taxable, basis_share: 0.5.to_d) }
+    held = { pot("cash", kind: :cash, tax: :taxable) => 800_000, pot("ira", tax: :deferred) => 30_000, pot("401k", tax: :deferred) => 300_000, pot("roth", tax: :free) => 0, **brokerages.index_with(20_000) }
+    first = ->(**settings) { simulate(Strategy.new(bracket: 22, **settings), held: held).records.first }
+
+    assert_equal %w[ira 401k], first.(convert: true).converted.keys
+    assert_equal %w[401k], first.(convert: true, converting_from: [ "401k" ]).converted.keys
+    assert_equal first.(convert: true).converted, first.(convert: true, converting_from: [ "closed" ]).converted
+    assert_equal [ %w[old new], %w[new] ], [ first.(harvest: true), first.(harvest: true, harvesting_from: [ "new" ]) ].map { |record| record.harvested.keys }
+  end
+
   test "shielding takes tax-free money once pre-tax money reaches the bracket, and pre-tax money when that is gone" do
     held = { pot("ira", tax: :deferred) => 2_000_000, pot("roth", tax: :free) => 100_000 }
     plain = simulate(held: held, spending: 90_000)
@@ -228,6 +239,25 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
 
     assert_equal 0, plain.shielded
     assert_in_delta shielded.withdrawal - shielded.accounts.withdrawals.fetch("ira"), shielded.shielded, 1
+  end
+
+  test "a path has what moves by account, and splits each year's income by kind and by bracket" do
+    brokerage = pot("brokerage", kind: :taxable, tax: :taxable, basis_share: 0.5.to_d)
+    held = { pot("cash", kind: :cash, tax: :taxable) => 800_000, pot("ira", tax: :deferred) => 200_000, pot("roth", tax: :free) => 0, brokerage => 400_000 }
+    simulation = simulate(Strategy.new(bracket: 12, convert: true, harvest: true), held: held)
+    path = RetirementPlan::StrategyPath.new(simulation: simulation, net_worth: Struct.new(:rows).new([]), terms: nil)
+
+    assert_equal [ "ira" ], path.moved_by_account("converts").keys
+    assert_in_delta path.figure("conversions"), path.moved_by_account("converts").fetch("ira").values.sum, 0.01
+    assert_equal [ "brokerage" ], path.moved_by_account("harvests").keys
+    assert_empty path.moved_by_account("shields")
+
+    simulation.rows.map(&:year).each do |year|
+      assert_in_delta simulation.taxed_in(year).fetch(:total), path.income_by_kind.values.sum { |amounts| amounts.fetch(year) }, 0.1
+      assert_in_delta simulation.taxed_in(year).fetch(:taxable), path.income_by_bracket.values.sum { |amounts| amounts.fetch(year) }, 0.1
+    end
+    assert_equal %w[conversions harvests], path.income_by_kind.keys & %w[conversions harvests]
+    assert_equal [ [ :income, 10 ], [ :income, 12 ] ], path.income_by_bracket.keys.first(2)
   end
 
   private

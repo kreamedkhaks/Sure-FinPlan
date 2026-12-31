@@ -13,7 +13,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 
 | Area | Built | Not built |
 | --- | --- | --- |
-| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading, pages for Chance of success, Taxes, and Growth and inflation beside them, an Optimize group with Tax strategy in it, and the plans at the bottom; an expense, income, account, property or milestone opens beside its chart in a shared panel | |
+| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading, pages for Chance of success, Taxes, and Growth and inflation beside them, an Optimize group with Tax strategy, Roth conversions, Drawdown and Gain harvesting in it, and the plans at the bottom; an expense, income, account, property or milestone opens beside its chart in a shared panel | |
 | Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
@@ -24,7 +24,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Withdrawals | An order by type of money that the user can change, and a chosen account for savings | Savings priorities, a cash reserve |
 | Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, and each year's rates and filled brackets, for plans in dollars | Other countries' brackets |
 | Health insurance | The marketplace subsidy and Medicare's surcharges from each year's income, on lines with those presets, in dollars | Medicaid, premiums of a chosen plan |
-| Tax strategy | Roth conversions, pre-tax withdrawals held back and gains harvested, up to a federal bracket, a Medicare surcharge, a multiple of the poverty level or a set income, with further limits, ages and yearly caps; set up step by step, from a list of common ones, or by a search of four depths over them and the withdrawal order for one of seven goals; its own page with what it changes by year, over the plan and in each account; opened as a What If | The accounts each part draws on, a page for each part, flexible spending, tax that follows each simulated market |
+| Tax strategy | Roth conversions, pre-tax withdrawals held back and gains harvested, up to a federal bracket, a Medicare surcharge, a multiple of the poverty level or a set income, with further limits, ages and yearly caps; set up step by step, from a list of common ones, or by a search of four depths over them and the withdrawal order for one of seven goals; its own page with what it changes by year, over the plan and in each account; a page for each part with its settings, the accounts it draws on and what it changes alone, and on Drawdown the withdrawal order; opened as a What If | Flexible spending, spending by a withdrawal rule such as 4%, tax that follows each simulated market |
 | Estate | What is left at the end of the plan after debts, heirs' tax, costs, charity and federal estate tax, and in the comparison of two plans | State estate tax, trusts, tax on a home's gain |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
 
@@ -248,6 +248,13 @@ shared by all their plans.
   year and adds them to the account's cost. Nothing is spent or moved.
 - **The estate is "net legacy" on screen.** The attribute and the goal's key are
   still `estate`.
+- **A part is judged against the strategy without it.** `StrategyModulesController`
+  compares the plan with `without_strategy_module`, so conversions, shielding and
+  harvesting each say what they add to the other two, and their changes don't sum
+  to the strategy's.
+- **No chosen accounts means all of them.** `conversions_account_ids` and
+  `harvests_account_ids` are empty for every account, so one added later counts
+  too. A choice of which none funds the plan any more is read the same way.
 - **A strategy switched off keeps its settings.** With `strategy_on` false,
   `tax_strategy` is nil. Ask that, not the bracket, whether a plan follows one;
   `tax_strategy_set_up?` says whether there is one to switch on.

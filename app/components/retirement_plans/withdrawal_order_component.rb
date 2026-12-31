@@ -66,7 +66,7 @@ class RetirementPlans::WithdrawalOrderComponent < ViewComponent::Base
         sources.each { |source| (names[source] ||= []) << account.name }
       end.tap do |names|
         opened = projection && projection.pool.pots.any? { |pot| pot.id.start_with?(RetirementPlan::TaxStrategies::NEW_ROTH) }
-        %i[roth_paid_in tax_free].each { |source| (names[source] ||= []) << t("retirement_plans.new_roth") } if opened
+        %i[roth_paid_in tax_free].each { |source| (names[source] ||= []) << I18n.t("retirement_plans.new_roth") } if opened
       end
     end
 

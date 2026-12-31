@@ -220,7 +220,8 @@ module ApplicationHelper
 
   # What can be made better about a plan, each with a page of its own.
   def planning_optimize_items
-    { tax_strategy: [ planning_tax_strategy_path, "landmark" ] }.map do |topic, (path, icon)|
+    { tax_strategy: [ planning_tax_strategy_path, "landmark" ], roth_conversions: [ planning_roth_conversions_path, "arrow-left-right" ],
+      drawdown: [ planning_drawdown_path, "shield" ], gain_harvesting: [ planning_gain_harvesting_path, "sprout" ] }.map do |topic, (path, icon)|
       { name: t("layouts.application.nav.planning_#{topic}"), path: path, icon: icon, active: page_active?(path) || path == @planning_step }
     end
   end

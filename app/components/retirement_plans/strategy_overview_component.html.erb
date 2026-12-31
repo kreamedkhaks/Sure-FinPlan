@@ -1,6 +1,6 @@
 <div id="strategy-overview" class="@container space-y-6">
   <div class="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-4 gap-4">
-    <%= helpers.link_to helpers.edit_planning_tax_strategy_path(plan_id: plan.id), id: "strategy-summary", data: { turbo_frame: :drawer }, class: "group/card bg-container rounded-xl shadow-border-xs p-5 flex flex-col gap-3 focus-ring hover:bg-container-hover motion-safe:transition-colors" do %>
+    <%= render DS::Card.new(href: helpers.edit_planning_tax_strategy_path(plan_id: plan.id), id: "strategy-summary", class: "gap-3", data: { turbo_frame: :drawer }) do %>
       <span class="flex items-start justify-between gap-2">
         <span class="text-sm font-medium text-secondary"><%= t("retirement_plans.strategy_overview.title") %></span>
         <%= helpers.icon("settings-2", size: "sm") %>
@@ -15,14 +15,16 @@
     <% end %>
 
     <% RetirementPlan::TaxStrategies::MODULES.each do |one| %>
-      <%= render DS::Card.new(class: "gap-2", data: { strategy_module: one }) do %>
-        <p class="flex items-center gap-2 text-sm font-medium text-secondary"><%= helpers.icon(TaxStrategyHelper::MODULE_ICONS.fetch(one), size: "sm") %><%= t("tax_strategies.modules.#{one}.name") %></p>
+      <%= render DS::Card.new(href: module_path(one), class: "gap-2", data: { strategy_module: one }) do %>
+        <span class="flex items-center gap-2 text-sm font-medium text-secondary">
+          <%= helpers.icon(TaxStrategyHelper::MODULE_ICONS.fetch(one), size: "sm") %><span class="grow"><%= t("tax_strategies.modules.#{one}.name") %></span><%= helpers.icon("chevron-right", size: "sm") %>
+        </span>
         <% if !active?(one) %>
-          <p class="text-sm text-subdued"><%= t("retirement_plans.strategy_overview.module_off") %></p>
+          <span class="text-sm text-subdued"><%= t("retirement_plans.strategy_overview.module_off") %></span>
         <% elsif total_of(one).zero? %>
-          <p class="text-sm text-subdued"><%= t("retirement_plans.strategy_overview.module_idle") %></p>
+          <span class="text-sm text-subdued"><%= t("retirement_plans.strategy_overview.module_idle") %></span>
         <% else %>
-          <p class="text-xl font-bold text-primary tabular-nums privacy-sensitive"><%= short(total_of(one)) %></p>
+          <span class="text-xl font-bold text-primary tabular-nums privacy-sensitive"><%= short(total_of(one)) %></span>
           <%= render DS::Sparkline.new(plain: true, series: years_of(one), aria_label: t("retirement_plans.strategy_overview.module_years", module: t("tax_strategies.modules.#{one}.name")), css: "w-full h-10 text-planning") %>
         <% end %>
       <% end %>
@@ -30,7 +32,7 @@
   </div>
 
   <div class="grid grid-cols-1 @4xl:grid-cols-2 items-start gap-4">
-    <% Planning::TaxStrategiesController::IMPACTS.each_index do |place| %>
+    <% TaxStrategySection::IMPACTS.each_index do |place| %>
       <%= render impact(place) %>
     <% end %>
   </div>

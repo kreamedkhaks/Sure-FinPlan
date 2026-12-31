@@ -32,6 +32,11 @@ class RetirementPlans::StrategyOverviewComponent < ViewComponent::Base
     settings["strategy_#{one}"] && on?
   end
 
+  def module_path(one)
+    page = Planning::StrategyModulesController::PAGES.key(one)
+    helpers.public_send("planning_#{page}_path", plan_id: plan.id)
+  end
+
   # What a module moves over the plan.
   def total_of(one)
     path.figure(MODULE_METRICS.fetch(one))
@@ -44,7 +49,7 @@ class RetirementPlans::StrategyOverviewComponent < ViewComponent::Base
   # One of the page's two charts, which each show any metric.
   def impact(place, metric: nil)
     RetirementPlans::StrategyImpactComponent.new(
-      metric: metric || Planning::TaxStrategiesController::IMPACTS.fetch(place),
+      metric: metric || TaxStrategySection::IMPACTS.fetch(place),
       path: path, other: without, currency: plan.user.family.currency, id: "strategy-impact-#{place}",
       href: ->(one) { Rails.application.routes.url_helpers.impact_planning_tax_strategy_path(place: place, metric: one, plan_id: plan.id) }
     )
