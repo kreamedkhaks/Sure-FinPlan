@@ -309,7 +309,6 @@ en:
       table_label: "%{year} month by month"
       month: Month
       end_value: End of month
-      short: The shaded months need more money than your plan can take out.
     planner:
       add_spending: Add spending
       settings: Open the plan's inputs
