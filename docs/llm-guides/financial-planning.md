@@ -278,6 +278,11 @@ shared by all their plans.
 Know these before comparing a plan with another tool:
 
 - Taxes leave out credits and itemized deductions.
+- State brackets and deductions rise with inflation only where `indexed` in
+  `us_income_tax.yml` says the state's law raises them. Rate cuts that wait on a
+  state's revenue are left out until they are certain.
+- A state's exclusion for retirement income is each partner's own, by whose
+  account the money left, except where the state has one amount for a couple.
 - The marketplace premium entered is taken as the one the subsidy goes by, the
   second-lowest-cost Silver plan's. Income below the poverty level gets the
   largest subsidy, as Medicaid isn't modeled.
@@ -316,7 +321,7 @@ Review these every year. Each file names its sources.
 | --- | --- | --- |
 | `config/us_income_tax.yml` | Federal brackets, deductions and gains | 2027 |
 | `config/us_income_tax.yml` | Estate tax exemption and rate | 2027 |
-| `config/us_income_tax.yml` | State brackets | 2026 |
+| `config/us_income_tax.yml` | State brackets, and rate changes already in law (`changes`) | 2026 |
 | `config/us_state_retirement_tax.yml` | State rules for retirement income | 2026, some 2025 |
 | `config/us_local_tax.yml` | City, county and school district taxes | December 2026 |
 | `config/us_health_insurance.yml` | Medicare premiums and surcharges, poverty level, subsidy shares and marketplace prices by state | 2027 |
@@ -331,7 +336,8 @@ choices, not published figures.
 
 `taxes.rb` also holds amounts fixed in law, including a deduction for people of
 65 and over that ends after 2028. Change `year` and `states_year` with the
-tables: brackets grow with inflation from those years.
+tables: brackets grow with inflation from those years. Then drop the `changes`
+that the new tables have in them.
 
 ## Common tasks
 

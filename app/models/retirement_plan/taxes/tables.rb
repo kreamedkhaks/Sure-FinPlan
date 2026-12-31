@@ -13,7 +13,23 @@ module RetirementPlan::Taxes::Tables
   # A place that is not in the tables, whose rate the user enters.
   ELSEWHERE = "elsewhere"
 
+  # A state's income tax from a year on: its brackets, deduction and credit, and
+  # which of them its law raises with inflation.
+  StateTable = Data.define(:from, :brackets, :deduction, :credit, :indexed)
+
   module_function
+
+  # A StateTable for each year the state's brackets change, in order; none where
+  # income isn't taxed.
+  def state_tables(code, filing)
+    state = INCOME[:states][code]
+    table = state && state[filing] or return []
+
+    [ { from: STATES_YEAR }, *state[:changes] ].map do |change|
+      StateTable.new(from: change[:from], brackets: change.dig(filing, :brackets) || table[:brackets], deduction: table[:deduction] || 0,
+                     credit: table[:credit] || 0, indexed: state[:indexed] || [])
+    end
+  end
 
   def states
     INCOME[:states].map { |code, state| [ state[:name], code.to_s ] }

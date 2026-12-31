@@ -10,7 +10,8 @@
 # In Float, as a projection asks thousands of times, and rounded to the cent.
 #
 # Amounts are in the money of the year. Brackets grow with the plan's inflation
-# from their tables' year. The amounts the law keeps fixed do not: where Social
+# from their tables' year. The amounts the law keeps fixed do not: the brackets
+# and deductions of states that don't raise them with prices, where Social
 # Security starts being taxed, the 3.8% on investment income and the 0.9% extra
 # for Medicare. Nor do the amounts states leave out of retirement income.
 #
@@ -165,11 +166,17 @@ class RetirementPlan::Taxes
 
   # What a residence's state and city charge: the state's brackets, what it makes
   # of money in retirement, and the local tax.
-  Rules = Data.define(:state, :table, :retirement, :local) do
+  Rules = Data.define(:state, :tables, :retirement, :local) do
     def self.of(residence, filing:)
       state = residence.state.presence&.to_sym
-      new(state: state, table: (Tables::INCOME[:states].dig(state, filing) if state), retirement: (Tables::RETIREMENT[state] if state) || {},
+      new(state: state, tables: state ? Tables.state_tables(state, filing) : [], retirement: (Tables::RETIREMENT[state] if state) || {},
           local: Tables.local_rule(residence.state, residence.place, rate: residence.local_rate, joint: filing == :joint))
+    end
+
+    # The Tables::StateTable for a year, nil where the state has no income tax.
+    def table_in(year)
+      tables.reverse_each { |table| return table if year >= table.from }
+      tables.first
     end
   end
 
@@ -232,7 +239,7 @@ class RetirementPlan::Taxes
 
   # Kept, as the search for a retirement year asks about the same years again.
   def bill(year, income)
-    @bills[[ year, income ]] ||= returns(income).map { |people, *amounts| owed_on(year, people, *amounts) }.sum(Bill.zero)
+    @bills[[ year, income ]] ||= returns(income).map { |people, *amounts| owed_on(year, people, *amounts, received: received_by(people, *amounts, income)) }.sum(Bill.zero)
   end
 
   # How much more could come out of pre-tax accounts in a year before any of it
@@ -391,12 +398,12 @@ class RetirementPlan::Taxes
         [ [ theirs ], income.partner_withdrawals, income.partner_gains, income.partner_interest ] ]
     end
 
-    def owed_on(year, people, withdrawals, gains, interest)
+    def owed_on(year, people, withdrawals, gains, interest, received:)
       gross, self_employment_tax, ordinary, benefits = income_of(year, people, withdrawals, gains, interest)
       ages = people.map { |_, birth_year| year - birth_year }
 
       here = rules_in(year)
-      state, state_taxable = state_tax(here, year, people, ages, ordinary:, withdrawals:, gains:, benefits:, gross:)
+      state, state_taxable = state_tax(here, year, people, ages, ordinary:, received:, gains:, benefits:, gross:)
       amounts = {
         federal: federal_tax(year, ages, gross, gains, interest), payroll: self_employment_tax + payroll_tax(year, people),
         state: state, local: local_tax(here, year, people, gains + interest, state, state_taxable)
@@ -468,33 +475,39 @@ class RetirementPlan::Taxes
     end
 
     # The tax and the income it is on, which some local taxes go by too.
-    def state_tax(here, year, people, ages, ordinary:, withdrawals:, gains:, benefits:, gross:)
+    def state_tax(here, year, people, ages, ordinary:, received:, gains:, benefits:, gross:)
       return [ 0.0, 0.0 ] if here.state.nil?
 
-      level = level(year, Tables::STATES_YEAR)
       rules = here.retirement[:gains] || {}
-      own = own_gains_tax(rules, gains, gross, level)
-      return [ own, 0.0 ] if here.table.nil?
+      own = own_gains_tax(rules, gains, gross, level(year, Tables::STATES_YEAR))
+      table = here.table_in(year) or return [ own, 0.0 ]
 
-      income = ordinary - left_out(here, people, ages, withdrawals, gross) + state_benefits(here, benefits, ages, gross)
+      income = ordinary - left_out(here, received, ages, gross) + state_benefits(here, benefits, ages, gross)
       income += people.sum { |person, _| person.untaxed_pay } if here.retirement[:taxes_contributions]
       counted = gains * rules.fetch(:share, 1)
-      taxable = state_taxable(here, income + counted, level)
-      tax = state_brackets(here, taxable, level)
+      taxable = state_taxable(table, income + counted, year)
+      tax = state_brackets(table, taxable, year)
       if rules[:cap]
-        without = state_taxable(here, income, level)
-        tax = [ tax, state_brackets(here, without, level) + (taxable - without) * rules[:cap] / 100 ].min
+        without = state_taxable(table, income, year)
+        tax = [ tax, state_brackets(table, without, year) + (taxable - without) * rules[:cap] / 100 ].min
       end
 
-      [ [ tax - here.table.fetch(:credit, 0) * level, 0 ].max + own, taxable ]
+      [ [ tax - table.credit * state_level(table, :deduction, year), 0 ].max + own, taxable ]
     end
 
-    def state_taxable(here, income, level)
-      [ income - here.table.fetch(:deduction, 0) * level, 0 ].max
+    def state_taxable(table, income, year)
+      [ income - table.deduction * state_level(table, :deduction, year), 0 ].max
     end
 
-    def state_brackets(here, taxable, level)
-      brackets(here.table.fetch(:brackets), taxable, level)
+    def state_brackets(table, taxable, year)
+      brackets(table.brackets, taxable, state_level(table, :brackets, year))
+    end
+
+    # Only what the state's law raises with prices grows.
+    def state_level(table, part, year)
+      return 1.0 unless table.indexed.include?(part.to_s)
+
+      level(year, part == :brackets ? table.from : Tables::STATES_YEAR)
     end
 
     def own_gains_tax(rules, gains, gross, level)
@@ -502,17 +515,31 @@ class RetirementPlan::Taxes
       rules[:surtax] && gross > rules[:over][@column] ? tax + gains * rules[:surtax] / 100 : tax
     end
 
-    # What the state leaves out of pensions and withdrawals, by each person's
-    # age, with withdrawals split between them.
-    def left_out(here, people, ages, withdrawals, gross)
+    # What each on a return receives of their own: pensions, what comes out of
+    # accounts, and gains with interest.
+    def received_by(people, withdrawals, gains, interest, income)
+      drawn = [ [ withdrawals, gains + interest ] ]
+      if people.many?
+        partner = [ income.partner_withdrawals, income.partner_gains + income.partner_interest ]
+        drawn = [ drawn.first.zip(partner).map { |all, theirs| all - theirs }, partner ]
+      end
+      people.zip(drawn).map { |(person, _), amounts| [ person.pension, *amounts ] }
+    end
+
+    # What the state leaves out of retirement income, by each person's age and
+    # what is their own: one can't use what the other leaves unused.
+    def left_out(here, received, ages, gross)
       rules = here.retirement[:retirement]
       return 0 if rules.nil? || (here.retirement[:limit] && gross > here.retirement[:limit][@column])
 
-      people.each_with_index.sum do |(person, _), index|
-        rule = rules.select { |one| ages[index] >= one[:from] }.last or next 0
-        received = person.pension + (here.retirement[:pensions_only] ? 0 : withdrawals / people.size)
-        rule[:amount] == "all" ? received : [ received, (@couple && rule[:joint]) || rule[:amount] ].min
+      counted = received.zip(ages).filter_map do |(pension, withdrawn, invested), age|
+        rule = rules.select { |one| age >= one[:from] }.last or next
+        [ rule, pension + (here.retirement[:pensions_only] ? 0 : withdrawn) + (here.retirement[:investments] ? invested : 0) ]
       end
+      together = counted.first&.first&.dig(:joint) if @couple
+      return [ counted.sum(&:last), together ].min if together
+
+      counted.sum { |rule, amount| rule[:amount] == "all" ? amount : [ amount, rule[:amount] ].min }
     end
 
     def state_benefits(here, benefits, ages, gross)
@@ -535,7 +562,7 @@ class RetirementPlan::Taxes
       when "state_tax" then state_tax
       when "income" then [ earned - people.sum { |person, _| person.untaxed_pay } + investment_income - local[:exemption] * people.size, 0 ].max
       end
-      local[:brackets] ? brackets(local[:brackets], base, level(year, Tables::STATES_YEAR)) : base * local[:rate] / 100
+      local[:brackets] ? brackets(local[:brackets], base, state_level(here.table_in(year), :brackets, year)) : base * local[:rate] / 100
     end
 
     def brackets(table, taxable, level)

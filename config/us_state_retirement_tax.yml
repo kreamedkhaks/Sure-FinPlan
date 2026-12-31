@@ -4,8 +4,10 @@
 # Social Security alone.
 #
 # `retirement`: what a person can leave out of pensions and retirement accounts
-# from an age, "all" or dollars a year; the oldest that applies counts. With
-# `pensions_only`, accounts get none. `limit` is the income, for one and for a
+# from an age, "all" or dollars a year; the oldest that applies counts. It is
+# for each person's own money, except that `joint` is one amount for all of what
+# a couple's members of that age receive. With `pensions_only`, accounts get
+# none, and with `investments`, gains and interest count too. `limit` is the income, for one and for a
 # couple, above which there is none.
 # `social_security`: taxed on the federal taxable part above an income `over`,
 # or the `share` of it, until someone is `exempt_from` an age.
@@ -27,7 +29,7 @@ shared:
   CO: { retirement: [{ from: 55, amount: 20000 }, { from: 65, amount: 24000 }], social_security: { over: [75000, 95000], exempt_from: 65 } }
   CT: { retirement: [{ from: 0, amount: all }], limit: [75000, 100000], social_security: { over: [75000, 100000], share: 0.25 } }
   DE: { retirement: [{ from: 60, amount: 12500 }] }
-  GA: { retirement: [{ from: 62, amount: 35000 }, { from: 65, amount: 65000 }] }
+  GA: { retirement: [{ from: 62, amount: 35000 }, { from: 65, amount: 65000 }], investments: true }
   HI: { retirement: [{ from: 0, amount: all }], pensions_only: true, gains: { cap: 7.25 } }
   IL: { retirement: [{ from: 0, amount: all }] }
   IA: { retirement: [{ from: 55, amount: all }] }
@@ -35,12 +37,12 @@ shared:
   LA: { retirement: [{ from: 65, amount: 12000 }] }
   ME: { retirement: [{ from: 0, amount: 48216 }], pensions_only: true }
   MD: { retirement: [{ from: 65, amount: 40600 }], pensions_only: true, gains: { surtax: 2, over: [350000, 350000] } }
-  MI: { retirement: [{ from: 0, amount: 65897 }] }
+  MI: { retirement: [{ from: 0, amount: 65897, joint: 131794 }] }
   MN: { social_security: { over: [84490, 108320] }, gains: { brackets: [[1, 1000000]] } }
   MS: { retirement: [{ from: 60, amount: all }] }
   MO: { gains: { share: 0 } }
   MT: { retirement: [{ from: 65, amount: 5500 }], social_security: { over: [0, 0] }, gains: { cap: 4.1 } }
-  NJ: { retirement: [{ from: 62, amount: 75000, joint: 50000 }], limit: [150000, 150000] }
+  NJ: { retirement: [{ from: 62, amount: 75000, joint: 100000 }], limit: [150000, 150000] }
   NM: { social_security: { over: [100000, 150000] } }
   NY: { retirement: [{ from: 60, amount: 20000 }] }
   ND: { gains: { share: 0.6 } }

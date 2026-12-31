@@ -97,6 +97,47 @@ class RetirementPlan::TaxesTest < ActiveSupport::TestCase
     assert_operator bill(state: "GA", withdrawals: 120_000, birth_year: 1950, year: 2030).state, :<, bill(state: "GA", withdrawals: 120_000, birth_year: 1980, year: 2030).state
   end
 
+  test "one partner can't use what the other leaves unused of a state's exclusion" do
+    owed = ->(state, theirs) { taxes(birth_years: [ 1950, 1952 ], joint: true, state: state).bill(2027, income([ person, person ], withdrawals: 100_000, partner_withdrawals: theirs)).state }
+
+    assert_in_delta 20_000 * 0.053, owed.("NY", 100_000) - owed.("NY", 50_000), 0.01
+    assert_equal owed.("NY", 100_000), owed.("NY", 0)
+    # New Jersey and Michigan have one amount for the two.
+    assert_equal [ 0, 0 ], [ owed.("NJ", 100_000), owed.("MI", 100_000) ]
+  end
+
+  test "Michigan's amount for a couple is for the two together" do
+    owed = ->(joint, amount) { taxes(birth_years: [ 1950, 1952 ].first(joint ? 2 : 1), joint: joint, state: "MI").bill(2026, income([ person, person ].first(joint ? 2 : 1), withdrawals: amount, partner_withdrawals: 0)).state }
+
+    assert_in_delta 10_000 * 0.0425, owed.(true, 131_794 + 11_800 + 10_000), 0.01
+    assert_in_delta 10_000 * 0.0425, owed.(false, 65_897 + 5_900 + 10_000), 0.01
+  end
+
+  test "Georgia leaves gains out of retirement income as well" do
+    assert_equal 0, bill(state: "GA", gains: 60_000, birth_year: 1950).state
+    assert_operator bill(state: "GA", gains: 60_000, birth_year: 1980).state, :>, 2_000
+    assert_operator bill(state: "NY", gains: 60_000, birth_year: 1950).state, :>, 2_000
+  end
+
+  test "a state's rate changes that are already law count from their year" do
+    rate = ->(state, year) { ((bill(state: state, pay: 210_000, year: year).state - bill(state: state, pay: 200_000, year: year).state) / 100).to_f }
+
+    assert_equal [ 3.99, 3.49, 3.49, 3.24, 2.99, 2.99 ], [ 2026, 2027, 2029, 2030, 2033, 2050 ].map { |year| rate.("NC", year).round(2) }
+    assert_equal [ 5.9, 5.8 ], [ 2026, 2027 ].map { |year| rate.("NY", year).round(2) }
+  end
+
+  test "a state's brackets and deduction rise with inflation only where its law says so" do
+    grown = ->(state) do
+      taxes = taxes(inflation_rate: 0.03, state: state)
+      now, later = [ 2033, 2053 ].map { |year| taxes.bill(year, income([ person(pay: 60_000 * 1.03**(year - 2033)) ])).state }
+      later / (now * 1.03**20)
+    end
+
+    assert_in_delta 1, grown.("CA"), 0.001
+    assert_in_delta 1, grown.("MT"), 0.001
+    %w[NY NJ VA NC].each { |state| assert_operator grown.(state), :>, 1.05, state }
+  end
+
   test "most states leave Social Security alone, and some only tax it over an income" do
     retired = { social_security: 30_000, pension: 70_000, birth_year: 1950, year: 2030 }
 
@@ -184,13 +225,20 @@ class RetirementPlan::TaxesTest < ActiveSupport::TestCase
     assert_equal 24, Tables.places("MD").size
     assert_equal 24, Tables.places("MI").size
 
-    tables = [ Tables::FEDERAL.slice(:single, :joint), *Tables::INCOME[:states].values.map { |state| state.slice(:single, :joint) } ].flat_map(&:values).map { |table| table[:brackets] }
+    tables = [ Tables::FEDERAL.slice(:single, :joint), *Tables::INCOME[:states].values.map { |state| state.slice(:single, :joint) },
+               *Tables::INCOME[:states].values.flat_map { |state| (state[:changes] || []).map { |change| change.slice(:single, :joint) } } ].flat_map(&:values).map { |table| table[:brackets] }
     tables += Tables::LOCAL.values.flat_map { |state| state[:places].values.grep(Hash) }.flat_map { |place| place.slice(:single, :joint).values }
     tables.each do |table|
       assert_equal table.map(&:last).sort.uniq, table.map(&:last)
       assert_equal table.map(&:first).sort, table.map(&:first)
     end
     Tables::INCOME[:states].each { |code, state| assert_equal state.key?(:single), state.key?(:joint), code }
+    Tables::INCOME[:states].each_value do |state|
+      assert_empty (state[:indexed] || []) - %w[brackets deduction]
+      years = (state[:changes] || []).pluck(:from)
+      assert_equal years.sort.uniq, years
+      assert years.all? { |year| year > Tables::STATES_YEAR }
+    end
     Tables::RETIREMENT.each_key { |code| assert Tables.state?(code.to_s) }
     Tables::LOCAL.each { |code, rules| assert_includes %w[pay state state_tax income], rules[:base], code }
   end
