@@ -320,7 +320,7 @@ en:
       winner: Winner
       gained:
         estate: gained in net legacy vs. no strategy
-        taxes: less in lifetime taxes vs. no strategy
+        taxes: less in lifetime taxes and early withdrawal penalties vs. no strategy
         net_worth: gained in net worth vs. no strategy
         rate: off your effective tax rate vs. no strategy
         required: less in required withdrawals vs. no strategy

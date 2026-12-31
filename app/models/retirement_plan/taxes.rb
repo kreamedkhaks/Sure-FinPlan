@@ -315,6 +315,11 @@ class RetirementPlan::Taxes
     @birth_years.size
   end
 
+  # The age the oldest of them reaches in a year.
+  def oldest_in(year)
+    year - @birth_years.min
+  end
+
   private
     # `residences` with the year each starts in, in order.
     def live_in(residences)

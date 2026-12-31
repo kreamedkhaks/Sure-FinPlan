@@ -10,7 +10,8 @@
 # `target` says what the income goes by:
 #
 #   :bracket    the top of a federal bracket, `bracket` its rate in percent
-#   :surcharge  where Medicare adds more than `surcharge_tier` surcharges
+#   :surcharge  where Medicare adds more than `surcharge_tier` surcharges, from
+#               the first year whose income counts for one: see #runs_in?
 #   :subsidy    `subsidy_limit` percent of the poverty level
 #   :income     `income_target`, taxable, in the money of `base_year`
 #
@@ -28,6 +29,13 @@ RetirementPlan::TaxStrategy = Data.define(:target, :bracket, :surcharge_tier, :s
                  convert: false, shield: false, harvest: false, years: (nil..), converting: (nil..), shielding: (nil..), harvesting: (nil..),
                  conversion_cap: nil, harvest_cap: nil, base_year: nil, inflation_rate: 0)
     super
+  end
+
+  # Whether a year's income matters to the target. Filling up to a surcharge
+  # years before Medicare looks at income would only bring tax forward.
+  # @param health [RetirementPlan::HealthCosts]
+  def runs_in?(year, health:)
+    target != :surcharge || health.nil? || health.surcharge_ahead?(year)
   end
 
   def converts_in?(year)

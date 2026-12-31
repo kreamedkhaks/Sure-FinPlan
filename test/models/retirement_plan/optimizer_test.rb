@@ -17,9 +17,19 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
     estate, taxes, worth = %w[estate taxes net_worth].map { |goal| optimizer(goal: goal) }
 
     assert_operator estate.ranked.first.net_estate, :>, estate.current.net_estate
-    assert_operator taxes.ranked.first.taxes, :<=, estate.ranked.first.taxes
+    assert_operator taxes.ranked.first.taxes_and_penalties, :<=, estate.ranked.first.taxes_and_penalties
     assert_operator worth.ranked.first.net_worth, :>=, estate.ranked.first.net_worth
     assert estate.ranked.each_cons(2).all? { |better, worse| better.net_estate >= worse.net_estate }
+  end
+
+  test "the lowest tax counts what taking money out early costs" do
+    @plan.update!(birth_year: @year - 45)
+    roth = @user.family.accounts.create!(name: "Roth", balance: 0, currency: "USD", owner: @user, accountable: Investment.new(subtype: "roth_ira"))
+    hold accounts(:depository) => 300_000, accounts(:investment) => 900_000, roth => 400_000
+    ranked = optimizer(goal: "taxes").ranked.select(&:lasts)
+
+    assert ranked.each_cons(2).all? { |better, worse| better.taxes + better.penalties <= worse.taxes + worse.penalties }
+    assert_not_equal ranked.min_by(&:taxes), ranked.first, "one with less tax costs more in all"
   end
 
   test "the plan as it is and a try come to what the plan does with those settings" do

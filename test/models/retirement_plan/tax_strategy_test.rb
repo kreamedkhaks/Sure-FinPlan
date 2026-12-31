@@ -203,6 +203,24 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
     assert active.all?(&:allowance)
   end
 
+  test "aiming for a Medicare surcharge starts with the first income Medicare looks at" do
+    held = { pot("ira", tax: :deferred) => 2_000_000, pot("roth", tax: :free) => 500_000 }
+    strategy = Strategy.new(target: :surcharge, surcharge_tier: 0, convert: true, shield: true)
+    records = simulate(strategy, held: held, spending: 90_000, health: health).records
+    before, after = records.partition { |record| record.year < 2028 }
+
+    assert_equal [ 2027 ], before.map(&:year), "turns 63 in 2028"
+    assert before.all? { |record| record.converted.empty? && record.allowance.nil? && !record.over_limit }
+    assert after.first(5).all? { |record| record.converted.values.sum.positive? && record.allowance }
+    assert_operator simulate(Strategy.new(bracket: 12, surcharge_tier: 0, convert: true), held: held, health: health).records.first.converted.values.sum, :>, 0, "a bracket counts in every year"
+  end
+
+  test "the older of a couple is the one Medicare looks at first" do
+    costs = RetirementPlan::HealthCosts.new(taxes: RetirementPlan::Taxes.new(birth_years: [ 1980, 1965 ], joint: true))
+
+    assert_equal [ false, true ], [ 2027, 2028 ].map { |year| costs.surcharge_ahead?(year) }
+  end
+
   test "says what shielding kept in pre-tax accounts" do
     held = { pot("ira", tax: :deferred) => 2_000_000, pot("roth", tax: :free) => 500_000 }
     plain = simulate(held: held, spending: 90_000).records.first
@@ -229,13 +247,13 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
       Pot.new(id: id, kind: kind, growth_rate: 0, owner: :you, **options)
     end
 
-    def simulate(strategy = nil, held: nil, spending: 20_000)
+    def simulate(strategy = nil, held: nil, spending: 20_000, health: nil)
       held ||= { pot("cash", kind: :cash, tax: :taxable) => 800_000, pot("ira", tax: :deferred) => 600_000, pot("roth", tax: :free) => 100_000 }
       balances = held.to_h { |one, amount| [ one.id, amount.to_d ] }
       RetirementPlan::Simulation.new(
         as_of: Date.new(2027, 1, 1), current_assets: balances.values.sum, annual_contribution: 0, expected_annual_return: 0, inflation_rate: 0,
         streams: [ RetirementPlan::Simulation::Stream.new(kind: "expense", annual_amount: spending) ], retirement_year: 2027, birth_year: 1965, end_age: 75,
-        accounts: RetirementPlan::Simulation::Accounts.new(pool: RetirementPlan::AccountPool.new(held.keys), balances: balances, strategy: strategy), taxes: taxes
+        accounts: RetirementPlan::Simulation::Accounts.new(pool: RetirementPlan::AccountPool.new(held.keys), balances: balances, strategy: strategy), taxes: taxes, health: health
       )
     end
 end

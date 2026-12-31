@@ -47,7 +47,7 @@ en:
       surcharge:
         name: IRMAA cliff
         hint: Stay below a Medicare surcharge (IRMAA) income threshold.
-        explain: Stay below this Medicare premium surcharge tier. Medicare goes by your income two years earlier.
+        explain: Stay below this Medicare premium surcharge tier. Medicare goes by your income two years earlier, so this starts two years before Medicare.
       subsidy:
         name: ACA / FPL
         hint: Keep income below a federal poverty level multiple to preserve ACA premium subsidies.
@@ -145,7 +145,7 @@ en:
         searching: Maximizing net legacy
       taxes:
         name: Lower lifetime taxes
-        hint: Cumulative tax liability over the life of your plan.
+        hint: Taxes and early withdrawal penalties over the life of your plan.
         searching: Minimizing lifetime taxes
       net_worth:
         name: Higher net worth
@@ -182,6 +182,7 @@ en:
         hint: Test the widest range of configurations. This takes the longest.
     metrics:
       taxes: { name: Tax liability, inline: taxes, hint: "Income and payroll tax, a year." }
+      penalties: { name: Early withdrawal penalties }
       effective_rate: { name: Effective tax rate, inline: effective tax rate, hint: Tax as a share of the year's income. }
       net_legacy: { name: Net legacy, inline: net legacy, hint: "What your heirs would receive after taxes, costs, and debt if your plan ended that year." }
       net_worth: { name: Net worth, inline: net worth, hint: Everything you own less everything you owe. }
