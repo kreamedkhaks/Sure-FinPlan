@@ -78,7 +78,7 @@ class RetirementPlan::MonteCarloCache
       end
 
       def accounts_read(accounts)
-        [ accounts.pool.pots.map(&:to_h), accounts.balances, accounts.paid_in, accounts.pool.savings_to, accounts.pool.retirement_savings_to, accounts.pool.sources ] if accounts
+        [ accounts.pool.pots.map(&:to_h), accounts.balances, accounts.paid_in, accounts.pool.savings_to, accounts.pool.retirement_savings_to, accounts.pool.sources, accounts.strategy.to_h ] if accounts
       end
   end
 end

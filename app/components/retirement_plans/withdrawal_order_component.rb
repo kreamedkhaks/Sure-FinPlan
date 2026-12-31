@@ -64,6 +64,9 @@ class RetirementPlans::WithdrawalOrderComponent < ViewComponent::Base
         suggestion = RetirementPlan::AccountSuggestion.new(account)
         sources = suggestion.layered? ? [ :roth_paid_in, suggestion.source ] : [ suggestion.source ]
         sources.each { |source| (names[source] ||= []) << account.name }
+      end.tap do |names|
+        opened = projection && projection.pool.pots.any? { |pot| pot.id.start_with?(RetirementPlan::TaxStrategies::NEW_ROTH) }
+        %i[roth_paid_in tax_free].each { |source| (names[source] ||= []) << t("retirement_plans.new_roth") } if opened
       end
     end
 

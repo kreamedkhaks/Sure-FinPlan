@@ -129,6 +129,8 @@ class RetirementPlansTest < ApplicationSystemTestCase
     plan_with_spending
     visit retirement_plan_path
     assert_retires_at 60
+    # The chart comes again with its range, in place of the one it opens with.
+    assert_selector "#retirement-planner-chart-frame[complete]"
 
     year = find("[data-projection-chart-target='column'][data-year='2050']").rect
     handle = find("[role=slider][data-chart-marker]")

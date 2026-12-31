@@ -38,7 +38,7 @@ class RetirementPlans::WithdrawalOrderComponentTest < ViewComponent::TestCase
 
   private
     def render_order(*accounts, drawn: nil)
-      projection = drawn && stub(drawn_by_source: drawn, rows: drawn.keys.map { |year| stub(year: year) }, simulation: stub(birth_year: 1985))
+      projection = drawn && stub(drawn_by_source: drawn, rows: drawn.keys.map { |year| stub(year: year) }, simulation: stub(birth_year: 1985), pool: stub(pots: []))
       render_inline(RetirementPlans::WithdrawalOrderComponent.new(plan: @plan, projection: projection, accounts: accounts))
     end
 
