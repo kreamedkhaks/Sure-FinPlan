@@ -19,7 +19,7 @@
       <% end %>
     <% end %>
 
-    <fieldset class="space-y-3 pb-4">
+    <div class="py-4"><fieldset class="space-y-3">
       <legend class="text-sm font-medium text-primary mb-2"><%= t("#{scope}.when") %></legend>
       <div class="space-y-3" data-milestone-form-target="list">
         <%= f.fields_for :criteria do |criterion| %>
@@ -33,7 +33,7 @@
       </template>
       <%= render DS::Button.new(text: t("#{scope}.add_condition"), variant: "ghost", size: "sm", icon: "plus", type: "button", data: { action: "milestone-form#add" }) %>
       <p class="text-xs text-secondary"><%= t("#{scope}.order_hint") %></p>
-    </fieldset>
+    </fieldset></div>
 
     <% panel.with_step(key: "settings", icon: "settings-2", label: t("#{scope}.steps.settings"), summary: texts["settings"]) do %>
       <% %i[active show_on_chart warn_if_never].each do |setting| %>

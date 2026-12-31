@@ -32,6 +32,14 @@ en:
         income: Before tax, in today's money
         spending: In today's money
       offset_hint: A negative number is years before.
+      not_a_number: Enter a number in range
+      not_reached: Not reached
+      at_a_milestone: At a milestone
+      new_milestone: New milestone
+      new_milestone_name: Name
+      add_milestone: Add
+      on_a_date: On a date
+      age: At age
       growth_rate: On top of inflation
       tax_rate: Estimated tax
       contribution_rate: You put in
@@ -62,19 +70,18 @@ en:
         work: Work
         benefits: Pensions and benefits
         other: Everything else
-        one_time: One-time
-        living: Living costs
-        home: Home costs
-        loans: Loan repayments
+        other_income: Other income
+        windfalls: Windfalls
+        living: Everyday living
+        home: Home
+        family: Family
+        health: Health
+        lifestyle: Lifestyle
+        loans: Loans
         debts: What you owe
         property: Property
         vehicles: Vehicles
       add:
-        work: Add work income
-        benefits: Add a pension or benefit
-        other: Add other income
-        living: Add an expense
-        one_time: Add a one-time amount
         property: Add a property
         vehicles: Add a vehicle
       milestones:
@@ -84,6 +91,8 @@ en:
         happens: Happens
       income:
         title: Income
+        add: Add income
+        empty: No income added yet.
         subtitle: What your plan brings in, before tax.
         chart: Income by year
         measure: Income
@@ -92,6 +101,8 @@ en:
         whole_plan: Over the whole plan
       spending:
         title: Expenses
+        add: Add an expense
+        empty: Nothing added yet.
         subtitle: What your plan spends. Tax isn't included.
         chart: Spending by year
         measure: Spending
@@ -314,6 +325,7 @@ en:
             falls_to: Falls to
             falls_below: Falls below
         year: Year
+        month: Month
         age: Age
         other: Milestone
         offset: Years later

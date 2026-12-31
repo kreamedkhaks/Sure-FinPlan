@@ -55,14 +55,16 @@ class RetirementPlans::SectionComponent < ViewComponent::Base
     end
   end
 
-  attr_reader :id, :groups, :empty_text, :href
+  attr_reader :id, :groups, :add, :empty_text, :href
 
   # @param cards [Boolean] the items side by side as cards, without the figures
   # @param href [String, nil] the step's own page, which cards link to
+  # @param add [Link, nil] the way to add an item, under all of the groups
   # @param empty_text [String, nil] said in place of the groups when there are none
-  def initialize(id:, groups:, empty_text: nil, cards: false, href: nil)
+  def initialize(id:, groups:, add: nil, empty_text: nil, cards: false, href: nil)
     @id = id
     @groups = groups
+    @add = add
     @empty_text = empty_text
     @cards = cards
     @href = href

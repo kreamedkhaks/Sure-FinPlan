@@ -1,0 +1,60 @@
+require "test_helper"
+
+class RetirementPlan::PresetTest < ActiveSupport::TestCase
+  AS_OF = Date.new(2026, 6, 15)
+
+  setup do
+    RetirementPlan.where(user: users(:family_admin)).delete_all
+    @plan = RetirementPlan.create!(user: users(:family_admin), birth_year: 1986, birth_month: 9, streams_seeded_on: AS_OF)
+  end
+
+  test "each one makes a line that can be saved, and is that line's own" do
+    RetirementPlan::Preset::ALL.each_value do |preset|
+      stream = preset.apply(@plan.streams.new, plan: @plan, as_of: AS_OF)
+      stream.assign_attributes(name: "Line", amount: "100", tax_rate_percent: ("20" if preset.side == :income))
+
+      assert stream.save, "#{preset.key}: #{stream.errors.full_messages}"
+      assert_equal preset, RetirementPlan::Preset.for(stream.reload)
+      assert_equal [ preset.side == :income, preset.frequency ], [ stream.taxed?, stream.frequency ]
+      assert preset.name.present?
+    end
+  end
+
+  test "an age is the month it is reached in, and one already reached is now" do
+    stream = RetirementPlan::Preset.find("social_security").apply(@plan.streams.new, plan: @plan, as_of: AS_OF)
+    assert_equal [ 2053, 9, nil ], [ stream.start_year, stream.start_month, stream.start_anchor ]
+
+    @plan.birth_year = 1950
+    stream = RetirementPlan::Preset.find("medicare").apply(@plan.streams.new, plan: @plan, as_of: AS_OF)
+    assert_equal [ nil, nil ], [ stream.start_year, stream.start_month ]
+  end
+
+  test "a line without one goes by its type, then its name" do
+    {
+      { kind: "expense", name: "Groceries" } => "living", { kind: "expense", name: "Family trips" } => "travel", { kind: "expense", name: "Car insurance" } => "insurance",
+      { kind: "one_off", name: "Next car" } => "new_car", { kind: "expense", name: "HOA" } => "association", { kind: "expense", name: "Tuition", source: "seeded_loan" } => "loan",
+      { kind: "expense", name: "Tax", source: "seeded_home", home_cost: "property_tax" } => "property_tax",
+      { kind: "income", income_type: "bonus", name: "Rent" } => "bonus", { kind: "income", income_type: "other", name: "Rent from the flat" } => "rental",
+      { kind: "income", income_type: "pension", name: "My annuity" } => "annuity", { kind: "one_off_income", name: "Money from Sam" } => "gift"
+    }.each { |line, key| assert_equal key, RetirementPlan::Preset.for(RetirementPlan::Stream.new(line)).key, line[:name] }
+  end
+
+  test "a type changed since outweighs the preset" do
+    stream = RetirementPlan::Stream.new(kind: "income", income_type: "pension", preset: "salary", name: "Pay")
+    assert_equal "pension", RetirementPlan::Preset.for(stream).key
+  end
+
+  test "how often a line is paid decides its kind, on the side it is on" do
+    stream = @plan.streams.create!(kind: "expense", name: "Trips", amount: "100", amount_period: "month")
+    assert_equal "month", stream.frequency
+
+    assert_not stream.update(frequency: "repeats")
+    assert_equal "repeats", stream.frequency
+    assert stream.update(frequency: "repeats", every_years: 4, amount: "900", start_year: 2030)
+    assert_equal [ "one_off", 4, 900 ], [ stream.kind, stream.every_years, stream.annual_amount ]
+    assert stream.update(frequency: "once")
+    assert_equal [ "one_off", nil, "once" ], [ stream.kind, stream.every_years, stream.frequency ]
+    assert stream.update(frequency: "week", amount: "10")
+    assert_equal [ "expense", 520 ], [ stream.kind, stream.annual_amount ]
+  end
+end

@@ -4,19 +4,9 @@
 # Income is as it was entered: before tax, and without what an employer adds,
 # unlike what the simulation works with.
 class RetirementPlan::LineYears
-  # Lines of one kind, as a page lists them.
-  GROUPS = { income: %i[work benefits other one_time], spending: %i[living home loans one_time] }.freeze
-
+  # What a line is decides its group: see RetirementPlan::Preset.
   def self.group_of(stream)
-    return :one_time if stream.one_off?
-
-    if stream.income?
-      return :work if stream.work?
-
-      stream.income_type.in?(RetirementPlan::Stream::BENEFIT_TYPES) ? :benefits : :other
-    elsif stream.repayment? then :loans
-    else stream.home_cost ? :home : :living
-    end
+    RetirementPlan::Preset.for(stream).group
   end
 
   attr_reader :streams, :simulation
@@ -30,7 +20,7 @@ class RetirementPlan::LineYears
   # Each group that has lines, with them.
   def self.grouped(streams, side:)
     lines = streams.group_by { |stream| group_of(stream) }
-    GROUPS.fetch(side).filter_map { |group| [ group, lines[group] ] if lines[group] }
+    RetirementPlan::Preset::GROUPS.fetch(side).filter_map { |group| [ group, lines[group] ] if lines[group] }
   end
 
   # A line's amount by year, 0 in the years it isn't paid.

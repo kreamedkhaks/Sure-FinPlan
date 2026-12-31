@@ -76,7 +76,7 @@ class Planning::SectionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-section-group=benefits] [data-group-total]", text: "From #{@year + 25}"
     assert_select "[data-section-item='#{@living.id}']", count: 0
     assert_select "#plan-income-chart [data-chart-legend]", text: /Salary.*Pension/m
-    assert_select "a[data-section-add=benefits][href*='income_type=pension']"
+    assert_select "a[data-section-add][href*='side=income']", count: 1
   end
 
   test "expenses offer the costs of a home that has none in the plan" do

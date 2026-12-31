@@ -2520,6 +2520,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_210000) do
     t.integer "end_month"
     t.integer "part_time_from_month"
     t.integer "part_time_to_month"
+    t.string "preset"
     t.index ["account_id"], name: "index_retirement_plan_streams_on_account_id"
     t.index ["end_milestone_id"], name: "index_retirement_plan_streams_on_end_milestone_id"
     t.index ["retirement_plan_id", "account_id", "home_cost"], name: "idx_retirement_plan_streams_home_costs_unique", unique: true, where: "(home_cost IS NOT NULL)"

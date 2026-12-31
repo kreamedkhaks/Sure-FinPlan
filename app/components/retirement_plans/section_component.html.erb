@@ -12,7 +12,7 @@
       </ul>
     <% end %>
     <div class="flex flex-wrap items-center gap-2">
-      <% groups.filter_map(&:add).each do |add| %>
+      <% [ add, *groups.map(&:add) ].compact.each do |add| %>
         <%= render DS::Link.new(text: add.text, variant: "ghost", size: "sm", icon: "plus", href: add.href, frame: add.frame) %>
       <% end %>
       <% if href %>
@@ -52,6 +52,10 @@
           <%= render DS::Link.new(text: group.add.text, variant: "ghost", size: "sm", icon: "plus", href: group.add.href, frame: group.add.frame, data: { section_add: group.key }) %>
         <% end %>
       <% end %>
+    <% end %>
+
+    <% if add %>
+      <%= render DS::Link.new(text: add.text, variant: "primary", icon: "plus", full_width: true, href: add.href, frame: add.frame, data: { section_add: true }) %>
     <% end %>
 
     <%= footer %>

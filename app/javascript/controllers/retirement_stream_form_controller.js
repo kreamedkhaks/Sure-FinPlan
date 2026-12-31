@@ -1,72 +1,74 @@
 import { Controller } from "@hotwired/stimulus";
 
-// Shows only the fields the chosen type of line uses. The others are disabled
-// too, so a value the browser would refuse cannot block the form from a field
-// nobody can see.
+// Shows only the fields a line uses, by what it is and how often it is paid. The
+// others are disabled too, so a value the browser would refuse cannot block the
+// form from a field nobody can see.
 export default class extends Controller {
   static targets = [
-    "kind",
-    "income",
-    "incomeType",
-    "taxed",
+    "preset",
+    "name",
+    "frequency",
+    "regular",
     "work",
-    "recurring",
-    "oneOff",
+    "every",
     "everyYears",
+    "ends",
+    "once",
+    "span",
     "startAnchor",
-    "startYear",
     "startLink",
-    "endYear",
     "endAnchor",
-    "endYearField",
     "endLink",
     "indexed",
     "growth",
     "month",
   ];
 
-  // Where each type of income usually starts and ends. Only a new line has
-  // them: changing the type of a saved one leaves its years alone.
-  static values = { spans: Object, work: Array };
+  // What each preset usually is: only a new line takes that on, as changing what
+  // a saved one is leaves its years alone.
+  static values = { usual: Object, work: Array };
 
   connect() {
+    this.preset = this.presetTarget.value;
     this.update();
   }
 
   place() {
-    const span = this.spansValue[this.incomeTypeTarget.value];
-    if (span) {
-      this.startAnchorTarget.value = span.start;
-      this.endAnchorTarget.value = span.end;
+    const usual = this.usualValue[this.presetTarget.value];
+    if (usual) {
+      const { name } = this.nameTarget;
+      const before = this.usualValue[this.preset]?.name ?? "";
+      if (this.nameTarget.value === before) this.nameTarget.value = usual.name;
+      for (const [field, value] of Object.entries(usual)) {
+        if (field === "name") continue;
+
+        const input =
+          this.element.elements[name.replace("[name]", `[${field}]`)];
+        input.value = value;
+      }
     }
+    this.preset = this.presetTarget.value;
     this.update();
   }
 
   update() {
-    const kind = this.kindTarget.value;
-    for (const section of this.incomeTargets) {
-      this.#show(section, kind === "income");
-    }
-    const work =
-      kind === "income" && this.workValue.includes(this.incomeTypeTarget.value);
-    for (const section of this.workTargets) this.#show(section, work);
-    for (const section of this.taxedTargets) {
-      this.#show(section, kind === "income" || kind === "one_off_income");
-    }
+    const frequency = this.frequencyTarget.value;
+    const once = frequency === "once";
+    const regular = !once && frequency !== "repeats";
+    const work = this.workValue.includes(this.presetTarget.value);
 
-    const oneOff = kind.startsWith("one_off");
+    for (const section of this.regularTargets) this.#show(section, regular);
+    for (const section of this.workTargets) {
+      this.#show(section, regular && work);
+    }
+    this.#show(this.everyTarget, frequency === "repeats");
+    if (frequency === "repeats") this.everyYearsTarget.value ||= "5";
+    this.#show(this.endsTarget, !once);
+    for (const text of this.onceTargets) text.hidden = !once;
+    for (const text of this.spanTargets) text.hidden = once;
 
-    this.#show(this.recurringTarget, !oneOff);
-    this.#show(this.oneOffTarget, oneOff);
-    this.#show(this.startYearTarget, !this.startAnchorTarget.value);
     this.#show(this.startLinkTarget, this.startAnchorTarget.value);
-
-    const ends = !oneOff || this.everyYearsTarget.value;
-    this.#show(this.endYearTarget, ends);
-    if (ends) {
-      this.#show(this.endYearFieldTarget, !this.endAnchorTarget.value);
-      this.#show(this.endLinkTarget, this.endAnchorTarget.value);
-    }
+    if (!once) this.#show(this.endLinkTarget, this.endAnchorTarget.value);
     this.#show(this.growthTarget, this.indexedTarget.checked);
 
     // A month is of a year, so without one there is nothing to choose.
