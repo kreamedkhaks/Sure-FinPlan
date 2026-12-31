@@ -12,8 +12,7 @@
     <% panel.with_title { render("planning/accounts/panel_title", account: account) } %>
 
     <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:growth_rate_percent), label: t("#{scope}.growth_rate"), hint: t("#{scope}.growth_rate_hint", rate: plan_percentage(home.usual_growth_rate)), unit: "%") do %>
-      <%= f.number_field :growth_rate_percent, label: false, class: "form-field__input text-right", step: "0.01", min: "-99.99", max: "100",
-                         value: plan_number(home.growth_rate_percent), placeholder: plan_number(home.usual_growth_rate * 100) %>
+      <%= render RetirementPlans::NumberFieldComponent.new(form: f, field: :growth_rate_percent, value: home.growth_rate_percent, step: 0.5, min: -99.99, max: 100, placeholder: plan_number(home.usual_growth_rate * 100)) %>
     <% end %>
     <% home.repayments.each do |repayment| %>
       <%= render RetirementPlans::PanelRowComponent.new(label: repayment.name, hint: repayment.end_year ? t("#{scope}.mortgage_until", year: repayment.end_year) : t("#{scope}.mortgage"), width: :none, data: { home_mortgage: true }) do %>

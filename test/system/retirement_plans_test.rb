@@ -89,7 +89,6 @@ class RetirementPlansTest < ApplicationSystemTestCase
     click_link I18n.t("retirement_plans.show.add_home_costs")
     within("#plan-home-form") do
       fill_in "retirement_plan_home[growth_rate_percent]", with: "4"
-      find("[data-plan-panel-target=row][data-step=costs]").click
       within("[data-home-cost='property_tax']") do
         fill_in "retirement_plan_home[property_tax]", with: "1.2"
         assert_text "$550 a month"
@@ -122,7 +121,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
     find("[data-stream-id='#{upkeep.id}'] summary").click unless page.has_link?(I18n.t("retirement_plans.show.edit_home"), wait: 1)
     click_link I18n.t("retirement_plans.show.edit_home"), match: :first
-    assert_selector "#plan-home-form [data-plan-panel-target=row][data-step=costs]"
+    assert_selector "#plan-home-form [data-plan-panel-target=step][data-step=costs]"
   end
 
   test "the retirement marker is moved by dragging it and by the arrow keys" do
@@ -194,15 +193,14 @@ class RetirementPlansTest < ApplicationSystemTestCase
     visit retirement_plan_path
     click_button I18n.t("retirement_plans.inputs.tabs.income")
     click_link I18n.t("retirement_plans.show.add_income")
+    find("[data-preset=pension]").click
     within("#plan-line-form") do
-      select I18n.t("retirement_plans.income_types.pension"), from: "retirement_plan_stream[income_type]"
-      fill_in "retirement_plan_stream[name]", with: "Pension"
       fill_in "retirement_plan_stream[amount]", with: "12000"
-      find("[data-plan-panel-target=row][data-step=time]").click
       # A pension usually starts at retirement, so that is what it offers.
-      assert_field "retirement_plan_stream[start_anchor]", with: "retirement"
-      select I18n.t("retirement_plans.streams.form.in_a_year"), from: "retirement_plan_stream[start_anchor]"
+      assert_selector "#retirement_plan_stream_start_chosen", text: I18n.t("planning.milestones.retirement")
+      find("#retirement_plan_stream_start_chosen").click
       fill_in "retirement_plan_stream[start_year]", with: "2052"
+      find("#retirement_plan_stream_start_chosen").send_keys(:escape)
       click_button I18n.t("planning.panel.add")
     end
 
@@ -217,15 +215,15 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
     click_button I18n.t("retirement_plans.inputs.tabs.income")
     click_link I18n.t("retirement_plans.show.add_income")
+    find("[data-preset=salary]").click
     within("#plan-line-form") do
       assert_text I18n.t("retirement_plans.streams.form.salary_switches_plan")
       fill_in "retirement_plan_stream[name]", with: "Main job"
       fill_in "retirement_plan_stream[amount]", with: "4000"
-      select I18n.t("retirement_plans.streams.form.amount_periods.two_weeks"), from: "retirement_plan_stream[amount_period]"
-      find("[data-plan-panel-target=row][data-step=tax]").click
+      select I18n.t("retirement_plans.streams.form.frequencies.two_weeks"), from: "retirement_plan_stream[frequency]"
+      find("[data-step=tax] > summary").click
       fill_in "retirement_plan_stream[tax_rate_percent]", with: "25"
-      # The dots go from one step to the next.
-      find("button[aria-label='#{I18n.t("retirement_plans.streams.form.contributions")}']").click
+      find("[data-step=contributions] > summary").click
       fill_in "retirement_plan_stream[contribution_rate_percent]", with: "6"
       fill_in "retirement_plan_stream[match_rate_percent]", with: "50"
       fill_in "retirement_plan_stream[match_up_to_percent]", with: "6"

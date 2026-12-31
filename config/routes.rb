@@ -513,6 +513,7 @@ Rails.application.routes.draw do
       # The form's own method for each: a line still to be added has no id.
       patch :preview, on: :member
       post :preview, on: :collection
+      get :choose, on: :collection
     end
   end
 

@@ -64,7 +64,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     get edit_retirement_plan_stream_url(stream)
 
     assert_response :success
-    assert_select "form#plan-line-form select[name='retirement_plan_stream[start_anchor]']"
+    assert_select "form#plan-line-form input[type=hidden][name='retirement_plan_stream[start_anchor]']"
     assert_select "[data-plan-timeline-years], [data-planner-chart]", count: 0
   end
 
@@ -119,10 +119,10 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
 
   test "new income starts as the type asked for" do
     get new_retirement_plan_stream_url(kind: "income", income_type: "pension")
-    assert_select "select[name='retirement_plan_stream[income_type]'] option[selected][value=pension]"
+    assert_select "select[name='retirement_plan_stream[preset]'] option[selected][value=pension]"
 
     get new_retirement_plan_stream_url(kind: "income", income_type: "lottery")
-    assert_select "select[name='retirement_plan_stream[income_type]'] option[selected][value=salary]"
+    assert_select "select[name='retirement_plan_stream[preset]'] option[selected][value=salary]"
   end
 
   test "a first stream that loses the race for the plan is added to the winner's" do
@@ -188,14 +188,43 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
 
   test "the form starts with the fields its line uses" do
     get new_retirement_plan_stream_url
-    assert_select "[data-retirement-stream-form-target='recurring']:not([hidden]) select[name='retirement_plan_stream[amount_period]']"
-    assert_select "[data-retirement-stream-form-target='oneOff'][hidden]"
+    assert_select "select[name='retirement_plan_stream[frequency]'] option[selected][value=year]"
+    assert_select "[data-retirement-stream-form-target='every'][hidden]"
 
     car = RetirementPlan.create!(user: @user).streams.create!(kind: "one_off", name: "Car", amount: "30000", start_year: 2030, every_years: 8)
     get edit_retirement_plan_stream_url(car)
-    assert_select "[data-retirement-stream-form-target='recurring'][hidden]"
-    assert_select "[data-retirement-stream-form-target='endYear']:not([hidden])"
+    assert_select "select[name='retirement_plan_stream[frequency]'] option[selected][value=repeats]"
+    assert_select "[data-retirement-stream-form-target='ends']:not([hidden])"
     assert_select "input[name='retirement_plan_stream[every_years]'][value='8']"
+  end
+
+  test "what can be added is offered by group, each filled in with what it usually is" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, birth_month: 4)
+    get choose_retirement_plan_streams_url(side: "spending")
+    assert_select "[data-plan-presets] a[data-preset=travel][href='#{new_retirement_plan_stream_path(preset: "travel", plan_id: plan.id)}']", text: /Travel/
+    assert_select "[data-plan-presets] a[data-preset=salary], [data-plan-presets] a[data-preset=property_tax]", count: 0
+
+    get new_retirement_plan_stream_url(preset: "medicare")
+    assert_select "input[name='retirement_plan_stream[name]'][value=Medicare]"
+    assert_select "input[name='retirement_plan_stream[start_year]'][value='2050']"
+    assert_select "select[name='retirement_plan_stream[start_month]'] option[selected][value='4']"
+
+    get new_retirement_plan_stream_url(preset: "new_car")
+    assert_select "select[name='retirement_plan_stream[frequency]'] option[selected][value=repeats]"
+    assert_select "input[name='retirement_plan_stream[every_years]'][value='10']"
+  end
+
+  test "a line saved from its panel keeps what it was unless that is changed" do
+    plan = RetirementPlan.create!(user: @user)
+    trips = plan.streams.create!(kind: "expense", name: "Trips", annual_amount: 4_000, valued_on: 1.year.ago)
+    entered = { kind: "expense", preset: "travel", frequency: "year", name: "Trips", amount: "4000" }
+
+    patch retirement_plan_stream_url(trips), params: { retirement_plan_stream: entered }
+    assert_nil trips.reload.preset
+
+    # Its name no longer says what it is.
+    patch retirement_plan_stream_url(trips), params: { retirement_plan_stream: entered.merge(name: "Japan", frequency: "once", start_year: "2031") }
+    assert_equal [ "travel", "one_off", 4_000, 2031 ], [ trips.reload.preset, trips.kind, trips.annual_amount, trips.start_year ]
   end
 
   test "each way to enter an amount is saved and listed" do
@@ -316,12 +345,12 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
 
     get new_retirement_plan_stream_url(plan_id: plan.id, kind: "income")
 
-    assert_select "select[name='retirement_plan_stream[income_type]'] option[selected][value=salary]"
-    assert_select "select[name='retirement_plan_stream[end_anchor]'] option[selected][value=retirement]"
+    assert_select "select[name='retirement_plan_stream[preset]'] option[selected][value=salary]"
+    assert_select "input[name='retirement_plan_stream[end_anchor]'][value=retirement]"
     assert_select "input[name='retirement_plan_stream[tax_rate_percent]']:not([value])"
     assert_select "input[name='retirement_plan_stream[growth_rate_percent]'][value='2']"
     assert_select "input[name='retirement_plan_stream[part_time_from]'][value='2035']"
-    assert_select "select[name='retirement_plan_stream[kind]'] option", 2
+    assert_select "select[name='retirement_plan_stream[preset]'] optgroup", 4
     assert_select "p,div", text: /#{Regexp.escape(I18n.t("retirement_plans.streams.form.salary_switches_plan"))}/
   end
 

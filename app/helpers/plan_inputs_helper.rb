@@ -51,7 +51,7 @@ module PlanInputsHelper
 
   # What a line of the plan comes to, as often as it is paid.
   def plan_amount_slider(stream, label: t("retirement_plans.inputs.fields.amount"), place: nil)
-    paid = stream.one_off? ? t("retirement_plans.show.stream_kinds.#{stream.kind}") : t("retirement_plans.streams.form.amount_periods.#{stream.amount_period}")
+    paid = stream.one_off? ? t("retirement_plans.show.stream_kinds.#{stream.kind}") : t("retirement_plans.streams.form.frequencies.#{stream.amount_period}")
     stream_slider(stream, :amount, label: label, place: place, hint: stream.taxed? ? t("retirement_plans.inputs.before_tax", paid: paid) : paid,
                                    scale: amount_scale(stream), unit: :money)
   end

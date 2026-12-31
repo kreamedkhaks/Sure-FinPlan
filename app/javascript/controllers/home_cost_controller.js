@@ -32,7 +32,10 @@ export default class extends Controller {
   // The unit was changed, here or by undoing a change.
   show() {
     const unit = this.unitTarget.value;
-    this.amountTarget.max = unit === "percent" ? this.percentLimitValue : this.moneyLimitValue;
+    const percent = unit === "percent";
+    const { dataset } = this.amountTarget.closest("[data-controller~='number-step']");
+    dataset.numberStepMaxValue = percent ? this.percentLimitValue : this.moneyLimitValue;
+    dataset.numberStepStepValue = percent ? 0.1 : 10;
     for (const segment of this.segmentTargets) {
       const active = segment.dataset.unit === unit;
       segment.classList.toggle("segmented-control__segment--active", active);

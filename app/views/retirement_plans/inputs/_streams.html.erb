@@ -43,6 +43,6 @@
   <% end %>
   <div class="py-3">
     <%= render DS::Link.new(text: t("retirement_plans.show.add_#{side}"), variant: "secondary", icon: "plus", full_width: true,
-                            href: new_retirement_plan_stream_path(plan_id: plan.id, kind: side == :income ? "income" : "expense"), frame: :_top) %>
+                            href: choose_retirement_plan_streams_path(plan_id: plan.id, side: side), frame: :modal) %>
   </div>
 </div>

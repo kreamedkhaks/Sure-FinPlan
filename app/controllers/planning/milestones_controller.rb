@@ -19,10 +19,18 @@ class Planning::MilestonesController < ApplicationController
     set_page
   end
 
+  # Also asked for from a line's own panel, which goes on with the new milestone.
   def create
     @milestone = @retirement_plan.custom_milestones.new(milestone_params)
 
-    if @milestone.save
+    if request.format.json?
+      if @milestone.save
+        mark = RetirementPlans::TimelineComponent::Mark.of(@milestone.id, moments[@milestone.id], name: @milestone.name, icon: @milestone.icon)
+        render json: { mark: mark.to_h, icon: helpers.icon(mark.icon, size: "xs", color: "current") }, status: :created
+      else
+        render json: { error: @milestone.errors.full_messages.to_sentence }, status: :unprocessable_entity
+      end
+    elsif @milestone.save
       saved t(".success", name: @milestone.name)
     else
       set_page
@@ -124,7 +132,7 @@ class Planning::MilestonesController < ApplicationController
     def milestone_params
       params.require(:milestone).permit(
         :name, :preset, :icon, :notes, :active, :show_on_chart, :warn_if_never,
-        criteria_attributes: %i[id _destroy joiner subject operator year age other_anchor offset_years measure target amount]
+        criteria_attributes: %i[id _destroy joiner subject operator year month age other_anchor offset_years measure target amount]
       )
     end
 end

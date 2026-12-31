@@ -133,16 +133,10 @@ zh-TW:
         living_costs: 生活費
       form:
         kind: 類型
-        kinds:
-          expense: 支出
-          income: 收入（例如退休金）
-          one_off: 一次性金額
         name: 名稱
         annual_amount: 金額
         annual_amount_hint: 支出或收入為每年金額。一次性金額會在起始年份支付一次。
-        start_year: 起始年份
         start_year_placeholder: 現在
-        end_year: 結束年份
         end_year_placeholder: 計畫結束
         end_year_hint: 一次性金額請留空。
         indexed: 隨通膨調整
