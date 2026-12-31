@@ -13,15 +13,20 @@ class RetirementPlan::AccountPool::Walk
 
   # What a month takes: `outs` is what leaves each account, `layers` what of
   # the paid-in money, `early` what is the growth of a layered account that
-  # hasn't opened, and `last` whether nothing ran out paying for it.
-  Month = Data.define(:outs, :layers, :early, :penalties, :short, :spare, :last)
+  # hasn't opened, `limited` what of the allowance, and `last` whether nothing
+  # ran out paying for it.
+  Month = Data.define(:outs, :layers, :early, :penalties, :short, :spare, :last, :limited)
 
   # @param required [Hash] what has to come out over the `share` of the year walked
-  def initialize(pool, balances, paid_in, year:, required:, share:)
+  # @param allowance as RetirementPlan::AccountPool#advance has it, what has to
+  #   come out included
+  def initialize(pool, balances, paid_in, year:, required:, share:, allowance: nil)
     @pool = pool
     @year = year
     @required = required
     @share = share
+    @allowance = [ allowance.to_d - required.values.sum, 0 ].max if allowance
+    @share_left = share
     @balances = balances.transform_values(&:to_d)
     @paid_in = pool.pots.select(&:layered).to_h { |pot| [ pot.id, paid_in.fetch(pot.id, 0) ] }
     @withdrawals = {}
@@ -39,12 +44,15 @@ class RetirementPlan::AccountPool::Walk
 
     months = stretch.months
     left = months
+    allowance = @allowance && @allowance * stretch.share / @share_left / months
     while left.positive?
-      month = month_of(stretch.withdrawal.zero? ? 0 : stretch.withdrawal / months, required_a_month(stretch), stretch.month)
+      month = month_of(stretch.withdrawal.zero? ? 0 : stretch.withdrawal / months, required_a_month(stretch), stretch.month, allowance: allowance)
       count = month.last ? left.downto(2).find { |n| lasts?(month, stretch, n) } || 1 : 1
       move(month, stretch, count)
       left -= count
+      @allowance -= month.limited * count if @allowance
     end
+    @share_left -= stretch.share
   end
 
   def balances = rounded(@balances)
@@ -62,7 +70,8 @@ class RetirementPlan::AccountPool::Walk
 
   private
     def pay_one_off(amount, month)
-      payment = month_of(amount, {}, month)
+      payment = month_of(amount, {}, month, allowance: @allowance)
+      @allowance -= payment.limited if @allowance
       payment.outs.each { |id, out| @balances[id] -= out }
       note(payment, 1)
     end
@@ -78,22 +87,25 @@ class RetirementPlan::AccountPool::Walk
 
     # Takes what a month needs from each account in turn, after what has to
     # come out. One with a penalty gives up more than it hands over.
-    def month_of(needed, required, month)
+    def month_of(needed, required, month, allowance: nil)
       outs = required.to_h { |id, amount| [ id, [ amount, @balances.fetch(id) ].min ] }
       layers = {}
       early = {}
       penalties = {}
       last = true
+      limited = 0
       covered = outs.values.sum
       spare = [ covered - needed, 0 ].max
       needed = [ needed - covered, 0 ].max
 
-      @pool.draws_in(@year, month).each do |draw|
+      (allowance ? @pool.shielded_draws_in(@year, month) : @pool.draws_in(@year, month)).each do |draw|
         break unless needed.positive?
 
         id = draw.pot.id
         available = @balances.fetch(id) - outs.fetch(id, 0)
         available = [ available, @paid_in.fetch(id) - layers.fetch(id, 0) ].min if draw.paid_in
+        held_back = draw.limited && available > allowance - limited
+        available = allowance - limited if held_back
         next unless available > DUST
 
         # Decided on what the account can hand over, so that emptying it
@@ -101,18 +113,19 @@ class RetirementPlan::AccountPool::Walk
         if available * draw.kept <= needed
           taken = available
           needed -= available * draw.kept
-          last = false
+          last = false unless held_back
         else
           taken = needed / draw.kept
           needed = 0
         end
         outs[id] = outs.fetch(id, 0) + taken
+        limited += taken if draw.limited
         layers[id] = layers.fetch(id, 0) + taken if draw.paid_in
         early[id] = taken if !draw.paid_in && draw.pot.layered_in?(@year, month)
         penalties[id] = penalties.fetch(id, 0) + taken * (1 - draw.kept)
       end
 
-      Month.new(outs:, layers:, early:, penalties:, short: needed, spare:, last:)
+      Month.new(outs:, layers:, early:, penalties:, short: needed, spare:, last:, limited:)
     end
 
     # Whether the accounts can pay for `count` months like this one.
