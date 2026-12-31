@@ -38,6 +38,21 @@ class PlanPanelTest < ApplicationSystemTestCase
     assert_equal [ 8_000, BigDecimal("0.02") ], [ @travel.reload.annual_amount, @travel.growth_rate ]
   end
 
+  test "marketplace insurance starts at an estimated price, which an amount typed first keeps" do
+    visit new_retirement_plan_stream_path(plan_id: @plan.id, preset: "travel")
+    choose_preset "marketplace"
+    assert_field "retirement_plan_stream[amount]", with: /\A[\d,]{3,}\z/
+    assert_text(/estimate for one person/)
+
+    choose_preset "travel"
+    assert_field "retirement_plan_stream[amount]", with: ""
+    assert_no_text(/estimate for one person/)
+
+    fill_in "retirement_plan_stream[amount]", with: "900"
+    choose_preset "marketplace"
+    assert_equal "900", find_field("retirement_plan_stream[amount]").value
+  end
+
   test "arrows change an amount by a step that suits its size" do
     open_travel
     amount = find_field("retirement_plan_stream[amount]")
@@ -244,6 +259,10 @@ class PlanPanelTest < ApplicationSystemTestCase
   end
 
   private
+    def choose_preset(key)
+      select I18n.t("retirement_plans.presets.#{key}.name"), from: "retirement_plan_stream[preset]"
+    end
+
     def open_travel
       visit planning_expenses_path
       click_link "Travel"

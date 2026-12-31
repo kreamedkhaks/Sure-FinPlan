@@ -29,9 +29,11 @@ class RetirementPlan::AccountLedger
 
   # @param accounts [RetirementPlan::Simulation::Accounts]
   # @param taxes [RetirementPlan::Taxes, nil] what its strategy goes by
-  def initialize(accounts, taxes: nil)
+  # @param health [RetirementPlan::HealthCosts, nil] the same
+  def initialize(accounts, taxes: nil, health: nil)
     @strategy = accounts.strategy if taxes
     @taxes = taxes
+    @health = health
     @conversions = []
     @pool = accounts.pool
     @balances = accounts.balances
@@ -99,12 +101,17 @@ class RetirementPlan::AccountLedger
       end
     end
 
-    # Under the strategy's bracket, on top of the plan's income and `taxed`.
+    # Under the strategy's bracket and limits, on top of the plan's income and
+    # `taxed`.
     def room(year, taxed)
       held = @pool.pots.select { |pot| pot.tax == :deferred }.group_by(&:owner).transform_values { |pots| pots.sum { |pot| @balances.fetch(pot.id) }.to_f }
       theirs = held.fetch(:partner, 0) + held.fetch(:both, 0) / 2
       share = held.values.sum.positive? ? theirs / held.values.sum : 0
-      @taxes.room(year.year, year.income.drawing(taxed), bracket: @strategy.bracket, partner_share: share)
+      income = year.income.drawing(taxed)
+      under_bracket = @taxes.room(year.year, income, bracket: @strategy.bracket, partner_share: share)
+      return under_bracket unless @health && year.coverage
+
+      [ under_bracket, @health.room(year.year, income, year.coverage, @strategy, partner_share: share) ].min
     end
 
     # From each account in turn, of what the year leaves in it.

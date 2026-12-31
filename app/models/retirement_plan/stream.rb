@@ -174,6 +174,15 @@ class RetirementPlan::Stream < ApplicationRecord
     source == "seeded_loan" && kind == "expense"
   end
 
+  # What health insurance it is, whose price goes by the household's income: nil,
+  # :marketplace or :medicare.
+  def coverage
+    return unless kind == "expense"
+
+    key = RetirementPlan::Preset.for(self).key
+    key.to_sym if key.in?(%w[marketplace medicare])
+  end
+
   # Whether it is a share of what a property is worth, and so changes with it.
   def follows_home?
     home_rate.present? && account.present? && kind == "expense" && indexed && account.currency == currency && account.balance.positive?
@@ -246,7 +255,7 @@ class RetirementPlan::Stream < ApplicationRecord
     amount = Money.new(current_annual_amount, self.currency).exchange_to(currency, date: date).amount
     kept = simulated_share
     treatment = RetirementPlan::Taxes::Treatment.for(self) if taxed_by_bracket?
-    RetirementPlan::Simulation::Stream.new(id:, kind:, annual_amount: amount * kept, treatment:, start_year:, end_year:, start_month:, end_month:, indexed:,
+    RetirementPlan::Simulation::Stream.new(id:, kind:, annual_amount: amount * kept, treatment:, start_year:, end_year:, start_month:, end_month:, indexed:, coverage:,
                                            valued_on: follows_home? ? date : valued_on, seeded: source != "manual" && kind == "expense", growth_rate: simulated_growth_rate, every_years:,
                                            repayment: repayment?, start_link:, end_link:, workplace_share: (contribution_rate + employer_rate) / kept,
                                            part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to, from_month: part_time_from_month, to_month: part_time_to_month) if part_time?))

@@ -35,7 +35,7 @@ class RetirementPlans::OptimizerComponent < ViewComponent::Base
   end
 
   def figures
-    %i[net_estate taxes net_worth]
+    current.health ? %i[net_estate taxes health net_worth] : %i[net_estate taxes net_worth]
   end
 
   # How much of the best one's gain comes from money that sits idle in the plan
@@ -100,6 +100,8 @@ class RetirementPlans::OptimizerComponent < ViewComponent::Base
       parts = []
       parts << t("retirement_plans.optimizer.until_age", age: settings["conversions_until_age"]) if settings["conversions_until_age"]
       parts << t("retirement_plans.optimizer.yearly_cap", amount: money(settings["conversions_yearly_cap"])) if settings["conversions_yearly_cap"]
+      parts << t("retirement_plans.optimizer.subsidy_limit", limit: settings["strategy_subsidy_limit"]) if settings["strategy_subsidy_limit"]
+      parts << t("retirement_plans.optimizer.surcharge_tiers.#{settings["strategy_surcharge_tier"]}") if settings["strategy_surcharge_tier"]
       parts << order_of(settings["withdrawal_order"]) if settings["withdrawal_order"] != plan.withdrawal_order
       parts.join(". ").presence
     end

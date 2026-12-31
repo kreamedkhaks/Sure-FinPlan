@@ -18,12 +18,13 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
 | Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
-| Income and spending | Presets in groups, raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
+| Income and spending | Presets in groups, raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate, an estimated price for marketplace insurance and Medicare | Spousal and survivor benefits |
 | Milestones | By date, age, another milestone, or an amount, including one account's balance | |
 | Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time | Bonds |
 | Withdrawals | An order by type of money that the user can change, and a chosen account for savings | Savings priorities, a cash reserve |
 | Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, for plans in dollars | Other countries' brackets |
-| Optimizer | Roth conversions and pre-tax withdrawals held to a federal bracket, a search over them and the withdrawal order by estate, tax or net worth, tried as a What If | Income limits in dollars, Medicare and marketplace insurance limits, gain harvesting, tax that follows each simulated market |
+| Health insurance | The marketplace subsidy and Medicare's surcharges from each year's income, on lines with those presets, in dollars | Medicaid, premiums of a chosen plan |
+| Optimizer | Roth conversions and pre-tax withdrawals held to a federal bracket, a lower limit for the insurance subsidy or Medicare's surcharges, a search over them and the withdrawal order by estate, tax, net worth or insurance costs, tried as a What If | Income limits in dollars, gain harvesting, tax that follows each simulated market |
 | Estate | What is left at the end of the plan after debts, heirs' tax, costs, charity and federal estate tax, and in the comparison of two plans | State estate tax, trusts, tax on a home's gain |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
 
@@ -110,6 +111,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `type_growth.rb`, `account_growth.rb`, `account_pool.rb`, `account_setting.rb`, `account_suggestion.rb`: accounts on their own terms.
 - `account_roles.rb`, `net_worth.rb`, `account_projection.rb`: the part each account plays, and the path by account.
 - `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
+- `health_costs.rb`: what income adds to the price of health insurance or takes off; `premium_estimate.rb` what a line for it starts at.
 - `withdrawal_order.rb`: which type of money pays first.
 - `tax_strategy.rb`: a bracket to stay within and what is done up to it; `tax_strategies.rb` a plan's own. `AccountLedger` carries it out, inside the year that settles its tax.
 - `optimizer.rb`: searches for the best one, and works out how much of its gain is only from unspent required withdrawals sitting in an account that grows less (`#idle`); `optimizer_cache.rb` keeps the answer.
@@ -224,6 +226,14 @@ shared by all their plans.
   the conversion's tax goes back into what the year needs. A year already begun
   has none. Simulated markets carry the tax of the expected path, so they don't
   repeat the conversions themselves.
+- **Health insurance settles with the year's tax.** Premiums are expenses. A
+  line whose preset is `marketplace` or `medicare` has a `Stream#coverage`, and
+  `HealthCosts` puts the subsidy and the surcharge for it in the year's `Bill`.
+  `Bill#total` is only tax and `Bill#due` is what the year pays. A surcharge
+  goes by the income of two years before, so `TaxedFlows` keeps each year's.
+- **A strategy's insurance limits lower its bracket.** `AccountLedger` takes the
+  smaller room of the two, in years where the limit matters: with marketplace
+  insurance, or two years ahead of Medicare.
 - **Brackets need dollars.** `bracket_taxes?` is true only for a family whose
   currency is USD. Otherwise each income carries its own rate. An income with
   `own_tax_rate`, and any one-off, keeps its rate either way.
@@ -235,7 +245,12 @@ shared by all their plans.
 
 Know these before comparing a plan with another tool:
 
-- Taxes leave out credits, itemized deductions and Medicare surcharges.
+- Taxes leave out credits and itemized deductions.
+- The marketplace premium entered is taken as the one the subsidy goes by, the
+  second-lowest-cost Silver plan's. Income below the poverty level gets the
+  largest subsidy, as Medicaid isn't modeled.
+- Medicare surcharges go by the plan's own first years where it has no income
+  from two years before. Appeals after retiring aren't modeled.
 - All dividends are taken to be qualified, and states tax them as they do gains.
 - Required withdrawals use the Uniform Lifetime Table, and start by age even for
   someone still working. In the first year they are the part of the year left.
@@ -269,6 +284,7 @@ Review these every year. Each file names its sources.
 | `config/us_income_tax.yml` | State brackets | 2026 |
 | `config/us_state_retirement_tax.yml` | State rules for retirement income | 2026, some 2025 |
 | `config/us_local_tax.yml` | City, county and school district taxes | December 2026 |
+| `config/us_health_insurance.yml` | Medicare premiums and surcharges, poverty level, subsidy shares and marketplace prices by state | 2027 |
 | `config/us_household_spending.yml` | Typical spending | 2025 |
 | `config/us_home_costs.yml` | Property tax by state, home insurance and upkeep | 2024 by state, 2025 average |
 | `required_withdrawals.rb` | Starting ages and the IRS table | Table from 2022 |

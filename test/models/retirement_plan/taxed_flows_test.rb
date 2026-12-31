@@ -74,7 +74,43 @@ class RetirementPlan::TaxedFlowsTest < ActiveSupport::TestCase
     assert_equal [ 0, 60_000 ], simulation.yearly_flows.first
   end
 
+  test "a subsidy leaves less to take out, and nothing once income is over its limit" do
+    low = simulate(mix: Mix.new(deferred: 2_000_000), streams: [ expense(30_000), marketplace ], health: health)
+    high = simulate(mix: Mix.new(deferred: 2_000_000), streams: [ expense(90_000), marketplace ], health: health)
+    bill = low.taxes_in(2027)
+
+    assert_operator bill.subsidy, :>, 5_000
+    assert_in_delta 30_000 + 12_000 + bill.total - bill.subsidy, low.yearly_flows.first.last, 0.05
+    assert_equal 0, high.taxes_in(2027).subsidy
+    assert_operator low.lifetime_health, :<, 0
+    assert_equal low.lifetime_taxes, low.rows.sum { |row| low.taxes_in(row.year).total }
+  end
+
+  test "a year of high income is surcharged by Medicare two years later" do
+    medicare = expense(3_000).with(coverage: :medicare, start_year: 2032)
+    one_off = RetirementPlan::Simulation::Stream.new(kind: "one_off", annual_amount: 200_000, start_year: 2033)
+    simulation = simulate(mix: Mix.new(deferred: 3_000_000), streams: [ expense(40_000), medicare, one_off ], health: health)
+
+    assert_equal [ 2035 ], simulation.rows.map(&:year).select { |year| simulation.taxes_in(year).surcharge.positive? }
+  end
+
+  test "insurance without its costs changes nothing" do
+    plain = simulate(mix: Mix.new(deferred: 2_000_000), streams: [ expense(30_000), marketplace.with(coverage: nil) ], health: health)
+    unsubsidized = simulate(mix: Mix.new(deferred: 2_000_000), streams: [ expense(30_000), marketplace ])
+
+    assert_equal plain.rows.map(&:end_value), unsubsidized.rows.map(&:end_value)
+    assert_nil plain.lifetime_health
+  end
+
   private
+    def health
+      RetirementPlan::HealthCosts.new(taxes: taxes)
+    end
+
+    def marketplace
+      expense(12_000).with(coverage: :marketplace, end_year: 2031)
+    end
+
     def taxes
       @taxes ||= RetirementPlan::Taxes.new(birth_years: [ 1967 ])
     end
@@ -83,8 +119,8 @@ class RetirementPlan::TaxedFlowsTest < ActiveSupport::TestCase
       RetirementPlan::Simulation::Stream.new(kind: "expense", annual_amount: amount)
     end
 
-    def simulate(mix:, **overrides)
-      RetirementPlan::Simulation.new(**inputs(**overrides), taxes: taxes, savings_mix: mix)
+    def simulate(mix:, health: nil, **overrides)
+      RetirementPlan::Simulation.new(**inputs(**overrides), taxes: taxes, health: health, savings_mix: mix)
     end
 
     def inputs(streams:, **overrides)
