@@ -123,12 +123,17 @@ class MonarchImport < Import
     @conversion = nil
   end
 
+  # What still has to be filled in before the import can be published.
+  def missing_choice_messages
+    ordered_account_mappings.reject { |mapping| mapping.valid?(:publish) }.flat_map { |mapping| mapping.errors.full_messages }
+  end
+
   def uploaded?
     balances_file.attached?
   end
 
   def configured?
-    uploaded? && account_mappings.any? && account_mappings.all?(&:valid?)
+    uploaded? && account_mappings.any? && account_mappings.all? { |mapping| mapping.valid?(:publish) }
   end
 
   def cleaned?

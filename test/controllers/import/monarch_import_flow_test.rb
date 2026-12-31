@@ -38,6 +38,7 @@ class Import::MonarchImportFlowTest < ActionDispatch::IntegrationTest
 
   test "the accounts step lists each account and saves the choices" do
     upload_exports
+    choose_investment_type
     get import_configuration_url(@import)
     assert_response :success
     assert_select "table tbody tr", 3
@@ -82,6 +83,7 @@ class Import::MonarchImportFlowTest < ActionDispatch::IntegrationTest
 
   test "saving with no accounts submitted changes nothing" do
     upload_exports
+    choose_investment_type
     checking = @import.account_mappings.find_by!(key: "Checking")
     checking.update!(choices: { "name" => "Everyday", "transactions" => false })
 
@@ -98,9 +100,12 @@ class Import::MonarchImportFlowTest < ActionDispatch::IntegrationTest
     assert_select "select[name='accounts[#{old.id}][type]'] option[value='']", text: "Choose investment type"
     assert_select "select[name='accounts[#{old.id}][type]'] option[value='Investment']", count: 0
 
-    patch import_configuration_url(@import), params: { accounts: { old.id => { type: "", include: "1" } } }
+    patch import_configuration_url(@import), params: { accounts: { old.id => { type: "", name: "Renamed", closed: "1", include: "1" } } }
     assert_redirected_to import_configuration_url(@import)
     assert_match "Choose an investment type for Old Savings", flash[:alert]
+    assert_not @import.reload.publishable?
+    old.reload
+    assert_equal [ "Renamed", true ], [ old.account_name, old.closed ], "the other choices are kept"
 
     patch import_configuration_url(@import), params: { accounts: { old.id => { type: "Investment:roth_ira", include: "1" } } }
     assert_redirected_to import_url(@import)

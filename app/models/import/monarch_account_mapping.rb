@@ -8,9 +8,9 @@ class Import::MonarchAccountMapping < Import::Mapping
 
   validates :key, presence: true
   validate :choices_are_valid
-  # An investment suggested from the export may not have its type yet; the
-  # person picks one before the import can be published.
-  validate :investment_type_is_chosen, on: :update
+  # Checked only before publishing, so the person's other choices are kept
+  # while an investment still needs its type.
+  validate :investment_type_is_chosen, on: :publish
   validate :target_is_a_manual_family_account
   validate :target_takes_one_monarch_account
 
