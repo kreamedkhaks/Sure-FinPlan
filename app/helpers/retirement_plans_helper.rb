@@ -63,7 +63,20 @@ module RetirementPlansHelper
   def retirement_stream_presets(side, plan:, as_of:)
     RetirementPlan::Preset.grouped(side).values.flatten.to_h do |preset|
       line = preset.apply(RetirementPlan::Stream.new, plan: plan, as_of: as_of)
-      [ preset.key, line.then { |one| %i[name frequency every_years start_anchor start_year start_month end_anchor end_year end_month].index_with { |field| one.public_send(field).to_s } } ]
+      fields = %i[name frequency every_years start_anchor start_year start_month end_anchor end_year end_month].index_with { |field| line.public_send(field).to_s }
+      fields.merge!(amount: plan_number(line.amount), growth_rate_percent: plan_number(line.growth_rate_percent)) if line.amount
+      [ preset.key, fields ]
+    end
+  end
+
+  # What to know about the price of insurance that goes by income, by preset:
+  # where the estimate comes from, or what is asked for without one.
+  def insurance_price_hints(plan, as_of:)
+    estimate = RetirementPlan::PremiumEstimate.new(plan, as_of: as_of)
+    { "marketplace" => estimate.marketplace, "medicare" => estimate.medicare }.transform_values.with_index do |price, index|
+      kind = %w[marketplace medicare][index]
+      [ (t("retirement_plans.streams.form.insurance.#{kind}_estimate", count: price.people, year: RetirementPlan::HealthCosts::MEDICARE[:year]) if price),
+        t("retirement_plans.streams.form.insurance.#{kind}"), (t("retirement_plans.streams.form.insurance.needs_taxes") unless plan.bracket_taxes?) ].compact.join(" ")
     end
   end
 

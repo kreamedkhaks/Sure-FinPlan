@@ -60,6 +60,11 @@
       <%= f.select :frequency, RetirementPlan::Stream::FREQUENCIES.map { |frequency| [ t("#{scope}.frequencies.#{frequency}"), frequency ] }, { label: t("#{scope}.frequency") },
                    { data: { retirement_stream_form_target: "frequency", plan_timeline_target: "frequency", action: "retirement-stream-form#update" } } %>
       <p class="@xs:col-span-2 text-xs text-secondary"><%= t("planning.panel.amount_hint.#{side}") %></p>
+      <% if side == :spending %>
+        <% insurance_price_hints(plan, as_of: outlook.as_of).each do |kind, hint| %>
+          <%= tag.p hint, class: "@xs:col-span-2 text-xs text-secondary", hidden: preset.key != kind, data: { retirement_stream_form_target: "about", preset: kind } %>
+        <% end %>
+      <% end %>
     </div>
     <%= tag.div hidden: stream.frequency != "repeats", data: { retirement_stream_form_target: "every" } do %>
       <%= row.(:every_years, f, label: t("#{scope}.every_years")) do %>

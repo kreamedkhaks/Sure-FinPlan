@@ -1,5 +1,5 @@
 # What a projection puts away and takes out each year once tax is paid, and the
-# tax itself.
+# tax itself, with what the year's income changes about health insurance.
 #
 # Tax is paid in the year it is owed on. A withdrawal has to cover the tax it
 # brings as well, so it is raised until it does.
@@ -7,8 +7,13 @@ class RetirementPlan::TaxedFlows
   # A year before tax: `parts`, the RetirementPlan::Stretch::Parts of the
   # `share` of the year it covers, and `income` its RetirementPlan::Taxes::Income. `untaxed` is what of
   # the pay put into workplace plans no tax was paid on, and `growth` what the
-  # year grows by.
-  Year = Data.define(:year, :parts, :income, :share, :untaxed, :growth) do
+  # year grows by. `coverage` is its RetirementPlan::HealthCosts::Coverage, nil
+  # without any.
+  Year = Data.define(:year, :parts, :income, :share, :untaxed, :growth, :coverage) do
+    def initialize(coverage: nil, **)
+      super
+    end
+
     # Its months with a tax paid over them, and `extra` with its first one-off
     # cost.
     def stretches(bill = 0, extra: 0)
@@ -26,11 +31,14 @@ class RetirementPlan::TaxedFlows
   ROUNDS = 60
 
   # `savings` is what the plan draws on: a RetirementPlan::AccountLedger, or a
-  # RetirementPlan::TaxedSavings for a plan with one pot.
-  def initialize(years, taxes:, savings:)
+  # RetirementPlan::TaxedSavings for a plan with one pot. `health` is a
+  # RetirementPlan::HealthCosts, for years with coverage.
+  def initialize(years, taxes:, savings:, health: nil)
     @years = years
     @taxes = taxes
     @savings = savings
+    @health = health
+    @returned = {}
   end
 
   # Each year's RetirementPlan::Stretches.
@@ -56,14 +64,14 @@ class RetirementPlan::TaxedFlows
     # what the accounts earn and what has to come out of them.
     def settle_year(year)
       regular, extra = bills_with(year, [ RetirementPlan::Stretch.new(share: year.share) ])
-      stretches = year.stretches(regular.total)
+      stretches = year.stretches(regular.due)
 
       if stretches.any? { |stretch| stretch.withdrawn.positive? }
         ROUNDS.times do
-          paid = regular.total + extra.total
+          paid = regular.due + extra.due
           regular, extra = bills_with(year, stretches)
-          stretches = year.stretches(regular.total, extra: extra.total)
-          break if (regular.total + extra.total - paid).abs < BigDecimal("0.01")
+          stretches = year.stretches(regular.due, extra: extra.due)
+          break if (regular.due + extra.due - paid).abs < BigDecimal("0.01")
         end
       end
 
@@ -77,15 +85,26 @@ class RetirementPlan::TaxedFlows
     # Its tax is then paid with it, not spread over the days left. In a whole
     # year they are taxed as one.
     def bills_with(year, stretches)
-      return [ @taxes.bill(year.year, year.income.drawing(@savings.taxed_part(stretches, year))), RetirementPlan::Taxes::Bill.zero ] if year.share == 1
+      return [ bill_on(year, year.income.drawing(@savings.taxed_part(stretches, year)), year.coverage), RetirementPlan::Taxes::Bill.zero ] if year.share == 1
 
       drawn = @savings.taxed_part(stretches.map { |stretch| stretch.with(one_off: 0) }, year)
       income = whole_year(year).drawing(drawn * (1 / year.share.to_f))
-      bill = @taxes.bill(year.year, income)
+      coverage = year.coverage&.scaled(1 / year.share)
+      bill = bill_on(year, income, coverage)
       return [ bill * year.share, RetirementPlan::Taxes::Bill.zero ] unless year.one_off_cost?
 
       with_one_off = @savings.taxed_part(stretches, year)
-      [ bill * year.share, @taxes.bill(year.year, income.drawing(with_one_off - drawn)) - bill ]
+      [ bill * year.share, bill_on(year, income.drawing(with_one_off - drawn), coverage) - bill ]
+    end
+
+    # Keeps the income, which later years' surcharges go by: the last one asked
+    # about is the one the year settles on.
+    def bill_on(year, income, coverage)
+      bill = @taxes.bill(year.year, income)
+      return bill unless @health
+
+      @returned[year.year] = @taxes.returned(year.year, income)
+      coverage ? bill + @health.bill(year.year, income, coverage, before: @returned[year.year - RetirementPlan::HealthCosts::LOOKBACK]) : bill
     end
 
     def whole_year(year)

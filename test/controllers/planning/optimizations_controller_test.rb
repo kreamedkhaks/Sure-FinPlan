@@ -24,6 +24,22 @@ class Planning::OptimizationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#plan-conversions", count: 0
   end
 
+  test "offers health insurance's goal and limits only to a plan with some" do
+    get planning_optimization_path(goal: "health")
+    assert_select "[aria-current=true]", text: I18n.t("planning.optimizations.show.goals.estate")
+    assert_select "a", text: I18n.t("planning.optimizations.show.goals.health"), count: 0
+    assert_select "select[name='retirement_plan[strategy_subsidy_limit]']", count: 0
+
+    @plan.streams.create!(kind: "expense", preset: "marketplace", name: "Insurance", annual_amount: 14_000, end_year: Date.current.year + 2)
+    get planning_optimization_path(goal: "health")
+    assert_select "[aria-current=true]", text: I18n.t("planning.optimizations.show.goals.health")
+    assert_select "select[name='retirement_plan[strategy_subsidy_limit]']"
+    assert_select "select[name='retirement_plan[strategy_surcharge_tier]']", count: 0
+
+    patch planning_optimization_path(plan_id: @plan.id), params: { retirement_plan: { strategy_bracket: "12", strategy_converts: "1", strategy_subsidy_limit: "400" } }
+    assert_equal 400, @plan.reload.what_if.strategy_subsidy_limit
+  end
+
   test "says that the search goes by the brackets when the plan doesn't" do
     @plan.update!(tax_by_bracket: false)
 

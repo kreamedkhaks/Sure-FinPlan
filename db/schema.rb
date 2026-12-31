@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2597,6 +2597,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_220000) do
     t.integer "conversions_from_age"
     t.integer "conversions_until_age"
     t.decimal "conversions_yearly_cap", precision: 19, scale: 4
+    t.integer "insurance_household_size"
+    t.integer "strategy_subsidy_limit"
+    t.integer "strategy_surcharge_tier"
     t.index ["savings_account_id"], name: "index_retirement_plans_on_savings_account_id"
     t.index ["user_id", "name"], name: "index_retirement_plans_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_retirement_plans_on_user_id", unique: true, where: "main"
@@ -2610,6 +2613,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_220000) do
     t.check_constraint "LEAST(estate_heirs_tax_rate, estate_selling_rate, estate_admin_rate, estate_charity_rate) >= 0::numeric AND GREATEST(estate_heirs_tax_rate, estate_selling_rate, estate_admin_rate, estate_charity_rate) <= 1::numeric", name: "chk_retirement_plans_estate_rates"
     t.check_constraint "expected_annual_return > '-1'::integer::numeric AND expected_annual_return <= 1::numeric", name: "chk_retirement_plans_expected_annual_return"
     t.check_constraint "inflation_rate > '-1'::integer::numeric AND inflation_rate <= 1::numeric", name: "chk_retirement_plans_inflation_rate"
+    t.check_constraint "insurance_household_size IS NULL OR insurance_household_size > 0", name: "chk_retirement_plans_insurance_household_size"
     t.check_constraint "mode::text = ANY (ARRAY['traditional'::character varying::text, 'fire'::character varying::text])", name: "chk_retirement_plans_mode"
     t.check_constraint "return_volatility >= 0::numeric AND return_volatility <= 1::numeric", name: "chk_retirement_plans_return_volatility"
     t.check_constraint "safe_withdrawal_rate > 0::numeric AND safe_withdrawal_rate <= 1::numeric", name: "chk_retirement_plans_safe_withdrawal_rate"

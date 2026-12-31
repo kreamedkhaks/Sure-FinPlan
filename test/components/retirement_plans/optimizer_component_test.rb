@@ -36,6 +36,16 @@ class RetirementPlans::OptimizerComponentTest < ViewComponent::TestCase
     assert_no_text(/runs out|last to|2040/)
   end
 
+  test "names the limits kept for health insurance, and what the insurance costs" do
+    kept = try(net_estate: 6_900_000, health: -40_000, limits: { "strategy_subsidy_limit" => 400, "strategy_surcharge_tier" => 0 })
+    show current: try(net_estate: 5_000_000, health: 25_000), best: kept, idle: nil
+
+    assert_selector "[data-strategy='best-1']", text: I18n.t("retirement_plans.optimizer.subsidy_limit", limit: 400)
+    assert_selector "[data-strategy='best-1']", text: I18n.t("retirement_plans.optimizer.surcharge_tiers.0")
+    assert_selector "th", text: I18n.t("retirement_plans.optimizer.columns.health")
+    assert_selector "[data-strategy='best-1']", text: "-$40,000"
+  end
+
   private
     def show(current:, best:, idle:)
       results = RetirementPlan::OptimizerCache::Results.new(current: current, without: nil, best: [ best ], idle: idle)
@@ -46,9 +56,9 @@ class RetirementPlans::OptimizerComponentTest < ViewComponent::TestCase
       RetirementPlan::Optimizer::Idle.new(held_in: accounts(:depository).id, growth_rate: 0.001.to_d, invested_in: accounts(:investment).id, gain: gain)
     end
 
-    def try(net_estate:, lasts: true, depletion_year: nil)
+    def try(net_estate:, lasts: true, depletion_year: nil, health: nil, limits: {})
       settings = { "strategy_bracket" => 12, "strategy_converts" => true, "strategy_shields" => false, "conversions_from_age" => nil, "conversions_until_age" => nil,
-                   "conversions_yearly_cap" => nil, "withdrawal_order" => [] }
-      RetirementPlan::Optimizer::Try.new(settings: settings, lasts: lasts, depletion_year: depletion_year, net_estate: net_estate, taxes: 100_000, net_worth: net_estate, penalties: 0)
+                   "conversions_yearly_cap" => nil, "withdrawal_order" => [], "strategy_subsidy_limit" => nil, "strategy_surcharge_tier" => nil, **limits }
+      RetirementPlan::Optimizer::Try.new(settings: settings, lasts: lasts, depletion_year: depletion_year, net_estate: net_estate, taxes: 100_000, net_worth: net_estate, penalties: 0, health: health)
     end
 end

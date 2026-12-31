@@ -1,0 +1,21 @@
+<section id="plan-health-costs" class="mt-10 space-y-3">
+  <div>
+    <h2 class="text-sm font-medium text-secondary"><%= t("retirement_plans.health_costs.title") %></h2>
+    <p class="text-sm text-secondary mt-1 max-w-3xl"><%= t("retirement_plans.health_costs.body") %></p>
+  </div>
+  <% if rows.any? %>
+    <%= render DS::Table.new(rows: rows, id: "plan-health-costs-years", sticky_header: true, label: t("retirement_plans.health_costs.title"), row_opts: ->(row) { { data: { year: row.year } } }) do |table| %>
+      <% table.with_column(t("retirement_plans.net_worth.columns.year"), row_header: true) { |row| row.year.to_s } %>
+      <% table.with_column(t("retirement_plans.net_worth.columns.age")) { |row| row.age.to_s } %>
+      <% if subsidy? %>
+        <% table.with_column(t("retirement_plans.health_costs.subsidy"), numeric: true, class: "privacy-sensitive") { |row| money(row.subsidy) } %>
+      <% end %>
+      <% if surcharge? %>
+        <% table.with_column(t("retirement_plans.health_costs.surcharge"), numeric: true, class: "privacy-sensitive") { |row| money(row.surcharge) } %>
+      <% end %>
+    <% end %>
+  <% else %>
+    <p class="text-sm text-primary" data-health-costs-none><%= t("retirement_plans.health_costs.none") %></p>
+  <% end %>
+  <p class="text-xs text-subdued"><%= t("retirement_plans.health_costs.assumptions", year: RetirementPlan::HealthCosts::MEDICARE[:year]) %></p>
+</section>

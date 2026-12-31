@@ -12,6 +12,7 @@ module RetirementPlan::BracketTaxes
     before_validation :drop_tax_place_elsewhere
 
     validates :tax_state, inclusion: { in: ->(_) { RetirementPlan::Taxes::Tables.states.map(&:last) } }, allow_nil: true
+    validates :insurance_household_size, numericality: { only_integer: true, in: 1..20 }, allow_nil: true
     validates :tax_local_rate, numericality: { greater_than_or_equal_to: 0, less_than: 1 }, allow_nil: true
   end
 
@@ -36,6 +37,19 @@ module RetirementPlan::BracketTaxes
     key = [ as_of, tax_birth_years(as_of), inflation_rate, tax_state, tax_joint, tax_place, tax_local_rate ]
     @taxes[key] ||= RetirementPlan::Taxes.new(birth_years: tax_birth_years(as_of), inflation_rate: inflation_rate, state: tax_state,
                                               joint: tax_joint, place: tax_place, local_rate: tax_local_rate)
+  end
+
+  # What income changes about health insurance. Nil as #taxes is.
+  def health_costs(as_of:)
+    return unless bracket_taxes?
+
+    RetirementPlan::HealthCosts.new(taxes: taxes(as_of: as_of), inflation_rate: inflation_rate, state: tax_state, household_size: insurance_household_size)
+  end
+
+  # Whether any of its lines is insurance whose price goes by income: any at
+  # all, or of one kind.
+  def health_coverage?(kind = nil)
+    bracket_taxes? && streams.any? { |stream| kind ? stream.coverage == kind : stream.coverage }
   end
 
   # Whether the plan is for two.
