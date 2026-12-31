@@ -1,5 +1,7 @@
 <div class="subtype-select" data-type="<%= account_type %>" style="display: none;">
-  <% if subtype_config[:options].present? %>
+  <% if account_type == "Investment" %>
+    <%= render "investments/subtype_select", name: "account_subtypes[#{sophtron_account.id}]", account_name: sophtron_account.name %>
+  <% elsif subtype_config[:options].present? %>
     <%= label_tag "account_subtypes[#{sophtron_account.id}]", subtype_config[:label],
                  class: "block text-sm font-medium text-primary mb-2" %>
     <% selected_value = "" %>

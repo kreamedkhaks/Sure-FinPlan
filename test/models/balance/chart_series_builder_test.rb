@@ -631,7 +631,7 @@ class Balance::ChartSeriesBuilderTest < ActiveSupport::TestCase
       name: "EUR Investment",
       balance: 1000,
       currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     security = securities(:aapl)
 
@@ -837,7 +837,7 @@ class Balance::ChartSeriesBuilderTest < ActiveSupport::TestCase
   test "gains series judges each account against its own provider snapshot" do
     synced = accounts(:investment)
     synced.holdings.destroy_all
-    behind = synced.family.accounts.create!(name: "Not synced lately", balance: 1000, currency: "USD", accountable: Investment.new)
+    behind = synced.family.accounts.create!(name: "Not synced lately", balance: 1000, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     synced_link = link_provider(synced)
     behind_link = link_provider(behind, name: "Second link")
 

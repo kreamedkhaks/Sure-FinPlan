@@ -19,6 +19,7 @@ class Import::QifCategorySelectionsController < ApplicationController
     @has_split_transactions = @import.has_split_transactions?
     @unknown_account_types  = @import.unknown_qif_account_types
     @skipped_future_entries_count = @import.skipped_future_entries_count
+    @new_investment_accounts = @import.new_investment_account_names
     @selection_list_changed = flash[:qif_selection_list_changed].present?
   end
 
@@ -58,7 +59,8 @@ class Import::QifCategorySelectionsController < ApplicationController
     ActiveRecord::Base.transaction do
       @import.column_mappings = (@import.column_mappings || {}).merge(
         "qif_selected_categories" => selected_categories,
-        "qif_selected_tags" => selected_tags
+        "qif_selected_tags" => selected_tags,
+        "qif_investment_subtypes" => submitted_investment_subtypes
       )
       @import.save!(validate: false)
 
@@ -78,6 +80,11 @@ class Import::QifCategorySelectionsController < ApplicationController
       end
 
       @import.sync_mappings
+    end
+
+    unless @import.investment_types_chosen?
+      redirect_to import_qif_category_selection_path(@import), alert: t(".investment_types_missing")
+      return
     end
 
     # A new date format can move entries past today. Say so before moving on.
@@ -109,6 +116,13 @@ class Import::QifCategorySelectionsController < ApplicationController
     end
 
     def selection_params
-      params.permit(:date_format, categories: [], tags: [])
+      params.permit(:date_format, categories: [], tags: [], investment_accounts: [ :name, :subtype ])
+    end
+
+    # The type picked for each new investment account, by account name.
+    def submitted_investment_subtypes
+      Array(selection_params[:investment_accounts]&.values)
+        .select { |account| Investment::SUBTYPES.key?(account[:subtype]) }
+        .to_h { |account| [ account[:name], account[:subtype] ] }
     end
 end

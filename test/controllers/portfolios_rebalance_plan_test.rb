@@ -187,7 +187,7 @@ class PortfoliosRebalancePlanTest < ActionDispatch::IntegrationTest
     # One account holding a position per class given, plus `cash`.
     def hold(currency: "USD", cash: 0, owner: @user, **amounts)
       account = @user.family.accounts.create!(name: "Broker #{SecureRandom.hex(3)}", balance: amounts.values.sum + cash, cash_balance: cash,
-                                              currency: currency, accountable: Investment.new, owner: owner)
+                                              currency: currency, accountable: Investment.new(subtype: "brokerage"), owner: owner)
       amounts.each do |asset_class, amount|
         security = Security.create!(ticker: "T#{SecureRandom.hex(6)}", exchange_operating_mic: "XNAS", offline: true,
                                     asset_class: (asset_class.to_s unless asset_class == :unclassified))

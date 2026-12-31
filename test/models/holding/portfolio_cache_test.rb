@@ -11,7 +11,7 @@ class Holding::PortfolioCacheTest < ActiveSupport::TestCase
       name: "Test Brokerage",
       balance: 10000,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     @security = Security.create!(name: "Test Security", ticker: "TEST", exchange_operating_mic: "TEST")
@@ -150,7 +150,7 @@ class Holding::PortfolioCacheTest < ActiveSupport::TestCase
   end
 
   test "a first entry moved at no price takes the latest earlier price when a holding is dated before the stored one" do
-    @account = families(:empty).accounts.create!(name: "Transfers only", balance: 0, currency: "USD", accountable: Investment.new)
+    @account = families(:empty).accounts.create!(name: "Transfers only", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     moved_on = 5.days.ago.to_date
     Security::Price.delete_all
     provider_holding(@security, date: moved_on - 6, price: 30)
@@ -163,7 +163,7 @@ class Holding::PortfolioCacheTest < ActiveSupport::TestCase
   end
 
   test "a stored price before the account's history outranks a holding price on the same day" do
-    @account = families(:empty).accounts.create!(name: "Transfers only", balance: 0, currency: "USD", accountable: Investment.new)
+    @account = families(:empty).accounts.create!(name: "Transfers only", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     moved_on = 5.days.ago.to_date
     Security::Price.delete_all
     provider_holding(@security, date: moved_on - 3, price: 35)
@@ -187,7 +187,7 @@ class Holding::PortfolioCacheTest < ActiveSupport::TestCase
   end
 
   test "a first entry moved at no price takes the stored price from before the account's history" do
-    @account = families(:empty).accounts.create!(name: "Transfers only", balance: 0, currency: "USD", accountable: Investment.new)
+    @account = families(:empty).accounts.create!(name: "Transfers only", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     moved_on = 5.days.ago.to_date
     Security::Price.delete_all
     Security::Price.create!(security: @security, date: moved_on - 3, price: 40, currency: "USD")
@@ -575,7 +575,7 @@ class Holding::PortfolioCacheTest < ActiveSupport::TestCase
       name: "CHF Brokerage",
       balance: 10000,
       currency: "CHF",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     holding_date = 2.days.ago.to_date
 

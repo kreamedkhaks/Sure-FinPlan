@@ -58,7 +58,7 @@ RSpec.describe 'API V1 Trades', type: :request do
       name: 'Investment Account',
       balance: 50_000,
       currency: 'USD',
-      accountable: Investment.create!
+      accountable: Investment.create!(subtype: "brokerage")
     )
   end
 
@@ -104,7 +104,7 @@ RSpec.describe 'API V1 Trades', type: :request do
       name: 'Shared Brokerage',
       balance: 50_000,
       currency: 'USD',
-      accountable: Investment.create!
+      accountable: Investment.create!(subtype: "brokerage")
     )
     shared_account.account_shares.create!(user: user, permission: 'read_only', include_in_finances: true)
     shared_account.entries.create!(

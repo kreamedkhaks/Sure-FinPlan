@@ -903,7 +903,7 @@ class GoalTest < ActiveSupport::TestCase
   end
 
   test "contributions basis excludes market gains" do
-    account = Account.create!(family: @family, accountable: Investment.new, name: "Brokerage", currency: "USD", balance: 10_000)
+    account = Account.create!(family: @family, accountable: Investment.new(subtype: "brokerage"), name: "Brokerage", currency: "USD", balance: 10_000)
     account.balances.create!(date: 10.days.ago.to_date, balance: 10_000, currency: "USD", net_market_flows: 3_000)
     goal = @family.goals.create!(name: "Invest goal", target_amount: 20_000, currency: "USD", progress_basis: "contributions") do |g|
       g.goal_accounts.build(account: account)
@@ -954,7 +954,7 @@ class GoalTest < ActiveSupport::TestCase
   end
 
   test "an explicit market value choice survives saving and linking another account" do
-    account = Account.create!(family: @family, accountable: Investment.new, name: "Brokerage M", currency: "USD", balance: 10_000)
+    account = Account.create!(family: @family, accountable: Investment.new(subtype: "brokerage"), name: "Brokerage M", currency: "USD", balance: 10_000)
     goal = @family.goals.create!(name: "Deposit", target_amount: 20_000, currency: "USD", progress_basis: "balance") do |g|
       g.goal_accounts.build(account: account)
     end
@@ -977,7 +977,7 @@ class GoalTest < ActiveSupport::TestCase
   # account's recorded market gain, so a basis that silently stopped mattering
   # (or a reader that ignored it) would show no difference.
   test "switching basis moves the goal by exactly the market gain" do
-    account = Account.create!(family: @family, accountable: Investment.new, name: "Brokerage S", currency: "USD", balance: 10_000)
+    account = Account.create!(family: @family, accountable: Investment.new(subtype: "brokerage"), name: "Brokerage S", currency: "USD", balance: 10_000)
     account.balances.create!(date: 10.days.ago.to_date, balance: 10_000, currency: "USD", net_market_flows: 3_000)
     goal = @family.goals.create!(name: "Switch goal", target_amount: 20_000, currency: "USD") do |g|
       g.goal_accounts.build(account: account)
@@ -1001,7 +1001,7 @@ class GoalTest < ActiveSupport::TestCase
   # memos must follow the new basis. Read before and after on the SAME object:
   # a memo left standing would return the old figure and show no difference.
   test "changing basis refreshes the figures on the saved instance" do
-    account = Account.create!(family: @family, accountable: Investment.new, name: "Brokerage R", currency: "USD", balance: 10_000)
+    account = Account.create!(family: @family, accountable: Investment.new(subtype: "brokerage"), name: "Brokerage R", currency: "USD", balance: 10_000)
     account.balances.create!(date: 10.days.ago.to_date, balance: 10_000, currency: "USD", net_market_flows: 3_000)
     goal = @family.goals.create!(name: "Refresh goal", target_amount: 20_000, currency: "USD") do |g|
       g.goal_accounts.build(account: account)
@@ -1024,7 +1024,7 @@ class GoalTest < ActiveSupport::TestCase
   # basis it had then. Switching basis afterwards would put the new label on
   # the old figure, so the switch is refused until the goal is reopened.
   test "a completed goal refuses a basis change and keeps its snapshot" do
-    account = Account.create!(family: @family, accountable: Investment.new, name: "Brokerage C", currency: "USD", balance: 10_000)
+    account = Account.create!(family: @family, accountable: Investment.new(subtype: "brokerage"), name: "Brokerage C", currency: "USD", balance: 10_000)
     account.balances.create!(date: 10.days.ago.to_date, balance: 10_000, currency: "USD", net_market_flows: 3_000)
     goal = @family.goals.create!(name: "Closed invest", target_amount: 20_000, currency: "USD", progress_basis: "contributions") do |g|
       g.goal_accounts.build(account: account)
@@ -1079,7 +1079,7 @@ class GoalTest < ActiveSupport::TestCase
   end
 
   test "earmark is respected on a contributions-basis goal" do
-    account = Account.create!(family: @family, accountable: Investment.new, name: "Brokerage2", currency: "USD", balance: 10_000)
+    account = Account.create!(family: @family, accountable: Investment.new(subtype: "brokerage"), name: "Brokerage2", currency: "USD", balance: 10_000)
     account.balances.create!(date: 5.days.ago.to_date, balance: 10_000, currency: "USD", net_market_flows: 2_000)
     goal = @family.goals.create!(name: "Earmarked invest", target_amount: 20_000, currency: "USD", progress_basis: "contributions") do |g|
       g.goal_accounts.build(account: account, allocated_amount: 1_000)
@@ -1939,7 +1939,7 @@ class GoalTest < ActiveSupport::TestCase
   end
 
   test "an account with only an opening anchor has no measurable pace" do
-    account = Account.create!(family: @family, accountable: Investment.new, name: "Second super",
+    account = Account.create!(family: @family, accountable: Investment.new(subtype: "brokerage"), name: "Second super",
                               currency: "USD", balance: 94_000)
     create_valuation(account: account, amount: 94_000, date: 30.days.ago.to_date, kind: "opening_anchor")
     # A year of balance history, so only the anchor's kind decides: an opening
@@ -2770,7 +2770,7 @@ class GoalTest < ActiveSupport::TestCase
     # balance row at `history_from`, a reconciliation valuation on
     # `valuation_on`, today's value on the account itself, no transactions.
     def valuation_tracked_account(balance:, year_ago:, history_from: 400.days.ago.to_date,
-                                  valuation_on: 30.days.ago.to_date, accountable: Investment.new, currency: "USD")
+                                  valuation_on: 30.days.ago.to_date, accountable: Investment.new(subtype: "brokerage"), currency: "USD")
       account = Account.create!(family: @family, accountable: accountable,
                                 name: "Super #{SecureRandom.hex(3)}", currency: currency, balance: balance)
       account.balances.create!(date: history_from, balance: year_ago, start_cash_balance: year_ago, currency: currency)
@@ -2852,7 +2852,7 @@ class GoalTest < ActiveSupport::TestCase
     end
 
     def investment_reserve(progress_basis:)
-      account = Account.create!(family: @family, accountable: Investment.new, name: "Reserve brokerage", currency: "USD", balance: 6_000)
+      account = Account.create!(family: @family, accountable: Investment.new(subtype: "brokerage"), name: "Reserve brokerage", currency: "USD", balance: 6_000)
       account.balances.create!(date: 10.days.ago.to_date, balance: 6_000, currency: "USD", net_market_flows: 2_000)
       @family.goals.create!(name: "Invested reserve", target_amount: 5_000, currency: "USD", kind: "maintained", progress_basis: progress_basis) do |g|
         g.goal_accounts.build(account: account)

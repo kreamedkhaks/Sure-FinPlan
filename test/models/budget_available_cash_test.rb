@@ -142,7 +142,7 @@ class BudgetAvailableCashTest < ActiveSupport::TestCase
 
     def investment(balance)
       Account.create!(
-        family: @family, accountable: Investment.new,
+        family: @family, accountable: Investment.new(subtype: "brokerage"),
         name: "Brokerage #{SecureRandom.hex(4)}", currency: @family.currency, balance: balance
       )
     end

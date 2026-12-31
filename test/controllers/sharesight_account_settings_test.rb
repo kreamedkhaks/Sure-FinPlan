@@ -5,7 +5,7 @@ class SharesightAccountSettingsTest < ActionDispatch::IntegrationTest
     sign_in @user = users(:family_admin)
     @family = @user.family
     @item = @family.sharesight_items.create!(name: "Sharesight", client_id: "client-id", client_secret: "client-secret")
-    @account = @family.accounts.create!(name: "CMC Invest", balance: 0, currency: "AUD", owner: @user, accountable: Investment.new)
+    @account = @family.accounts.create!(name: "CMC Invest", balance: 0, currency: "AUD", owner: @user, accountable: Investment.new(subtype: "brokerage"))
     @bank = @family.accounts.create!(name: "Macquarie CMA", balance: 0, currency: "AUD", owner: @user, accountable: Depository.new)
     @sharesight_account = @item.sharesight_accounts.create!(name: "Shares", sharesight_account_id: "42", currency: "AUD")
     @sharesight_account.ensure_account_provider!(@account)

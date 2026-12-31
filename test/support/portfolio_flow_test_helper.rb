@@ -3,7 +3,7 @@
 # rather than one idealised trade. Each builder names the provider whose
 # storage shape it reproduces.
 module PortfolioFlowTestHelper
-  def create_portfolio_account(family, name: "Investment #{SecureRandom.hex(3)}", balance: 1000, cash_balance: 0, currency: "USD", accountable: Investment.new)
+  def create_portfolio_account(family, name: "Investment #{SecureRandom.hex(3)}", balance: 1000, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     family.accounts.create!(
       name: name,
       balance: balance,

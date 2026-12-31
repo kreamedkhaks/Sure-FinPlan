@@ -186,6 +186,7 @@ class AccountsTest < ApplicationSystemTestCase
 
       fill_in "Account name*", with: account_name
       fill_in "account[balance]", with: 100.99
+      select "Brokerage", from: "account[accountable_attributes][subtype]" if accountable_type == "Investment"
       find("summary", text: "Additional details").click
       fill_in "Institution name", with: institution_name
       fill_in "Institution domain", with: institution_domain

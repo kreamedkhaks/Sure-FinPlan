@@ -90,6 +90,7 @@ class ProviderItemsController < ApplicationController
     result = account_flow.link_new_accounts_result(
       account_ids: account_ids,
       accountable_type: params[:accountable_type] || "Depository",
+      account_subtypes: setup_param_hash(:account_subtypes, account_ids),
       account_extras: permitted_account_extras(account_ids)
     )
 
@@ -144,6 +145,11 @@ class ProviderItemsController < ApplicationController
   end
 
   def complete_account_setup
+    if account_flow.investment_subtype_missing?(account_types: sanitized_account_types, account_subtypes: sanitized_account_subtypes)
+      redirect_to public_send(:"setup_accounts_#{provider_key}_item_path", @item), alert: t("investments.subtype_required"), status: :see_other
+      return
+    end
+
     result = account_flow.complete_setup_result(
       account_types: sanitized_account_types,
       account_subtypes: sanitized_account_subtypes,

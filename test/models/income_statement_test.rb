@@ -1039,7 +1039,7 @@ class IncomeStatementTest < ActiveSupport::TestCase
       name: "401k",
       currency: @family.currency,
       balance: 10000,
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     # Provider-imported contribution shows as inflow (negative amount) to the investment account

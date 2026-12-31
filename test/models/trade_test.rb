@@ -683,7 +683,7 @@ class TradeTest < ActiveSupport::TestCase
     def position_with_known_cost_basis
       family = families(:empty)
       account = family.accounts.create!(name: "Wallet", balance: 100, currency: "USD",
-                                        accountable: Investment.new)
+                                        accountable: Investment.new(subtype: "brokerage"))
       security = Security.find_or_create_by!(ticker: "MOVE") { |s| s.name = "Movable" }
       Holding.create!(account: account, security: security, date: 10.days.ago.to_date,
                       qty: 100, price: 2, amount: 200, currency: "USD", cost_basis: 1)
@@ -743,7 +743,7 @@ class TradeTest < ActiveSupport::TestCase
 
     def cross_currency_account
       account = families(:empty).accounts.create!(
-        name: "Brokerage", balance: 10_000, currency: "USD", accountable: Investment.new
+        name: "Brokerage", balance: 10_000, currency: "USD", accountable: Investment.new(subtype: "brokerage")
       )
       security = Security.create!(ticker: "EUX#{SecureRandom.hex(3)}", name: "Euro Listed")
 
@@ -752,7 +752,7 @@ class TradeTest < ActiveSupport::TestCase
 
     def cross_currency_purchase
       account = families(:empty).accounts.create!(
-        name: "Depot", balance: 10_000, currency: "EUR", accountable: Investment.new
+        name: "Depot", balance: 10_000, currency: "EUR", accountable: Investment.new(subtype: "brokerage")
       )
       security = Security.create!(ticker: "USX#{SecureRandom.hex(3)}", name: "Dollar Listed")
       buy = create_trade(security, account: account, qty: 10, date: Date.current, price: 180, currency: "EUR").entryable

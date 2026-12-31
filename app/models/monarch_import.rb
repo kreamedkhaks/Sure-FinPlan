@@ -57,7 +57,7 @@ class MonarchImport < Import
         account_mappings.create!(
           key: suggestion.name,
           create_when_empty: true,
-          choices: { "type" => suggestion.type, "closed" => suggestion.closed }
+          choices: { "type" => Import::AccountTypeChoice.suggest(type: suggestion.type, name: suggestion.name).to_s, "closed" => suggestion.closed }
         )
       end
     end
@@ -110,7 +110,8 @@ class MonarchImport < Import
           mappable: choice[:target_id].presence && target_accounts.find(choice[:target_id]),
           choices: {
             "name" => (name unless name.empty? || name == mapping.key),
-            "type" => choice[:type],
+            # The form's only blank type is an investment still to be given one.
+            "type" => choice[:type].presence || "Investment",
             "closed" => choice[:closed] == "1",
             "include" => choice[:include] == "1",
             "transactions" => choice[:transactions] == "1",
@@ -122,12 +123,17 @@ class MonarchImport < Import
     @conversion = nil
   end
 
+  # What still has to be filled in before the import can be published.
+  def missing_choice_messages
+    ordered_account_mappings.reject { |mapping| mapping.valid?(:publish) }.flat_map { |mapping| mapping.errors.full_messages }
+  end
+
   def uploaded?
     balances_file.attached?
   end
 
   def configured?
-    uploaded? && account_mappings.any? && account_mappings.all?(&:valid?)
+    uploaded? && account_mappings.any? && account_mappings.all? { |mapping| mapping.valid?(:publish) }
   end
 
   def cleaned?

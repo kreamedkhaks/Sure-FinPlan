@@ -8,6 +8,9 @@ class Import::MonarchAccountMapping < Import::Mapping
 
   validates :key, presence: true
   validate :choices_are_valid
+  # Checked only before publishing, so the person's other choices are kept
+  # while an investment still needs its type.
+  validate :investment_type_is_chosen, on: :publish
   validate :target_is_a_manual_family_account
   validate :target_takes_one_monarch_account
 
@@ -42,11 +45,16 @@ class Import::MonarchAccountMapping < Import::Mapping
     choices["name"].to_s.strip.presence || key
   end
 
+  def type_choice
+    Import::AccountTypeChoice.parse(type)
+  end
+
   def to_converter_choice
     MonarchImport::Converter::Choice.new(
       name: key,
       account_name: account_name,
-      type: target&.accountable_type || type,
+      type: target&.accountable_type || type_choice.type,
+      subtype: (type_choice.subtype unless target),
       closed: boolean(closed),
       include: boolean(include),
       transactions: boolean(transactions),
@@ -87,9 +95,15 @@ class Import::MonarchAccountMapping < Import::Mapping
     end
 
     def choices_are_valid
-      errors.add(:value, :inclusion) unless Accountable::TYPES.include?(type)
+      errors.add(:value, :inclusion) unless type_choice.accountable_class
       raw = current_balance.to_s.delete(",$").strip
       errors.add(:value, :not_a_number) if raw.present? && parsed_current_balance.nil?
+    end
+
+    def investment_type_is_chosen
+      return if target || !boolean(include) || type_choice.accountable_class.nil?
+
+      errors.add(:base, :investment_type_missing, monarch: key) unless type_choice.complete?
     end
 
     # Each source would reconcile its history against the account

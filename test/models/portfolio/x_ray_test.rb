@@ -378,7 +378,7 @@ class Portfolio::XRayTest < ActiveSupport::TestCase
 
     def create_account(balance:, currency: "USD")
       @family.accounts.create!(name: "Broker #{SecureRandom.hex(3)}", balance: balance, cash_balance: 0,
-                               currency: currency, accountable: Investment.new, owner: @user)
+                               currency: currency, accountable: Investment.new(subtype: "brokerage"), owner: @user)
     end
 
     def rate(currency, value = 1)

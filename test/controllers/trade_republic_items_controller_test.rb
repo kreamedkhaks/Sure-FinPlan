@@ -204,7 +204,7 @@ class TradeRepublicItemsControllerTest < ActionDispatch::IntegrationTest
   test "linking an existing account after the session ended leaves the sync for the next login" do
     item = trade_republic_items(:configured_item)
     item.update_columns(session_expires_at: 1.minute.ago)
-    account = families(:dylan_family).accounts.create!(name: "Manual brokerage", balance: 0, currency: "EUR", accountable: Investment.new)
+    account = families(:dylan_family).accounts.create!(name: "Manual brokerage", balance: 0, currency: "EUR", accountable: Investment.new(subtype: "brokerage"))
 
     assert_no_difference "Sync.count" do
       post link_existing_account_trade_republic_items_url, params: { account_id: account.id, trade_republic_account_id: trade_republic_accounts(:main_account).id }

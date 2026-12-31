@@ -1125,7 +1125,7 @@ class HoldingLotTest < ActiveSupport::TestCase
 
   test "a fifo sale of a position costing 10^9 or more a unit stores its disposal" do
     travel_to TODAY do
-      @account = families(:empty).accounts.create!(name: "VND", balance: 0, cash_balance: 0, currency: "VND", cost_basis_method: "fifo", accountable: Investment.new)
+      @account = families(:empty).accounts.create!(name: "VND", balance: 0, cash_balance: 0, currency: "VND", cost_basis_method: "fifo", accountable: Investment.new(subtype: "brokerage"))
       security = Security.create!(ticker: "BRKD", name: "BRKD")
       Security::Price.insert_all((d(1)..d(10)).map { |date| { security_id: security.id, date: date, price: 700_000, currency: "USD" } })
       ExchangeRate.insert_all((d(1)..d(10)).map { |date| { from_currency: "USD", to_currency: "VND", date: date, rate: 25_000 } })
@@ -1145,7 +1145,7 @@ class HoldingLotTest < ActiveSupport::TestCase
 
     def setup_account
       @family = families(:empty)
-      @account = @family.accounts.create!(name: "Lots", balance: 20000, cash_balance: 20000, currency: "USD", accountable: Investment.new)
+      @account = @family.accounts.create!(name: "Lots", balance: 20000, cash_balance: 20000, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     end
 
     def link_account

@@ -123,7 +123,7 @@ class TradeRepublicItemTest < ActiveSupport::TestCase
       name: "Summary Linked Account",
       balance: 0,
       currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     linked.ensure_account_provider!(family_account)
     linked.reload
@@ -218,7 +218,7 @@ class TradeRepublicItemTest < ActiveSupport::TestCase
       balance: 0,
       cash_balance: 0,
       currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     cash.ensure_account_provider!(cash_sure)
     portfolio.ensure_account_provider!(portfolio_sure)

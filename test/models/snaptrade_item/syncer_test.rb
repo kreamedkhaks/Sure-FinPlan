@@ -89,7 +89,7 @@ class SnaptradeItem::SyncerTest < ActiveSupport::TestCase
 
   private
     def link(snaptrade_account)
-      account = families(:dylan_family).accounts.create!(name: snaptrade_account.name, balance: 0, currency: "USD", accountable: Investment.new)
+      account = families(:dylan_family).accounts.create!(name: snaptrade_account.name, balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
       AccountProvider.create!(account: account, provider: snaptrade_account)
     end
 end

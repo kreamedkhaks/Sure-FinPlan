@@ -6,7 +6,7 @@ class HoldingTest < ActiveSupport::TestCase
   include EntriesTestHelper, SecuritiesTestHelper
 
   setup do
-    @account = families(:empty).accounts.create!(name: "Test Brokerage", balance: 20000, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    @account = families(:empty).accounts.create!(name: "Test Brokerage", balance: 20000, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
 
     # Current day holding instances
     @amzn, @nvda = load_holdings
@@ -428,7 +428,7 @@ class HoldingTest < ActiveSupport::TestCase
   end
 
   test "the fallback agrees with the forward calculator" do
-    account = families(:empty).accounts.create!(name: "Parity Brokerage", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    account = families(:empty).accounts.create!(name: "Parity Brokerage", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     security = create_security("PRTY", prices: (0..12).map { |days| { date: days.days.ago.to_date, price: 120 } })
 
     create_trade(security, account: account, qty: 10, price: 100, fee: 10, date: 12.days.ago.to_date)
@@ -455,7 +455,7 @@ class HoldingTest < ActiveSupport::TestCase
   # the trade's exact date, the calculators go through Money#exchange_to. With
   # a rate on every trade date those must give the same figure.
   test "the fallback agrees with the forward calculator for trades in another currency" do
-    account = families(:empty).accounts.create!(name: "FX Parity Brokerage", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    account = families(:empty).accounts.create!(name: "FX Parity Brokerage", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     security = create_security("FXPT", prices: (0..12).map { |days| { date: days.days.ago.to_date, price: 120 } })
 
     { 12 => 0.70, 10 => 0.72, 8 => 0.75, 5 => 0.74, 3 => 0.73, 2 => 0.71 }.each do |days, rate|
@@ -491,7 +491,7 @@ class HoldingTest < ActiveSupport::TestCase
   # exact-date join finds no rate and reports the cost as unknown. This pins
   # both answers so a change to either path shows up here.
   test "the fallback reports unknown where the calculator uses an earlier rate (#2012)" do
-    account = families(:empty).accounts.create!(name: "FX Gap Brokerage", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    account = families(:empty).accounts.create!(name: "FX Gap Brokerage", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     security = create_security("FXGP", prices: (0..5).map { |days| { date: days.days.ago.to_date, price: 120 } })
 
     ExchangeRate.create!(from_currency: "CAD", to_currency: "USD", date: 5.days.ago.to_date, rate: 0.70)
@@ -533,7 +533,7 @@ class HoldingTest < ActiveSupport::TestCase
 
     # a second account in another currency: its USD purchase converts into EUR
     # at the exchange-rate table's rate, 4 * 10 USD at 0.9
-    euro_account = families(:empty).accounts.create!(name: "Euro Brokerage", balance: 0, cash_balance: 0, currency: "EUR", accountable: Investment.new)
+    euro_account = families(:empty).accounts.create!(name: "Euro Brokerage", balance: 0, cash_balance: 0, currency: "EUR", accountable: Investment.new(subtype: "brokerage"))
     euro_security = create_security("EURB", prices: [ { date: Date.current, price: 10 } ])
     euro_holding = euro_account.holdings.create!(date: Date.current, security: euro_security, qty: 4, price: 9, amount: 36, currency: "EUR")
     ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: 0.9)
@@ -1747,7 +1747,7 @@ class HoldingTest < ActiveSupport::TestCase
   # The remap controller re-materializes straight after the merge, and an
   # unlocked merged row would take the trade-derived figure instead.
   test "the blended basis from a locked moved row survives the re-materialization after a remap" do
-    account = families(:empty).accounts.create!(name: "Remap", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    account = families(:empty).accounts.create!(name: "Remap", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     moved_security = create_security("MOVD", prices: [ { date: 1.day.ago.to_date, price: 100 }, { date: Date.current, price: 100 } ])
     target_security = create_security("TRGT", prices: [ { date: 1.day.ago.to_date, price: 100 }, { date: Date.current, price: 100 } ])
     create_trade(moved_security, account: account, qty: 5, price: 200, date: 1.day.ago.to_date)
@@ -2170,7 +2170,7 @@ class HoldingTest < ActiveSupport::TestCase
       end
 
     test "weight stays finite for a short holding when the balance and holdings are not positive" do
-      account = families(:empty).accounts.create!(name: "Short only", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+      account = families(:empty).accounts.create!(name: "Short only", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
       holding = account.holdings.create!(security: Security.create!(ticker: "SHRT", name: "Short"), date: Date.current,
                                          qty: 1, price: 1, amount: 1, currency: "USD")
       holding.update_columns(qty: -1, price: 500, amount: -500)

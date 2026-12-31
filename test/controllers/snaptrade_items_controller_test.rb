@@ -735,6 +735,30 @@ class SnaptradeItemsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Depository", account.reload.current_account.accountable_type
   end
 
+  test "complete_account_setup creates an investment account only with its type" do
+    account = snaptrade_accounts(:fidelity_401k)
+    @snaptrade_item.stubs(:sync_later)
+
+    assert_no_difference "Account.count" do
+      post complete_account_setup_snaptrade_item_url(@snaptrade_item), params: { account_ids: [ account.id ], account_types: { account.id => "Investment" } }
+    end
+    assert_equal I18n.t("investments.subtype_required"), flash[:alert]
+
+    post complete_account_setup_snaptrade_item_url(@snaptrade_item), params: {
+      account_ids: [ account.id ], account_types: { account.id => "Investment" }, account_subtypes: { account.id => "401k" }
+    }
+    assert_equal "401k", account.reload.current_account.subtype
+  end
+
+  test "setup_accounts suggests an investment type" do
+    account = snaptrade_accounts(:fidelity_401k)
+    account.update!(name: "Fidelity 401(k)")
+
+    get setup_accounts_snaptrade_item_url(@snaptrade_item)
+
+    assert_select "select[name='account_subtypes[#{account.id}]'] option[selected][value='401k']"
+  end
+
   test "select_existing_account prefers registered active item over pending one" do
     pending_item = @user.family.snaptrade_items.create!(
       name: "Pending Registration",

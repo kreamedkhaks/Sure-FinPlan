@@ -616,7 +616,7 @@ class Holding::LotBookTest < ActiveSupport::TestCase
 
     def setup_account
       @family = families(:empty)
-      @account = @family.accounts.create!(name: "Lots", balance: 20000, cash_balance: 20000, currency: "USD", accountable: Investment.new)
+      @account = @family.accounts.create!(name: "Lots", balance: 20000, cash_balance: 20000, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     end
 
     def priced_security(ticker, price)

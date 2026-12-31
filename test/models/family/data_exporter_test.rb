@@ -1058,7 +1058,7 @@ class Family::DataExporterTest < ActiveSupport::TestCase
   end
 
   test "exports a user's choice to make an investment transfer a plain transfer" do
-    brokerage = @family.accounts.create!(name: "Brokerage", accountable: Investment.new, balance: 0, currency: "USD")
+    brokerage = @family.accounts.create!(name: "Brokerage", accountable: Investment.new(subtype: "brokerage"), balance: 0, currency: "USD")
     outflow = create_transaction_entry(@account, amount: 100, date: Date.parse("2024-01-15"), name: "To brokerage")
     inflow = create_transaction_entry(brokerage, amount: -100, date: Date.parse("2024-01-15"), name: "From checking")
     transfer = Transfer.create!(outflow_transaction: outflow.entryable, inflow_transaction: inflow.entryable, status: "confirmed")
@@ -1227,7 +1227,7 @@ class Family::DataExporterTest < ActiveSupport::TestCase
   test "exports holding snapshots in NDJSON" do
     investment_account = @family.accounts.create!(
       name: "Investment Account",
-      accountable: Investment.new,
+      accountable: Investment.new(subtype: "brokerage"),
       balance: 25_000,
       currency: "USD"
     )
@@ -1310,7 +1310,7 @@ class Family::DataExporterTest < ActiveSupport::TestCase
   test "exports trade fee, activity label and stored exchange rate in NDJSON" do
     investment_account = @family.accounts.create!(
       name: "Tax Investment Account",
-      accountable: Investment.new,
+      accountable: Investment.new(subtype: "brokerage"),
       balance: 10_000,
       currency: "EUR"
     )
@@ -1350,7 +1350,7 @@ class Family::DataExporterTest < ActiveSupport::TestCase
   test "exports the amount's currency next to the rate on trades and transactions" do
     investment_account = @family.accounts.create!(
       name: "Amount Currency Account",
-      accountable: Investment.new,
+      accountable: Investment.new(subtype: "brokerage"),
       balance: 10_000,
       currency: "USD"
     )
@@ -1476,7 +1476,7 @@ class Family::DataExporterTest < ActiveSupport::TestCase
   test "export reads a non-hash extra on a trade or transaction as null tax fields" do
     investment_account = @family.accounts.create!(
       name: "Malformed Extra Investment Account",
-      accountable: Investment.new,
+      accountable: Investment.new(subtype: "brokerage"),
       balance: 10_000,
       currency: "EUR"
     )
@@ -1765,7 +1765,7 @@ class Family::DataExporterTest < ActiveSupport::TestCase
   # Trades are read in bounded batches, not all at once, and still written in
   # replay order: by date, then as entered.
   test "exports trades in replay order across batches" do
-    account = @family.accounts.create!(name: "Batch Brokerage", balance: 0, currency: "USD", accountable: Investment.new)
+    account = @family.accounts.create!(name: "Batch Brokerage", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "BTCHX", name: "Batch Security")
     dates = [ 3.days.ago.to_date, 5.days.ago.to_date, 3.days.ago.to_date, 4.days.ago.to_date, 5.days.ago.to_date ]
     entries = dates.each_with_index.map do |date, index|

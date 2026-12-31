@@ -672,8 +672,8 @@ class AccountTest < ActiveSupport::TestCase
     assert_equal "HSA", account.short_subtype_label
     assert_equal "Health Savings Account", account.long_subtype_label
 
-    # Test with nil subtype
-    account.accountable.update!(subtype: nil)
+    # An account from before investments needed a subtype
+    account.accountable.update_column(:subtype, nil)
     assert_equal "Investments", account.short_subtype_label
     assert_equal "Investments", account.long_subtype_label
   end
@@ -972,7 +972,7 @@ class AccountTest < ActiveSupport::TestCase
       name: "Linked Brokerage",
       balance: 1000,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     coinstats_item = @family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
@@ -1383,7 +1383,7 @@ class AccountTest < ActiveSupport::TestCase
       name: "Linked Investment Account",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new,
+      accountable: Investment.new(subtype: "brokerage"),
       plaid_account: plaid_accounts(:one)
     )
     assert account.linked?
@@ -1410,7 +1410,7 @@ class AccountTest < ActiveSupport::TestCase
       name: "Fresh Linked Investment",
       balance: 0,
       currency: "USD",
-      accountable: Investment.new,
+      accountable: Investment.new(subtype: "brokerage"),
       plaid_account: plaid_accounts(:one)
     )
     assert account.linked?

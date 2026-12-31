@@ -49,7 +49,7 @@ class DataCacheClearJobTest < ActiveJob::TestCase
 
   test "refreshes the prices of held securities before it deletes the holdings" do
     @provider.stubs(:fetch_exchange_rates).returns(provider_success_response([]))
-    brokerage = @family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    brokerage = @family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "CLRC", exchange_operating_mic: "XNAS")
     brokerage.holdings.create!(security: security, date: 1.day.ago.to_date, qty: 1, price: 200, amount: 200, currency: "USD")
 

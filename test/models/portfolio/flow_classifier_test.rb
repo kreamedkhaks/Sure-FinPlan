@@ -420,8 +420,8 @@ class Portfolio::FlowClassifierTest < ActiveSupport::TestCase
   # fixed ids in both orders: the other account's id below the in-leg's, and
   # above it.
   test "a security transfer's opposite leg in its own account is not its counterpart" do
-    low = @family.accounts.create!(id: "00000000-0000-4000-8000-000000000001", name: "Low", balance: 1000, cash_balance: 0, currency: "USD", accountable: Investment.new)
-    high = @family.accounts.create!(id: "ffffffff-ffff-4fff-bfff-fffffffffffe", name: "High", balance: 1000, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    low = @family.accounts.create!(id: "00000000-0000-4000-8000-000000000001", name: "Low", balance: 1000, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
+    high = @family.accounts.create!(id: "ffffffff-ffff-4fff-bfff-fffffffffffe", name: "High", balance: 1000, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     scope = Portfolio::FlowClassifier.new(scope_account_ids: [ low.id, high.id ])
 
     [ [ low, high ], [ high, low ] ].each do |own, other|

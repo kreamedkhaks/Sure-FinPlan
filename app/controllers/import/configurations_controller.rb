@@ -22,7 +22,12 @@ class Import::ConfigurationsController < ApplicationController
   def update
     if @import.is_a?(MonarchImport)
       @import.apply_account_choices!(monarch_choices, target_accounts: monarch_target_accounts)
-      redirect_to import_path(@import), notice: t(".monarch_success")
+      missing = @import.missing_choice_messages
+      if missing.any?
+        redirect_to import_configuration_path(@import), alert: missing.to_sentence
+      else
+        redirect_to import_path(@import), notice: t(".monarch_success")
+      end
     elsif params[:refresh_only]
       @import.update!(rows_to_skip: params.dig(:import, :rows_to_skip).to_i)
       redirect_to import_configuration_path(@import)

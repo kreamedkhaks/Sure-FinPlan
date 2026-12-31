@@ -1,4 +1,5 @@
 class SnaptradeItemsController < ApplicationController
+  include InvestmentSubtypeRequirable
   PERMITTED_OAUTH_SCOPES = %w[read].freeze
   # RFC 8628 §3.5: the authorization server is telling us to keep waiting, not
   # that anything went wrong.
@@ -127,8 +128,14 @@ class SnaptradeItemsController < ApplicationController
     Rails.logger.info "SnapTrade complete_account_setup - params: #{params.to_unsafe_h.inspect}"
     account_ids = params[:account_ids] || []
     account_types = params[:account_types] || {}
+    account_subtypes = params[:account_subtypes] || {}
     sync_start_dates = params[:sync_start_dates] || {}
     Rails.logger.info "SnapTrade complete_account_setup - account_ids: #{account_ids.inspect}, sync_start_dates: #{sync_start_dates.inspect}"
+
+    if investment_subtype_missing?(snaptrade_types_to_create(account_ids, account_types), account_subtypes)
+      redirect_to setup_accounts_snaptrade_item_path(@snaptrade_item), alert: t("investments.subtype_required"), status: :see_other
+      return
+    end
 
     linked_count = 0
     errors = []
@@ -153,7 +160,7 @@ class SnaptradeItemsController < ApplicationController
         end
 
         Rails.logger.info "SnapTrade complete_account_setup - linking snaptrade_account #{snaptrade_account_id}"
-        link_snaptrade_account(snaptrade_account, account_types[snaptrade_account_id])
+        link_snaptrade_account(snaptrade_account, account_types[snaptrade_account_id], account_subtypes[snaptrade_account_id])
         linked_count += 1
         Rails.logger.info "SnapTrade complete_account_setup - successfully linked snaptrade_account #{snaptrade_account_id}"
       rescue => e
@@ -664,7 +671,14 @@ class SnaptradeItemsController < ApplicationController
       { connections: [] }
     end
 
-    def link_snaptrade_account(snaptrade_account, selected_type)
+    # The type each picked account will be created as, by its id. A form without a
+    # type leaves it to what SnapTrade's own type suggests.
+    def snaptrade_types_to_create(account_ids, account_types)
+      @snaptrade_item.snaptrade_accounts.where(id: account_ids).reject { |account| account.current_account.present? }
+        .to_h { |account| [ account.id, account_types[account.id].presence || account.suggested_account_type ] }
+    end
+
+    def link_snaptrade_account(snaptrade_account, selected_type, selected_subtype)
       accountable_type = selected_type.presence || snaptrade_account.suggested_account_type
       unless Accountable::TYPES.include?(accountable_type)
         raise ArgumentError, "Invalid SnapTrade account type: #{accountable_type}"
@@ -676,7 +690,7 @@ class SnaptradeItemsController < ApplicationController
         balance: snaptrade_account.current_balance || 0,
         cash_balance: snaptrade_account.cash_balance || 0,
         currency: snaptrade_account.currency || Current.family.currency,
-        accountable: accountable_type.constantize.new
+        accountable: accountable_type.constantize.new(accountable_type == "Investment" ? { subtype: selected_subtype } : {})
       )
 
       # Link via AccountProvider - pass the account directly

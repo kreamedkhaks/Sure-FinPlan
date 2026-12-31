@@ -491,7 +491,7 @@ class Portfolio::RebalancePlanTest < ActiveSupport::TestCase
 
     def hold_in(currency, amounts, cash: 0)
       account = @family.accounts.create!(name: "Investment #{SecureRandom.hex(3)}", balance: amounts.values.sum + cash, cash_balance: 0,
-                                         currency: currency, accountable: Investment.new)
+                                         currency: currency, accountable: Investment.new(subtype: "brokerage"))
       amounts.each do |asset_class, amount|
         asset_class = nil if asset_class == :unclassified
         security = Security.create!(ticker: "T#{SecureRandom.hex(6)}", exchange_operating_mic: "XNAS", offline: true, asset_class: asset_class&.to_s)
