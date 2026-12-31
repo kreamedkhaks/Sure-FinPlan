@@ -1,0 +1,6 @@
+<%# locals: () %>
+<%= render DS::EmptyState.new(icon: "receipt-text", title: t("planning.tax_strategies.show.needs_taxes"), description: t("planning.tax_strategies.show.needs_taxes_body")) do |empty| %>
+  <% empty.with_action do %>
+    <%= render DS::Link.new(text: t("planning.tax_strategies.show.set_up_taxes"), variant: "primary", href: planning_taxes_path) %>
+  <% end %>
+<% end %>

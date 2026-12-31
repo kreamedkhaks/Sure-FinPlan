@@ -30,7 +30,13 @@ module TaxStrategyHelper
     [ *strategy_limits(settings), *strategy_ages(settings), *(withdrawal_order_text(settings["withdrawal_order"], plan) if usual_order && settings["withdrawal_order"] != usual_order) ]
   end
 
-  # The same on one line; nil without any.
+  # What one of its modules goes by: its target and limits, then the module's own
+  # settings.
+  def strategy_module_chips(settings, one)
+    [ strategy_target_text(settings).upcase_first, *strategy_limits(settings), *strategy_ages(settings, keys: [ "strategy", one ]) ]
+  end
+
+  # Its #strategy_chips on one line; nil without any.
   def tax_strategy_details(settings, plan:, usual_order:)
     strategy_chips(settings, plan: plan, usual_order: usual_order).join(". ").presence
   end
@@ -84,13 +90,14 @@ module TaxStrategyHelper
       ].compact
     end
 
-    def strategy_ages(settings)
-      { "strategy" => "strategy", "converts" => "conversions", "shields" => "shields", "harvests" => "harvests" }.flat_map do |key, prefix|
+    def strategy_ages(settings, keys: [ "strategy", *RetirementPlan::TaxStrategies::MODULES ])
+      { "strategy" => "strategy", **RetirementPlan::TaxStrategies::MODULE_PREFIXES }.slice(*keys).flat_map do |key, prefix|
         next [] unless key == "strategy" || settings["strategy_#{key}"]
 
-        from, to, cap = settings.values_at("#{prefix}_from_age", "#{prefix}_until_age", "#{prefix}_yearly_cap")
+        from, to, cap, accounts = settings.values_at("#{prefix}_from_age", "#{prefix}_until_age", "#{prefix}_yearly_cap", "#{prefix}_account_ids")
         range = { [ true, true ] => "between", [ true, false ] => "from", [ false, true ] => "until" }[[ from.present?, to.present? ]]
-        [ (t("tax_strategies.chips.#{key}.#{range}", from: from, to: to) if range), (t("tax_strategies.chips.#{key}.cap", amount: planning_money(cap)) if cap) ].compact
+        [ (t("tax_strategies.chips.#{key}.#{range}", from: from, to: to) if range), (t("tax_strategies.chips.#{key}.cap", amount: planning_money(cap)) if cap),
+          (t("tax_strategies.chips.#{key}.accounts", count: accounts.size) if accounts.present?) ].compact
       end
     end
 

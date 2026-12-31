@@ -1,0 +1,3 @@
+<% if @with && @without %>
+  <%= render RetirementPlans::StrategyModuleComponent.new(plan: @retirement_plan, page: @page, path: @with, without: @without, accounts: {}).impact(@place, metric: @metric) %>
+<% end %>

@@ -24,7 +24,7 @@
       <section class="space-y-3">
         <h3 class="text-sm font-semibold text-primary"><%= t(".modules") %></h3>
         <div class="space-y-5">
-          <% { "converts" => "conversions", "shields" => "shields", "harvests" => "harvests" }.each do |one, prefix| %>
+          <% RetirementPlan::TaxStrategies::MODULE_PREFIXES.each do |one, prefix| %>
             <div class="space-y-3">
               <%= render DS::SettingRow.new(label: t("tax_strategies.modules.#{one}.name"), hint: t("tax_strategies.modules.#{one}.hint")) do |row| %>
                 <%= f.toggle "strategy_#{one}", "aria-labelledby": row.label_id, "aria-describedby": row.hint_id, data: { form_parts_target: "answer", answer: one } %>
@@ -32,7 +32,7 @@
               <%= tag.div class: "grid grid-cols-2 gap-3", data: { form_parts_target: "part", answer: one, when: "true" } do %>
                 <%= render "planning/tax_strategies/ages", f: f, prefix: prefix %>
                 <% if @retirement_plan.has_attribute?("#{prefix}_yearly_cap") %>
-                  <%= f.number_field "#{prefix}_yearly_cap", label: t(".yearly_cap", currency: Money::Currency.new(Current.family.currency).symbol), min: 1, step: "any", placeholder: t(".any"), value: @retirement_plan["#{prefix}_yearly_cap"]&.to_i, container_class: "col-span-2" %>
+                  <div class="col-span-2"><%= render "planning/tax_strategies/cap", f: f, plan: @retirement_plan, prefix: prefix %></div>
                 <% end %>
               <% end %>
             </div>

@@ -1,0 +1,26 @@
+<%= render layout: "planning/sections/page", locals: { section: @page, plan: @retirement_plan, outlook: @outlook } do %>
+  <% accounts = plan_account_names(@retirement_plan) %>
+  <% if @module == "shields" %>
+    <% projection = @outlook.account_projection %>
+    <% order = RetirementPlans::WithdrawalOrderComponent.new(plan: @retirement_plan, projection: projection, accounts: @retirement_plan.eligible_funding_accounts.where(id: accounts.keys).order(:name).to_a) %>
+  <% end %>
+
+  <% if @with && @without %>
+    <%= render RetirementPlans::StrategyModuleComponent.new(plan: @retirement_plan, page: @page, path: @with, without: @without, accounts: accounts, order: (order if order&.render?)) %>
+  <% elsif !@retirement_plan.bracket_taxes? %>
+    <%= render "planning/tax_strategies/needs_taxes" %>
+  <% elsif @outlook.simulation %>
+    <%= render DS::EmptyState.new(icon: TaxStrategyHelper::MODULE_ICONS.fetch(@module), title: t("planning.strategy_modules.show.no_strategy"), description: t("tax_strategies.modules.#{@module}.hint")) do |empty| %>
+      <% empty.with_action do %>
+        <%= render DS::Link.new(text: t("planning.tax_strategies.start.title"), variant: "primary", href: planning_tax_strategy_path(plan_id: @retirement_plan.id)) %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <% if order %>
+    <%= render RetirementPlans::StrategyYearsComponent.new(plan: @retirement_plan, page: @page, projection: projection, accounts: accounts) %>
+    <%= render order %>
+  <% elsif @with %>
+    <%= render RetirementPlans::StrategyYearsComponent.new(plan: @retirement_plan, page: @page, path: @with) %>
+  <% end %>
+<% end %>

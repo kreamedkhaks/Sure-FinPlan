@@ -19,7 +19,12 @@ module PlanningSection
     def set_section
       @as_of = Date.current
       @outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: @as_of) if @retirement_plan.persisted?
-      @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.planning_#{controller_name}"), nil ] ]
+      @breadcrumbs = [ [ t("breadcrumbs.planning"), planning_root_path ], [ t("breadcrumbs.planning_#{section_name}"), nil ] ]
+    end
+
+    # What its name in the breadcrumbs goes by.
+    def section_name
+      controller_name
     end
 
     def balance_sheet

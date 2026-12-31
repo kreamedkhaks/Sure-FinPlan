@@ -1,0 +1,3 @@
+<%# locals: (f:, plan:, prefix:) %>
+<%= f.number_field "#{prefix}_yearly_cap", label: t("planning.tax_strategies.edit.yearly_cap", currency: Money::Currency.new(Current.family.currency).symbol), min: 1, step: "any",
+                   placeholder: t("planning.tax_strategies.edit.any"), value: plan["#{prefix}_yearly_cap"]&.to_i %>

@@ -130,6 +130,40 @@ class RetirementPlan::StrategyPath
     @converted ||= simulation.lifetime_by_account(&:converted)
   end
 
+  # What a module moves in each account, by the account's id and then by year.
+  # Only accounts that have any, the most first, and shielding has none.
+  def moved_by_account(one)
+    kind = { "converts" => :converted, "harvests" => :harvested }[one] or return {}
+    amounts = simulation.records.to_h { |record| [ record.year, record.public_send(kind).transform_values { |amount| amount.to_d / simulation.inflation_to_end_of(record.year) } ] }
+    amounts.values.flat_map(&:keys).uniq.to_h { |id| [ id, amounts.transform_values { |moved| moved.fetch(id, 0) } ] }
+           .sort_by { |_, years| -years.values.sum }.to_h
+  end
+
+  # What each year's tax is worked out on, by where it comes from. Social Security
+  # is in it whole.
+  def income_by_kind
+    @income_by_kind ||= by_kind(%w[earned social_security withdrawals conversions gains harvests interest]) do |record|
+      income, converted, harvested = record.taxed_income, record.converted.values.sum, record.harvested.values.sum
+      benefits = income.people.sum(&:social_security)
+      { "earned" => income.people.sum(&:total) - benefits, "social_security" => benefits, "withdrawals" => income.withdrawals - converted.to_f, "conversions" => converted,
+        "gains" => income.gains - harvested.to_f, "harvests" => harvested, "interest" => income.interest }
+    end
+  end
+
+  # How each year fills the federal brackets, by [ kind, rate in percent ], where
+  # the kind is :income or :gains. A year already begun fills none.
+  def income_by_bracket
+    @income_by_bracket ||= begin
+      filled = each_year { |row| bands_in(row.year) }
+      filled.values.flat_map(&:keys).uniq.sort_by { |kind, rate| [ kind == :income ? 0 : 1, rate ] }.to_h { |band| [ band, filled.transform_values { |bands| bands.fetch(band, 0) } ] }
+    end
+  end
+
+  # What one more dollar of income would pay each year.
+  def next_rate
+    @next_rate ||= each_year { |row| simulation.tax_year(row.year)&.next_rate || 0 }
+  end
+
   # The years in which pre-tax money comes out past the strategy's limit.
   def years_over_limit
     simulation.records.select(&:over_limit).map(&:year)
@@ -138,6 +172,17 @@ class RetirementPlan::StrategyPath
   private
     def health_total(part)
       simulation.rows.sum { |row| simulation.taxes_in(row.year).public_send(part) } if simulation.lifetime_health
+    end
+
+    def by_kind(kinds)
+      years = simulation.records.to_h { |record| [ record.year, yield(record).transform_values { |amount| [ amount.to_d, 0 ].max / simulation.inflation_to_end_of(record.year) } ] }
+      kinds.to_h { |kind| [ kind, years.transform_values { |amounts| amounts.fetch(kind) } ] }.select { |_, amounts| amounts.values.any?(&:positive?) }
+    end
+
+    def bands_in(year)
+      (simulation.tax_year(year)&.returns || []).each_with_object(Hash.new(0)) do |filled, sums|
+        { income: filled.income_bands, gains: filled.gains_bands }.each { |kind, bands| bands.each { |band| sums[[ kind, band.rate ]] += band.amount if band.amount.positive? } }
+      end
     end
 
     def each_year

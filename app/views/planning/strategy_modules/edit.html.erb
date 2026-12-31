@@ -1,0 +1,59 @@
+<% prefix = RetirementPlan::TaxStrategies::MODULE_PREFIXES.fetch(@module) %>
+<%= render DS::Dialog.new(variant: :drawer) do |dialog| %>
+  <% dialog.with_header(title: t("tax_strategies.modules.#{@module}.name"), subtitle: t("tax_strategies.modules.#{@module}.hint")) %>
+  <% dialog.with_body do %>
+    <%= styled_form_with model: @retirement_plan, scope: :retirement_plan, url: polymorphic_path([ :planning, @page.to_sym ], plan_id: params[:plan_id]), method: :patch, id: "module-settings", class: "space-y-6",
+                         data: { controller: "form-parts", action: "change->form-parts#show", turbo_frame: "_top" } do |f| %>
+      <%= render "shared/form_errors", model: @retirement_plan if @retirement_plan.errors.any? %>
+      <%= render DS::SettingRow.new(label: t(".on"), hint: t(".on_hint")) do |row| %>
+        <%= f.toggle "strategy_#{@module}", "aria-labelledby": row.label_id, "aria-describedby": row.hint_id %>
+      <% end %>
+
+      <section class="space-y-2">
+        <h3 class="text-sm font-semibold text-primary"><%= t(".shared") %></h3>
+        <div class="flex flex-wrap gap-1.5">
+          <% strategy_module_chips(@retirement_plan.strategy_settings, nil).each do |chip| %>
+            <%= render DS::Pill.new(label: chip, tone: :info, marker: false, wrap: true) %>
+          <% end %>
+        </div>
+        <%= render DS::Link.new(text: t(".change_shared"), variant: "secondary", size: "sm", href: edit_planning_tax_strategy_path(plan_id: params[:plan_id]), frame: :drawer) %>
+      </section>
+
+      <% if @source_accounts.any? %>
+        <section class="space-y-3">
+          <h3 class="text-sm font-semibold text-primary"><%= t(".accounts") %></h3>
+          <div class="form-field">
+            <%= label_tag :sources, t(".#{@module}.draw_on"), class: "form-field__label" %>
+            <%= select_tag :sources, options_for_select([ [ t(".#{@module}.all"), "all" ], [ t(".chosen"), "chosen" ] ], @choosing ? "chosen" : "all"), class: "form-field__input", data: { form_parts_target: "answer", answer: "sources" } %>
+          </div>
+          <%= tag.div class: "space-y-2", data: { form_parts_target: "part", answer: "sources", when: "chosen" } do %>
+            <% @source_accounts.each do |account| %>
+              <% field = "#{prefix}_account_ids" %>
+              <label class="flex items-center gap-3 p-3 rounded-lg border border-secondary cursor-pointer has-checked:border-planning has-checked:bg-planning/10">
+                <%= check_box_tag "retirement_plan[#{field}][]", account.id, account.id.in?(@retirement_plan[field]), id: "source-#{account.id}", class: "checkbox checkbox--light" %>
+                <span class="grow min-w-0 truncate text-sm text-primary"><%= account.name %></span>
+                <span class="text-sm text-secondary tabular-nums privacy-sensitive"><%= account.balance_money.format(precision: 0) %></span>
+              </label>
+            <% end %>
+          <% end %>
+        </section>
+      <% end %>
+
+      <section class="space-y-3">
+        <h3 class="text-sm font-semibold text-primary"><%= t("planning.tax_strategies.edit.time_range") %></h3>
+        <p class="text-sm text-secondary"><%= t(".time_range_hint") %></p>
+        <div class="grid grid-cols-2 gap-3"><%= render "planning/tax_strategies/ages", f: f, prefix: prefix %></div>
+      </section>
+
+      <% if @retirement_plan.has_attribute?("#{prefix}_yearly_cap") %>
+        <section class="space-y-3">
+          <h3 class="text-sm font-semibold text-primary"><%= t(".cap") %></h3>
+          <p class="text-sm text-secondary"><%= t(".cap_hint") %></p>
+          <%= render "planning/tax_strategies/cap", f: f, plan: @retirement_plan, prefix: prefix %>
+        </section>
+      <% end %>
+
+      <%= f.submit t("planning.tax_strategies.edit.save") %>
+    <% end %>
+  <% end %>
+<% end %>

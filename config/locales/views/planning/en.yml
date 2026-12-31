@@ -129,6 +129,15 @@ en:
       tax_strategy:
         title: Tax strategy
         subtitle: Use low-tax years to keep more of your money.
+      roth_conversions:
+        title: Roth conversion strategy
+        subtitle: Move tax-deferred money to Roth accounts in the years it costs you least.
+      drawdown:
+        title: Drawdown strategy
+        subtitle: Choose which accounts pay for your retirement, and when.
+      gain_harvesting:
+        title: Gain harvesting strategy
+        subtitle: Realize gains while your rate is low, so less is taxed later.
       chance:
         title: Chance of success
         subtitle: How your plan holds up when markets don't move in a straight line.
@@ -187,6 +196,26 @@ en:
         empty_title: Set up your plan
         empty_body: Add your year of birth and when you want to retire. Your balances, income and spending come from your accounts.
         set_up: Set up
+    strategy_modules:
+      show:
+        no_strategy: No tax strategy yet
+      edit:
+        "on": Use in your strategy
+        on_hint: Off keeps these settings, and your strategy runs without them.
+        shared: Target and constraints
+        change_shared: Change for every module
+        accounts: Source accounts
+        chosen: Specific accounts
+        no_accounts: Choose at least one account.
+        converts:
+          draw_on: Convert from
+          all: All tax-deferred accounts
+        harvests:
+          draw_on: Harvest in
+          all: All taxable accounts
+        time_range_hint: Leave both blank to act at any time during the plan.
+        cap: Annual cap
+        cap_hint: The most to move in one year, in today's money.
     tax_strategies:
       start:
         title: Set up your tax strategy

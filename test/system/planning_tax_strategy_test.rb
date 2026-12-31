@@ -54,6 +54,24 @@ class PlanningTaxStrategyTest < ApplicationSystemTestCase
     assert_not @plan.tax_strategy?
   end
 
+  test "a user picks the accounts conversions draw on, from their own page" do
+    @plan.update!(strategy_bracket: 12, strategy_converts: true)
+    visit planning_tax_strategy_path
+    find("[data-strategy-module=converts]").click
+    assert_selector "#strategy-module[data-module=converts]", wait: 30
+    find("#module-years a", text: I18n.t("retirement_plans.strategy_years.rates.name")).click
+    assert_selector "#module-years [data-years-view=rates]", wait: 30
+
+    find("#module-settings-card").click
+    assert_no_field "source-#{accounts(:investment).id}"
+    select I18n.t("planning.strategy_modules.edit.chosen"), from: "sources"
+    check "source-#{accounts(:investment).id}"
+    within("#module-settings") { click_button I18n.t("planning.tax_strategies.edit.save") }
+
+    assert_selector "#module-settings-card", text: "1 chosen account", wait: 30
+    assert_equal [ accounts(:investment).id ], @plan.reload.what_if.conversions_account_ids
+  end
+
   test "another figure changes one chart and leaves the other" do
     @plan.update!(strategy_bracket: 12, strategy_converts: true)
     visit planning_tax_strategy_path
