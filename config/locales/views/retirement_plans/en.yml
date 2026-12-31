@@ -389,7 +389,22 @@ en:
     presets:
       living:
         name: Everyday living
-        hint: Groceries, bills, eating out
+        hint: All of it, as one amount
+      food:
+        name: Food and dining
+        hint: Groceries and eating out
+      shopping:
+        name: Shopping
+        hint: Clothes and things for the home
+      utilities:
+        name: Utilities
+        hint: Power, water, internet, phone
+      subscriptions:
+        name: Subscriptions
+        hint: Streaming and memberships
+      personal_care:
+        name: Personal care
+        hint: Haircuts and toiletries
       transport:
         name: Getting around
         hint: Fuel, transit, parking
