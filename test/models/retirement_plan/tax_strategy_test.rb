@@ -56,6 +56,19 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
     assert_operator projection.real_balance_in(row.year, 12, "roth") - projection.real_balance_in(row.year, 11, "roth"), :>, 10_000
   end
 
+  # The accounts grow apart, so what a year comes to depends on which paid.
+  test "a year's months add up to it under a strategy" do
+    held = { pot("ira", tax: :deferred, growth_rate: "0.08".to_d) => 2_000_000, pot("roth", tax: :free) => 500_000 }
+    sim = simulate(Strategy.new(bracket: 12, shield: true, convert: true), held: held, spending: 90_000)
+
+    sim.rows.each do |row|
+      months = sim.months_in(row.year)
+      assert_in_delta row.growth, months.sum(&:growth), 0.001
+      assert_in_delta row.end_value, months.last.end_value, 0.001
+      assert_in_delta row.end_value_real, sim.real_value_in(row.year, 12), 0.001
+    end
+  end
+
   test "conversions keep to their years and their cap" do
     records = simulate(Strategy.new(bracket: 22, convert: true, from_year: 2028, until_year: 2030, yearly_cap: 10_000, base_year: 2027, inflation_rate: 0.02.to_d)).records
 

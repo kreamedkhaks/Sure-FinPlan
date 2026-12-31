@@ -23,6 +23,19 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_equal [ 1985, Date.new(2045, 1, 1) ], RetirementPlan.find_by!(user: @user).values_at(:birth_year, :retirement_date)
   end
 
+  test "a user opens a year of the chart month by month" do
+    plan_with_spending
+    visit retirement_plan_path
+    assert_selector "[data-chart-range]"
+
+    find("[data-projection-chart-target='column'][data-year='2050']").click
+    within "dialog" do
+      assert_selector "#plan-months-of-year[data-year='2050'] tbody tr", count: 12
+      click_link I18n.t("retirement_plans.months.next", year: 2051)
+      assert_selector "#plan-months-of-year[data-year='2051']"
+    end
+  end
+
   test "changes are drawn at once, can be undone, and are saved only when kept" do
     plan = plan_with_spending
     visit retirement_plan_path

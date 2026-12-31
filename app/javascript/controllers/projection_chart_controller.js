@@ -25,12 +25,21 @@ export default class extends Controller {
     this.tooltip.remove();
   }
 
+  // Opens the months of the year chosen. A finger held down or moved along the
+  // chart shows figures and makes no click.
+  open(event) {
+    if (event.target.closest("[role=slider]")) return;
+
+    const path = this.#columnAt(event)?.dataset.monthsPath;
+    if (!path) return;
+
+    this.hide();
+    window.Turbo.visit(path, { frame: "modal" });
+  }
+
   show(event) {
     this.pointer = { clientX: event.clientX, clientY: event.clientY };
-    const plot = this.plotTarget.getBoundingClientRect();
-    const position = (event.clientX - plot.left) / plot.width;
-    const index = Math.floor(position * this.columnTargets.length);
-    const column = this.columnTargets[index];
+    const column = this.#columnAt(event);
     if (!column) return this.hide();
 
     if (column !== this.activeColumn) {
@@ -45,6 +54,12 @@ export default class extends Controller {
   hide() {
     this.#activate(null);
     this.tooltip.style.display = "none";
+  }
+
+  #columnAt(event) {
+    const plot = this.plotTarget.getBoundingClientRect();
+    const position = (event.clientX - plot.left) / plot.width;
+    return this.columnTargets[Math.floor(position * this.columnTargets.length)];
   }
 
   #resume() {

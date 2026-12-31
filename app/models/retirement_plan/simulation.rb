@@ -192,6 +192,9 @@ class RetirementPlan::Simulation
 
   Row = Data.define(:year, :age, :start_value, :contribution, :withdrawal, :growth, :end_value, :end_value_real)
 
+  # One month of a Row. `short` is what it needed and could not take out.
+  Month = Data.define(:year, :month, :contribution, :withdrawal, :growth, :end_value, :end_value_real, :short)
+
   attr_reader :as_of, :retirement_year, :retirement_on, :birth_year, :end_age
   # When each milestone happens, by id: RetirementPlan::Timeline::Moment. One
   # that never does is not in it.
@@ -377,6 +380,29 @@ class RetirementPlan::Simulation
     (months.first.month..12).each_with_object({}) { |month, all| all[month] = found.fetch(month) { all[month - 1] } }
   end
 
+  # A year's row month by month, from the first the plan has. What the year has
+  # set aside is in no account, so unlike #real_value_in this leaves it out.
+  def months_in(year)
+    parts = stretches.fetch(year - first_year).flat_map(&:by_month)
+    passed = passed_through(year, parts)
+    moved = parts.zip(numbers_of(parts), [ [ rows.fetch(year - first_year).start_value, 0, 0 ], *passed ].each_cons(2)).group_by(&:second)
+
+    end_value = rows.fetch(year - first_year).start_value
+    (parts.first.month..12).map do |month|
+      contribution = withdrawal = growth = short = BigDecimal("0")
+      moved.fetch(month, []).each do |part, _, (before, after)|
+        fell_short, penalty = after[1] - before[1], after[2] - before[2]
+        contribution += part.contribution
+        withdrawal += part.withdrawn + penalty
+        short += fell_short
+        growth += after[0] - before[0] + part.withdrawn + penalty - fell_short - part.contribution
+        end_value = after[0]
+      end
+      Month.new(year: year, month: month, contribution: contribution, withdrawal: withdrawal, growth: growth, end_value: end_value,
+                end_value_real: end_value / inflation_to_end_of(year, month), short: short)
+    end
+  end
+
   # The part of the first year left from the reference date, that day
   # included: 1 from 1 January, a 31st of a twelfth from 31 December.
   def first_year_fraction
@@ -411,13 +437,38 @@ class RetirementPlan::Simulation
   end
 
   private
+    # What a year holds after each of its parts, with what it fell short by and
+    # paid in penalties until then.
+    def passed_through(year, parts)
+      n = year - first_year
+      if accounts
+        record = records.fetch(n)
+        [].tap do |passed|
+          accounts.pool.advance(record.opening, paid_in: record.paid_in, year: year, stretches: parts, allowance: record.allowance) { |balances, short, penalty| passed << [ balances.values.sum, short, penalty ] }
+        end
+      else
+        value, short = rows.fetch(n).start_value, 0
+        parts.map do |part|
+          passed = part.through(value, growth_over(part.share))
+          [ value = passed.closing.round(VALUE_PLACES), short += passed.short, 0 ]
+        end
+      end
+    end
+
+    # The month each part is: in turn when there is one for each month. A
+    # retirement date inside a month can leave one more or one fewer.
+    def numbers_of(parts)
+      first = parts.first.month
+      parts.size == 13 - first ? (first..12).to_a : parts.map(&:month)
+    end
+
     def month_ends_of(year)
       n = year - first_year
       by_month(year) do |months, ended|
         if accounts
           record = records.fetch(n)
           left = months.each
-          accounts.pool.advance(record.opening, paid_in: record.paid_in, year: year, stretches: months) { |balances| ended << balances.values.sum + left.next.held }
+          accounts.pool.advance(record.opening, paid_in: record.paid_in, year: year, stretches: months, allowance: record.allowance) { |balances| ended << balances.values.sum + left.next.held }
         else
           months.reduce(rows.fetch(n).start_value) do |value, month|
             month.through(value, growth_over(month.share)).closing.round(VALUE_PLACES).tap { |closing| ended << closing + month.held }
