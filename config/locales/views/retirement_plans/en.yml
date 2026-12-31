@@ -488,7 +488,7 @@ en:
       subsidy: Subsidy
       surcharge: Medicare surcharge
       none: Your income leaves both prices as you entered them.
-      assumptions: "Amounts are in today's money, from the %{year} rules, with limits that rise with inflation. Below the poverty level most states offer Medicaid instead, which isn't modeled."
+      assumptions: "Amounts are in today's money, from the %{year} rules, with limits that rise with inflation. There is no subsidy below the poverty level, or below 138% of it in states that offer adults Medicaid up to there. Medicaid isn't modeled, so those years pay the full premium."
     taxes:
       title: Taxes
       caption: Tax by year, in today's money

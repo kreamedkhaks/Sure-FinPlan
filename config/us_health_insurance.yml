@@ -11,7 +11,10 @@
 # and what each further one adds, from the 2026 guidelines, which 2027 coverage
 # goes by. `expected` is the share of income in percent a household pays itself,
 # from Revenue Procedure 2026-26: the income it starts at in percent of the
-# poverty level, and the shares it runs from and to up to the next. `benchmark`
+# poverty level, and the shares it runs from and to up to the next. The subsidy
+# is for incomes between `from` and `limit` in percent of that level. Most states
+# give adults Medicaid `upto` a higher one, and the subsidy starts there instead,
+# except in those that have `not_expanded` it (December 2026). `benchmark`
 # is KFF's average monthly premium of the second-lowest-cost Silver plan at 40,
 # by state, and `ages` the federal curve of what an age pays against one of 21.
 shared:
@@ -31,7 +34,9 @@ shared:
       usual: [15960, 5680]
       AK: [19950, 7100]
       HI: [18360, 6530]
+    from: 100
     limit: 400
+    medicaid: { upto: 138, not_expanded: [AL, FL, GA, KS, MS, SC, TN, TX, WI, WY] }
     expected:
       - [0, 2.15, 2.15]
       - [133, 3.23, 4.30]

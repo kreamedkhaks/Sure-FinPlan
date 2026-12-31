@@ -8,7 +8,9 @@
 # for each person's own money, except that `joint` is one amount for all of what
 # a couple's members of that age receive. With `pensions_only`, accounts get
 # none, and with `investments`, gains and interest count too. `limit` is the income, for one and for a
-# couple, above which there is none.
+# couple, above which there is none, and `above` the incomes from which only a
+# share in percent is left out, for one and for a couple. Both go by income
+# without Social Security with `own_income`.
 # `social_security`: taxed on the federal taxable part above an income `over`,
 # or the `share` of it, until someone is `exempt_from` an age.
 # `gains`: the `share` of long-term gains that counts, the most they are taxed
@@ -42,7 +44,7 @@ shared:
   MS: { retirement: [{ from: 60, amount: all }] }
   MO: { gains: { share: 0 } }
   MT: { retirement: [{ from: 65, amount: 5500 }], social_security: { over: [0, 0] }, gains: { cap: 4.1 } }
-  NJ: { retirement: [{ from: 62, amount: 75000, joint: 100000 }], limit: [150000, 150000] }
+  NJ: { retirement: [{ from: 62, amount: 75000, joint: 100000 }], above: [[100000, 37.5, 50], [125000, 18.75, 25]], limit: [150000, 150000], own_income: true }
   NM: { social_security: { over: [100000, 150000] } }
   NY: { retirement: [{ from: 60, amount: 20000 }] }
   ND: { gains: { share: 0.6 } }
