@@ -96,7 +96,7 @@ class RetirementPlan::Taxes
     def self.for(stream)
       whole = 1 + stream.employer_rate
       new(kind: KINDS.fetch(stream.income_type), earner: RetirementPlan::Stream::EARNERS.index(stream.earner),
-          counted_share: 1 / whole, untaxed_share: stream.contribution_rate / whole)
+          counted_share: 1 / whole, untaxed_share: stream.pretax_rate / whole)
     end
   end
   KINDS = {

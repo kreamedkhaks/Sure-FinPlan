@@ -75,7 +75,7 @@ class RetirementPlan::AccountLedger
                            accounts: after_converting(passed, outcome.converted), sources: sources_of(passed, taxed: bill), bill: bill, converted: outcome.converted,
                            harvested: outcome.harvested, shielded: outcome.shielded, allowance: outcome.allowance, taxed_income: (year.income.drawing(outcome.taxed) if bill),
                            over_limit: bill.present? && over_limit?(outcome, year))
-    carry(passed, opening, contribution - workplace, workplace, year.share) if bill
+    carry(passed, opening, contribution - workplace, stretches, year.share) if bill
     outcome.harvested.each { |id, gain| @savings.fetch(id).add_basis(gain) }
     convert(outcome.converted, year.year)
     @untaxed_by_year[year.year] = untaxed if bill
@@ -242,7 +242,7 @@ class RetirementPlan::AccountLedger
     end
 
     # Moves what is known of each account's money along with its balance.
-    def carry(passed, opening, saved, workplace, share)
+    def carry(passed, opening, saved, stretches, share)
       @pool.pots.each do |pot|
         savings = @savings.fetch(pot.id)
         savings.move(withdrawn: passed.withdrawals.fetch(pot.id, 0), growth: passed.growth.fetch(pot.id) - passed.fees.fetch(pot.id))
@@ -251,8 +251,11 @@ class RetirementPlan::AccountLedger
       end
       @savings.fetch(@pool.reinvested_to).add_as(:taxable, passed.reinvested)
       @savings.fetch(@pool.savings_to).add_as(pot(@pool.savings_to).tax, saved)
-      # Paid in before tax, so it is taxed when it comes out wherever it goes.
-      @savings.fetch(@pool.retirement_savings_to).add_as(:deferred, workplace)
+      # What went in before tax is taxed when it comes out, wherever it goes.
+      stretches.flat_map { |stretch| stretch.deposits.to_a }.each do |deposit, amount|
+        id = @pool.deposit_to(deposit)
+        @savings.fetch(id).add_as(deposit.taxed ? pot(id).tax == :free ? :free : :taxable : :deferred, amount)
+      end
     end
 
     def savings_in(pot)

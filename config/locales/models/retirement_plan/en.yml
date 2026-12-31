@@ -66,15 +66,27 @@ en:
       retirement_plan/account_setting:
         owner: Owner
         paid_in: Cost basis
+      retirement_plan/contribution:
+        account: Contribution account
+        own_rate: Your contribution
+        own_rate_percent: Your contribution
+        employer_rate: Employer contribution
+        employer_rate_percent: Employer contribution
+        yearly_limit: Yearly contribution limit
+      retirement_plan/stream/contributions:
+        account: Contribution account
+        own_rate: Your contribution
+        own_rate_percent: Your contribution
+        employer_rate: Employer contribution
+        employer_rate_percent: Employer contribution
+        yearly_limit: Yearly contribution limit
       retirement_plan/stream:
         tax_rate: Estimated tax
         tax_rate_percent: Estimated tax
         contribution_rate: Your contribution
         contribution_rate_percent: Your contribution
-        match_rate: Employer match
-        match_rate_percent: Employer match
-        match_up_to: Share of pay matched
-        match_up_to_percent: Share of pay matched
+        employer_rate_percent: Employer contribution
+        contributions: Contributions
         part_time_share: Part-time pay
         part_time_share_percent: Part-time pay
         part_time_from: Part-time from year
@@ -102,6 +114,8 @@ en:
               before_an_amount: "can't be negative for a milestone that depends on money, because its date isn't known ahead"
         retirement_plan/stream:
           attributes:
+            contributions:
+              over_pay: can't come to more than all of the pay
             end_month:
               before_start: can't be before the month it starts in
             part_time_to_month:

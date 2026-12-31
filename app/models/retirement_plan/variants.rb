@@ -54,10 +54,12 @@ module RetirementPlan::Variants
       copy_rows(RetirementPlan::MilestoneCriterion.where(milestone_id: ids.keys)) do |row|
         { "milestone_id" => ids.fetch(row["milestone_id"]), "other_milestone_id" => ids[row["other_milestone_id"]] }
       end
+      lines = streams.reload.ids.index_with { SecureRandom.uuid }
       copy_rows(streams) do |row|
-        { "retirement_plan_id" => copy.id, "start_milestone_id" => ids[row["start_milestone_id"]], "end_milestone_id" => ids[row["end_milestone_id"]],
+        { "id" => lines.fetch(row["id"]), "retirement_plan_id" => copy.id, "start_milestone_id" => ids[row["start_milestone_id"]], "end_milestone_id" => ids[row["end_milestone_id"]],
           "part_time_from_milestone_id" => ids[row["part_time_from_milestone_id"]], "part_time_to_milestone_id" => ids[row["part_time_to_milestone_id"]] }
       end
+      copy_rows(RetirementPlan::Contribution.where(stream_id: lines.keys)) { |row| { "stream_id" => lines.fetch(row["stream_id"]) } }
       copy_rows(funding_links) { { "retirement_plan_id" => copy.id } }
       copy_rows(account_settings) { { "retirement_plan_id" => copy.id } }
       copy

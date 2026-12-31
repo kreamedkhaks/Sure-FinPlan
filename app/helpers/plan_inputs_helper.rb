@@ -24,8 +24,7 @@ module PlanInputsHelper
     growth_rate_percent: { min: -5, max: 10, step: 0.1, limit: 20, ticks: 5 },
     tax_rate_percent: { min: 0, max: 50, step: 0.5, limit: 99.99 },
     contribution_rate_percent: { min: 0, max: 25, step: 0.5, limit: 100 },
-    match_rate_percent: { min: 0, max: 100, step: 5, limit: 999, ticks: 20 },
-    match_up_to_percent: { min: 0, max: 15, step: 0.5, limit: 100, ticks: 3 }
+    employer_rate_percent: { min: 0, max: 15, step: 0.5, limit: 100, ticks: 3 }
   }.freeze
   # A year of a line's amount at the end of its scale.
   AMOUNT_SCALES = { "income" => 250_000, "expense" => 100_000, "one_off" => 200_000, "one_off_income" => 500_000 }.freeze
@@ -74,8 +73,7 @@ module PlanInputsHelper
     [
       (:growth_rate_percent if stream.indexed && !stream.one_off? && !stream.follows_home?),
       (:tax_rate_percent if stream.taxed? && !stream.taxed_by_bracket?),
-      (:contribution_rate_percent if stream.work?),
-      *(%i[match_rate_percent match_up_to_percent] if stream.match_rate.positive?)
+      *(%i[contribution_rate_percent employer_rate_percent] if stream.work? && !stream.kept_contributions.many?)
     ].compact
   end
 

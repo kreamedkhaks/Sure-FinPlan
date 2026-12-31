@@ -213,6 +213,19 @@ class RetirementPlan::AccountPool
     @harvestable ||= pots.select { |pot| pot.tax == :taxable && !pot.locked }
   end
 
+  # The account a RetirementPlan::Stretch::Deposit goes into. Money taxed before
+  # goes to the owner's Roth and the rest to one taxed on the way out, where they
+  # have it, whichever of the two was named.
+  def deposit_to(deposit)
+    (@deposit_to ||= {})[deposit] ||= begin
+      pot = pots.find { |one| one.id == (known(deposit.account_id) || retirement_savings_to) }
+      other = if pot.kind == :retirement
+        deposit.taxed ? (roth_for(pot) if pot.tax == :deferred) : (pretax.find { |one| one.owner == pot.owner } if pot.tax == :free)
+      end
+      (other || pot).id
+    end
+  end
+
   def roth_for(pot)
     pots.find { |one| one.kind == :retirement && one.tax == :free && one.owner == pot.owner }
   end

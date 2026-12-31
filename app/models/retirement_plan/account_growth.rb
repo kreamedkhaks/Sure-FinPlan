@@ -58,7 +58,7 @@ module RetirementPlan::AccountGrowth
 
   private
     # `converts` when some of its money moves to a Roth on the way.
-    def build_account_pool(as_of, converts: tax_strategy(as_of: as_of)&.convert)
+    def build_account_pool(as_of, converts: tax_strategy(as_of: as_of)&.convert || pays_into_roth?)
       held = funding_assets(as_of).balances
       return if held.empty?
 
@@ -73,6 +73,10 @@ module RetirementPlan::AccountGrowth
       balances = without_overdrafts(held.merge(opened.to_h { |pot| [ pot.id, BigDecimal("0") ] }), pool, as_of)
       paid_in = pool.pots.select(&:layered).to_h { |pot| [ pot.id, balances.fetch(pot.id) * (settings.key?(pot.id) ? paid_in_share(settings.fetch(pot.id)).clamp(0, 1) : 0) ] }
       RetirementPlan::Simulation::Accounts.new(pool: pool, balances: balances, paid_in: paid_in, strategy: tax_strategy(as_of: as_of))
+    end
+
+    def pays_into_roth?
+      streams.any? { |stream| stream.kept_contributions.any?(&:pays_into_roth?) }
     end
 
     # The account the plan's savings go to, when the user chose one that can take

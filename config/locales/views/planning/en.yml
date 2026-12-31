@@ -43,10 +43,6 @@ en:
       age: At age
       growth_rate: On top of inflation
       tax_rate: Estimated tax
-      contribution_rate: You put in
-      match_rate: Employer matches
-      match_up_to: On the first
-      match_up_to_hint: Share of pay
       part_time_share: Part-time pay
       by_bracket: From your plan's tax brackets
       fixed: Stays the same amount

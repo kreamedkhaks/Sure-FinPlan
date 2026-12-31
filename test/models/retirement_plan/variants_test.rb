@@ -25,6 +25,15 @@ class RetirementPlan::VariantsTest < ActiveSupport::TestCase
     assert_equal [ [ @stream.id ], 1 ], [ @plan.streams.reload.ids, @plan.funding_links.reload.count ]
   end
 
+  test "a copy takes what an income contributes, as contributions of its own" do
+    pay = @plan.streams.create!(kind: "income", name: "Pay", income_type: "salary", annual_amount: 90_000, tax_rate: 0)
+    pay.contributions.create!(own_rate_percent: 8, employer_rate_percent: 4, funding: "income", limit_kind: "custom", yearly_limit: 9_000)
+    copied = @plan.reload.copy!(name: "Earlier").streams.find_by!(name: "Pay").contributions.sole
+
+    assert_equal [ BigDecimal("0.08"), BigDecimal("0.04"), "income", "custom", 9_000 ], copied.values_at(:own_rate, :employer_rate, :funding, :limit_kind, :yearly_limit)
+    assert_equal 1, pay.contributions.reload.count
+  end
+
   test "a plan beside the main one needs a name of its own" do
     copy = @plan.copy!(name: " Earlier ")
 

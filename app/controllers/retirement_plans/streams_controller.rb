@@ -47,7 +47,7 @@ class RetirementPlans::StreamsController < ApplicationController
       @outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: @saved.as_of)
       @errors = []
       # Put back as it was, there is nothing to draw beside it.
-      @saved = nil unless @stream.changed?
+      @saved = nil unless @stream.changed_for_autosave?
     else
       @errors = @stream.errors.full_messages
       @outlook, @saved = @saved, nil
@@ -170,7 +170,8 @@ class RetirementPlans::StreamsController < ApplicationController
       params.require(:retirement_plan_stream).permit(:kind, :preset, :frequency, :name, :amount, :amount_period, :annual_amount, :start_year, :end_year, :start_month, :end_month,
                                                       :start_anchor, :start_edge, :start_offset_years, :end_anchor, :end_edge, :end_offset_years, :every_years, :indexed, :growth_rate_percent,
                                                       :income_type, :earner, :tax_rate_percent, :chosen_tax_rate_percent,
-                                                      :contribution_rate_percent, :match_rate_percent, :match_up_to_percent, :part_time_share_percent, :part_time_from, :part_time_to,
-                                                      :part_time_from_month, :part_time_to_month, :part_time_from_anchor, :part_time_to_anchor)
+                                                      :part_time_share_percent, :part_time_from, :part_time_to,
+                                                      :part_time_from_month, :part_time_to_month, :part_time_from_anchor, :part_time_to_anchor,
+                                                      contributions_attributes: %i[id _destroy account_id funding own_rate_percent employer_rate_percent limit_kind yearly_limit roth_employer roth_catch_up])
     end
 end

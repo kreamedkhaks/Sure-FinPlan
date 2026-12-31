@@ -41,6 +41,28 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#retirement-plan-income [data-stream-id='#{stream.id}']", text: /State pension/
   end
 
+  test "a salary's contributions are added, tried out, changed and removed with it" do
+    account = @user.family.accounts.create!(name: "Workplace", currency: "USD", balance: 1_000, owner: @user, accountable: Investment.new(subtype: "401k"))
+    plan = RetirementPlan.create!(user: @user, **PLANNED)
+    salary = { kind: "income", name: "Pay", income_type: "salary", amount: "90000", amount_period: "year", tax_rate_percent: "20", end_anchor: "retirement" }
+    added = { account_id: account.id, funding: "always", own_rate_percent: "8", employer_rate_percent: "4", limit_kind: "us" }
+
+    post retirement_plan_streams_url, params: { retirement_plan_stream: { **salary, contributions_attributes: { "0" => added } } }
+    stream = plan.streams.sole
+    contribution = stream.contributions.sole
+    assert_equal [ account.id, "always", "us", BigDecimal("0.08"), BigDecimal("0.04") ], contribution.values_at(:account_id, :funding, :limit_kind, :own_rate, :employer_rate)
+
+    get edit_retirement_plan_stream_url(stream)
+    assert_select "[data-contribution-form-target=list] [data-contribution-form-target=contribution]", count: 1
+    assert_select "[data-contribution-accounts] button[data-contribution-form-account-param='#{account.id}']", text: /Workplace/
+
+    removal = { contributions_attributes: { "0" => { id: contribution.id, _destroy: "1" } } }
+    post preview_retirement_plan_streams_url, params: { id: stream.id, retirement_plan_stream: removal }
+    assert_equal 1, stream.contributions.count
+    patch retirement_plan_stream_url(stream), params: { retirement_plan_stream: removal }
+    assert_equal 0, stream.contributions.count
+  end
+
   test "a line opens on its step's page, and saving it goes back to the step it is now on" do
     stream = RetirementPlan.create!(user: @user, **PLANNED).streams.create!(kind: "expense", name: "Rent", annual_amount: 1000)
 

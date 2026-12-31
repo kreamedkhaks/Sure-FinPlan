@@ -137,7 +137,7 @@ class RetirementPlan::AccountPool::Walk
     def move(month, stretch, count)
       saved = Hash.new(0)
       saved[@pool.savings_to] += stretch.savings * count / stretch.months
-      saved[@pool.retirement_savings_to] += stretch.workplace * count / stretch.months
+      stretch.deposits.each { |deposit, amount| saved[@pool.deposit_to(deposit)] += amount * count / stretch.months }
       back = { @pool.reinvested_to => month.spare * count }
 
       @balances = @pool.pots.to_h do |pot|

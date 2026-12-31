@@ -30,7 +30,8 @@ class RetirementPlan::TaxedFlowsTest < ActiveSupport::TestCase
 
   test "tax comes off pay, and what goes into a 401(k) comes out taxed" do
     treatment = RetirementPlan::Taxes::Treatment.new(kind: :pay, earner: 0, counted_share: 1 / 1.05.to_d, untaxed_share: 0.1.to_d / 1.05.to_d)
-    salary = RetirementPlan::Simulation::Stream.new(kind: "income", annual_amount: 105_000, end_year: 2036, treatment: treatment)
+    contribution = RetirementPlan::Simulation::Contribution.new(own: 0.1.to_d / 1.05.to_d, employer: 0.05.to_d / 1.05.to_d)
+    salary = RetirementPlan::Simulation::Stream.new(kind: "income", annual_amount: 105_000, end_year: 2036, treatment: treatment, contributions: [ contribution ])
     simulation = simulate(current_assets: 0, mix: Mix.new, streams: [ salary, expense(50_000) ], retirement_year: 2037)
 
     owed = taxes.bill(2027, RetirementPlan::Taxes::Income.new(people: [ RetirementPlan::Taxes::Person.new(pay: 100_000, untaxed_pay: 10_000) ]))

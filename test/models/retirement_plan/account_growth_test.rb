@@ -12,7 +12,7 @@ class RetirementPlan::AccountGrowthTest < ActiveSupport::TestCase
                                    expected_annual_return: "0.07", inflation_rate: "0.03")
     @plan.streams.create!(kind: "expense", source: "manual", name: "Living", annual_amount: 400, valued_on: AS_OF)
     @plan.streams.create!(kind: "income", source: "manual", name: "Pay", annual_amount: 1000, valued_on: AS_OF, end_anchor: "retirement",
-                          income_type: "salary", tax_rate: "0.2", contribution_rate: "0.1", match_rate: "0.5", match_up_to: "0.06")
+                          income_type: "salary", tax_rate: "0.2", contribution_rate_percent: 10, employer_rate_percent: 3)
     @cash = accounts(:depository)
     @invested = accounts(:investment)
     hold({ @cash => 20_000, @invested => 100_000 })
