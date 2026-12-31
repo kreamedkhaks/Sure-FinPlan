@@ -14,7 +14,7 @@
     <% nav_items.each do |item| %>
       <li>
         <% if item[:children] %>
-          <%= render DS::Disclosure.new(variant: :inline, open: true, body_class: "mt-1", id: "planning-steps", data: { controller: "persisted-disclosure", persisted_disclosure_key_value: "planning-steps" },
+          <%= render DS::Disclosure.new(variant: :inline, open: true, body_class: "mt-1", id: item[:children_id], data: { controller: "persisted-disclosure", persisted_disclosure_key_value: item[:children_id] },
                                         summary_class: "flex items-center gap-3.5 px-3.5 py-2 rounded-lg text-sm text-primary font-semibold list-none cursor-pointer focus-ring transition-colors hover:bg-container-inset-hover") do |plan| %>
             <% plan.with_summary_content do %>
               <span class="flex items-center gap-3.5">

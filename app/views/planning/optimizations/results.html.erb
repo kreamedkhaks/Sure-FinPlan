@@ -1,7 +1,0 @@
-<%= turbo_frame_tag "optimizer-frame" do %>
-  <% if @results %>
-    <%= render RetirementPlans::OptimizerComponent.new(plan: @retirement_plan, results: @results, goal: @goal, trying: @trying, optimizer: @optimizer, strategy: params[:strategy], measure: params[:measure].presence_in(RetirementPlans::StrategyChartComponent::MEASURES)) %>
-  <% else %>
-    <%= render DS::Alert.new(message: t(".nothing")) %>
-  <% end %>
-<% end %>

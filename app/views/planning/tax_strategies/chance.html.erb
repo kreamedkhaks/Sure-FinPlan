@@ -1,0 +1,3 @@
+<%= turbo_frame_tag "strategy-chance" do %>
+  <%= render RetirementPlans::StrategyChanceComponent.new(with: @chances.first, without: @chances.last) %>
+<% end %>

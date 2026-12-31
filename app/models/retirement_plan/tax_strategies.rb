@@ -3,25 +3,59 @@
 module RetirementPlan::TaxStrategies
   extend ActiveSupport::Concern
 
-  STRATEGY_ATTRIBUTES = %w[strategy_bracket strategy_converts strategy_shields conversions_from_age conversions_until_age conversions_yearly_cap strategy_subsidy_limit strategy_surcharge_tier
-                           strategy_gains_limit strategy_on].freeze
+  # What the income a strategy fills up to goes by, and the attribute that says
+  # how high it is. The others of these attributes are further limits.
+  TARGETS = { "bracket" => "strategy_bracket", "surcharge" => "strategy_surcharge_tier", "subsidy" => "strategy_subsidy_limit", "income" => "strategy_income_target" }.freeze
+  # What it does up to there: see RetirementPlan::TaxStrategy.
+  MODULES = %w[converts shields harvests].freeze
+  # The settings of a strategy, as they are without one.
+  BLANK = {
+    "strategy_on" => true, "strategy_target" => "bracket", "strategy_bracket" => nil, "strategy_income_target" => nil,
+    "strategy_gains_limit" => nil, "strategy_avoids_niit" => false, "strategy_surcharge_tier" => nil, "strategy_subsidy_limit" => nil,
+    "strategy_converts" => false, "strategy_shields" => false, "strategy_harvests" => false,
+    "strategy_from_age" => nil, "strategy_until_age" => nil,
+    "conversions_from_age" => nil, "conversions_until_age" => nil, "conversions_yearly_cap" => nil,
+    "shields_from_age" => nil, "shields_until_age" => nil,
+    "harvests_from_age" => nil, "harvests_until_age" => nil, "harvests_yearly_cap" => nil
+  }.freeze
+  STRATEGY_ATTRIBUTES = BLANK.keys.freeze
+  AGE_RANGES = %w[strategy conversions shields harvests].map { |prefix| %W[#{prefix}_from_age #{prefix}_until_age] }.freeze
   # Those with a top to stay under.
   STRATEGY_BRACKETS = RetirementPlan::Taxes::Tables::FEDERAL[:single][:brackets].map(&:first)[..-2].freeze
+  GAINS_BRACKETS = RetirementPlan::Taxes::Tables::FEDERAL[:single][:gains].map(&:first)[..-2].freeze
   # Whose converted money goes to a Roth they don't have yet.
   NEW_ROTH = "new-roth-".freeze
 
   included do
+    validates :strategy_target, inclusion: { in: TARGETS.keys }
     validates :strategy_bracket, inclusion: { in: STRATEGY_BRACKETS }, allow_nil: true
+    validates :strategy_gains_limit, inclusion: { in: GAINS_BRACKETS }, allow_nil: true
     validates :strategy_subsidy_limit, inclusion: { in: RetirementPlan::HealthCosts::SUBSIDY_LIMITS }, allow_nil: true
     validates :strategy_surcharge_tier, inclusion: { in: RetirementPlan::HealthCosts::SURCHARGE_TIERS }, allow_nil: true
-    validates :conversions_from_age, :conversions_until_age, numericality: { only_integer: true, in: 0..120 }, allow_nil: true
-    validates :conversions_until_age, comparison: { greater_than_or_equal_to: :conversions_from_age }, if: -> { conversions_from_age && conversions_until_age }
-    validates :conversions_yearly_cap, numericality: { greater_than: 0 }, allow_nil: true
+    validates :strategy_income_target, :conversions_yearly_cap, :harvests_yearly_cap, numericality: { greater_than: 0 }, allow_nil: true
+    validates(*AGE_RANGES.flatten, numericality: { only_integer: true, in: 0..120 }, allow_nil: true)
+    AGE_RANGES.each do |from, to|
+      validates to, comparison: { greater_than_or_equal_to: from.to_sym }, if: -> { self[from] && self[to] }
+    end
   end
 
-  # Whether it has one set up, even one switched off.
-  def strategy_set?
-    strategy_bracket.present? && (strategy_converts? || strategy_shields?)
+  # Whether settings are of a strategy, switched on or not: a target, and
+  # something to do up to it.
+  def self.set_up?(settings)
+    settings[TARGETS.fetch(settings["strategy_target"] || "bracket")].present? && MODULES.any? { |one| settings["strategy_#{one}"] }
+  end
+
+  # And whether a plan with them follows it.
+  def self.follows?(settings)
+    settings.fetch("strategy_on", true) && set_up?(settings)
+  end
+
+  def tax_strategy_set_up?
+    RetirementPlan::TaxStrategies.set_up?(attributes)
+  end
+
+  def tax_strategy?
+    RetirementPlan::TaxStrategies.follows?(attributes)
   end
 
   # Nil for a plan that follows none, has switched it off or doesn't work tax out by the brackets.
@@ -32,6 +66,11 @@ module RetirementPlan::TaxStrategies
   # The settings a strategy changes, as RetirementPlan::Optimizer::Try has them.
   def strategy_settings
     attributes.slice(*STRATEGY_ATTRIBUTES, "withdrawal_order")
+  end
+
+  # The same plan with its strategy switched off: a copy, not to be saved.
+  def without_strategy
+    self.class.find(id).tap { |copy| copy.strategy_on = false }
   end
 
   # What a strategy is compared with. For a What If that is the draft, any other
@@ -61,12 +100,23 @@ module RetirementPlan::TaxStrategies
 
   private
     def strategy_from(attributes, as_of:)
-      bracket, converts, shields, from_age, until_age, cap, subsidy_limit, surcharge_tier, gains_limit, on = attributes.values_at(*STRATEGY_ATTRIBUTES)
-      return if on == false || bracket.nil? || !(converts || shields) || birth_year.nil? || !bracket_taxes?
+      return if !RetirementPlan::TaxStrategies.follows?(attributes) || birth_year.nil? || !bracket_taxes?
 
-      RetirementPlan::TaxStrategy.new(bracket: bracket, convert: converts || false, shield: shields || false, from_year: from_age && birth_year + from_age,
-                                      until_year: until_age && birth_year + until_age, yearly_cap: cap, base_year: as_of.year, inflation_rate: inflation_rate,
-                                      subsidy_limit: subsidy_limit, surcharge_tier: surcharge_tier, gains_limit: gains_limit || false)
+      settings = BLANK.merge(attributes)
+      RetirementPlan::TaxStrategy.new(
+        target: settings["strategy_target"].to_sym, bracket: settings["strategy_bracket"], income_target: settings["strategy_income_target"],
+        surcharge_tier: settings["strategy_surcharge_tier"], subsidy_limit: settings["strategy_subsidy_limit"],
+        gains_bracket: settings["strategy_gains_limit"], avoid_investment_tax: settings["strategy_avoids_niit"],
+        convert: settings["strategy_converts"], shield: settings["strategy_shields"], harvest: settings["strategy_harvests"],
+        years: years_between(settings, "strategy"), converting: years_between(settings, "conversions"), shielding: years_between(settings, "shields"),
+        harvesting: years_between(settings, "harvests"), conversion_cap: settings["conversions_yearly_cap"], harvest_cap: settings["harvests_yearly_cap"],
+        base_year: as_of.year, inflation_rate: inflation_rate
+      )
+    end
+
+    def years_between(settings, prefix)
+      from, to = settings.values_at("#{prefix}_from_age", "#{prefix}_until_age")
+      (from && birth_year + from)..(to && birth_year + to)
     end
 
     # An empty Roth for everyone with money to convert and none of their own to

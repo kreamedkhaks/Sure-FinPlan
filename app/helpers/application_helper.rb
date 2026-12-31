@@ -195,10 +195,12 @@ module ApplicationHelper
   def planning_nav_items
     steps = planning_step_items
     [
-      { name: t("layouts.application.nav.planning_plan"), path: planning_root_path, icon: "map", icon_custom: false, active: steps.any? { |step| step[:active] }, accent: true, children: steps },
+      { name: t("layouts.application.nav.planning_plan"), path: planning_root_path, icon: "map", icon_custom: false, active: steps.any? { |step| step[:active] }, accent: true, children: steps, children_id: "planning-steps" },
       { name: t("layouts.application.nav.planning_accounts"), path: planning_accounts_path, icon: "landmark", icon_custom: false, active: page_active?(planning_accounts_path) || @planning_step == planning_accounts_path, accent: true },
       { name: t("layouts.application.nav.planning_retirement"), path: retirement_plan_path, icon: "sunrise", icon_custom: false, active: page_active?(retirement_plan_path) && @planning_step.nil?, accent: true },
       *planning_assumption_items.map { |item| item.merge(icon_custom: false, accent: true, desktop_only: true) },
+      # On a phone what is in it is among the plan's steps.
+      { name: t("layouts.application.nav.planning_optimize"), path: planning_tax_strategy_path, icon: "sparkles", icon_custom: false, active: false, accent: true, desktop_only: true, children: planning_optimize_items, children_id: "planning-optimize" },
       # On a wide screen the plans are at the bottom of the menu.
       { name: t("layouts.application.nav.planning_plans"), path: planning_plans_path, icon: "copy", icon_custom: false, active: page_active?(planning_plans_path), accent: true, mobile_only: true }
     ]
@@ -210,9 +212,16 @@ module ApplicationHelper
     {
       overview: [ planning_root_path, "telescope" ], milestones: [ planning_milestones_path, "flag" ], income: [ planning_income_path, "banknote" ],
       expenses: [ planning_expenses_path, "shopping-bag" ], assets: [ planning_assets_path, "house" ], flows: [ planning_flows_path, "arrow-left-right" ],
-      optimize: [ planning_optimization_path, "sparkles" ], compare: [ planning_comparison_path, "scale" ]
+      compare: [ planning_comparison_path, "scale" ]
     }.map do |step, (path, icon)|
       { name: t("layouts.application.nav.planning_#{step}"), path: path, icon: icon, active: step == :overview ? current_page?(path) : page_active?(path) || path == @planning_step }
+    end
+  end
+
+  # What can be made better about a plan, each with a page of its own.
+  def planning_optimize_items
+    { tax_strategy: [ planning_tax_strategy_path, "landmark" ] }.map do |topic, (path, icon)|
+      { name: t("layouts.application.nav.planning_#{topic}"), path: path, icon: icon, active: page_active?(path) || path == @planning_step }
     end
   end
 

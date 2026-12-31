@@ -1,0 +1,15 @@
+<%# locals: (f:, plan:) %>
+<%# How high the target is: one field, of the kind of target chosen. %>
+<% parts = ->(target) { { form_parts_target: "part", answer: "target", when: target } } %>
+<%= tag.div data: parts.call("bracket") do %>
+  <%= f.select :strategy_bracket, strategy_bracket_options(plan), { label: t("tax_strategies.targets.bracket.name"), help_text: t("tax_strategies.targets.bracket.explain"), selected: plan.strategy_bracket || 12 } %>
+<% end %>
+<%= tag.div data: parts.call("surcharge") do %>
+  <%= f.select :strategy_surcharge_tier, strategy_surcharge_options(plan), { label: t("tax_strategies.targets.surcharge.name"), help_text: t("tax_strategies.targets.surcharge.explain"), selected: plan.strategy_surcharge_tier || 0 }, id: "strategy_surcharge_target" %>
+<% end %>
+<%= tag.div data: parts.call("subsidy") do %>
+  <%= f.select :strategy_subsidy_limit, strategy_subsidy_options, { label: t("tax_strategies.targets.subsidy.name"), help_text: t("tax_strategies.targets.subsidy.explain"), selected: plan.strategy_subsidy_limit || RetirementPlan::HealthCosts::SUBSIDY_LIMITS.last }, id: "strategy_subsidy_target" %>
+<% end %>
+<%= tag.div data: parts.call("income") do %>
+  <%= f.number_field :strategy_income_target, label: t("tax_strategies.targets.income.field", currency: Money::Currency.new(Current.family.currency).symbol), help_text: t("tax_strategies.targets.income.explain"), min: 1, step: "any", required: true, value: plan.strategy_income_target&.to_i || 50_000 %>
+<% end %>

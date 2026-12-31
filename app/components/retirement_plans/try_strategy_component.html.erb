@@ -1,9 +1,9 @@
-<%= form_with url: planning_optimization_path(plan_id: plan.id, goal: goal), method: :patch, data: { turbo_frame: "_top" } do %>
+<%= form_with url: planning_tax_strategy_path(plan_id: plan.id), method: :patch, data: { turbo_frame: "_top" } do %>
   <% settings.except("withdrawal_order").each do |attribute, value| %>
     <%= hidden_field_tag "retirement_plan[#{attribute}]", value, id: nil %>
   <% end %>
   <% [ "", *settings["withdrawal_order"] ].each do |source| %>
     <%= hidden_field_tag "retirement_plan[withdrawal_order][]", source, id: nil %>
   <% end %>
-  <%= render DS::Button.new(text: t("retirement_plans.optimizer.try"), variant: "secondary", size: full_width ? "md" : "sm", full_width: full_width, type: "submit", "aria-label": t("retirement_plans.optimizer.try_this", name: name)) %>
+  <%= render DS::Button.new(text: t("retirement_plans.strategy_results.apply"), variant: variant, size: size, type: "submit", "aria-label": t("retirement_plans.strategy_results.apply_this", name: name)) %>
 <% end %>

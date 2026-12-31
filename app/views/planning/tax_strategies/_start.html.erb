@@ -1,0 +1,11 @@
+<%# locals: (plan:) %>
+<%# The three ways to a tax strategy. %>
+<section id="strategy-start" class="max-w-xl mx-auto py-4 sm:py-10">
+  <h2 class="text-2xl font-semibold text-primary"><%= t(".title") %></h2>
+  <p class="text-secondary mt-2"><%= t(".body") %></p>
+  <div class="mt-6 divide-y divide-subdued">
+    <% { new: "sliders-horizontal", common: "library", optimize: "sparkles" }.each do |path, icon| %>
+      <div class="py-2"><%= render DS::ChoiceRow.new(title: t(".#{path}"), description: t(".#{path}_hint"), icon: icon, href: setup_planning_tax_strategy_path(path: path, plan_id: params[:plan_id])) %></div>
+    <% end %>
+  </div>
+</section>

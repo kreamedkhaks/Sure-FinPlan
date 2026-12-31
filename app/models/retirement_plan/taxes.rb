@@ -237,28 +237,43 @@ class RetirementPlan::Taxes
 
   # How much more could come out of pre-tax accounts in a year before any of it
   # is taxed above the bracket of this rate in percent. `partner_share` is the
-  # partner's part of it. To the cent, and never below zero.
-  def room(year, income, bracket:, partner_share: 0.5)
-    table = Tables::FEDERAL.fetch(@filing)[:brackets]
-    top = table[table.index { |rate, _| rate == bracket } + 1]&.last or return Float::INFINITY
-    top *= level(year, Tables::FEDERAL_YEAR)
+  # partner's part of it. To the cent, and never below zero. With `as: :gain` it
+  # is how much more in gains, which count toward the bracket as well.
+  def room(year, income, bracket:, partner_share: 0.5, as: :income)
+    top = top_of(:brackets, year, bracket) or return Float::INFINITY
+    return taxable_room(year, income, top: top, partner_share: partner_share, as: as) if as == :gain
+
     room_under(top, income, partner_share) { |*amounts| ordinary_taxable(year, *amounts) }
   end
 
-  # The same before a return's income is over `top`, counted before deductions,
-  # with all of Social Security in it when `benefits`.
-  def income_room(year, income, top:, partner_share: 0.5, benefits: false)
-    room_under(top, income, partner_share) do |*amounts|
+  # The same before gains are taxed above this rate in percent.
+  def gains_room(year, income, bracket:, partner_share: 0.5, as: :income)
+    top = top_of(:gains, year, bracket) or return Float::INFINITY
+    taxable_room(year, income, top: top, partner_share: partner_share, as: as)
+  end
+
+  # Before all that is taxed, gains included, comes to `top`.
+  def taxable_room(year, income, top:, partner_share: 0.5, as: :income)
+    room_under(top, income, partner_share, as: as) { |*amounts| all_taxable(year, *amounts) }
+  end
+
+  # Before the tax on investment income starts, which the law keeps fixed.
+  def untaxed_investment_room(year, income, partner_share: 0.5, as: :income)
+    income_room(year, income, top: INVESTMENT_INCOME[:over][@column], partner_share: partner_share, as: as)
+  end
+
+  # Before a return's income is over `top`, counted before deductions, with all
+  # of Social Security in it when `benefits`.
+  def income_room(year, income, top:, partner_share: 0.5, benefits: false, as: :income)
+    room_under(top, income, partner_share, as: as) do |*amounts|
       gross, _, _, taxed = income_of(year, *amounts)
       benefits ? gross - taxed + amounts.first.sum { |person, _| person.social_security } : gross
     end
   end
 
-  # The same before the tax on gains leaves its 0% bracket. What has to be taken
-  # as a gain may be over it on its own.
-  def gains_room(year, income, partner_share: 0.5)
-    top = Tables::FEDERAL.fetch(@filing)[:gains][1].last * level(year, Tables::FEDERAL_YEAR)
-    room_under(top, income, partner_share) { |*amounts| ordinary_taxable(year, *amounts) + amounts[2] }
+  # What a year's federal income tax is on, after deductions.
+  def taxable(year, income)
+    returns(income).sum { |amounts| [ all_taxable(year, *amounts), 0 ].max }
   end
 
   # The share of the next dollars out of a pre-tax account that goes to tax, with
@@ -322,16 +337,16 @@ class RetirementPlan::Taxes
     end
 
     # The least room any return has, for what it counts as the block says.
-    def room_under(top, income, partner_share, &counted)
+    def room_under(top, income, partner_share, as: :income, &counted)
       filed = returns(income)
       shares = filed.one? ? [ 1.0 ] : [ 1.0 - partner_share, partner_share.to_f ]
-      filed.zip(shares).filter_map { |amounts, share| room_on(top, *amounts, &counted) / share if share.positive? }.min
+      filed.zip(shares).filter_map { |amounts, share| room_on(top, *amounts, as: as, &counted) / share if share.positive? }.min
     end
 
     # Of one return. More income can bring in more of Social Security and leave
     # less of a deduction, so where it meets the top is searched for.
-    def room_on(top, people, withdrawals, gains, interest)
-      left = ->(more) { top - yield(people, withdrawals + more, gains, interest) }
+    def room_on(top, people, withdrawals, gains, interest, as:)
+      left = ->(more) { top - (as == :gain ? yield(people, withdrawals, gains + more, interest) : yield(people, withdrawals + more, gains, interest)) }
       low, high = 0.0, left.call(0)
       return 0.0 if high <= 0
       # A dollar counts for one at least, so there is never room for more.
@@ -348,6 +363,17 @@ class RetirementPlan::Taxes
     def ordinary_taxable(year, people, withdrawals, gains, interest)
       gross, _, ordinary, benefits = income_of(year, people, withdrawals, gains, interest)
       ordinary + benefits - deduction(year, people.map { |_, birth_year| year - birth_year }, gross)
+    end
+
+    def all_taxable(year, people, withdrawals, gains, interest)
+      ordinary_taxable(year, people, withdrawals, gains, interest) + gains
+    end
+
+    # Where the bracket of this rate ends that year; nil for the last one.
+    def top_of(table, year, rate)
+      brackets = Tables::FEDERAL.fetch(@filing).fetch(table)
+      top = brackets[brackets.index { |one, _| one == rate } + 1]&.last
+      top && top * level(year, Tables::FEDERAL_YEAR)
     end
 
     # Who files together, with their share of what comes out of the accounts.

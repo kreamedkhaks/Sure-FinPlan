@@ -15,9 +15,9 @@ class RetirementPlan::HealthCosts
   # A year's surcharge goes by the income of this many years before.
   LOOKBACK = 2
   # Limits a strategy can keep to: the subsidy's in percent of the poverty level,
-  # and the number of surcharges it accepts.
-  SUBSIDY_LIMITS = [ 200, 300, MARKETPLACE[:limit] ].freeze
-  SURCHARGE_TIERS = (0..2).to_a.freeze
+  # where help changes, and the number of surcharges it accepts.
+  SUBSIDY_LIMITS = [ 100, 138, 150, 200, 250, 300, MARKETPLACE[:limit] ].freeze
+  SURCHARGE_TIERS = MEDICARE[:surcharges].each_index.to_a.freeze
   # Money is rounded to the cent on its way here.
   ROUNDING = 1.0
 
@@ -51,16 +51,17 @@ class RetirementPlan::HealthCosts
                                           subsidy: subsidy(year, returned, coverage).round(2).to_d)
   end
 
-  # How much more income a year has room for under a strategy's limits. The
-  # lowest counts, and those that don't matter to the year are left out.
-  def room(year, income, coverage, strategy, partner_share: 0.5)
+  # How much more income a year has room for under what a strategy says of
+  # health insurance, or `as: :gain` more in gains. The lowest counts. A limit
+  # is left out in years it doesn't matter to, and a target never is.
+  def room(year, income, coverage, strategy, partner_share: 0.5, as: :income)
     rooms = []
-    if strategy.subsidy_limit && coverage.premium.positive?
+    if strategy.target == :subsidy || (strategy.subsidy_limit && coverage&.premium&.positive?)
       size = household(@taxes.returned(year, income).size)
-      rooms << @taxes.income_room(year, income, top: poverty(year, size) * strategy.subsidy_limit / 100, partner_share: partner_share, benefits: true)
+      rooms << @taxes.income_room(year, income, top: poverty(year, size) * strategy.subsidy_limit / 100, partner_share: partner_share, benefits: true, as: as)
     end
-    if strategy.surcharge_tier && coverage.medicare_ahead
-      rooms << @taxes.income_room(year, income, top: surcharge_from(year + LOOKBACK, strategy.surcharge_tier), partner_share: partner_share)
+    if strategy.target == :surcharge || (strategy.surcharge_tier && coverage&.medicare_ahead)
+      rooms << @taxes.income_room(year, income, top: surcharge_from(year + LOOKBACK, strategy.surcharge_tier), partner_share: partner_share, as: as)
     end
     rooms.min || Float::INFINITY
   end

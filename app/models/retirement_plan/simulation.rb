@@ -224,6 +224,8 @@ class RetirementPlan::Simulation
     @accounts = accounts
     @taxes = taxes&.with_moments(moments)
     @health = health.with_taxes(@taxes) if health && taxes && streams.any?(&:coverage)
+    # Its limits are something a strategy can aim for without any insurance.
+    @strategy_health = health&.with_taxes(@taxes) if @taxes
     @savings_mix = savings_mix
     @return_rate = expected_annual_return.to_d
     @inflation_rate = inflation_rate.to_d
@@ -321,15 +323,6 @@ class RetirementPlan::Simulation
     rows.sum(BigDecimal("0")) { |row| taxes_in(row.year).health } if @health
   end
 
-  # The share of all income that goes to tax over the plan's whole years. Nil as
-  # in #taxes_in, and without income.
-  def average_tax_rate
-    return if @taxes.nil?
-
-    income = whole_years.sum { |year| taxed_flows.income_in(year).total / growth_to_year(year - first_year).to_f }
-    whole_years.sum { |year| taxes_in(year).total }.to_f / income if income.positive?
-  end
-
   # What accounts give over the plan, in today's money, by account id. The block
   # is given each year's RetirementPlan::AccountLedger::Record for its amounts.
   def lifetime_by_account
@@ -341,6 +334,21 @@ class RetirementPlan::Simulation
   # And in penalties for taking money out early.
   def lifetime_penalties
     accounts ? records.sum(BigDecimal("0")) { |record| record.accounts.penalty / inflation_to_end_of(record.year) } : BigDecimal("0")
+  end
+
+  # All that came in and was looked at for tax, in today's money, and what had to
+  # come out of pre-tax accounts. Both need accounts and tax.
+  def lifetime_income
+    records.sum(BigDecimal("0")) { |record| record.taxed_income.total.to_d / inflation_to_end_of(record.year) }
+  end
+
+  def lifetime_required
+    records.sum(BigDecimal("0")) { |record| record.accounts.required.values.sum / inflation_to_end_of(record.year) }
+  end
+
+  # What Medicare adds for the plan's income, in today's money.
+  def lifetime_surcharges
+    rows.sum(BigDecimal("0")) { |row| taxes_in(row.year).surcharge } if @taxes
   end
 
   # What the accounts still hold at the end that was never taxed, in today's
@@ -359,6 +367,13 @@ class RetirementPlan::Simulation
 
     records
     ledger.untaxed_by_year.to_h { |year, held| [ year, held.transform_values { |amount| amount.to_d / inflation_to_end_of(year) } ] }
+  end
+
+  # What a year's tax is on, in today's money: `taxable` after federal
+  # deductions, and `total` all that came in. Needs accounts and tax.
+  def taxed_in(year)
+    income = records.fetch(year - first_year).taxed_income
+    { taxable: @taxes.taxable(year, income), total: income.total }.transform_values { |amount| amount.to_d / inflation_to_end_of(year) }
   end
 
   # The part of each year's contribution that goes into a workplace plan.
@@ -571,7 +586,7 @@ class RetirementPlan::Simulation
     end
 
     def ledger
-      @ledger ||= RetirementPlan::AccountLedger.new(accounts, taxes: @taxes, health: @health)
+      @ledger ||= RetirementPlan::AccountLedger.new(accounts, taxes: @taxes, health: @strategy_health)
     end
 
     # Each year before tax. Before retirement: the contribution, less manual

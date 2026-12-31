@@ -57,22 +57,19 @@ class Planning::ComparisonsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#what-if", count: 0
   end
 
-  test "a strategy being tried is named, led by its goal and charted by what it changes" do
+  test "a strategy being tried is named and charted by what it changes" do
     accounts(:investment).accountable.update!(subtype: "ira")
     @plan.update!(tax_by_bracket: true)
     draft = @plan.start_what_if!
     draft.update!(strategy_bracket: 12, strategy_converts: true)
 
-    get planning_comparison_url(first: @plan.id, second: draft.id, goal: "taxes")
+    get planning_comparison_url(first: @plan.id, second: draft.id)
 
-    assert_select "#tried-strategy h2", text: /up to the 12% bracket/
-    assert_select "[data-strategy-headline]", text: /tax over the plan/
-    assert_equal "taxes", css_select("[data-comparison]").first["data-comparison"]
+    assert_select "#tried-strategy h2", text: /Convert to 12%/
     assert_select "[data-strategy-chart=taxes]"
     assert_select "#plan-comparison-chart", count: 0
 
-    get planning_comparison_url(first: @plan.id, second: draft.id, goal: "estate", measure: "net_worth")
-    assert_equal "net_estate", css_select("[data-comparison]").first["data-comparison"]
+    get planning_comparison_url(first: @plan.id, second: draft.id, measure: "net_worth")
     assert_select "[data-strategy-chart=net_worth]"
   end
 

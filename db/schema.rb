@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_130100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2604,8 +2604,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_130100) do
     t.integer "insurance_household_size"
     t.integer "strategy_subsidy_limit"
     t.integer "strategy_surcharge_tier"
-    t.boolean "strategy_gains_limit", default: false, null: false
+    t.integer "strategy_gains_limit"
     t.boolean "strategy_on", default: true, null: false
+    t.string "strategy_target", default: "bracket", null: false
+    t.decimal "strategy_income_target", precision: 19, scale: 4
+    t.boolean "strategy_avoids_niit", default: false, null: false
+    t.boolean "strategy_harvests", default: false, null: false
+    t.integer "strategy_from_age"
+    t.integer "strategy_until_age"
+    t.integer "shields_from_age"
+    t.integer "shields_until_age"
+    t.integer "harvests_from_age"
+    t.integer "harvests_until_age"
+    t.decimal "harvests_yearly_cap", precision: 19, scale: 4
     t.index ["savings_account_id"], name: "index_retirement_plans_on_savings_account_id"
     t.index ["user_id", "name"], name: "index_retirement_plans_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_retirement_plans_on_user_id", unique: true, where: "main"
@@ -2627,6 +2638,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_130100) do
     t.check_constraint "success_target > 0::numeric AND success_target <= 1::numeric", name: "chk_retirement_plans_success_target"
     t.check_constraint "tax_local_rate IS NULL OR tax_local_rate >= 0::numeric AND tax_local_rate < 1::numeric", name: "chk_retirement_plans_tax_local_rate"
     t.check_constraint "(num_nonnulls(part_time_share, part_time_from, part_time_to) = ANY (ARRAY[0, 3])) AND (part_time_from IS NULL OR part_time_from <= part_time_to)", name: "chk_retirement_plans_part_time_years"
+    t.check_constraint "harvests_from_age IS NULL OR harvests_until_age IS NULL OR harvests_from_age <= harvests_until_age", name: "chk_retirement_plans_harvests_ages"
+    t.check_constraint "harvests_yearly_cap IS NULL OR harvests_yearly_cap > 0::numeric", name: "chk_retirement_plans_harvests_yearly_cap"
+    t.check_constraint "shields_from_age IS NULL OR shields_until_age IS NULL OR shields_from_age <= shields_until_age", name: "chk_retirement_plans_shields_ages"
+    t.check_constraint "strategy_from_age IS NULL OR strategy_until_age IS NULL OR strategy_from_age <= strategy_until_age", name: "chk_retirement_plans_strategy_ages"
+    t.check_constraint "strategy_income_target IS NULL OR strategy_income_target > 0::numeric", name: "chk_retirement_plans_strategy_income_target"
+    t.check_constraint "strategy_target::text = ANY (ARRAY['bracket'::character varying, 'surcharge'::character varying, 'subsidy'::character varying, 'income'::character varying]::text[])", name: "chk_retirement_plans_strategy_target"
     t.check_constraint "part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plans_part_time_share"
     t.check_constraint "pay_growth_rate >= '-0.2'::numeric AND pay_growth_rate <= 0.2", name: "chk_retirement_plans_pay_growth_rate"
     t.check_constraint "partner_birth_month IS NULL OR partner_birth_month >= 1 AND partner_birth_month <= 12", name: "chk_retirement_plans_partner_birth_month"

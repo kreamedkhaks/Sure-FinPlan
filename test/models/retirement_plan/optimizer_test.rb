@@ -161,14 +161,12 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
   test "a strategy switched off does nothing and keeps its settings" do
     plain = optimizer.current
     @plan.update!(strategy_bracket: 12, strategy_converts: true, conversions_until_age: 70)
-    without = optimizer.without_strategy
-    assert_equal [ 12, true, 70, false ], without.settings.values_at("strategy_bracket", "strategy_converts", "conversions_until_age", "strategy_on")
+    assert_not_equal plain.taxes, optimizer.current.taxes
 
     @plan.update!(strategy_on: false)
-    assert_equal [ plain.taxes, plain.net_estate ], [ without.taxes, without.net_estate ]
-    assert_equal plain.taxes, optimizer.current.taxes
+    assert_equal [ 12, true, 70 ], optimizer.current.settings.values_at("strategy_bracket", "strategy_converts", "conversions_until_age")
+    assert_equal [ plain.taxes, plain.net_estate ], [ optimizer.current.taxes, optimizer.current.net_estate ]
     assert_not optimizer.current.strategy?
-    assert_nil optimizer.without_strategy
     assert_nil RetirementPlan.find(@plan.id).tax_strategy(as_of: @as_of)
   end
 
@@ -184,6 +182,63 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
     assert_not optimizer.possible?
     @plan.update!(tax_by_bracket: true, retirement_date: nil)
     assert_not optimizer.possible?
+  end
+
+  test "tries every module and mix of them, and only what the plan has accounts for" do
+    mixes = ->(found) { found.tried.values.select(&:strategy?).map { |one| RetirementPlan::TaxStrategies::MODULES.select { |name| one.settings["strategy_#{name}"] } }.uniq }
+    found = optimizer(depth: "quick").tap(&:ranked)
+    assert_equal [ %w[converts], %w[converts shields], %w[shields] ], mixes.call(found).sort
+
+    open_brokerage
+    found = optimizer(depth: "quick").tap(&:ranked)
+    assert_equal 7, mixes.call(found).size
+  end
+
+  test "a deeper search tries more, never finds less, and aims for more kinds of target" do
+    quick, standard = %w[quick standard].map { |depth| optimizer(depth: depth).tap(&:ranked) }
+
+    assert_operator quick.tried.size, :<, standard.tried.size
+    assert_operator standard.ranked.first.net_estate, :>=, quick.ranked.first.net_estate
+    kinds = optimizer(depth: "extreme").send(:targets).map { |target| target.fetch("strategy_target", "bracket") }.uniq
+    assert_equal RetirementPlan::TaxStrategies::TARGETS.keys, kinds
+  end
+
+  test "a search goes on from where it ran out of time" do
+    whole = optimizer(depth: "quick").tap(&:ranked)
+    stopped = optimizer(depth: "quick")
+    assert_not stopped.advance(seconds: -1)
+    assert_empty stopped.tried
+
+    part = whole.tried.first(5).to_h
+    resumed = optimizer(depth: "quick", tried: part)
+    assert resumed.advance(seconds: 60)
+    assert_equal whole.ranked, resumed.ranked
+  end
+
+  test "the lowest tax rate and the fewest required withdrawals are goals too" do
+    %w[rate required].each do |goal|
+      found = optimizer(goal: goal, depth: "quick")
+      assert found.better?(found.ranked.first), goal
+    end
+    assert_not_includes RetirementPlan::Optimizer.goals_for(@plan), "surcharges"
+  end
+
+  test "even a quick search does as well as the common strategies" do
+    open_brokerage
+    found = optimizer(depth: "quick")
+    RetirementPlan::CommonStrategies::ALL.each do |key, settings|
+      common = found.attempt(RetirementPlan::TaxStrategies::BLANK.merge(settings, "withdrawal_order" => []))
+      assert_operator found.ranked.first.net_estate, :>=, common.net_estate, key
+    end
+  end
+
+  test "every common strategy can be used" do
+    RetirementPlan::CommonStrategies::ALL.each do |key, settings|
+      @plan.assign_attributes(RetirementPlan::TaxStrategies::BLANK.merge(settings))
+      assert @plan.valid?, key
+      assert @plan.tax_strategy(as_of: @as_of), key
+    end
+    assert_equal 13, RetirementPlan::CommonStrategies::ALL.size
   end
 
   test "a path adds up what its strategy changes, by account" do

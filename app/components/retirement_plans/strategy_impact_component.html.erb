@@ -1,0 +1,33 @@
+<%= helpers.turbo_frame_tag id, class: "block" do %>
+  <%= tag.section class: "bg-container rounded-xl shadow-border-xs p-5 space-y-4", data: { strategy_impact: metric } do %>
+    <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span class="<%= tone %>"><%= helpers.icon(tone_icon, color: "current") %></span>
+          <% if changed? %>
+            <span class="text-2xl font-bold tabular-nums privacy-sensitive <%= tone %>"><%= short(change.abs) %></span>
+          <% end %>
+          <span class="text-secondary"><%= t("retirement_plans.strategy_impact.#{direction}") %></span>
+          <%= render DS::Menu.new(variant: "button", placement: "bottom-start") do |menu| %>
+            <% menu.with_button(text: t("tax_strategies.metrics.#{metric}.inline"), variant: "ghost", icon: "chevron-down", icon_position: :right, size: "sm", aria: { label: t("retirement_plans.strategy_impact.choose", metric: t("tax_strategies.metrics.#{metric}.name")) }) %>
+            <% metrics.each do |one| %>
+              <% menu.with_item(variant: "link", text: t("tax_strategies.metrics.#{one}.name"), selected: one == metric, href: href(one), frame: id) %>
+            <% end %>
+          <% end %>
+        </div>
+        <p class="text-sm text-secondary mt-1 privacy-sensitive"><%= sentence %></p>
+      </div>
+      <dl class="text-sm tabular-nums shrink-0">
+        <% if share %>
+          <div class="flex justify-between gap-4"><dt class="text-secondary"><%= t("retirement_plans.strategy_impact.change") %></dt><dd class="font-medium <%= tone %>"><%= share %></dd></div>
+        <% end %>
+        <div class="flex justify-between gap-4"><dt class="text-secondary"><%= name %></dt><dd class="font-medium text-primary privacy-sensitive"><%= short(figure) %></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-secondary"><%= other_name %></dt><dd class="font-medium text-primary privacy-sensitive"><%= short(other_figure) %></dd></div>
+      </dl>
+    </div>
+    <% if chart %>
+      <p class="text-xs text-secondary"><%= t("tax_strategies.metrics.#{metric}.hint") %> <%= t("retirement_plans.strategy_impact.todays_money") unless metric == "effective_rate" %></p>
+      <%= render chart %>
+    <% end %>
+  <% end %>
+<% end %>

@@ -1,0 +1,28 @@
+<%# locals: (f:, plan:) %>
+<%# Ceilings below the target, each with a switch. One of the same kind as the target would say the same twice. %>
+<% limits = {
+     "gains" => [ :strategy_gains_limit, strategy_gains_options(plan) ],
+     "niit" => nil,
+     "surcharge" => [ :strategy_surcharge_tier, strategy_surcharge_options(plan) ],
+     "subsidy" => [ :strategy_subsidy_limit, strategy_subsidy_options, RetirementPlan::HealthCosts::SUBSIDY_LIMITS.last ]
+   } %>
+<div class="rounded-xl border border-secondary divide-y divide-subdued">
+  <% limits.each do |limit, (attribute, options, usual)| %>
+    <%= tag.div class: "p-4 space-y-3", data: { form_parts_target: "part", answer: "target", unless: limit } do %>
+      <%= render DS::SettingRow.new(label: t("tax_strategies.limits.#{limit}.name"), hint: t("tax_strategies.limits.#{limit}.hint")) do |row| %>
+        <% if attribute %>
+          <%= render DS::Toggle.new(id: "strategy-limit-#{limit}", name: "limits[#{limit}]", checked: plan.public_send(attribute).present? && plan.strategy_target != limit, "aria-labelledby": row.label_id, "aria-describedby": row.hint_id,
+                                    data: { form_parts_target: "answer", answer: limit }) %>
+        <% else %>
+          <%= f.toggle :strategy_avoids_niit, "aria-labelledby": row.label_id, "aria-describedby": row.hint_id %>
+        <% end %>
+      <% end %>
+      <% if attribute %>
+        <%= f.hidden_field attribute, value: "", id: nil %>
+        <%= tag.div data: { form_parts_target: "part", answer: limit, when: "true" } do %>
+          <%= f.select attribute, options, { label: t("tax_strategies.limits.#{limit}.field"), selected: plan.public_send(attribute) || usual || options.first.last }, id: "strategy_#{limit}_limit" %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

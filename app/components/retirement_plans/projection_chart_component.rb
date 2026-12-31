@@ -58,7 +58,8 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   #   years, for the `plan-inputs` controller around the chart
   # @param months_path [Proc, nil] called with a year, the path to its months,
   #   which choosing its column then opens
-  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_amounts: nil, compared_name: nil, name: nil, parts: [], measure: nil, amounts: nil, breakdown: {}, plot_height: PLOT_HEIGHT, adjustable: false, months_path: nil)
+  # @param percent [Boolean] whether the measure is a share, such as 0.12
+  def initialize(simulation:, markers:, currency:, id:, range: nil, compared: nil, compared_amounts: nil, compared_name: nil, name: nil, parts: [], measure: nil, amounts: nil, breakdown: {}, plot_height: PLOT_HEIGHT, adjustable: false, months_path: nil, percent: false)
     @simulation = simulation
     @markers = markers
     @currency = currency
@@ -75,6 +76,7 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
     @plot_height = plot_height
     @adjustable = adjustable
     @months_path = months_path
+    @percent = percent
   end
 
   def adjustable?
@@ -211,9 +213,18 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
   def summary
     highest = rows.max_by { |row| value(row) }
     t(measure ? "retirement_plans.planner.measure_summary" : "retirement_plans.planner.chart_summary", measure: measure,
-      from: helpers.short_money(money(value(rows.first))), from_age: rows.first.age,
-      peak: helpers.short_money(money(value(highest))), peak_age: highest.age,
-      to: helpers.short_money(money(value(rows.last))), to_age: rows.last.age)
+      from: short(value(rows.first)), from_age: rows.first.age,
+      peak: short(value(highest)), peak_age: highest.age,
+      to: short(value(rows.last)), to_age: rows.last.age)
+  end
+
+  # An amount on the axis, and in full.
+  def short(amount)
+    @percent ? helpers.plan_percentage(amount) : helpers.short_money(money(amount))
+  end
+
+  def exact(amount)
+    @percent ? helpers.plan_percentage(amount) : money(amount).format(precision: 0)
   end
 
   def money(amount)

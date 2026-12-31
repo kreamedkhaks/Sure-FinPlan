@@ -13,7 +13,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 
 | Area | Built | Not built |
 | --- | --- | --- |
-| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Optimize, Compare) under one heading, pages for Chance of success, Taxes, and Growth and inflation beside them, and the plans at the bottom; an expense, income, account, property or milestone opens beside its chart in a shared panel | |
+| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading, pages for Chance of success, Taxes, and Growth and inflation beside them, an Optimize group with Tax strategy in it, and the plans at the bottom; an expense, income, account, property or milestone opens beside its chart in a shared panel | |
 | Net worth | Savings, property, vehicles and debts projected together | Buying or selling a home or car in the plan |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
@@ -24,7 +24,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Withdrawals | An order by type of money that the user can change, and a chosen account for savings | Savings priorities, a cash reserve |
 | Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, and each year's rates and filled brackets, for plans in dollars | Other countries' brackets |
 | Health insurance | The marketplace subsidy and Medicare's surcharges from each year's income, on lines with those presets, in dollars | Medicaid, premiums of a chosen plan |
-| Optimizer | Roth conversions and pre-tax withdrawals held to a federal bracket, a lower limit for untaxed gains, the insurance subsidy or Medicare's surcharges, a switch that keeps a strategy's settings, a search over them and the withdrawal order by estate, tax, net worth or insurance costs, charted by year against the plan, with what each changes over the plan and in each account, and tried as a What If, which is still compared with the plan's own strategy | Income limits in dollars, gain harvesting, tax that follows each simulated market |
+| Tax strategy | Roth conversions, pre-tax withdrawals held back and gains harvested, up to a federal bracket, a Medicare surcharge, a multiple of the poverty level or a set income, with further limits, ages and yearly caps; set up step by step, from a list of common ones, or by a search of four depths over them and the withdrawal order for one of seven goals; its own page with what it changes by year, over the plan and in each account; opened as a What If | The accounts each part draws on, a page for each part, flexible spending, tax that follows each simulated market |
 | Estate | What is left at the end of the plan after debts, heirs' tax, costs, charity and federal estate tax, and in the comparison of two plans | State estate tax, trusts, tax on a home's gain |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart | Historical returns, flexible spending |
 
@@ -113,9 +113,9 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
 - `health_costs.rb`: what income adds to the price of health insurance or takes off; `premium_estimate.rb` what a line for it starts at.
 - `withdrawal_order.rb`: which type of money pays first.
-- `tax_strategy.rb`: a bracket to stay within and what is done up to it; `tax_strategies.rb` a plan's own. `AccountLedger` carries it out, inside the year that settles its tax.
-- `optimizer.rb`: searches for the best one, and works out how much of its gain is only from unspent required withdrawals sitting in an account that grows less (`#idle`); `optimizer_cache.rb` keeps the answer. On a What If the search goes by `TaxStrategies#with_saved_strategy`, so what a try is compared with stays put.
-- `strategy_path.rb`: tax, estate and net worth by year under one strategy, and what it adds up to over the plan and in each account, for `StrategyChartComponent` and `StrategyEffectsComponent` on Optimize and Compare. Years past the limit count only for a strategy that holds withdrawals back. `Optimizer#path_of` and `Comparison::Side#path` give one; the cache holds none.
+- `tax_strategy.rb`: what income to fill up to, the limits on it, and what is done up to there; `tax_strategies.rb` a plan's own, and `common_strategies.rb` the ready-made ones. `AccountLedger` carries it out, inside the year that settles its tax.
+- `optimizer.rb`: searches for the best one, a part at a time with `#advance`, and works out how much of its gain is only from unspent required withdrawals sitting in an account that grows less (`#idle`). `optimizer_cache.rb` runs a few seconds of it for each request and keeps the tries, so a page that asks again goes on from there and no background job is needed. Every try is compared with the plan without a strategy.
+- `strategy_path.rb`: each of its `METRICS` by year and over the plan under one strategy, for `StrategyImpactComponent` and `StrategyEffectsComponent` on Tax strategy and `StrategyChartComponent` on Compare. Years past the limit count only for a strategy that holds withdrawals back. `Optimizer#path_of` and `Comparison::Side#path` give one; the cache holds none.
 - `estate.rb`: what the plan leaves behind; `estate_terms.rb` the rates a plan takes off it.
 - `account_cost.rb`: how much of an investment account is cost, from its holdings.
 - `required_withdrawals.rb`: what has to come out of pre-tax accounts, by age.
@@ -235,12 +235,17 @@ shared by all their plans.
 - **A strategy's insurance limits lower its bracket.** `AccountLedger` takes the
   smaller room of the two, in years where the limit matters: with marketplace
   insurance, or two years ahead of Medicare.
-- **A gains limit lowers it too.** With `strategy_gains_limit`, `Taxes#gains_room`
-  counts gains on top of other income and stops at the end of their 0% bracket,
-  in every year. Gains that have to be taken can still go over it.
+- **A gains limit lowers it too.** `strategy_gains_limit` is the rate of the
+  bracket gains stay in. `Taxes#gains_room` counts them on top of other income
+  and stops at that bracket's end, in every year. Gains that have to be taken can still go over it.
+- **Harvesting changes cost, not balances.** `AccountLedger` takes gains as the
+  year ends, up to what is left of the target after conversions, taxes them that
+  year and adds them to the account's cost. Nothing is spent or moved.
+- **The estate is "net legacy" on screen.** The attribute and the goal's key are
+  still `estate`.
 - **A strategy switched off keeps its settings.** With `strategy_on` false,
   `tax_strategy` is nil. Ask that, not the bracket, whether a plan follows one;
-  `strategy_set?` says whether there is one to switch on.
+  `tax_strategy_set_up?` says whether there is one to switch on.
 - **A move changes state and local tax from a January.** `Taxes` holds a
   `Residence` for each `move` milestone with a state, and `Simulation` settles
   them with `Taxes#with_moments`: each counts from the first whole year on or

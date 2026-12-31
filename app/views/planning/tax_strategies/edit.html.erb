@@ -1,0 +1,55 @@
+<%= render DS::Dialog.new(variant: :drawer) do |dialog| %>
+  <% dialog.with_header(title: t(".title"), subtitle: t(".subtitle")) %>
+  <% dialog.with_body do %>
+    <%= styled_form_with model: @retirement_plan, scope: :retirement_plan, url: planning_tax_strategy_path(plan_id: params[:plan_id], editing: true), method: :patch, id: "strategy-settings", class: "space-y-6",
+                         data: { controller: "form-parts", action: "change->form-parts#show", turbo_frame: "_top" } do |f| %>
+      <%= render "shared/form_errors", model: @retirement_plan if @retirement_plan.errors.any? %>
+      <%= render DS::SettingRow.new(label: t(".on"), hint: t(".on_hint")) do |row| %>
+        <%= f.toggle :strategy_on, "aria-labelledby": row.label_id, "aria-describedby": row.hint_id %>
+      <% end %>
+
+      <section class="space-y-3">
+        <h3 class="text-sm font-semibold text-primary"><%= t(".target") %></h3>
+        <div class="space-y-3">
+          <%= f.select :strategy_target, RetirementPlan::TaxStrategies::TARGETS.keys.map { |target| [ t("tax_strategies.targets.#{target}.name"), target ] }, { label: t(".target_kind") }, data: { form_parts_target: "answer", answer: "target" } %>
+          <%= render "planning/tax_strategies/target_value", f: f, plan: @retirement_plan %>
+        </div>
+      </section>
+
+      <section class="space-y-3">
+        <h3 class="text-sm font-semibold text-primary"><%= t(".limits") %></h3>
+        <%= render "planning/tax_strategies/limits", f: f, plan: @retirement_plan %>
+      </section>
+
+      <section class="space-y-3">
+        <h3 class="text-sm font-semibold text-primary"><%= t(".modules") %></h3>
+        <div class="space-y-5">
+          <% { "converts" => "conversions", "shields" => "shields", "harvests" => "harvests" }.each do |one, prefix| %>
+            <div class="space-y-3">
+              <%= render DS::SettingRow.new(label: t("tax_strategies.modules.#{one}.name"), hint: t("tax_strategies.modules.#{one}.hint")) do |row| %>
+                <%= f.toggle "strategy_#{one}", "aria-labelledby": row.label_id, "aria-describedby": row.hint_id, data: { form_parts_target: "answer", answer: one } %>
+              <% end %>
+              <%= tag.div class: "grid grid-cols-2 gap-3", data: { form_parts_target: "part", answer: one, when: "true" } do %>
+                <%= render "planning/tax_strategies/ages", f: f, prefix: prefix %>
+                <% if @retirement_plan.has_attribute?("#{prefix}_yearly_cap") %>
+                  <%= f.number_field "#{prefix}_yearly_cap", label: t(".yearly_cap", currency: Money::Currency.new(Current.family.currency).symbol), min: 1, step: "any", placeholder: t(".any"), value: @retirement_plan["#{prefix}_yearly_cap"]&.to_i, container_class: "col-span-2" %>
+                <% end %>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      </section>
+
+      <section class="space-y-3">
+        <h3 class="text-sm font-semibold text-primary"><%= t(".time_range") %></h3>
+        <p class="text-sm text-secondary mb-3"><%= t(".time_range_hint") %></p>
+        <div class="grid grid-cols-2 gap-3"><%= render "planning/tax_strategies/ages", f: f, prefix: "strategy" %></div>
+      </section>
+
+      <%= f.submit t(".save") %>
+    <% end %>
+    <div class="flex flex-wrap gap-2 mt-4">
+      <%= render DS::Link.new(text: t(".start_over"), variant: "ghost", size: "sm", icon: "rotate-ccw", href: setup_planning_tax_strategy_path(plan_id: params[:plan_id]), frame: "_top") %>
+    </div>
+  <% end %>
+<% end %>

@@ -1,0 +1,16 @@
+<% if @results.nil? %>
+  <%= turbo_frame_tag "strategy-results" do %>
+    <%= render DS::Alert.new(message: t(".nothing")) %>
+  <% end %>
+<% elsif !@results.done %>
+  <%# Asks for the next few seconds by itself. %>
+  <%= turbo_frame_tag "strategy-results", target: "_top" do %>
+    <%= tag.div data: { controller: "frame-continue", frame_continue_url_value: results_planning_tax_strategy_path(goal: @goal, depth: @depth, plan_id: @retirement_plan.id, tried: @results.count) } do %>
+      <%= render "planning/tax_strategies/progress", count: @results.count %>
+    <% end %>
+  <% end %>
+<% else %>
+  <%= turbo_frame_tag "strategy-results", target: "_top" do %>
+    <%= render RetirementPlans::StrategyResultsComponent.new(plan: @retirement_plan, results: @results, optimizer: @optimizer, goal: @goal, depth: @depth, metric: @metric) %>
+  <% end %>
+<% end %>

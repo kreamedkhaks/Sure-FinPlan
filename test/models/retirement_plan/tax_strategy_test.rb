@@ -20,14 +20,14 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
     single = FEDERAL[:single]
     top = single[:gains][1].last + single[:deduction]
 
-    assert_in_delta top - 30_000, taxes.gains_room(2027, income(withdrawals: 10_000, gains: 20_000)), 0.01
-    assert_equal 0, taxes.gains_room(2027, income(gains: 200_000))
+    assert_in_delta top - 30_000, taxes.gains_room(2027, income(withdrawals: 10_000, gains: 20_000), bracket: 0), 0.01
+    assert_equal 0, taxes.gains_room(2027, income(gains: 200_000), bracket: 0)
   end
 
   test "a limit on gains converts up to where they would be taxed, and no further" do
     brokerage = pot("brokerage", kind: :taxable, tax: :taxable, basis_share: 0.2.to_d)
     held = { brokerage => 800_000, pot("ira", tax: :deferred) => 600_000, pot("roth", tax: :free) => 0 }
-    plain, limited = [ false, true ].map { |limit| simulate(Strategy.new(bracket: 22, convert: true, gains_limit: limit), held: held, spending: 40_000) }
+    plain, limited = [ nil, 0 ].map { |limit| simulate(Strategy.new(bracket: 22, convert: true, gains_bracket: limit), held: held, spending: 40_000) }
     gains = ->(simulation) { simulation.tax_year(2027).returns.sole.gains_bands.to_h { |band| [ band.rate, band.amount.round ] } }
 
     assert_operator gains.(plain).fetch(15), :>, 0
@@ -90,7 +90,7 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
   end
 
   test "conversions keep to their years and their cap" do
-    records = simulate(Strategy.new(bracket: 22, convert: true, from_year: 2028, until_year: 2030, yearly_cap: 10_000, base_year: 2027, inflation_rate: 0.02.to_d)).records
+    records = simulate(Strategy.new(bracket: 22, convert: true, converting: (2028..2030), conversion_cap: 10_000, base_year: 2027, inflation_rate: 0.02.to_d)).records
 
     assert_equal [ 2028, 2029, 2030 ], records.reject { |record| record.converted.empty? }.map(&:year)
     assert_equal [ 10_200, 10_404 ], records[1, 2].map { |record| record.converted.values.sum }
@@ -133,14 +133,90 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
   test "a conversion opens after five years" do
     early = { access_year: 2045, penalty_rate: 0.1.to_d }
     held = { pot("cash", kind: :cash, tax: :taxable) => 150_000, pot("ira", tax: :deferred, **early) => 500_000, pot("roth", tax: :free, layered: true, **early) => 0 }
-    records = simulate(Strategy.new(bracket: 10, convert: true, until_year: 2027), held: held, spending: 20_000).records
+    records = simulate(Strategy.new(bracket: 10, convert: true, converting: (nil..2027)), held: held, spending: 20_000).records
     converted = records.first.converted.fetch("ira")
 
     assert_equal 0, records[4].paid_in.fetch("roth", 0)
     assert_equal converted, records[5].paid_in.fetch("roth")
   end
 
+  test "a strategy fills up to whichever income it aims for" do
+    room = ->(**target) { Strategy.new(convert: true, base_year: 2027, **target).room(2027, income, taxes: taxes, health: health) }
+    deduction = FEDERAL[:single][:deduction]
+    costs = RetirementPlan::HealthCosts
+
+    assert_in_delta taxes.room(2027, income, bracket: 22), room.call(bracket: 22), 0.01
+    assert_in_delta 60_000 + deduction, room.call(target: :income, income_target: 60_000), 0.01
+    assert_in_delta costs::MEDICARE[:surcharges][1].first, room.call(target: :surcharge, surcharge_tier: 1), 0.01
+    assert_in_delta costs::MARKETPLACE[:poverty][:usual].first * 4, room.call(target: :subsidy, subsidy_limit: 400), 0.01
+  end
+
+  test "a target of income grows with inflation" do
+    strategy = Strategy.new(target: :income, income_target: 60_000, convert: true, base_year: 2027, inflation_rate: 0.02.to_d)
+    growing = RetirementPlan::Taxes.new(birth_years: [ 1980 ], inflation_rate: 0.02)
+
+    assert_in_delta strategy.room(2027, income, taxes: growing, health: nil) * 1.02, strategy.room(2028, income, taxes: growing, health: nil), 0.02
+  end
+
+  test "limits lower the target, and the lowest counts" do
+    room = ->(**limits) { Strategy.new(bracket: 35, convert: true, **limits).room(2027, income, taxes: taxes, health: health) }
+    gains_top = FEDERAL[:single][:gains][1].last + FEDERAL[:single][:deduction]
+
+    assert_in_delta 200_000, room.call(avoid_investment_tax: true), 0.01
+    assert_in_delta gains_top, room.call(gains_bracket: 0), 0.01
+    assert_in_delta gains_top, room.call(gains_bracket: 0, avoid_investment_tax: true), 0.01
+    assert_operator room.call(gains_bracket: 15), :>, 400_000
+    assert_operator room.call, :>, room.call(avoid_investment_tax: true)
+    assert_equal room.call, room.call(surcharge_tier: 0, subsidy_limit: 400), "insurance the plan doesn't have sets no limit"
+  end
+
+  test "harvesting takes gains up to the target without selling anything, and they aren't taxed again" do
+    held = { pot("cash", kind: :cash, tax: :taxable) => 300_000, pot("brokerage", kind: :taxable, tax: :taxable, basis_share: "0.4".to_d) => 500_000 }
+    plain = simulate(held: held)
+    harvesting = simulate(Strategy.new(bracket: 12, gains_bracket: 0, harvest: true), held: held)
+    first = harvesting.records.first
+
+    assert_in_delta taxes.gains_room(2027, income, bracket: 0, as: :gain), first.harvested.fetch("brokerage"), 1
+    assert_equal plain.records.first.accounts.balances, first.accounts.balances
+    assert_equal 0, harvesting.taxes_in(2027).federal
+    assert_in_delta 300_000, harvesting.records.sum { |record| record.harvested.values.sum }, 1
+    assert_in_delta 0, harvesting.untaxed_at_end.fetch(:gain), 1
+    assert_operator plain.untaxed_at_end.fetch(:gain), :>, 100_000
+  end
+
+  test "harvesting keeps to its years and its cap, and to what conversions leave of the target" do
+    held = { pot("cash", kind: :cash, tax: :taxable) => 300_000, pot("brokerage", kind: :taxable, tax: :taxable, basis_share: "0.4".to_d) => 500_000, pot("ira", tax: :deferred) => 30_000, pot("roth", tax: :free) => 0 }
+    capped = simulate(Strategy.new(bracket: 12, harvest: true, harvesting: (2028..2029), harvest_cap: 10_000, base_year: 2027), held: held).records
+    both = simulate(Strategy.new(bracket: 12, convert: true, harvest: true), held: held).records.first
+
+    assert_equal({ 2028 => 10_000, 2029 => 10_000 }, capped.reject { |record| record.harvested.empty? }.to_h { |record| [ record.year, record.harvested.values.sum ] })
+    assert_equal 30_000, both.converted.values.sum
+    assert_in_delta taxes.room(2027, income(withdrawals: 30_000), bracket: 12, as: :gain), both.harvested.values.sum, 1
+  end
+
+  test "a strategy does nothing outside its own years" do
+    held = { pot("ira", tax: :deferred) => 1_000_000, pot("brokerage", kind: :taxable, tax: :taxable, basis_share: "0.4".to_d) => 500_000, pot("roth", tax: :free) => 500_000 }
+    records = simulate(Strategy.new(bracket: 10, convert: true, shield: true, harvest: true, years: (2029..2030)), held: held, spending: 90_000).records
+    active, idle = records.partition { |record| record.year.in?(2029..2030) }
+
+    assert idle.all? { |record| record.converted.empty? && record.harvested.empty? && record.shielded.zero? && record.allowance.nil? }
+    assert active.all?(&:allowance)
+  end
+
+  test "says what shielding kept in pre-tax accounts" do
+    held = { pot("ira", tax: :deferred) => 2_000_000, pot("roth", tax: :free) => 500_000 }
+    plain = simulate(held: held, spending: 90_000).records.first
+    shielded = simulate(Strategy.new(bracket: 12, shield: true), held: held, spending: 90_000).records.first
+
+    assert_equal 0, plain.shielded
+    assert_in_delta shielded.withdrawal - shielded.accounts.withdrawals.fetch("ira"), shielded.shielded, 1
+  end
+
   private
+    def health
+      RetirementPlan::HealthCosts.new(taxes: taxes)
+    end
+
     def taxes
       @taxes ||= RetirementPlan::Taxes.new(birth_years: [ 1965 ])
     end

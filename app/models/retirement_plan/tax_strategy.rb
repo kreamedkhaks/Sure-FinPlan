@@ -1,28 +1,74 @@
-# How a plan uses the years it pays little tax: a federal bracket to stay
-# within, and what is done up to the top of it.
+# How a plan uses the years it pays little tax: an income to stay within, and
+# what is done up to it.
 #
 #   convert  moves pre-tax money to a Roth, paying the tax on it now
 #   shield   stops taking pre-tax money out there, and lives on tax-free money
 #            first. Pre-tax money still pays when nothing else is left.
+#   harvest  sells investments and buys them back, so that their gain is taxed
+#            now and their cost starts again from there
 #
-# `bracket` is its rate in percent. Conversions run over the years from
-# `from_year` to `until_year`, nil for no end, up to `yearly_cap`, nil for none,
-# in the money of `base_year`.
+# `target` says what the income goes by:
 #
-# `subsidy_limit` and `surcharge_tier` are lower tops for the years that health
-# insurance depends on: see RetirementPlan::HealthCosts#room. Nil for neither. `gains_limit` keeps
-# investment gains in their 0% bracket.
-RetirementPlan::TaxStrategy = Data.define(:bracket, :convert, :shield, :from_year, :until_year, :yearly_cap, :base_year, :inflation_rate, :subsidy_limit, :surcharge_tier, :gains_limit) do
-  def initialize(bracket:, convert: false, shield: false, from_year: nil, until_year: nil, yearly_cap: nil, base_year: nil, inflation_rate: 0, subsidy_limit: nil, surcharge_tier: nil, gains_limit: false)
+#   :bracket    the top of a federal bracket, `bracket` its rate in percent
+#   :surcharge  where Medicare adds more than `surcharge_tier` surcharges
+#   :subsidy    `subsidy_limit` percent of the poverty level
+#   :income     `income_target`, taxable, in the money of `base_year`
+#
+# The others can be set as well, each as a further limit: `gains_bracket` keeps
+# gains from being taxed above its rate, `avoid_investment_tax` keeps income
+# below where that tax starts, and `subsidy_limit` and `surcharge_tier` count in
+# the years that health insurance depends on. Nil for none.
+#
+# Each of the three runs over its own years inside the strategy's `years`. A
+# range open at an end has nil there. Caps are a year's, in the money of
+# `base_year`, nil for none.
+RetirementPlan::TaxStrategy = Data.define(:target, :bracket, :surcharge_tier, :subsidy_limit, :income_target, :gains_bracket, :avoid_investment_tax,
+                                          :convert, :shield, :harvest, :years, :converting, :shielding, :harvesting, :conversion_cap, :harvest_cap, :base_year, :inflation_rate) do
+  def initialize(target: :bracket, bracket: nil, surcharge_tier: nil, subsidy_limit: nil, income_target: nil, gains_bracket: nil, avoid_investment_tax: false,
+                 convert: false, shield: false, harvest: false, years: (nil..), converting: (nil..), shielding: (nil..), harvesting: (nil..),
+                 conversion_cap: nil, harvest_cap: nil, base_year: nil, inflation_rate: 0)
     super
   end
 
   def converts_in?(year)
-    convert && (from_year.nil? || year >= from_year) && (until_year.nil? || year <= until_year)
+    convert && years.cover?(year) && converting.cover?(year)
+  end
+
+  def shields_in?(year)
+    shield && years.cover?(year) && shielding.cover?(year)
+  end
+
+  def harvests_in?(year)
+    harvest && years.cover?(year) && harvesting.cover?(year)
+  end
+
+  # How much more income, or `as: :gain` more in gains, fits in a year on top of
+  # `income`: the lowest of its target and its limits.
+  # @param taxes [RetirementPlan::Taxes]
+  # @param health [RetirementPlan::HealthCosts]
+  # @param coverage [RetirementPlan::HealthCosts::Coverage, nil] the year's
+  def room(year, income, taxes:, health:, coverage: nil, partner_share: 0.5, as: :income)
+    options = { partner_share: partner_share, as: as }
+    [
+      (taxes.room(year, income, bracket: bracket, **options) if target == :bracket),
+      (taxes.taxable_room(year, income, top: in_money_of(year, income_target), **options) if target == :income),
+      (taxes.gains_room(year, income, bracket: gains_bracket, **options) if gains_bracket),
+      (taxes.untaxed_investment_room(year, income, **options) if avoid_investment_tax),
+      health&.room(year, income, coverage, self, **options)
+    ].compact.min
   end
 
   # Nil without one.
-  def cap_in(year)
-    yearly_cap && yearly_cap.to_f * (1 + inflation_rate.to_f)**(year - base_year)
+  def conversion_cap_in(year)
+    conversion_cap && in_money_of(year, conversion_cap)
   end
+
+  def harvest_cap_in(year)
+    harvest_cap && in_money_of(year, harvest_cap)
+  end
+
+  private
+    def in_money_of(year, amount)
+      amount.to_f * (1 + inflation_rate.to_f)**(year - base_year)
+    end
 end

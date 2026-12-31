@@ -9,11 +9,8 @@
       <% if strategy_details %>
         <p class="text-sm text-secondary privacy-sensitive"><%= strategy_details %></p>
       <% end %>
-      <% if headline %>
-        <p class="text-sm text-primary privacy-sensitive" data-strategy-headline><%= headline %></p>
-      <% end %>
       <div class="pt-2">
-        <%= render DS::Link.new(text: t("retirement_plans.comparison.other_strategies"), variant: "secondary", size: "sm", icon: "arrow-left", href: planning_optimization_path(plan_id: comparison.second.plan.id, goal: goal)) %>
+        <%= render DS::Link.new(text: t("retirement_plans.comparison.other_strategies"), variant: "secondary", size: "sm", icon: "arrow-left", href: planning_tax_strategy_path(plan_id: comparison.second.plan.id)) %>
       </div>
     </div>
   <% end %>

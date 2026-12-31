@@ -1,0 +1,45 @@
+<%# locals: (plan:) %>
+<%# A strategy of the user's own: its target, how high that is, its limits and what it does. %>
+<% steps = %w[target define limits modules] %>
+<%= styled_form_with model: plan, scope: :retirement_plan, url: planning_tax_strategy_path(plan_id: params[:plan_id]), method: :patch, id: "new-strategy",
+                     data: { controller: "form-steps form-parts", action: "change->form-parts#show keydown.enter->form-steps#enter" } do |f| %>
+  <div class="flex justify-center mb-4">
+    <%= render DS::StepDots.new(steps: steps.map { |step| t("planning.tax_strategies.steps.#{step}.title") }, label: t("planning.tax_strategies.setup.steps"), dot_data: { form_steps_target: "dot", action: "form-steps#goTo" }) %>
+  </div>
+  <% if plan.errors.any? %>
+    <div class="mb-4"><%= render "shared/form_errors", model: plan %></div>
+  <% end %>
+  <%= f.hidden_field :strategy_on, value: "1", id: nil %>
+  <%= f.hidden_field :strategy_target, id: nil, data: { form_parts_target: "answer", answer: "target" } %>
+
+  <%= render layout: "planning/tax_strategies/step", locals: { step: "target", choice: true, first: true } do %>
+    <div class="space-y-2">
+      <% RetirementPlan::TaxStrategies::TARGETS.each_key do |target| %>
+        <%= render DS::ChoiceRow.new(title: t("tax_strategies.targets.#{target}.name"), description: t("tax_strategies.targets.#{target}.hint"), icon: TaxStrategyHelper::TARGET_ICONS.fetch(target),
+                                     data: { action: "form-steps#choose", field: "retirement_plan[strategy_target]", value: target }) %>
+      <% end %>
+    </div>
+  <% end %>
+  <%= render layout: "planning/tax_strategies/step", locals: { step: "define" } do %>
+    <%= render "planning/tax_strategies/target_value", f: f, plan: plan %>
+  <% end %>
+  <%= render layout: "planning/tax_strategies/step", locals: { step: "limits" } do %>
+    <%= render "planning/tax_strategies/limits", f: f, plan: plan %>
+  <% end %>
+  <%= render layout: "planning/tax_strategies/step", locals: { step: "modules" } do %>
+    <div class="space-y-3">
+      <% RetirementPlan::TaxStrategies::MODULES.each do |one| %>
+        <label class="flex items-start gap-3 p-4 rounded-xl border border-secondary bg-container cursor-pointer has-checked:border-planning has-checked:bg-planning/10 motion-safe:transition-colors">
+          <span class="text-planning"><%= icon(TaxStrategyHelper::MODULE_ICONS.fetch(one), color: "current") %></span>
+          <span class="grow">
+            <span class="block text-sm font-semibold text-primary"><%= t("tax_strategies.modules.#{one}.name") %></span>
+            <span class="block text-sm text-secondary mt-1"><%= t("tax_strategies.modules.#{one}.hint") %></span>
+          </span>
+          <%= f.check_box "strategy_#{one}", { checked: plan.public_send("strategy_#{one}") || !plan.tax_strategy?, class: "checkbox checkbox--light mt-0.5" } %>
+        </label>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%= render "planning/tax_strategies/step_buttons", finish: t("planning.tax_strategies.setup.create") %>
+<% end %>

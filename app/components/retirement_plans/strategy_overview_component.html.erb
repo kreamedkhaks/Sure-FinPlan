@@ -1,0 +1,64 @@
+<div id="strategy-overview" class="@container space-y-6">
+  <div class="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-4 gap-4">
+    <%= helpers.link_to helpers.edit_planning_tax_strategy_path(plan_id: plan.id), id: "strategy-summary", data: { turbo_frame: :drawer }, class: "group/card bg-container rounded-xl shadow-border-xs p-5 flex flex-col gap-3 focus-ring hover:bg-container-hover motion-safe:transition-colors" do %>
+      <span class="flex items-start justify-between gap-2">
+        <span class="text-sm font-medium text-secondary"><%= t("retirement_plans.strategy_overview.title") %></span>
+        <%= helpers.icon("settings-2", size: "sm") %>
+      </span>
+      <span class="text-base font-semibold text-primary"><%= helpers.tax_strategy_name(settings.merge("strategy_on" => true)) %></span>
+      <span class="flex flex-wrap gap-1.5">
+        <%= render DS::Pill.new(label: t("retirement_plans.strategy_overview.off"), tone: :warning, marker: false) unless on? %>
+        <% chips.each do |chip| %>
+          <%= render DS::Pill.new(label: chip, tone: :info, marker: false, wrap: true) %>
+        <% end %>
+      </span>
+    <% end %>
+
+    <% RetirementPlan::TaxStrategies::MODULES.each do |one| %>
+      <%= render DS::Card.new(class: "gap-2", data: { strategy_module: one }) do %>
+        <p class="flex items-center gap-2 text-sm font-medium text-secondary"><%= helpers.icon(TaxStrategyHelper::MODULE_ICONS.fetch(one), size: "sm") %><%= t("tax_strategies.modules.#{one}.name") %></p>
+        <% if !active?(one) %>
+          <p class="text-sm text-subdued"><%= t("retirement_plans.strategy_overview.module_off") %></p>
+        <% elsif total_of(one).zero? %>
+          <p class="text-sm text-subdued"><%= t("retirement_plans.strategy_overview.module_idle") %></p>
+        <% else %>
+          <p class="text-xl font-bold text-primary tabular-nums privacy-sensitive"><%= short(total_of(one)) %></p>
+          <%= render DS::Sparkline.new(plain: true, series: years_of(one), aria_label: t("retirement_plans.strategy_overview.module_years", module: t("tax_strategies.modules.#{one}.name")), css: "w-full h-10 text-planning") %>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+
+  <div class="grid grid-cols-1 @4xl:grid-cols-2 items-start gap-4">
+    <% Planning::TaxStrategiesController::IMPACTS.each_index do |place| %>
+      <%= render impact(place) %>
+    <% end %>
+  </div>
+
+  <div class="grid grid-cols-1 @2xl:grid-cols-3 gap-4">
+    <% { optimize: [ "sparkles", helpers.setup_planning_tax_strategy_path(path: "optimize", plan_id: plan.id) ], compare: [ "scale", helpers.compare_planning_tax_strategy_path(plan_id: plan.id) ] }.each do |way, (name, path)| %>
+      <%= render DS::Card.new(class: "p-2 justify-center") do %>
+        <%= render DS::ChoiceRow.new(title: t("retirement_plans.strategy_overview.#{way}"), description: t("retirement_plans.strategy_overview.#{way}_hint"), icon: name, href: path) %>
+      <% end %>
+    <% end %>
+    <%= helpers.turbo_frame_tag "strategy-chance", src: helpers.chance_planning_tax_strategy_path(plan_id: plan.id), loading: :lazy, class: "block" do %>
+      <%= render DS::Card.new(class: "h-full justify-center") do %>
+        <p class="text-sm text-secondary" role="status"><%= t("retirement_plans.strategy_overview.chance_loading") %></p>
+      <% end %>
+    <% end %>
+  </div>
+
+  <%= render RetirementPlans::StrategyEffectsComponent.new(path: path, saved: without, saved_name: t("retirement_plans.strategy_impact.without"), currency: plan.user.family.currency, accounts: helpers.plan_account_names(plan)) %>
+
+  <section class="space-y-3">
+    <h2 class="text-sm font-semibold text-primary"><%= t("retirement_plans.strategy_overview.details") %></h2>
+    <%= render DS::Table.new(rows: rows, id: "strategy-years", sticky_header: true, label: t("retirement_plans.strategy_overview.details")) do |table| %>
+      <% table.with_column(t("retirement_plans.net_worth.columns.year"), row_header: true) { |row| row.year.to_s } %>
+      <% table.with_column(t("retirement_plans.net_worth.columns.age")) { |row| row.age.to_s } %>
+      <% table_metrics.each do |metric| %>
+        <% table.with_column(t("tax_strategies.metrics.#{metric}.name"), numeric: true, class: "privacy-sensitive") { |row| amount(metric, row) } %>
+      <% end %>
+    <% end %>
+    <p class="text-xs text-subdued"><%= t("retirement_plans.strategy_overview.note") %></p>
+  </section>
+</div>

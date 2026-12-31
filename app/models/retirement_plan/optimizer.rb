@@ -1,19 +1,38 @@
-# Searches for the way of using low-tax years, and the withdrawal order, that
-# serve a plan's goal best.
+# Searches for the tax strategy, and the withdrawal order with it, that serves a
+# plan's goal best.
 #
 # Every try is the whole plan simulated again, on the expected path, retiring
-# when the plan does. A coarse search goes through brackets, tools and orders.
-# The best few are then tried with a limit that keeps gains untaxed and those
-# health insurance goes by, and the ones that convert with an age to stop at or a
-# cap on each year. A plan that runs short never ranks above one that lasts.
+# when the plan does. A first round goes through what to aim for, every mix of
+# conversions, shielding and harvesting, and the common strategies, so that no
+# search ends below one of those. The best few are then tried in
+# other withdrawal orders, with each limit, and with ages and caps. A plan that
+# runs short never ranks above one that lasts.
+#
+# A thorough search takes minutes, so it can be done a part at a time: see
+# #advance.
 class RetirementPlan::Optimizer
   # What a goal goes by, and whether more of it is better.
-  GOALS = { "estate" => [ :net_estate, 1 ], "taxes" => [ :taxes, -1 ], "net_worth" => [ :net_worth, 1 ],
-            "health" => [ :health, -1 ] }.freeze
+  GOALS = { "taxes" => [ :taxes, -1 ], "estate" => [ :net_estate, 1 ], "net_worth" => [ :net_worth, 1 ], "rate" => [ :effective_rate, -1 ],
+            "required" => [ :required, -1 ], "surcharges" => [ :surcharges, -1 ], "health" => [ :health, -1 ] }.freeze
+  # Those with nothing to lower unless the plan has insurance that goes by income.
+  HEALTH_GOALS = %w[surcharges health].freeze
   DEFAULT_GOAL = "estate".freeze
+  # The smallest difference in a goal that is not rounding.
+  NOTABLE = Hash.new(100).merge(effective_rate: BigDecimal("0.0005")).freeze
 
-  BRACKETS = [ 10, 12, 22, 24, 32 ].freeze
-  TOOLS = [ { "strategy_converts" => true }, { "strategy_shields" => true }, { "strategy_converts" => true, "strategy_shields" => true } ].freeze
+  # How far a search goes. `aims` are the kinds of target tried, `refined` how
+  # many of the best are taken further, and `rounds` how often, each on what the
+  # last one found. With `every_order` all targets are tried in every order.
+  Depth = Data.define(:brackets, :aims, :refined, :rounds, :ages, :every_order)
+  DEPTHS = {
+    "quick" => Depth.new(brackets: [ 12, 22, 24 ], aims: [], refined: 1, rounds: 1, ages: [], every_order: false),
+    "standard" => Depth.new(brackets: RetirementPlan::TaxStrategies::STRATEGY_BRACKETS, aims: [], refined: 4, rounds: 1, ages: [ 65, 70, 75 ], every_order: false),
+    "deep" => Depth.new(brackets: RetirementPlan::TaxStrategies::STRATEGY_BRACKETS, aims: %w[surcharge subsidy], refined: 8, rounds: 2, ages: [ 60, 65, 70, 75 ], every_order: false),
+    "extreme" => Depth.new(brackets: RetirementPlan::TaxStrategies::STRATEGY_BRACKETS, aims: %w[surcharge subsidy income], refined: 15, rounds: 2, ages: [ 55, 60, 65, 70, 75, 80 ], every_order: true)
+  }.freeze
+  DEFAULT_DEPTH = "standard".freeze
+
+  INCOME_TARGETS = [ 25_000, 50_000, 75_000, 100_000, 150_000, 200_000 ].freeze
   # Beside the plan's own: the usual one, pre-tax money early so that less of it
   # is left to be forced out, and tax-free money before investments.
   ORDERS = [
@@ -21,16 +40,14 @@ class RetirementPlan::Optimizer
     %i[cash pretax crypto taxable health roth_paid_in tax_free],
     %i[cash roth_paid_in tax_free crypto taxable pretax health]
   ].freeze
-  REFINED = 4
-  STOP_AGES = [ 65, 70, 75 ].freeze
-  YEARLY_CAPS = [ 25_000, 50_000 ].freeze
+  YEARLY_CAPS = [ 25_000, 50_000, 100_000 ].freeze
 
   # `settings` are the plan's attributes that make it so. Money is in today's.
   # `health` is what income adds to the price of health insurance, less what it
   # takes off: nil without any that depends on it.
-  Try = Data.define(:settings, :lasts, :depletion_year, :net_estate, :taxes, :net_worth, :penalties, :health) do
+  Try = Data.define(:settings, :lasts, :depletion_year, :net_estate, :taxes, :net_worth, :penalties, :health, :effective_rate, :required, :surcharges) do
     def strategy?
-      settings["strategy_bracket"].present? && settings["strategy_on"]
+      RetirementPlan::TaxStrategies.follows?(settings)
     end
   end
 
@@ -40,19 +57,34 @@ class RetirementPlan::Optimizer
   # still add to the goal with that money invested. The accounts are ids.
   Idle = Data.define(:held_in, :growth_rate, :invested_in, :gain)
 
+  # Ends a part of a search that ran out of time.
+  OutOfTime = Class.new(StandardError)
+  private_constant :OutOfTime
+
+  # The goals a plan can be searched for.
+  def self.goals_for(plan)
+    plan.health_coverage? ? GOALS.keys : GOALS.keys - HEALTH_GOALS
+  end
+
+  # Every try so far by what it tried, for a search to go on from later.
+  attr_reader :tried
+
   # @param balance_sheet [BalanceSheet] what the rest of the net worth is
-  def initialize(plan, balance_sheet:, as_of:, goal: DEFAULT_GOAL)
+  # @param tried [Hash] an earlier search's #tried, of the same plan and day
+  def initialize(plan, balance_sheet:, as_of:, goal: DEFAULT_GOAL, depth: DEFAULT_DEPTH, tried: {})
     @plan = plan
     @balance_sheet = balance_sheet
     @as_of = as_of
+    @goal = goal
     @figure, @direction = GOALS.fetch(goal)
+    @depth = DEPTHS.fetch(depth)
+    @tried = tried.dup
   end
 
   # Whether there is anything to search: a plan that can be projected, with tax
-  # by the brackets and an account to draw on. Without insurance that goes by
-  # income there is nothing to lower.
+  # by the brackets and an account to draw on.
   def possible?
-    @plan.bracket_taxes? && (@figure != :health || @plan.health_coverage?) && outlook.simulation.present? && outlook.simulation.accounts.present?
+    @plan.bracket_taxes? && @goal.in?(self.class.goals_for(@plan)) && outlook.simulation.present? && outlook.simulation.accounts.present?
   end
 
   # The plan as it is.
@@ -60,9 +92,9 @@ class RetirementPlan::Optimizer
     @current ||= try(@plan.attributes.slice(*RetirementPlan::TaxStrategies::STRATEGY_ATTRIBUTES), @plan.withdrawal_sources)
   end
 
-  # The same with its strategy switched off; nil when it has none on.
+  # The same without a strategy, which is what every other is compared with.
   def without_strategy
-    @without_strategy ||= changed(current, { "strategy_on" => false }) if current.strategy?
+    @without_strategy ||= try({}, @plan.withdrawal_sources)
   end
 
   # A strategy that wasn't searched for, such as one the user set.
@@ -73,7 +105,7 @@ class RetirementPlan::Optimizer
 
   # A try's years, for a chart.
   def path_of(one)
-    RetirementPlan::StrategyPath.of(simulation: simulate(one.settings.except("withdrawal_order"), sources_of(one)), net_worth: net_worth, terms: @plan.estate_terms)
+    RetirementPlan::StrategyPath.of(simulation: simulate(one.settings.except("withdrawal_order"), sources_in(one.settings)), net_worth: net_worth, terms: @plan.estate_terms)
   end
 
   # What is owned and owed beside the savings, which no strategy changes.
@@ -83,25 +115,125 @@ class RetirementPlan::Optimizer
     end
   end
 
+  # Searches for up to about this many seconds. Whether it got to the end: if
+  # not, a later one given #tried goes on from there.
+  def advance(seconds:)
+    @deadline = clock + seconds
+    ranked
+    idle
+    true
+  rescue OutOfTime
+    false
+  ensure
+    @deadline = nil
+  end
+
   # The best first, without those that come to the same as a simpler one.
   def ranked
-    @ranked ||= begin
-      coarse = best_of(orders.map { |order| try({}, order) } + BRACKETS.product(TOOLS, orders).map { |bracket, tools, order| try({ "strategy_bracket" => bracket, **tools }, order) })
-      limited = best_of(coarse + coarse.select(&:strategy?).first(REFINED).flat_map { |one| limits.map { |limit| changed(one, limit) } })
-      refined = limited.select { |one| one.settings["strategy_converts"] }.first(REFINED).flat_map { |one| refinements(one) }
-      best_of(limited + refined)
+    @ranked ||= @depth.rounds.times.reduce(first_round) do |found, _|
+      found = further(found) { |one| other_orders(one) }
+      found = further(found) { |one| limits.map { |limit| changed(one, limit) } }
+      further(found) { |one| refinements(one) }
     end
+  end
+
+  # How much better one try serves the goal than another.
+  def gain_of(one, against: without_strategy)
+    (one.public_send(@figure) - against.public_send(@figure)) * @direction
+  end
+
+  # Whether by more than rounding, or by lasting where the other doesn't.
+  def better?(one, against: without_strategy)
+    one.lasts == against.lasts ? gain_of(one, against: against) > NOTABLE[@figure] : one.lasts
   end
 
   # Nil when none of that money sits idle, or it makes no difference to the goal.
   def idle
-    return if @figure.in?(%i[taxes health]) || ranked.empty? || invested_in.nil? || outlook.simulation.records.none? { |record| record.accounts.reinvested.positive? }
+    return unless @figure.in?(%i[net_estate net_worth])
+    return if ranked.empty? || invested_in.nil? || outlook.simulation.records.none? { |record| record.accounts.reinvested.positive? }
 
-    as_is, best = [ current, ranked.first ].map { |one| try(one.settings.except("withdrawal_order"), sources_of(one), reinvested_to: invested_in.id) }
-    Idle.new(held_in: held_in.id, growth_rate: held_in.growth_rate, invested_in: invested_in.id, gain: best.public_send(@figure) - as_is.public_send(@figure))
+    base, best = [ without_strategy, ranked.first ].map { |one| try(one.settings.except("withdrawal_order"), sources_in(one.settings), reinvested_to: invested_in.id) }
+    Idle.new(held_in: held_in.id, growth_rate: held_in.growth_rate, invested_in: invested_in.id, gain: gain_of(best, against: base))
   end
 
   private
+    def first_round
+      orders = @depth.every_order ? self.orders : [ @plan.withdrawal_sources ]
+      usual = RetirementPlan::CommonStrategies::ALL.values.select { |settings| (RetirementPlan::TaxStrategies::MODULES - useful).none? { |one| settings["strategy_#{one}"] } }
+                                                   .map { |settings| try(settings, @plan.withdrawal_sources) }
+      best_of(self.orders.map { |order| try({}, order) } + targets.product(modules, orders).map { |target, does, order| try({ **target, **does }, order) } + usual)
+    end
+
+    def further(found)
+      best_of(found + found.select(&:strategy?).first(@depth.refined).flat_map { |one| yield(one) })
+    end
+
+    def targets
+      aims = @depth.aims.flat_map do |aim|
+        case aim
+        when "surcharge" then RetirementPlan::HealthCosts::SURCHARGE_TIERS.map { |tier| { "strategy_target" => aim, "strategy_surcharge_tier" => tier } }
+        when "subsidy" then RetirementPlan::HealthCosts::SUBSIDY_LIMITS.map { |limit| { "strategy_target" => aim, "strategy_subsidy_limit" => limit } }
+        when "income" then INCOME_TARGETS.map { |amount| { "strategy_target" => aim, "strategy_income_target" => amount } }
+        end
+      end
+      @depth.brackets.map { |rate| { "strategy_bracket" => rate } } + aims
+    end
+
+    # Every mix of what the plan has accounts for.
+    def modules
+      (1..useful.size).flat_map { |size| useful.combination(size).to_a }.map { |some| some.to_h { |one| [ "strategy_#{one}", true ] } }
+    end
+
+    def useful
+      @useful ||= RetirementPlan::TaxStrategies::MODULES.select do |one|
+        one == "harvests" ? pool.pots.any?(&:brokerage?) : pool.pots.any? { |pot| pot.tax == :deferred }
+      end
+    end
+
+    def orders
+      @orders ||= [ @plan.withdrawal_sources, *ORDERS ].uniq
+    end
+
+    def other_orders(one)
+      (orders - [ sources_in(one.settings) ]).map { |order| try(one.settings.except("withdrawal_order"), order) }
+    end
+
+    # Each limit there is a reason for, and all of them together. A target is a
+    # limit already.
+    def limits
+      @limits ||= begin
+        each = [
+          *(RetirementPlan::TaxStrategies::GAINS_BRACKETS.map { |rate| { "strategy_gains_limit" => rate } } + [ { "strategy_avoids_niit" => true } ] if pool.pots.any? { |pot| pot.source.in?(%i[crypto taxable]) }),
+          *(RetirementPlan::HealthCosts::SURCHARGE_TIERS.map { |tier| { "strategy_surcharge_tier" => tier } } if @plan.health_coverage?(:medicare)),
+          *(RetirementPlan::HealthCosts::SUBSIDY_LIMITS.map { |limit| { "strategy_subsidy_limit" => limit } } if @plan.health_coverage?(:marketplace))
+        ]
+        ceilings = each.grep_v(->(limit) { limit.key?("strategy_gains_limit") }).group_by { |limit| limit.keys.first }
+        [ *each, ceilings.map { |name, some| name == "strategy_subsidy_limit" ? some.last : some.first }.reduce(:merge) ].compact.uniq
+      end
+    end
+
+    # Starting and stopping at an age, all of it or only the conversions, and a
+    # most for each year.
+    def refinements(one)
+      ages = @depth.ages.select { |age| age > outlook.simulation.first_year - @plan.birth_year && age < @plan.end_age }
+      converts, harvests = one.settings.values_at("strategy_converts", "strategy_harvests")
+      changes = ages.flat_map { |age| [ { "strategy_from_age" => age }, { "strategy_until_age" => age } ] }
+      changes += ages.flat_map { |age| [ { "conversions_from_age" => age }, { "conversions_until_age" => age } ] } if converts
+      changes += YEARLY_CAPS.map { |cap| { "conversions_yearly_cap" => cap } } if converts && ages.any?
+      changes += YEARLY_CAPS.map { |cap| { "harvests_yearly_cap" => cap } } if harvests && ages.any?
+      changes.map { |change| changed(one, change) }
+    end
+
+    # With one thing more. Left as it is where the change is to its target, or
+    # would start it after it stops.
+    def changed(one, change)
+      settings = one.settings.merge(change)
+      target = RetirementPlan::TaxStrategies::TARGETS.fetch(one.settings["strategy_target"])
+      settings[target] = one.settings[target]
+      backwards = RetirementPlan::TaxStrategies::AGE_RANGES.any? { |from, to| settings[from] && settings[to] && settings[from] > settings[to] }
+      backwards ? one : try(settings.except("withdrawal_order"), sources_in(settings))
+    end
+
     def pool
       @plan.account_pool(as_of: @as_of).pool
     end
@@ -126,36 +258,6 @@ class RetirementPlan::Optimizer
       @outlook ||= RetirementPlan::Outlook.new(@plan, as_of: @as_of)
     end
 
-    def orders
-      @orders ||= [ @plan.withdrawal_sources, *ORDERS ].uniq
-    end
-
-    def refinements(one)
-      ages = STOP_AGES.select { |age| age > outlook.simulation.first_year - @plan.birth_year && age < @plan.end_age }
-      changes = ages.map { |age| { "conversions_until_age" => age } } + YEARLY_CAPS.map { |cap| { "conversions_yearly_cap" => cap } }
-      changes.map { |change| changed(one, change) }
-    end
-
-    # Each limit that the plan's investments or its health insurance give a reason
-    # for, and the usual two of insurance together.
-    def limits
-      @limits ||= begin
-        subsidy = @plan.health_coverage?(:marketplace) ? RetirementPlan::HealthCosts::SUBSIDY_LIMITS.map { |limit| { "strategy_subsidy_limit" => limit } } : []
-        surcharge = @plan.health_coverage?(:medicare) ? RetirementPlan::HealthCosts::SURCHARGE_TIERS.map { |tier| { "strategy_surcharge_tier" => tier } } : []
-        both = [ subsidy.last.merge(surcharge.first) ] if subsidy.any? && surcharge.any?
-        gains = pool.pots.any? { |pot| pot.source.in?(%i[crypto taxable]) } ? [ { "strategy_gains_limit" => true } ] : []
-        [ *gains, *subsidy, *surcharge, *both ]
-      end
-    end
-
-    def changed(one, change)
-      try(one.settings.except("withdrawal_order").merge(change), sources_of(one))
-    end
-
-    def sources_of(one)
-      sources_in(one.settings)
-    end
-
     def sources_in(settings)
       settings.fetch("withdrawal_order").map(&:to_sym).presence || RetirementPlan::AccountPool::SOURCES
     end
@@ -166,26 +268,38 @@ class RetirementPlan::Optimizer
     end
 
     def try(strategy, sources, reinvested_to: nil)
-      simulation = simulate(strategy, sources, reinvested_to: reinvested_to)
+      settings = settings_of(strategy, sources)
+      @tried.fetch([ settings, reinvested_to ]) do |key|
+        raise OutOfTime if @deadline && clock > @deadline
+
+        @tried[key] = figures_of(settings, simulate(strategy, sources, reinvested_to: reinvested_to))
+      end
+    end
+
+    def figures_of(settings, simulation)
       untaxed = simulation.untaxed_at_end
       savings = [ simulation.rows.last.end_value_real, 0 ].max
       estate = RetirementPlan::Estate.new(terms: @plan.estate_terms, savings: savings, untaxed: untaxed.fetch(:income), gain: untaxed.fetch(:gain), **others)
+      taxes, income = simulation.lifetime_taxes, simulation.lifetime_income
 
-      Try.new(settings: settings_of(strategy, sources), lasts: simulation.survives?, depletion_year: simulation.depletion_year, net_estate: estate.net.round(2),
-              taxes: simulation.lifetime_taxes.round(2), net_worth: (estate.gross - estate.debts).round(2), penalties: simulation.lifetime_penalties.round(2),
-              health: simulation.lifetime_health&.round(2))
+      Try.new(settings: settings, lasts: simulation.survives?, depletion_year: simulation.depletion_year, net_estate: estate.net.round(2),
+              taxes: taxes.round(2), net_worth: (estate.gross - estate.debts).round(2), penalties: simulation.lifetime_penalties.round(2),
+              health: simulation.lifetime_health&.round(2), effective_rate: income.positive? ? (taxes / income).round(6) : BigDecimal("0"),
+              required: simulation.lifetime_required.round(2), surcharges: simulation.lifetime_surcharges.round(2))
+    end
+
+    def clock
+      Process.clock_gettime(Process::CLOCK_MONOTONIC)
     end
 
     # Every attribute, so that using one try undoes another.
     def settings_of(strategy, sources)
-      blank = { "strategy_bracket" => nil, "strategy_converts" => false, "strategy_shields" => false, "conversions_from_age" => nil, "conversions_until_age" => nil,
-                "conversions_yearly_cap" => nil, "strategy_subsidy_limit" => nil, "strategy_surcharge_tier" => nil, "strategy_gains_limit" => false, "strategy_on" => true }
-      blank.merge(strategy, "withdrawal_order" => sources == RetirementPlan::AccountPool::SOURCES ? [] : sources.map(&:to_s))
+      RetirementPlan::TaxStrategies::BLANK.merge(strategy, "withdrawal_order" => sources == RetirementPlan::AccountPool::SOURCES ? [] : sources.map(&:to_s))
     end
 
     # Ruby's sort isn't stable, so the place breaks a tie: simpler ones come first.
     def best_of(tries)
-      ranked = tries.each_with_index.sort_by do |one, place|
+      ranked = tries.uniq.each_with_index.sort_by do |one, place|
         [ one.lasts ? 0 : 1, one.lasts ? 0 : -one.depletion_year, -@direction * one.public_send(@figure), place ]
       end
       ranked.map(&:first).uniq { |one| [ one.lasts, one.net_estate.round, one.taxes.round, one.net_worth.round ] }

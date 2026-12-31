@@ -561,9 +561,11 @@ Rails.application.routes.draw do
     # The planner, with only what one thing it takes for granted has to do with.
     %w[chance taxes growth].each { |topic| get topic, to: "/retirement_plans#show", defaults: { topic: topic } }
     resource :comparison, only: :show
-    resource :optimization, only: %i[show update] do
-      get :results
+    resource :tax_strategy, only: %i[show edit update] do
+      %i[setup impact chance search results compare].each { |page| get page }
     end
+    # Where the tax strategy used to be.
+    get :optimization, to: redirect("/planning/tax_strategy")
   end
 
   # Family-wide investment hub, built on the Reports section framework.
