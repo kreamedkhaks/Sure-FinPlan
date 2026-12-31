@@ -19,6 +19,18 @@ class RetirementPlan::MonteCarloCache
       end
     end
 
+    # The chance of success alone, one run of the thirty or so behind #fetch.
+    # Nil as there.
+    def success_rate(plan, as_of:)
+      key = key(plan, as_of: as_of)
+      found = Rails.cache.read(key)
+      return found[:success_rate] if found
+
+      Rails.cache.fetch("#{key}/success_rate", expires_in: EXPIRES_IN, skip_nil: true) do
+        plan.monte_carlo(as_of: as_of)&.success_rate
+      end
+    end
+
     # The middle half of the simulated markets: each year end's 25th and 75th
     # percentile, in today's money. Cached apart from #fetch, as the chart
     # asks for it and the chance of success does not.

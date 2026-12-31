@@ -29,6 +29,10 @@
 # The normals are drawn once per run and shared by every question asked of
 # it: the success rate, the confident year, and every heatmap cell (common
 # random numbers), so answers differ only by their inputs.
+#
+# A run goes on after the page that asked for it is closed. Ruby lets a busy
+# thread keep its turn for up to 100 milliseconds, and a page waits for one at
+# each of its queries, so a run offers its turn before every path.
 class RetirementPlan::MonteCarlo
   PERCENTILES = [ 10, 25, 50, 75, 90 ].freeze
   RETURN_STEPS = [ -0.02, -0.01, 0, 0.01, 0.02 ].freeze
@@ -191,6 +195,7 @@ class RetirementPlan::MonteCarlo
       values = [] if keep_values
 
       markets.each_with_index do |(market, monthly), path|
+        Thread.pass
         lasted, path_values = replay(sim.current_assets.to_f, years, market, monthly, keep_values:)
         lasted &&= replay(sim.current_assets.to_f, years, *worst_first_market(path, sorted_from)).first if worst_first
 
@@ -239,6 +244,7 @@ class RetirementPlan::MonteCarlo
       values = [] if keep_values
 
       markets.each_with_index do |(market, monthly), path|
+        Thread.pass
         lasted, path_values = replay.call(market, monthly, keep_values:)
         lasted &&= replay.call(*worst_first_market(path, sorted_from)).first if worst_first
 

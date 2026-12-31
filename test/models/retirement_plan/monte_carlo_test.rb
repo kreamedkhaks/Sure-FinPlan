@@ -34,6 +34,14 @@ class RetirementPlan::MonteCarloTest < ActiveSupport::TestCase
     assert_operator run.heatmap[2][0][:success_rate], :<=, run.heatmap[2][4][:success_rate]
   end
 
+  # A run outlives the page that asked for it, and would hold up the next one.
+  test "offers its turn to other requests before every path" do
+    run = monte_carlo(paths: 20)
+    Thread.expects(:pass).times(20)
+
+    run.success_rate
+  end
+
   # 10,000.10 due this year and 20,000.20 next, at no return, retiring after
   # the end age: the deterministic simulation and the Monte Carlo of one plan.
   def one_offs_plan(current_assets:)
