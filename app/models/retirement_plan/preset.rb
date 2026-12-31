@@ -78,11 +78,16 @@ class RetirementPlan::Preset
   # In the order they are offered, by group.
   ALL = [
     { key: "living", side: :spending, group: :living, icon: "shopping-basket" },
+    { key: "food", side: :spending, group: :living, icon: "utensils" },
+    { key: "shopping", side: :spending, group: :living, icon: "shopping-bag" },
+    { key: "utilities", side: :spending, group: :living, icon: "lightbulb" },
+    { key: "subscriptions", side: :spending, group: :living, icon: "monitor-play" },
+    { key: "personal_care", side: :spending, group: :living, icon: "scissors" },
     { key: "transport", side: :spending, group: :living, icon: "car" },
     { key: "insurance", side: :spending, group: :living, icon: "shield-check" },
     { key: "pets", side: :spending, group: :living, icon: "paw-print" },
     { key: "new_car", side: :spending, group: :living, icon: "car-front", frequency: "repeats", every_years: 10, starts: { in_years: 3 } },
-    { key: "other_living", side: :spending, group: :living, icon: "pencil" },
+    { key: "other_living", side: :spending, group: :living, icon: "tag" },
     { key: "rent", side: :spending, group: :home, icon: "key-round" },
     { key: "upkeep", side: :spending, group: :home, icon: "wrench", frequency: "year" },
     { key: "home_project", side: :spending, group: :home, icon: "hammer", frequency: "once", starts: { in_years: 3 } },
@@ -93,17 +98,17 @@ class RetirementPlan::Preset
     { key: "childcare", side: :spending, group: :family, icon: "baby", ends: { in_years: 5 } },
     { key: "education", side: :spending, group: :family, icon: "graduation-cap", frequency: "year", starts: { in_years: 10 }, ends: { in_years: 14 } },
     { key: "family_support", side: :spending, group: :family, icon: "users" },
-    { key: "other_family", side: :spending, group: :family, icon: "pencil" },
+    { key: "other_family", side: :spending, group: :family, icon: "tag" },
     { key: "healthcare", side: :spending, group: :health, icon: "heart-pulse" },
     { key: "marketplace", side: :spending, group: :health, icon: "shield-plus", starts: :retirement, ends: { age: 65 } },
     { key: "medicare", side: :spending, group: :health, icon: "stethoscope", starts: { age: 65 } },
     { key: "long_term_care", side: :spending, group: :health, icon: "bed", frequency: "year", starts: { age: 85 } },
-    { key: "other_health", side: :spending, group: :health, icon: "pencil" },
+    { key: "other_health", side: :spending, group: :health, icon: "tag" },
     { key: "travel", side: :spending, group: :lifestyle, icon: "plane", frequency: "year" },
     { key: "giving", side: :spending, group: :lifestyle, icon: "hand-heart", frequency: "year" },
     { key: "hobbies", side: :spending, group: :lifestyle, icon: "palette" },
     { key: "wedding", side: :spending, group: :lifestyle, icon: "gem", frequency: "once", starts: { in_years: 3 } },
-    { key: "other_lifestyle", side: :spending, group: :lifestyle, icon: "pencil" },
+    { key: "other_lifestyle", side: :spending, group: :lifestyle, icon: "tag" },
     { key: "loan", side: :spending, group: :loans, icon: "hand-coins", ends: { in_years: 5 } },
     { key: "salary", side: :income, group: :work, icon: "briefcase", income_type: "salary", frequency: "year", ends: :retirement },
     { key: "bonus", side: :income, group: :work, icon: "trophy", income_type: "bonus", frequency: "year", ends: :retirement },
@@ -123,26 +128,34 @@ class RetirementPlan::Preset
 
   # What a name says a line is, for one saved without a preset. The first match
   # counts, so the more exact ones come first.
-  NAMES = {
-    "loan" => /\b(loans?|mortgage|repayments?|debts?)\b/i,
-    "long_term_care" => /\b(long.term care|nursing home|assisted living)\b/i,
-    "medicare" => /\bmedicare\b/i,
-    "marketplace" => /\b(marketplace|obamacare|aca)\b/i,
-    "healthcare" => /\b(health(care)?|medical|dent(al|ist)|prescriptions?|doctors?)\b/i,
-    "childcare" => /\b(child ?care|day ?care|nanny|babysit\w*|kids?|child(ren)?)\b/i,
-    "education" => /\b(education|tuition|school|college|university|529)\b/i,
-    "pets" => /\b(pets?|dogs?|cats?|vet)\b/i,
-    "wedding" => /\bwedding\b/i,
-    "home_project" => /\b(renovat\w*|remodel\w*|new (roof|kitchen|bathroom))\b/i,
-    "upkeep" => /\b(upkeep|home (repairs?|maintenance))\b/i,
-    "rent" => /\brent\b/i,
-    "insurance" => /\binsurance\b/i,
-    "new_car" => /\b(new|next|replace\w*) (car|vehicle|truck)\b/i,
-    "transport" => /\b(getting around|transport\w*|cars?|fuel|gas|transit|parking|commut\w*)\b/i,
-    "travel" => /\b(travel\w*|trips?|vacations?|holidays?)\b/i,
-    "giving" => /\b(giving|charit\w*|donat\w*|tith\w*|gifts?)\b/i,
-    "hobbies" => /\b(hobb\w*|fun|entertainment|sports?|gym|golf|clubs?)\b/i
-  }.freeze
+  NAMES = [
+    [ "other_home", /\bmortgage\b.*\brent\b|\brent\b.*\bmortgage\b/i ],
+    [ "loan", /\b(loans?|mortgage|repayments?|debts?|credit cards?|(car|auto) payments?)\b/i ],
+    [ "long_term_care", /\b(long.term care|nursing home|assisted living)\b/i ],
+    [ "medicare", /\bmedicare\b/i ],
+    [ "marketplace", /\b(marketplace|obamacare|aca)\b/i ],
+    [ "healthcare", /\b(health(care)?|medical|dent(al|ist)|prescriptions?|doctors?|pharmacy|therapy)\b/i ],
+    [ "childcare", /\b(child ?care|day ?care|nanny|babysit\w*|kids?|child(ren)?)\b/i ],
+    [ "education", /\b(education|tuition|school|college|university|529)\b/i ],
+    [ "pets", /\b(pets?|dogs?|cats?|vet)\b/i ],
+    [ "wedding", /\bwedding\b/i ],
+    [ "home_project", /\b(renovat\w*|remodel\w*|new (roof|kitchen|bathroom))\b/i ],
+    [ "upkeep", /\b(upkeep|home (repairs?|maintenance))\b/i ],
+    [ "rent", /\brent\b/i ],
+    [ "insurance", /\binsurance\b/i ],
+    [ "new_car", /\b(new|next|replace\w*) (car|vehicle|truck)\b/i ],
+    [ "utilities", /\b(utilit(y|ies)|bills?|electric\w*|energy|water|internet|broadband|phones?|mobile)\b/i ],
+    [ "transport", /\b(getting around|transport\w*|autos?|vehicles?|cars?|fuel|gas|transit|parking|commut\w*)\b/i ],
+    [ "travel", /\b(travel\w*|trips?|vacations?|holidays?|flights?|hotels?)\b/i ],
+    [ "giving", /\b(giving|charit\w*|donat\w*|tith\w*|gifts?)\b/i ],
+    [ "hobbies", /\b(hobb\w*|fun|entertainment|sports?|fitness|gym|golf|clubs?)\b/i ],
+    [ "subscriptions", /\b(subscriptions?|streaming|memberships?)\b/i ],
+    [ "personal_care", /\b(personal care|hair\w*|beauty|salon|spa)\b/i ],
+    [ "food", /\b(food|dining|grocer(y|ies)|restaurants?|eating out|meals?|coffee)\b/i ],
+    [ "shopping", /\b(shopping|cloth(es|ing))\b/i ],
+    [ "other_home", /\b(housing|house|home)\b/i ],
+    [ "living", /\b(living|everyday|day.to.day|household|basics|essentials)\b/i ]
+  ].freeze
   INCOME_NAMES = { "inheritance" => /\binherit\w*\b/i, "annuity" => /\bannuit\w*\b/i, "rental" => /\b(rent|rental|tenants?)\b/i }.freeze
 
   class << self
@@ -190,7 +203,7 @@ class RetirementPlan::Preset
         cost = RetirementPlan::HomeCosts.named(stream.name)
         return HOME_COSTS.fetch(cost) if cost
 
-        NAMES.find { |_, pattern| stream.name.to_s.match?(pattern) }&.first || "living"
+        NAMES.find { |_, pattern| stream.name.to_s.match?(pattern) }&.first || "other_living"
       end
   end
 end
