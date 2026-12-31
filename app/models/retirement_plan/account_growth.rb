@@ -47,6 +47,15 @@ module RetirementPlan::AccountGrowth
     accounts unless !bracket_taxes? && accounts&.pool&.pots&.all? { |pot| pot.plain?(expected_annual_return, year: as_of.year) }
   end
 
+  # Where required withdrawals the plan doesn't spend go. Nil when none of its
+  # accounts has any.
+  def unspent_withdrawals_account(as_of:)
+    pool = account_pool(as_of: as_of)&.pool
+    return unless bracket_taxes? && pool&.pots&.any?(&:required_born)
+
+    user.family.accounts.find_by(id: pool.reinvested_to)
+  end
+
   private
     # `converts` when some of its money moves to a Roth on the way.
     def build_account_pool(as_of, converts: tax_strategy(as_of: as_of)&.convert)
@@ -60,10 +69,18 @@ module RetirementPlan::AccountGrowth
       end
       pots = settings.values.map { |setting| pot_for(setting) }
       opened = converts ? roths_to_open(pots) : []
-      pool = RetirementPlan::AccountPool.new(pots + opened, savings_to: savings_account_id, sources: withdrawal_sources)
+      pool = RetirementPlan::AccountPool.new(pots + opened, savings_to: savings_account_id, reinvested_to: reinvested_to(pots, held), sources: withdrawal_sources)
       balances = without_overdrafts(held.merge(opened.to_h { |pot| [ pot.id, BigDecimal("0") ] }), pool, as_of)
       paid_in = pool.pots.select(&:layered).to_h { |pot| [ pot.id, balances.fetch(pot.id) * (settings.key?(pot.id) ? paid_in_share(settings.fetch(pot.id)).clamp(0, 1) : 0) ] }
       RetirementPlan::Simulation::Accounts.new(pool: pool, balances: balances, paid_in: paid_in, strategy: tax_strategy(as_of: as_of))
+    end
+
+    # The account the plan's savings go to, when the user chose one that can take
+    # it, or else the brokerage account that holds the most. Nil without either,
+    # for the pool to pick.
+    def reinvested_to(pots, held)
+      chosen = pots.find { |pot| pot.id == savings_account_id && pot.kind != :retirement }
+      (chosen || pots.select(&:brokerage?).max_by { |pot| held.fetch(pot.id) })&.id
     end
 
     def funding_settings(as_of)

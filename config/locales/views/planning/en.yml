@@ -21,6 +21,7 @@ en:
       form:
         savings_account: Money left over each year goes to
         first_cash_account: Your first cash account
+        unspent_withdrawals: "Required withdrawals you don't spend go to %{account}."
     panel:
       add: Add to plan
       unnamed: New line

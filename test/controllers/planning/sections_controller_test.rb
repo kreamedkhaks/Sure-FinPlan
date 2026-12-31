@@ -111,6 +111,17 @@ class Planning::SectionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-section-item=left-over]", text: /#{accounts(:investment).name}/
   end
 
+  test "flows say where required withdrawals that aren't spent go" do
+    accounts(:investment).balances.create!(date: Date.current, balance: 10_000, currency: "USD")
+    get planning_flows_url
+    assert_select "[data-unspent-withdrawals]", count: 0
+
+    accounts(:investment).accountable.update!(subtype: "ira")
+    @plan.update!(tax_by_bracket: true)
+    get planning_flows_url
+    assert_select "[data-unspent-withdrawals]", text: /#{Regexp.escape(@plan.reload.unspent_withdrawals_account(as_of: Date.current).name)}/
+  end
+
   test "no more is taken out than the accounts held" do
     @plan.streams.create!(kind: "expense", name: "Yachts", annual_amount: 5_000_000)
     get planning_flows_url

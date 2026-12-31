@@ -125,6 +125,17 @@ class RetirementPlan::AccountPoolTest < ActiveSupport::TestCase
     assert_equal [ :roth, :fund ], [ pool.savings_to, pool.reinvested_to ]
   end
 
+  test "what is reinvested can go to another account than usual" do
+    pool = pool_of(pot(:cash, :cash), pot(:brokerage, :taxable), pot(:ira, :retirement))
+    assert_equal :cash, pool.reinvested_to
+
+    moved = pool.with_reinvested_to(:brokerage)
+    assert_equal :brokerage, moved.reinvested_to
+    assert_equal :brokerage, moved.with_sources(RetirementPlan::AccountPool::SOURCES).with_return_step(0.01.to_d).reinvested_to
+    assert_equal :brokerage, moved.merged({ cash: 1.to_d, brokerage: 1.to_d, ira: 1.to_d }).first.reinvested_to
+    assert_equal :cash, moved.savings_to
+  end
+
   test "a locked account never pays for a shortfall, which says what it holds" do
     pool = pool_of(pot(:cash, :cash, growth_rate: 0), pot(:ira, :retirement, access_year: 2045, locked: true))
     balances = { cash: 1_000.to_d, ira: 80_000.to_d }

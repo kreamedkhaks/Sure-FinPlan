@@ -24,7 +24,8 @@ class PlanningOptimizerTest < ApplicationSystemTestCase
 
     within("[data-strategy='best-1']") { click_button I18n.t("retirement_plans.optimizer.try") }
 
-    assert_text I18n.t("planning.optimizations.update.success")
+    # The comparison works out both plans before it shows.
+    assert_text I18n.t("planning.optimizations.update.success"), wait: 30
     assert_predicate @plan.reload.what_if, :present?
     assert_nil @plan.strategy_bracket
   end
