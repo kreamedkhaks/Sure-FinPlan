@@ -205,6 +205,23 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
     assert_in_delta taxes.room(2027, income(withdrawals: 30_000), bracket: 12, as: :gain), both.harvested.values.sum, 1
   end
 
+  test "a gains limit for harvesting alone leaves conversions as they are" do
+    held = { pot("cash", kind: :cash, tax: :taxable) => 300_000, pot("brokerage", kind: :taxable, tax: :taxable, basis_share: "0.4".to_d) => 500_000, pot("ira", tax: :deferred) => 15_000, pot("roth", tax: :free) => 0 }
+    convert = { bracket: 22, convert: true, harvest: true }
+    plain, own, shared, lower = [ {}, { harvest_gains_bracket: 0 }, { gains_bracket: 0 }, { gains_bracket: 0, harvest_gains_bracket: 15 } ].map do |limits|
+      simulate(Strategy.new(**convert, **limits), held: held).records.first
+    end
+
+    assert_equal plain.converted, own.converted
+    assert_operator own.harvested.values.sum, :<, plain.harvested.values.sum
+    assert_in_delta taxes.gains_room(2027, income(withdrawals: 15_000), bracket: 0, as: :gain), own.harvested.values.sum, 1
+    assert_equal shared.harvested, lower.harvested, "the lower limit counts"
+
+    room = ->(**limits) { Strategy.new(bracket: 24, **limits).room(2027, income, taxes: taxes, health: nil) }
+    assert_equal room.call, room.call(harvest_gains_bracket: 0)
+    assert_operator room.call(gains_bracket: 0), :<, room.call
+  end
+
   test "a strategy does nothing outside its own years" do
     held = { pot("ira", tax: :deferred) => 1_000_000, pot("brokerage", kind: :taxable, tax: :taxable, basis_share: "0.4".to_d) => 500_000, pot("roth", tax: :free) => 500_000 }
     records = simulate(Strategy.new(bracket: 10, convert: true, shield: true, harvest: true, years: (2029..2030)), held: held, spending: 90_000).records

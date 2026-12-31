@@ -132,7 +132,7 @@ class RetirementPlan::Optimizer
   def ranked
     @ranked ||= @depth.rounds.times.reduce(first_round) do |found, _|
       found = further(found) { |one| other_orders(one) }
-      found = further(found) { |one| limits.map { |limit| changed(one, limit) } }
+      found = further(found) { |one| [ *limits, *harvest_limits(one) ].map { |limit| changed(one, limit) } }
       further(found) { |one| refinements(one) }
     end
   end
@@ -210,6 +210,14 @@ class RetirementPlan::Optimizer
         ceilings = each.grep_v(->(limit) { limit.key?("strategy_gains_limit") }).group_by { |limit| limit.keys.first }
         [ *each, ceilings.map { |name, some| name == "strategy_subsidy_limit" ? some.last : some.first }.reduce(:merge) ].compact.uniq
       end
+    end
+
+    # On harvested gains alone, in place of any limit on all of them, so that
+    # conversions have the whole target.
+    def harvest_limits(one)
+      return [] unless one.settings["strategy_harvests"]
+
+      RetirementPlan::TaxStrategies::GAINS_BRACKETS.map { |rate| { "strategy_gains_limit" => nil, "harvests_gains_limit" => rate } }
     end
 
     # Starting and stopping at an age, all of it or only the conversions, and a

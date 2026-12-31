@@ -6,7 +6,7 @@
 # Closing the page only pauses one.
 class RetirementPlan::OptimizerCache
   # Part of the key: raise it when what is searched, or the engine, changes.
-  VERSION = 6
+  VERSION = 8
   SHOWN = 5
   # How long one request searches for.
   SECONDS = 3
