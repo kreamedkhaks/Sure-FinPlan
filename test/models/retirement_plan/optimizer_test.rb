@@ -186,6 +186,22 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
     assert_not optimizer.possible?
   end
 
+  test "a path adds up what its strategy changes, by account" do
+    plain, best = optimizer.then { |found| [ found.current, found.ranked.find { |one| one.settings["strategy_converts"] } ].map { |one| [ one, found.path_of(one) ] } }
+    try, path = best
+
+    assert_in_delta try.taxes, path.total_tax, 1
+    assert_equal [ accounts(:investment).id ], path.converted.keys
+    assert_operator path.required, :<, plain.last.required
+    assert_operator path.average_rate, :>, 0
+    assert_empty plain.last.converted
+    assert_equal 0, path.penalties
+    assert_nil path.surcharges
+
+    records = path.simulation.records
+    assert_in_delta records.sum { |record| record.sources.sum(&:amount) / path.simulation.inflation_to_end_of(record.year) }, path.withdrawn.values.sum, 1
+  end
+
   private
     def optimizer(**options)
       RetirementPlan::Optimizer.new(RetirementPlan.find(@plan.id), balance_sheet: balance_sheet, as_of: @as_of, **options)

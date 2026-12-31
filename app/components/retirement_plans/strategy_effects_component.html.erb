@@ -1,0 +1,22 @@
+<div id="strategy-effects" class="@container space-y-6">
+  <% { figures: [ t("retirement_plans.strategy_effects.title"), figures ], accounts: [ t("retirement_plans.strategy_effects.accounts.title"), accounts ] }.each do |key, (title, lines)| %>
+    <% next if lines.empty? %>
+    <section class="space-y-3">
+      <h3 class="text-sm font-medium text-primary"><%= title %></h3>
+      <%= render DS::Table.new(rows: lines, id: "strategy-effects-#{key}", label: title, row_opts: ->(line) { { data: { effect: line.key } } }) do |table| %>
+        <% table.with_column("", row_header: true) { |line| tag.span(line.name, class: "whitespace-normal") } %>
+        <% table.with_column(saved_name, numeric: true, class: "privacy-sensitive") { |line| line.saved } %>
+        <% table.with_column(t("retirement_plans.strategy_effects.with"), numeric: true, class: "privacy-sensitive") do |line| %>
+          <%= line.tried %>
+          <%# On a phone the difference has no column of its own. %>
+          <span class="block text-xs text-secondary @md:hidden"><%= line.difference %></span>
+        <% end %>
+        <% table.with_column(t("retirement_plans.strategy_effects.difference"), numeric: true, hide_below: :md, class: "privacy-sensitive text-secondary") { |line| line.difference } %>
+      <% end %>
+    </section>
+  <% end %>
+  <% if over_limit_text %>
+    <p class="text-sm text-secondary" data-over-limit><%= over_limit_text %></p>
+  <% end %>
+  <p class="text-xs text-subdued"><%= t("retirement_plans.strategy_effects.accounts.note") %></p>
+</div>

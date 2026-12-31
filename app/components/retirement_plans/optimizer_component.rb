@@ -85,7 +85,7 @@ class RetirementPlans::OptimizerComponent < ViewComponent::Base
     return if @optimizer.nil? || chosen.nil?
 
     path, saved = @optimizer.path_of(chosen.try), @optimizer.path_of(current)
-    RetirementPlans::StrategyChartComponent.new(path: path, saved: saved, name: chosen.name, saved_name: saved_name, currency: plan.user.family.currency, measure: @measure,
+    RetirementPlans::StrategyChartComponent.new(path: path, saved: saved, name: chosen.name, saved_name: saved_name, currency: plan.user.family.currency, measure: @measure, accounts: helpers.plan_account_names(plan),
                                                 href: ->(measure) { results_planning_optimization_path(goal: goal, plan_id: plan.id, strategy: chosen.key, measure: measure) })
   end
 

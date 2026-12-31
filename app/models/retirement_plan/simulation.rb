@@ -321,6 +321,23 @@ class RetirementPlan::Simulation
     rows.sum(BigDecimal("0")) { |row| taxes_in(row.year).health } if @health
   end
 
+  # The share of all income that goes to tax over the plan's whole years. Nil as
+  # in #taxes_in, and without income.
+  def average_tax_rate
+    return if @taxes.nil?
+
+    income = whole_years.sum { |year| taxed_flows.income_in(year).total / growth_to_year(year - first_year).to_f }
+    whole_years.sum { |year| taxes_in(year).total }.to_f / income if income.positive?
+  end
+
+  # What accounts give over the plan, in today's money, by account id. The block
+  # is given each year's RetirementPlan::AccountLedger::Record for its amounts.
+  def lifetime_by_account
+    records.each_with_object(Hash.new(BigDecimal("0"))) do |record, sums|
+      yield(record).each { |id, amount| sums[id] += amount / inflation_to_end_of(record.year) }
+    end
+  end
+
   # And in penalties for taking money out early.
   def lifetime_penalties
     accounts ? records.sum(BigDecimal("0")) { |record| record.accounts.penalty / inflation_to_end_of(record.year) } : BigDecimal("0")

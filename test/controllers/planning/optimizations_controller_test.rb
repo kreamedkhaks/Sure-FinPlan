@@ -118,6 +118,16 @@ class Planning::OptimizationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-strategy=without] form"
   end
 
+  test "a charted strategy says what it changes over the plan and which accounts pay" do
+    get results_planning_optimization_path(plan_id: @plan.id)
+
+    assert_select "#strategy-effects-figures [data-effect=total_tax]"
+    assert_select "#strategy-effects-figures [data-effect=average_rate]", text: /%/
+    assert_select "#strategy-effects-figures [data-effect=surcharges]", { count: 0 }, "has no insurance"
+    assert_select "#strategy-effects-accounts [data-effect]", text: /Taken out of #{accounts(:investment).name}/
+    assert_select "#strategy-effects-accounts [data-effect]", text: /Converted from #{accounts(:investment).name}/
+  end
+
   test "a strategy can be switched off and on again, keeping its settings" do
     get planning_optimization_path(plan_id: @plan.id)
     assert_select "#strategy-switch", count: 0

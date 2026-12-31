@@ -295,6 +295,29 @@ en:
         net_worth: Your net worth at each year end, in today's money, before any tax still owed on it.
       payback: "Costs %{extra} more tax by age %{age}, then saves %{saved} after that."
       heirs: "Your heirs owe %{amount} less tax on what you leave them."
+    strategy_effects:
+      title: Over the whole plan
+      difference: Difference
+      with: Strategy
+      span: "%{first} to %{last}"
+      lines:
+        total_tax: Tax
+        average_rate: Average tax rate
+        heirs_tax: Heirs' tax at the end
+        total_converted: Converted to a Roth
+        required: Required withdrawals
+        surcharges: Medicare surcharges
+        subsidies: Insurance subsidies
+        penalties: Early withdrawal penalties
+      accounts:
+        title: Which accounts pay
+        withdrawn: "Taken out of %{account}"
+        converted: "Converted from %{account}"
+        note: Amounts are in today's money, over the whole plan. Required withdrawals count even when you don't spend them. Conversions are on top of what is taken out.
+      over_limit:
+        one: "Pre-tax money still comes out past the strategy's limit in 1 year: %{years}."
+        other: "Pre-tax money still comes out past the strategy's limit in %{count} years: %{years}."
+      over_limit_why: Required withdrawals can cause that, and so can having no other money left to spend.
     withdrawal_order:
       title: Withdrawal order
       body: When a year costs more than it brings in, the money comes from these, top to bottom. Drag them to change the order. Amounts are in today's money.

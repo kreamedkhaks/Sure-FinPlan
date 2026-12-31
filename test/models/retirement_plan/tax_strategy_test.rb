@@ -111,6 +111,16 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
     assert_operator shielded.records.last.accounts.withdrawals.fetch("ira"), :>, shielded.records.last.accounts.withdrawals.fetch("roth", 0)
   end
 
+  test "says which years pre-tax money comes out past the limit" do
+    held = { pot("ira", tax: :deferred, required_born: 1954) => 2_000_000, pot("roth", tax: :free) => 300_000 }
+    over = ->(**strategy) { simulate((Strategy.new(**strategy) if strategy.any?), held: held).records.select(&:over_limit).map(&:year) }
+
+    assert_empty over.()
+    assert_includes over.(bracket: 10, shield: true), 2027, "has to come out"
+    assert_empty over.(bracket: 24, shield: true, convert: true), "filled to the top is not past it"
+    assert_empty over.(bracket: 10, convert: true), "holds no withdrawals back"
+  end
+
   test "a one-off partway through a year shares the bracket with its months" do
     pool = RetirementPlan::AccountPool.new([ pot("ira", tax: :deferred), pot("roth", tax: :free) ])
     stretches = [ RetirementPlan::Stretch.new(share: "0.5".to_d, withdrawal: 12_000), RetirementPlan::Stretch.new(share: "0.5".to_d, withdrawal: 12_000, one_off: 50_000, month: 7) ]

@@ -12,13 +12,15 @@ class RetirementPlans::StrategyChartComponent < ViewComponent::Base
   # @param saved_name [String] what the legend calls the other plan
   # @param measure [String, nil] one of MEASURES, else the first
   # @param href [Proc] called with a measure, the path that shows it
-  def initialize(path:, saved:, name:, saved_name:, currency:, href:, measure: nil)
+  # @param accounts [Hash] the names of the plan's accounts, by id
+  def initialize(path:, saved:, name:, saved_name:, currency:, href:, accounts:, measure: nil)
     @path = path
     @saved = saved
     @name = name
     @saved_name = saved_name
     @currency = currency
     @href = href
+    @accounts = accounts
     @measure = measure.presence_in(MEASURES) || MEASURES.first
   end
 
