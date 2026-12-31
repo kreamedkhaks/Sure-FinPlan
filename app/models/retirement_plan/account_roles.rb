@@ -21,19 +21,17 @@ class RetirementPlan::AccountRoles
   # is its percentage of that role's total.
   Share = Data.define(:name, :color, :money, :weight)
 
-  def initialize(plan, balance_sheet:, as_of:)
+  # @param changed [Account, nil] one to go by as it is held in memory, unsaved,
+  #   whether or not the user has it yet
+  def initialize(plan, balance_sheet:, as_of:, changed: nil)
     @plan = plan
     @balance_sheet = balance_sheet
     @as_of = as_of
+    @changed = changed
   end
 
   def groups
-    @groups ||= balance_sheet.account_groups.filter_map do |group|
-      accounts = BalanceSheet::ClassificationGroup.counted_accounts(group.accounts)
-      next if accounts.empty?
-
-      Group.new(key: group.key, name: group.name, color: group.color, total_money: group.total_money, rows: accounts.map { |account| row_for(account) })
-    end
+    @groups ||= saved_groups + [ group_of_new ].compact
   end
 
   # What funds the plan, by group. An overdrawn group brings the plan's total
@@ -53,7 +51,47 @@ class RetirementPlan::AccountRoles
   end
 
   private
-    attr_reader :plan, :balance_sheet, :as_of
+    # An account that isn't saved yet, valued in the user's currency.
+    Unsaved = Data.define(:account, :converted_balance) do
+      delegate_missing_to :account
+      # The account's own is only worked out once it is saved.
+      delegate :classification, to: :accountable
+    end
+
+    attr_reader :plan, :balance_sheet, :as_of, :changed
+
+    def saved_groups
+      @saved_groups ||= balance_sheet.account_groups.filter_map do |group|
+        accounts = BalanceSheet::ClassificationGroup.counted_accounts(group.accounts)
+        next if accounts.empty?
+
+        rows = accounts.map { |account| row_for(account.id == changed&.id ? unsaved : account) }
+        Group.new(key: group.key, name: group.name, color: color_of(accounts.first), total_money: group.total_money, rows: rows)
+      end
+    end
+
+    def group_of_new
+      return if changed.nil? || !changed.new_record?
+
+      Group.new(key: changed.accountable_type.underscore, name: changed.accountable.display_name, color: color_of(changed),
+                total_money: Money.new(unsaved.converted_balance, balance_sheet.currency), rows: [ row_for(unsaved) ])
+    end
+
+    # What can't fund the plan has the color its assets give it.
+    def color_of(account)
+      account.accountable_type.in?(RetirementPlan::Belonging::TYPES) ? RetirementPlan::Belonging.kind_of(account).color : account.accountable.color
+    end
+
+    def unsaved
+      @unsaved ||= Unsaved.new(account: changed, converted_balance: changed.balance * rate_of(changed.currency))
+    end
+
+    # Nothing without a rate, as in the balance sheet's own totals.
+    def rate_of(currency)
+      return 1 if currency == balance_sheet.currency
+
+      ExchangeRate.rates_for([ currency ], to: balance_sheet.currency, date: Date.current)[currency] || 0
+    end
 
     def shares_of(role)
       totals = groups.filter_map do |group|

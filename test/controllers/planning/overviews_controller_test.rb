@@ -33,11 +33,13 @@ class Planning::OverviewsControllerTest < ActionDispatch::IntegrationTest
   test "projects the whole net worth, starting from the figure shown today" do
     plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(Date.current.year + 15, 1, 1), streams_seeded_on: Date.current)
     plan.streams.create!(kind: "expense", name: "Living", annual_amount: 10_000, source: "manual")
-    today = @user.family.balance_sheet(user: @user).net_worth_money.format(precision: 0)
+    today = @user.family.balance_sheet(user: @user).net_worth_money
 
     get planning_root_url
 
-    assert_select "#projected-net-worth [data-net-worth='today']", text: today
+    assert_select "#planning-net-worth", text: /#{Regexp.escape(ApplicationController.helpers.short_money(today))}/
+    assert_select "#projected-net-worth [data-net-worth='today']", count: 0
+    assert_select "#projected-net-worth-table tbody tr:first-child td:last-child", text: today.format(precision: 0)
     assert_select "#projected-net-worth [data-net-worth='retirement']"
     assert_select "#projected-net-worth-table tbody tr", count: plan.birth_year + plan.end_age - Date.current.year + 2
   end

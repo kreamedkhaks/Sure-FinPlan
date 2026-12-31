@@ -48,7 +48,7 @@ class RetirementPlans::FlowsSectionComponent < ViewComponent::Base
 
   # The accounts what is left over each year can go to.
   def savings_accounts
-    pool ? accounts.values.sort_by(&:name) : []
+    @savings_accounts ||= plan.eligible_funding_accounts.where(id: plan.funding_account_ids).order(:name).to_a
   end
 
   private

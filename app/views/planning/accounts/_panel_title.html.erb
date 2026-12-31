@@ -1,6 +1,8 @@
-<%# locals: (account:) %>
+<%# locals: (account:, balance: true) %>
 <%# The account a panel is about. Its name and balance are changed on its own page. %>
 <h2 class="text-lg font-semibold text-primary truncate">
   <%= link_to account.name, account_path(account), class: "hover:underline focus-ring rounded-sm", data: { turbo_frame: "_top" } %>
 </h2>
-<p class="text-sm text-secondary"><%= t("planning.homes.edit.subtitle", value: account.balance_money.format(precision: 0)) %></p>
+<% if balance %>
+  <p class="text-sm text-secondary"><%= t("planning.homes.edit.subtitle", value: account.balance_money.format(precision: 0)) %></p>
+<% end %>

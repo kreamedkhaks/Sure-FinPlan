@@ -18,12 +18,13 @@ class Planning::HomesController < ApplicationController
     if @home.valid?
       @home.apply
       @outlook = RetirementPlan::Outlook.new(@retirement_plan, as_of: @saved.as_of)
+      @changed = @account
       @errors = []
     else
       @errors = @home.errors.full_messages
       @outlook, @saved = @saved, nil
     end
-    set_account_roles
+    set_account_roles(changed: @changed)
   end
 
   def update
@@ -56,6 +57,6 @@ class Planning::HomesController < ApplicationController
     end
 
     def home_params
-      params.require(:retirement_plan_home).permit(:growth_rate_percent, *RetirementPlan::Home::COSTS.flat_map { |cost| [ cost, "#{cost}_unit" ] }, replaced_ids: [])
+      params.require(:retirement_plan_home).permit(:value, :growth_rate_percent, *RetirementPlan::Home::COSTS.flat_map { |cost| [ cost, "#{cost}_unit" ] }, replaced_ids: [])
     end
 end

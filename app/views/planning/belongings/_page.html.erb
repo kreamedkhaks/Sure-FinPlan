@@ -1,0 +1,7 @@
+<%# locals: (belonging:, outlook:, account_roles:, plan:) %>
+<%= render layout: "planning/sections/page", locals: { section: :assets, plan: outlook.plan, outlook: outlook } do %>
+  <%= render RetirementPlans::AssetsSectionComponent.new(plan: outlook.plan, account_roles: account_roles, net_worth: outlook.net_worth(balance_sheet: Current.family.balance_sheet),
+                                                         outlook: outlook, currency: Current.family.currency, editing: belonging.account) do %>
+    <%= render "planning/belongings/form", belonging: belonging, plan: plan %>
+  <% end %>
+<% end %>

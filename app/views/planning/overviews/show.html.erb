@@ -1,6 +1,7 @@
 <div class="@container pb-6 lg:pb-12">
   <% if @retirement_plan.persisted? %>
-    <div class="mb-8"><%= render "planning/plans/bar", plan: @retirement_plan %></div>
+    <%# Nothing on a wide screen, unless it is a what-if. %>
+    <%= tag.div class: class_names("mb-8", "lg:hidden": !@retirement_plan.what_if?) do %><%= render "planning/plans/bar", plan: @retirement_plan %><% end %>
   <% end %>
 
   <% figures = capture do %>
@@ -54,7 +55,7 @@
     <% if @projected_net_worth %>
       <section id="planning-projected-net-worth" class="mt-12">
         <h2 class="text-sm font-medium text-secondary mb-4"><%= t(".projected_net_worth") %></h2>
-        <%= render RetirementPlans::NetWorthComponent.new(net_worth: @projected_net_worth, currency: Current.family.currency) %>
+        <%= render RetirementPlans::NetWorthComponent.new(net_worth: @projected_net_worth, currency: Current.family.currency, today: false) %>
       </section>
     <% end %>
   <% else %>

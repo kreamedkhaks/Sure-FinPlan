@@ -2,7 +2,13 @@
 en:
   activemodel:
     attributes:
+      retirement_plan/belonging:
+        name: Name
+        value: Value
+        interest_rate: Interest rate
+        years_left: Years left
       retirement_plan/home:
+        value: Value
         growth_rate_percent: Growth
         property_tax: Property tax
         insurance: Home insurance
@@ -15,6 +21,10 @@ en:
         work_status: Work
     errors:
       models:
+        retirement_plan/belonging:
+          attributes:
+            base:
+              not_editable: This account's name and value can't be changed here.
         retirement_plan/setup:
           attributes:
             base:

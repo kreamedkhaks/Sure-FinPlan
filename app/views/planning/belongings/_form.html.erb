@@ -1,0 +1,52 @@
+<%# locals: (belonging:, plan:) %>
+<%# Something owned or owed, as the panel beside them all. %>
+<% account = belonging.account
+   added = belonging.added?
+   scope = "planning.belongings.form"
+   params_of_plan = { plan_id: plan.id }.compact %>
+<%= styled_form_with model: belonging, scope: :retirement_plan_belonging, method: added ? :post : :patch,
+                     url: added ? planning_belongings_path(params_of_plan) : planning_belonging_path(account, params_of_plan),
+                     html: { novalidate: true, id: "plan-belonging-form" }, data: plan_panel_form_data do |f| %>
+  <% if added %><%= f.hidden_field :kind, value: belonging.kind.key, id: nil %><% end %>
+  <%= render RetirementPlans::PanelComponent.new(icon: belonging.kind.icon, color: belonging.kind.color, added: added, errors: belonging.errors.full_messages,
+                                                 back_text: t("planning.sections.assets.title"), back_href: planning_assets_path, save_text: t("planning.panel.add")) do |panel| %>
+    <% panel.with_title do %>
+      <% if belonging.editable? %>
+        <%= f.text_field :name, label: false, required: true, "aria-label": t("#{scope}.name"), placeholder: t("#{scope}.name"),
+                         class: "form-field__input px-2 py-1.5 bg-transparent text-lg font-semibold rounded-md hover:bg-container-inset focus:bg-container-inset" %>
+      <% else %>
+        <h2 class="text-lg font-semibold text-primary truncate"><%= account.name %></h2>
+      <% end %>
+    <% end %>
+    <% unless added %>
+      <% panel.with_actions do %>
+        <%= render DS::Link.new(variant: "icon", icon: "arrow-up-right", frame: :_top, href: account_path(account), "aria-label": t("#{scope}.open_account", name: account.name)) %>
+      <% end %>
+    <% end %>
+
+    <%= render "planning/belongings/value", f: f, belonging: belonging %>
+    <% if belonging.editable? && belonging.subtypes.any? %>
+      <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:subtype), label: t("#{scope}.subtype"), width: :wide) do %>
+        <%= f.select :subtype, belonging.subtypes.map { |key, names| [ names[:long], key ] }, label: false %>
+      <% end %>
+    <% end %>
+    <% if belonging.kind.key == "vehicle" %>
+      <%= render RetirementPlans::PanelRowComponent.new(label: t("#{scope}.over_time"), hint: net_worth_terms_text(account, plan), width: :none) %>
+    <% end %>
+
+    <% if belonging.asks_terms? %>
+      <% panel.with_step(key: "repayments", icon: "calendar-check", label: t("#{scope}.repayments"), summary: belonging_repayments_text(belonging)) do %>
+        <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:interest_rate), label: t("#{scope}.interest_rate"), unit: "%") do %>
+          <%= render RetirementPlans::NumberFieldComponent.new(form: f, field: :interest_rate, value: belonging.interest_rate, step: 0.25, min: 0, max: RetirementPlan::Belonging::RATES.max) %>
+        <% end %>
+        <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:years_left), label: t("#{scope}.years_left")) do %>
+          <%= render RetirementPlans::NumberFieldComponent.new(form: f, field: :years_left, value: belonging.years_left, step: 1, min: RetirementPlan::Belonging::YEARS.min, max: RetirementPlan::Belonging::YEARS.max) %>
+        <% end %>
+        <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:repayments), label: t("#{scope}.count_repayments"), hint: t("#{scope}.count_repayments_hint"), width: :none) do %>
+          <%= f.toggle :repayments, { checked: belonging.repayments? } %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+  <%= plan_panel_preview_button(added ? preview_planning_belongings_path(params_of_plan) : preview_planning_belonging_path(account, params_of_plan)) %>
+<% end %>

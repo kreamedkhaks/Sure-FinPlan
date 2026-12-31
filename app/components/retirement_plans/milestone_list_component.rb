@@ -61,6 +61,13 @@ class RetirementPlans::MilestoneListComponent < ViewComponent::Base
     behind?(entry) ? :success : (entry.year ? :indigo : :warning)
   end
 
+  # As its mark on the charts has it.
+  def color_of(entry)
+    return "var(--color-planning)" if entry.milestone
+
+    entry.key == "retirement" ? "var(--color-success)" : "var(--color-gray-500)"
+  end
+
   private
     def behind?(entry)
       moment(entry)&.reached_already || (entry.year.present? && entry.year < as_of.year)

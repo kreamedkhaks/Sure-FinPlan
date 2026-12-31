@@ -89,6 +89,23 @@ module PlanningHelper
     }
   end
 
+  # What a new loan's repayments come to, in words.
+  def belonging_repayments_text(belonging)
+    return t("planning.belongings.form.not_counted") if belonging.asks_terms? && !belonging.repayments?
+
+    line = belonging.repayment
+    return t("planning.belongings.form.needs_terms") if line.nil?
+
+    t("planning.homes.edit.a_month", amount: Money.new(line[:annual_amount] / 12, line[:currency]).format(precision: 0))
+  end
+
+  # An account's icon on every page of the plan: what funds it has its type's,
+  # and the rest what it is among the assets.
+  def plan_account_icon(account)
+    funding = !account.accountable_type.in?(RetirementPlan::Belonging::TYPES)
+    funding ? account.accountable.icon : RetirementPlan::Belonging.kind_of(account).icon
+  end
+
   # A retirement account has one owner.
   def account_owner_options(setting, plan:)
     owners = setting.suggestion.kind == :retirement ? %w[you partner] : RetirementPlan::AccountSetting::OWNERS
