@@ -155,7 +155,11 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
     ira = @user.family.accounts.create!(name: "IRA", balance: 0, currency: "USD", owner: @user, accountable: Investment.new(subtype: "ira"))
     hold accounts(:depository) => 10_000, accounts(:investment) => 1_500_000, ira => 1_200_000
 
-    assert optimizer.ranked.any? { |one| one.settings["strategy_gains_limit"] }
+    found = optimizer.tap(&:ranked)
+    assert found.ranked.any? { |one| one.settings["strategy_gains_limit"] }
+    alone = found.tried.values.select { |one| one.settings["harvests_gains_limit"] }
+    assert alone.any?
+    assert alone.all? { |one| one.settings["strategy_harvests"] }
   end
 
   test "a strategy switched off does nothing and keeps its settings" do

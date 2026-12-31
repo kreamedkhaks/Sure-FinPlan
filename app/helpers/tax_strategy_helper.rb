@@ -94,10 +94,11 @@ module TaxStrategyHelper
       { "strategy" => "strategy", **RetirementPlan::TaxStrategies::MODULE_PREFIXES }.slice(*keys).flat_map do |key, prefix|
         next [] unless key == "strategy" || settings["strategy_#{key}"]
 
-        from, to, cap, accounts = settings.values_at("#{prefix}_from_age", "#{prefix}_until_age", "#{prefix}_yearly_cap", "#{prefix}_account_ids")
+        from, to, cap, accounts, gains = settings.values_at("#{prefix}_from_age", "#{prefix}_until_age", "#{prefix}_yearly_cap", "#{prefix}_account_ids", "#{prefix}_gains_limit")
         range = { [ true, true ] => "between", [ true, false ] => "from", [ false, true ] => "until" }[[ from.present?, to.present? ]]
         [ (t("tax_strategies.chips.#{key}.#{range}", from: from, to: to) if range), (t("tax_strategies.chips.#{key}.cap", amount: planning_money(cap)) if cap),
-          (t("tax_strategies.chips.#{key}.accounts", count: accounts.size) if accounts.present?) ].compact
+          (t("tax_strategies.chips.#{key}.accounts", count: accounts.size) if accounts.present?),
+          (t("tax_strategies.chips.harvests.gains", rate: gains) if gains && key == "harvests") ].compact
       end
     end
 

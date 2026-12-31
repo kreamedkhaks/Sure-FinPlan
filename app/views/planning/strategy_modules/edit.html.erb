@@ -39,6 +39,14 @@
         </section>
       <% end %>
 
+      <% if @module == "harvests" %>
+        <section class="space-y-3">
+          <h3 class="text-sm font-semibold text-primary"><%= t("tax_strategies.limits.harvests_gains.name") %></h3>
+          <p class="text-sm text-secondary"><%= t("tax_strategies.limits.harvests_gains.hint") %></p>
+          <%= render "planning/tax_strategies/harvests_gains", f: f, plan: @retirement_plan %>
+        </section>
+      <% end %>
+
       <section class="space-y-3">
         <h3 class="text-sm font-semibold text-primary"><%= t("planning.tax_strategies.edit.time_range") %></h3>
         <p class="text-sm text-secondary"><%= t(".time_range_hint") %></p>

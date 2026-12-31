@@ -84,7 +84,7 @@ class Planning::StrategyModulesController < ApplicationController
     end
 
     def module_params
-      sent = params.require(:retirement_plan).permit("strategy_#{@module}", "#{prefix}_from_age", "#{prefix}_until_age", "#{prefix}_yearly_cap")
+      sent = params.require(:retirement_plan).permit("strategy_#{@module}", "#{prefix}_from_age", "#{prefix}_until_age", "#{prefix}_yearly_cap", "#{prefix}_gains_limit")
       sent = sent.slice(*RetirementPlan::TaxStrategies::STRATEGY_ATTRIBUTES)
       return sent unless account_list && params[:sources]
 
