@@ -112,6 +112,31 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
     assert subsidies.last.all?(&:positive?), subsidies.last.inspect
   end
 
+  test "keeps gains untaxed where that pays, for a plan with investments to sell" do
+    assert optimizer.ranked.none? { |one| one.settings["strategy_gains_limit"] }, "has none"
+
+    accounts(:investment).accountable.update!(subtype: "brokerage")
+    @plan.account_settings.create!(account: accounts(:investment), paid_in: 300_000)
+    ira = @user.family.accounts.create!(name: "IRA", balance: 0, currency: "USD", owner: @user, accountable: Investment.new(subtype: "ira"))
+    hold accounts(:depository) => 10_000, accounts(:investment) => 1_500_000, ira => 1_200_000
+
+    assert optimizer.ranked.any? { |one| one.settings["strategy_gains_limit"] }
+  end
+
+  test "a strategy switched off does nothing and keeps its settings" do
+    plain = optimizer.current
+    @plan.update!(strategy_bracket: 12, strategy_converts: true, conversions_until_age: 70)
+    without = optimizer.without_strategy
+    assert_equal [ 12, true, 70, false ], without.settings.values_at("strategy_bracket", "strategy_converts", "conversions_until_age", "strategy_on")
+
+    @plan.update!(strategy_on: false)
+    assert_equal [ plain.taxes, plain.net_estate ], [ without.taxes, without.net_estate ]
+    assert_equal plain.taxes, optimizer.current.taxes
+    assert_not optimizer.current.strategy?
+    assert_nil optimizer.without_strategy
+    assert_nil RetirementPlan.find(@plan.id).tax_strategy(as_of: @as_of)
+  end
+
   test "health insurance is no goal without any that goes by income" do
     assert_not optimizer(goal: "health").possible?
     assert optimizer.ranked.all? { |one| one.health.nil? && one.settings["strategy_subsidy_limit"].nil? }

@@ -16,6 +16,26 @@ class RetirementPlan::TaxStrategyTest < ActiveSupport::TestCase
     assert_equal Float::INFINITY, taxes.room(2027, income, bracket: 37)
   end
 
+  test "room for untaxed gains is what other income leaves of their 0% bracket" do
+    single = FEDERAL[:single]
+    top = single[:gains][1].last + single[:deduction]
+
+    assert_in_delta top - 30_000, taxes.gains_room(2027, income(withdrawals: 10_000, gains: 20_000)), 0.01
+    assert_equal 0, taxes.gains_room(2027, income(gains: 200_000))
+  end
+
+  test "a limit on gains converts up to where they would be taxed, and no further" do
+    brokerage = pot("brokerage", kind: :taxable, tax: :taxable, basis_share: 0.2.to_d)
+    held = { brokerage => 800_000, pot("ira", tax: :deferred) => 600_000, pot("roth", tax: :free) => 0 }
+    plain, limited = [ false, true ].map { |limit| simulate(Strategy.new(bracket: 22, convert: true, gains_limit: limit), held: held, spending: 40_000) }
+    gains = ->(simulation) { simulation.tax_year(2027).returns.sole.gains_bands.to_h { |band| [ band.rate, band.amount.round ] } }
+
+    assert_operator gains.(plain).fetch(15), :>, 0
+    assert_equal 0, gains.(limited).except(0).values.sum
+    assert_operator limited.records.first.converted.fetch("ira"), :<, plain.records.first.converted.fetch("ira")
+    assert_operator limited.records.first.converted.fetch("ira"), :>, 0
+  end
+
   test "room allows for the Social Security that more income brings into tax" do
     benefits = RetirementPlan::Taxes::Income.new(people: [ RetirementPlan::Taxes::Person.new(social_security: 40_000) ])
     room = taxes.room(2040, benefits, bracket: 12)

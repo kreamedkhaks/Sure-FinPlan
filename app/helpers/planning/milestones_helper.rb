@@ -58,6 +58,7 @@ module Planning::MilestonesHelper
   def milestone_step_texts(milestone)
     scope = "planning.milestones.form.settings"
     {
+      "taxes" => milestone.moves? ? tax_home_name(milestone) : t("#{scope}.same_taxes"),
       "settings" => t(!milestone.active? ? "#{scope}.off" : (milestone.show_on_chart? ? "#{scope}.on_chart" : "#{scope}.off_chart")),
       "look" => milestone.notes.present? ? truncate(milestone.notes, length: 60, escape: false) : t("#{scope}.no_notes")
     }

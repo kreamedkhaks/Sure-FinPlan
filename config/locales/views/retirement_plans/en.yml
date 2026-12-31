@@ -258,6 +258,7 @@ en:
         health: "The best strategy saves %{amount} on health insurance over your plan."
       until_age: "Stops converting at %{age}"
       yearly_cap: "Converts at most %{amount} a year"
+      gains_limit: Keeps investment gains in the 0% tax bracket
       subsidy_limit: "Stays under %{limit}% of the poverty level while you have marketplace insurance"
       surcharge_tiers:
         "0": Avoids Medicare surcharges
@@ -316,6 +317,31 @@ en:
       retired: "%{year}, retired"
       no_state: Add the state you live in to count state and local tax.
       assumptions: "Uses %{federal} federal and %{states} state brackets, raised with your inflation. Withdrawals come from cash first, then crypto, taxable and retirement accounts. An investment account's gain goes by its cost basis, or half its balance when that isn't known. Interest and dividends are taxed each year. Required withdrawals from pre-tax accounts start at 73, or 75 if you were born in 1960 or later. Tax credits aren't counted."
+    tax_years:
+      title: Tax year by year
+      subtitle: How the year's income fills the federal brackets, in today's money.
+      open: See how this year's tax adds up
+      choose: Select a year to see its brackets. Amounts are in today's money.
+      previous: "Go back to %{year}"
+      next: "Go on to %{year}"
+      income: Income
+      tax: Tax
+      average_rate: Average rate
+      average_rate_hint: Tax as a share of all income
+      next_rate: Next dollar
+      next_rate_hint: Tax on $100 more out of a pre-tax account
+      deduction: Deduction
+      bands:
+        income: Income brackets
+        gains: Investment gains brackets
+        yours: Your income brackets
+        theirs: Your partner's income brackets
+        your_gains: Your investment gains brackets
+        their_gains: Your partner's investment gains brackets
+      none: Nothing left to tax after the deduction.
+      filled: "%{amount} of %{size}"
+      filled_open: "%{amount}, no upper limit"
+      room: "%{amount} more fits in the %{rate} bracket."
     months:
       title: Month by month
       subtitle: What goes in and out of your portfolio each month. The last column is in today's money, and the others in the money of that month.

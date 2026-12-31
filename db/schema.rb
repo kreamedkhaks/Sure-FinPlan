@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_130100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2476,7 +2476,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_010000) do
     t.boolean "warn_if_never", default: true, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "tax_state"
+    t.string "tax_place"
+    t.decimal "tax_local_rate", precision: 6, scale: 5
     t.index ["retirement_plan_id"], name: "index_retirement_plan_milestones_on_retirement_plan_id"
+    t.check_constraint "tax_local_rate IS NULL OR tax_local_rate >= 0::numeric AND tax_local_rate < 1::numeric", name: "chk_retirement_plan_milestones_tax_local_rate"
   end
 
   create_table "retirement_plan_streams", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2600,6 +2604,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_010000) do
     t.integer "insurance_household_size"
     t.integer "strategy_subsidy_limit"
     t.integer "strategy_surcharge_tier"
+    t.boolean "strategy_gains_limit", default: false, null: false
+    t.boolean "strategy_on", default: true, null: false
     t.index ["savings_account_id"], name: "index_retirement_plans_on_savings_account_id"
     t.index ["user_id", "name"], name: "index_retirement_plans_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_retirement_plans_on_user_id", unique: true, where: "main"

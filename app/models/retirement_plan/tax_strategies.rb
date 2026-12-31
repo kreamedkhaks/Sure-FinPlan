@@ -3,7 +3,8 @@
 module RetirementPlan::TaxStrategies
   extend ActiveSupport::Concern
 
-  STRATEGY_ATTRIBUTES = %w[strategy_bracket strategy_converts strategy_shields conversions_from_age conversions_until_age conversions_yearly_cap strategy_subsidy_limit strategy_surcharge_tier].freeze
+  STRATEGY_ATTRIBUTES = %w[strategy_bracket strategy_converts strategy_shields conversions_from_age conversions_until_age conversions_yearly_cap strategy_subsidy_limit strategy_surcharge_tier
+                           strategy_gains_limit strategy_on].freeze
   # Those with a top to stay under.
   STRATEGY_BRACKETS = RetirementPlan::Taxes::Tables::FEDERAL[:single][:brackets].map(&:first)[..-2].freeze
   # Whose converted money goes to a Roth they don't have yet.
@@ -18,7 +19,12 @@ module RetirementPlan::TaxStrategies
     validates :conversions_yearly_cap, numericality: { greater_than: 0 }, allow_nil: true
   end
 
-  # Nil for a plan that follows none, or doesn't work tax out by the brackets.
+  # Whether it has one set up, even one switched off.
+  def strategy_set?
+    strategy_bracket.present? && (strategy_converts? || strategy_shields?)
+  end
+
+  # Nil for a plan that follows none, has switched it off or doesn't work tax out by the brackets.
   def tax_strategy(as_of:)
     strategy_from(attributes.slice(*STRATEGY_ATTRIBUTES), as_of: as_of)
   end
@@ -41,12 +47,12 @@ module RetirementPlan::TaxStrategies
 
   private
     def strategy_from(attributes, as_of:)
-      bracket, converts, shields, from_age, until_age, cap, subsidy_limit, surcharge_tier = attributes.values_at(*STRATEGY_ATTRIBUTES)
-      return if bracket.nil? || !(converts || shields) || birth_year.nil? || !bracket_taxes?
+      bracket, converts, shields, from_age, until_age, cap, subsidy_limit, surcharge_tier, gains_limit, on = attributes.values_at(*STRATEGY_ATTRIBUTES)
+      return if on == false || bracket.nil? || !(converts || shields) || birth_year.nil? || !bracket_taxes?
 
       RetirementPlan::TaxStrategy.new(bracket: bracket, convert: converts || false, shield: shields || false, from_year: from_age && birth_year + from_age,
                                       until_year: until_age && birth_year + until_age, yearly_cap: cap, base_year: as_of.year, inflation_rate: inflation_rate,
-                                      subsidy_limit: subsidy_limit, surcharge_tier: surcharge_tier)
+                                      subsidy_limit: subsidy_limit, surcharge_tier: surcharge_tier, gains_limit: gains_limit || false)
     end
 
     # An empty Roth for everyone with money to convert and none of their own to

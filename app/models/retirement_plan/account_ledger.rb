@@ -109,6 +109,7 @@ class RetirementPlan::AccountLedger
       share = held.values.sum.positive? ? theirs / held.values.sum : 0
       income = year.income.drawing(taxed)
       under_bracket = @taxes.room(year.year, income, bracket: @strategy.bracket, partner_share: share)
+      under_bracket = [ under_bracket, @taxes.gains_room(year.year, income, partner_share: share) ].min if @strategy.gains_limit
       return under_bracket unless @health && year.coverage
 
       [ under_bracket, @health.room(year.year, income, year.coverage, @strategy, partner_share: share) ].min

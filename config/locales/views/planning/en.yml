@@ -215,6 +215,12 @@ en:
           "1": Accept the first
           "2": Accept the first two
         surcharge_hint: Medicare goes by your income two years earlier, so this starts two years before it.
+        gains_limit: Keep investment gains untaxed
+        gains_limit_hint: Stops where the 0% federal rate on long-term gains ends. That is close to the top of the 12% bracket.
+        is_on: This strategy is on.
+        is_off: This strategy is off. Its settings are kept.
+        turn_on: Turn on
+        turn_off: Turn off
         converts: Convert to a Roth
         converts_hint: Moves pre-tax money to a Roth each year, up to the limit.
         shields: Hold back pre-tax withdrawals
@@ -296,8 +302,11 @@ en:
         switch_on: Switch on
         delete: Delete
         settings: Plan settings
+        taxes: "State and local tax: %{place}"
       form:
+        taxes_hint: Your plan pays this state's and city's taxes from the first January on or after the move.
         steps:
+          taxes: Taxes after the move
           settings: In your plan
           look: Notes and icon
         settings:
@@ -305,6 +314,7 @@ en:
           off_chart: Used, and not shown on your charts
           "off": Switched off
           no_notes: No notes
+          same_taxes: Same as before
         name: Name
         name_placeholder: Reach $1M
         when: When it happens

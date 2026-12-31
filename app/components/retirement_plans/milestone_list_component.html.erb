@@ -21,6 +21,9 @@
             <p class="text-xs text-secondary">
               <%= entry.milestone ? helpers.milestone_conditions(entry.milestone, currency: currency) : t("planning.milestones.list.built_in") %>
             </p>
+            <% if entry.milestone&.moves? && plan.bracket_taxes? %>
+              <p class="text-xs text-secondary" data-milestone-taxes><%= t("planning.milestones.list.taxes", place: helpers.tax_home_name(entry.milestone)) %></p>
+            <% end %>
             <% if entry.milestone&.notes.present? %>
               <p class="text-xs text-subdued line-clamp-2"><%= entry.milestone.notes %></p>
             <% end %>
