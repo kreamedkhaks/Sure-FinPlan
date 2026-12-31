@@ -48,7 +48,7 @@ class RetirementPlans::FlowsSectionComponent < ViewComponent::Base
 
   # The accounts what is left over each year can go to.
   def savings_accounts
-    pool ? pool.pots.map { |pot| accounts.fetch(pot.id) }.sort_by(&:name) : []
+    pool ? accounts.values.sort_by(&:name) : []
   end
 
   private
@@ -86,7 +86,7 @@ class RetirementPlans::FlowsSectionComponent < ViewComponent::Base
 
     def draws
       order = pool.order_in(drawing_year)
-      [ *order, *(pool.pots - order) ].map.with_index(1) do |pot, place|
+      [ *order, *(pool.pots - order) ].select { |pot| accounts.key?(pot.id) }.map.with_index(1) do |pot, place|
         account = accounts.fetch(pot.id)
         name = pot.in?(order) ? t("planning.sections.flows.place", place: place, account: account.name) : account.name
         item(account.id, name, access_text(pot), ICONS.fetch(pot.kind, "chart-line"), amount: account.balance_money.format(precision: 0),

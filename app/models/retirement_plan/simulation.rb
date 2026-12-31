@@ -202,8 +202,9 @@ class RetirementPlan::Simulation
   attr_reader :accounts
 
   # `paid_in` is what was paid into each layered account, as the pool takes it.
-  Accounts = Data.define(:pool, :balances, :paid_in) do
-    def initialize(pool:, balances:, paid_in: {})
+  # `strategy` is a RetirementPlan::TaxStrategy, read only with `taxes`.
+  Accounts = Data.define(:pool, :balances, :paid_in, :strategy) do
+    def initialize(pool:, balances:, paid_in: {}, strategy: nil)
       super
     end
 
@@ -428,7 +429,7 @@ class RetirementPlan::Simulation
     saving = stretches.fetch(n).first(spans_of(retirement_year).count { |span| !span.retired })
     value = if accounts
       record = records.fetch(n)
-      accounts.pool.advance(record.opening, paid_in: record.paid_in, year: retirement_year, stretches: saving).total
+      accounts.pool.advance(record.opening, paid_in: record.paid_in, year: retirement_year, stretches: saving, allowance: record.allowance).total
     else
       saving.reduce(rows.fetch(n).start_value) { |held, stretch| stretch.through(held, growth_over(stretch.share)).closing }
     end
@@ -443,7 +444,7 @@ class RetirementPlan::Simulation
       if accounts
         record = records.fetch(n)
         [].tap do |passed|
-          accounts.pool.advance(record.opening, paid_in: record.paid_in, year: year, stretches: parts) { |balances, short, penalty| passed << [ balances.values.sum, short, penalty ] }
+          accounts.pool.advance(record.opening, paid_in: record.paid_in, year: year, stretches: parts, allowance: record.allowance) { |balances, short, penalty| passed << [ balances.values.sum, short, penalty ] }
         end
       else
         value, short = rows.fetch(n).start_value, 0
@@ -467,7 +468,7 @@ class RetirementPlan::Simulation
         if accounts
           record = records.fetch(n)
           left = months.each
-          accounts.pool.advance(record.opening, paid_in: record.paid_in, year: year, stretches: months) { |balances| ended << balances.values.sum + left.next.held }
+          accounts.pool.advance(record.opening, paid_in: record.paid_in, year: year, stretches: months, allowance: record.allowance) { |balances| ended << balances.values.sum + left.next.held }
         else
           months.reduce(rows.fetch(n).start_value) do |value, month|
             month.through(value, growth_over(month.share)).closing.round(VALUE_PLACES).tap { |closing| ended << closing + month.held }
@@ -516,7 +517,7 @@ class RetirementPlan::Simulation
     end
 
     def ledger
-      @ledger ||= RetirementPlan::AccountLedger.new(accounts)
+      @ledger ||= RetirementPlan::AccountLedger.new(accounts, taxes: @taxes)
     end
 
     # Each year before tax. Before retirement: the contribution, less manual

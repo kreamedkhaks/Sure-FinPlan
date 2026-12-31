@@ -1,0 +1,30 @@
+<div id="optimizer-results" class="space-y-4">
+  <p class="text-lg font-medium text-primary privacy-sensitive" data-optimizer-headline><%= headline %></p>
+
+  <%= render DS::Table.new(rows: rows, id: "optimizer-strategies", label: t("retirement_plans.optimizer.strategies"), row_opts: ->(row) { { data: { strategy: row.key } } }) do |table| %>
+    <% table.with_column(t("retirement_plans.optimizer.strategy"), row_header: true) do |row| %>
+      <span class="block font-medium text-primary min-w-48 whitespace-normal"><%= row.name %></span>
+      <% [ row.details, shortfall(row.try) ].compact.each do |detail| %>
+        <span class="block text-xs font-normal text-secondary whitespace-normal privacy-sensitive"><%= detail %></span>
+      <% end %>
+    <% end %>
+    <% figures.each do |figure| %>
+      <% table.with_column(t("retirement_plans.optimizer.columns.#{figure}"), numeric: true, class: "privacy-sensitive") { |row| money(row.try.public_send(figure)) } %>
+    <% end %>
+    <% table.with_column("") do |row| %>
+      <% if usable?(row) %>
+        <%= form_with url: planning_optimization_path(plan_id: plan.id), method: :patch, data: { turbo_frame: "_top" } do %>
+          <% row.try.settings.except("withdrawal_order").each do |name, value| %>
+            <%= hidden_field_tag "retirement_plan[#{name}]", value, id: nil %>
+          <% end %>
+          <% [ "", *row.try.settings["withdrawal_order"] ].each do |source| %>
+            <%= hidden_field_tag "retirement_plan[withdrawal_order][]", source, id: nil %>
+          <% end %>
+          <%= render DS::Button.new(text: t("retirement_plans.optimizer.try"), variant: "secondary", size: "sm", type: "submit", "aria-label": t("retirement_plans.optimizer.try_this", name: row.name)) %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <p class="text-xs text-subdued"><%= t("retirement_plans.optimizer.note") %></p>
+</div>
