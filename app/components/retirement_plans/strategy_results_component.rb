@@ -48,7 +48,8 @@ class RetirementPlans::StrategyResultsComponent < ViewComponent::Base
   # The goal's own figure first.
   def figures(row)
     try = row.try
-    { "net_legacy" => money(try.net_estate), "taxes" => money(try.taxes), "effective_rate" => helpers.plan_percentage(try.effective_rate), "net_worth" => money(try.net_worth),
+    { "net_legacy" => money(try.net_estate), "taxes" => money(try.taxes), "penalties" => (money(try.penalties) if try.penalties.round.positive?),
+      "effective_rate" => helpers.plan_percentage(try.effective_rate), "net_worth" => money(try.net_worth),
       "required" => money(try.required), "surcharges" => (money(try.surcharges) if plan.health_coverage?(:medicare)) }.compact.sort_by { |metric, _| metric == GOAL_METRICS.fetch(goal) ? 0 : 1 }
   end
 

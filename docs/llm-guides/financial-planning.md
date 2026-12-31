@@ -235,6 +235,11 @@ shared by all their plans.
 - **A strategy's insurance limits lower its bracket.** `AccountLedger` takes the
   smaller room of the two, in years where the limit matters: with marketplace
   insurance, or two years ahead of Medicare.
+- **A strategy that aims for a Medicare cliff starts at 63.** Medicare looks at
+  income from two years before, so `TaxStrategy#runs_in?` leaves earlier years
+  as they are without a strategy, whichever of a couple is older.
+- **The lowest-tax goal counts penalties.** `Optimizer` ranks it by
+  `Try#taxes_and_penalties`. `Try#taxes` is still only tax.
 - **A gains limit lowers it too.** `strategy_gains_limit` is the rate of the
   bracket gains stay in. `Taxes#gains_room` counts them on top of other income
   and stops at that bracket's end, in every year. Gains that have to be taken can still go over it.

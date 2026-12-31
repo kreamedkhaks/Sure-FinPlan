@@ -51,6 +51,12 @@ class RetirementPlan::HealthCosts
                                           subsidy: subsidy(year, returned, coverage).round(2).to_d)
   end
 
+  # Whether a year's income will count for anyone's surcharge, by age: a strategy
+  # can aim for one without Medicare among the plan's lines.
+  def surcharge_ahead?(year)
+    @taxes.oldest_in(year + LOOKBACK) >= MEDICARE_AGE
+  end
+
   # How much more income a year has room for under what a strategy says of
   # health insurance, or `as: :gain` more in gains. The lowest counts. A limit
   # is left out in years it doesn't matter to, and a target never is.

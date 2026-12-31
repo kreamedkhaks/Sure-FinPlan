@@ -12,7 +12,7 @@
 # #advance.
 class RetirementPlan::Optimizer
   # What a goal goes by, and whether more of it is better.
-  GOALS = { "taxes" => [ :taxes, -1 ], "estate" => [ :net_estate, 1 ], "net_worth" => [ :net_worth, 1 ], "rate" => [ :effective_rate, -1 ],
+  GOALS = { "taxes" => [ :taxes_and_penalties, -1 ], "estate" => [ :net_estate, 1 ], "net_worth" => [ :net_worth, 1 ], "rate" => [ :effective_rate, -1 ],
             "required" => [ :required, -1 ], "surcharges" => [ :surcharges, -1 ], "health" => [ :health, -1 ] }.freeze
   # Those with nothing to lower unless the plan has insurance that goes by income.
   HEALTH_GOALS = %w[surcharges health].freeze
@@ -48,6 +48,12 @@ class RetirementPlan::Optimizer
   Try = Data.define(:settings, :lasts, :depletion_year, :net_estate, :taxes, :net_worth, :penalties, :health, :effective_rate, :required, :surcharges) do
     def strategy?
       RetirementPlan::TaxStrategies.follows?(settings)
+    end
+
+    # What the lowest tax goes by: a strategy that locks money away can trade
+    # tax for penalties, and both are paid.
+    def taxes_and_penalties
+      taxes + penalties
     end
   end
 

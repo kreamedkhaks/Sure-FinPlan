@@ -93,12 +93,17 @@ class RetirementPlan::AccountLedger
       @pool.advance(@balances, year: year.year, stretches: stretches, paid_in: @paid_in, allowance: allowance)
     end
 
-    # A strategy counts in whole years: brackets are for one.
+    # Nil in a year it does nothing in. It counts in whole years: brackets are
+    # for one.
+    def strategy_in(year)
+      @strategy if year.share == 1 && @strategy&.runs_in?(year.year, health: @health)
+    end
+
     def outcome(stretches, year)
       key = [ year.year, stretches ]
       return @outcome.last if @outcome && @outcome.first == key
 
-      strategy = @strategy if year.share == 1
+      strategy = strategy_in(year)
       passed = unshielded = advance(stretches, year)
       allowance = room(year, taxed_on(passed, year) { |pot| pot.tax != :deferred }) if strategy&.shields_in?(year.year)
       passed = advance(stretches, year, allowance: allowance) if allowance
@@ -128,7 +133,7 @@ class RetirementPlan::AccountLedger
     end
 
     def over_limit?(outcome, year)
-      return false unless @strategy&.shields_in?(year.year) && year.share == 1
+      return false unless strategy_in(year)&.shields_in?(year.year)
       return false if outcome.passed.withdrawals.none? { |id, _| pot(id).tax == :deferred }
 
       room(year, outcome.taxed - RetirementPlan::Taxes::Drawn.new(income: ROUNDING)).zero?
