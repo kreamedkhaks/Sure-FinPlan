@@ -8,7 +8,7 @@
 class RetirementPlan::MonteCarloCache
   # Part of the key: raise it when the result's shape or the engine changes,
   # so a result cached by older code is not read back.
-  VERSION = 17
+  VERSION = 18
   EXPIRES_IN = 1.day
 
   class << self

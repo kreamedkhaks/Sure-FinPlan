@@ -277,15 +277,17 @@ shared by all their plans.
 
 Know these before comparing a plan with another tool:
 
-- Taxes leave out credits and itemized deductions.
+- Taxes leave out credits and itemized deductions. Of the states that take off
+  federal tax, only Oregon's is counted.
 - State brackets and deductions rise with inflation only where `indexed` in
   `us_income_tax.yml` says the state's law raises them. Rate cuts that wait on a
   state's revenue are left out until they are certain.
 - A state's exclusion for retirement income is each partner's own, by whose
   account the money left, except where the state has one amount for a couple.
 - The marketplace premium entered is taken as the one the subsidy goes by, the
-  second-lowest-cost Silver plan's. Income below the poverty level gets the
-  largest subsidy, as Medicaid isn't modeled.
+  second-lowest-cost Silver plan's. There is no subsidy below the poverty
+  level, or below 138% of it where the state expanded Medicaid. Medicaid isn't
+  modeled, so those years pay the full premium.
 - Medicare surcharges go by the plan's own first years where it has no income
   from two years before. Appeals after retiring aren't modeled.
 - All dividends are taken to be qualified, and states tax them as they do gains.

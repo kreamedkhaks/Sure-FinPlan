@@ -13,9 +13,12 @@ module RetirementPlan::Taxes::Tables
   # A place that is not in the tables, whose rate the user enters.
   ELSEWHERE = "elsewhere"
 
-  # A state's income tax from a year on: its brackets, deduction and credit, and
-  # which of them its law raises with inflation.
-  StateTable = Data.define(:from, :brackets, :deduction, :credit, :indexed)
+  # A state's income tax from a year on: its brackets, in the money of `year`,
+  # its deduction and credit with what each person of 65 or over adds to them,
+  # which of these its law raises with inflation, whether the highest bracket
+  # is left out of that, the income the credit ends above, and what it takes off
+  # for federal tax.
+  StateTable = Data.define(:from, :year, :brackets, :deduction, :aged, :credit, :aged_credit, :indexed, :top_fixed, :credit_upto, :federal_tax)
 
   module_function
 
@@ -25,9 +28,11 @@ module RetirementPlan::Taxes::Tables
     state = INCOME[:states][code]
     table = state && state[filing] or return []
 
-    [ { from: STATES_YEAR }, *state[:changes] ].map do |change|
-      StateTable.new(from: change[:from], brackets: change.dig(filing, :brackets) || table[:brackets], deduction: table[:deduction] || 0,
-                     credit: table[:credit] || 0, indexed: state[:indexed] || [])
+    [ { from: STATES_YEAR, year: state[:year] }, *state[:changes] ].map do |change|
+      StateTable.new(from: change[:from], year: change[:year] || change[:from], brackets: change.dig(filing, :brackets) || table[:brackets],
+                     indexed: state[:indexed] || [], top_fixed: state[:top_fixed] || false,
+                     credit_upto: state[:credit_upto], federal_tax: state[:federal_tax],
+                     **%i[deduction aged credit aged_credit].index_with { |part| table[part] || 0 })
     end
   end
 

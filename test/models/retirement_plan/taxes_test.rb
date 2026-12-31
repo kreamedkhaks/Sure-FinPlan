@@ -119,6 +119,33 @@ class RetirementPlan::TaxesTest < ActiveSupport::TestCase
     assert_operator bill(state: "NY", gains: 60_000, birth_year: 1950).state, :>, 2_000
   end
 
+  test "New Jersey leaves out only a share of retirement income above 100,000" do
+    owed = ->(amount, **others) { bill(state: "NJ", withdrawals: amount, birth_year: 1950, **others).state }
+
+    assert_in_delta bill(state: "NJ", other: 110_000 * 0.625).state, owed.(110_000), 0.01
+    assert_in_delta bill(state: "NJ", other: 140_000 * 0.8125).state, owed.(140_000), 0.01
+    assert_equal bill(state: "NJ", other: 160_000).state, owed.(160_000)
+    assert_equal owed.(90_000), owed.(90_000, social_security: 40_000), "Social Security doesn't count"
+  end
+
+  test "Oregon takes off federal tax up to a limit, and none of it from a high income" do
+    owed = ->(pay) { bill(state: "OR", pay: pay, year: 2026).state }
+    rate = ->(from, to) { (owed.(to) - owed.(from)) / (to - from) }
+
+    assert_in_delta 0.0875, rate.(101_000, 111_000), 0.0001
+    assert_in_delta 0.099, rate.(160_000, 170_000), 0.0001
+    taxable = 100_000 - 2_910 - 8_750
+    assert_in_delta 263 + 0.0875, owed.(100_001) - owed.(100_000), 0.05
+    assert_in_delta 4_550 * 0.0475 + 6_850 * 0.0675 + (taxable - 11_400) * 0.0875 - 263, owed.(100_000), 0.01
+  end
+
+  test "California's credit and Oregon's deduction are larger from 65" do
+    older = ->(state) { bill(state: state, other: 110_000, birth_year: 1980, year: 2026).state - bill(state: state, other: 110_000, birth_year: 1950, year: 2026).state }
+
+    assert_in_delta 158, older.("CA"), 0.01
+    assert_in_delta 1_200 * 0.0875, older.("OR"), 0.01
+  end
+
   test "a state's rate changes that are already law count from their year" do
     rate = ->(state, year) { ((bill(state: state, pay: 210_000, year: year).state - bill(state: state, pay: 200_000, year: year).state) / 100).to_f }
 
@@ -128,13 +155,17 @@ class RetirementPlan::TaxesTest < ActiveSupport::TestCase
 
   test "a state's brackets and deduction rise with inflation only where its law says so" do
     grown = ->(state) do
-      taxes = taxes(inflation_rate: 0.03, state: state)
+      taxes = taxes(inflation_rate: 0.03, birth_years: [ 2000 ], state: state)
       now, later = [ 2033, 2053 ].map { |year| taxes.bill(year, income([ person(pay: 60_000 * 1.03**(year - 2033)) ])).state }
       later / (now * 1.03**20)
     end
 
     assert_in_delta 1, grown.("CA"), 0.001
     assert_in_delta 1, grown.("MT"), 0.001
+    # Oregon's highest bracket stays where it is.
+    oregon = taxes(inflation_rate: 0.03, birth_years: [ 2000 ], state: "OR")
+    more = [ 150_000, 160_000 ].map { |pay| oregon.bill(2050, income([ person(pay: pay) ])).state }
+    assert_in_delta 0.099, (more.last - more.first) / 10_000, 0.0001
     %w[NY NJ VA NC].each { |state| assert_operator grown.(state), :>, 1.05, state }
   end
 
