@@ -43,6 +43,39 @@ class Planning::ComparisonsControllerTest < ActionDispatch::IntegrationTest
     assert_select "select[name=second] option[selected][value='#{draft.id}']"
   end
 
+  test "a What If can be kept or discarded from here" do
+    draft = @plan.start_what_if!
+
+    get planning_comparison_url(first: @plan.id, second: draft.id)
+
+    assert_select "#what-if [action='#{planning_plan_what_if_path(@plan)}']", count: 2
+    assert_select "#what-if a[href*='#{planning_comparison_path}']", count: 0
+    assert_select "#tried-strategy", count: 0
+    assert_select "#plan-comparison-chart"
+
+    get planning_comparison_url(first: @plan.id, second: @plan.copy!(name: "Kept").id)
+    assert_select "#what-if", count: 0
+  end
+
+  test "a strategy being tried is named, led by its goal and charted by what it changes" do
+    accounts(:investment).accountable.update!(subtype: "ira")
+    @plan.update!(tax_by_bracket: true)
+    draft = @plan.start_what_if!
+    draft.update!(strategy_bracket: 12, strategy_converts: true)
+
+    get planning_comparison_url(first: @plan.id, second: draft.id, goal: "taxes")
+
+    assert_select "#tried-strategy h2", text: /up to the 12% bracket/
+    assert_select "[data-strategy-headline]", text: /tax over the plan/
+    assert_equal "taxes", css_select("[data-comparison]").first["data-comparison"]
+    assert_select "[data-strategy-chart=taxes]"
+    assert_select "#plan-comparison-chart", count: 0
+
+    get planning_comparison_url(first: @plan.id, second: draft.id, goal: "estate", measure: "net_worth")
+    assert_equal "net_estate", css_select("[data-comparison]").first["data-comparison"]
+    assert_select "[data-strategy-chart=net_worth]"
+  end
+
   test "names a plan that has nothing to project" do
     copy = @plan.copy!(name: "Unset", retirement_date: nil)
 

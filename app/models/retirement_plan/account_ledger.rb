@@ -25,7 +25,8 @@ class RetirementPlan::AccountLedger
   # what it is taxed on, what is converted as it ends, and the allowance.
   Outcome = Data.define(:passed, :taxed, :converted, :allowance)
 
-  attr_reader :records
+  # `untaxed_by_year` is #untaxed as each year ended, for a plan that works tax out.
+  attr_reader :records, :untaxed_by_year
 
   # @param accounts [RetirementPlan::Simulation::Accounts]
   # @param taxes [RetirementPlan::Taxes, nil] what its strategy goes by
@@ -40,6 +41,7 @@ class RetirementPlan::AccountLedger
     @paid_in = accounts.paid_in
     @savings = @pool.pots.to_h { |pot| [ pot.id, savings_in(pot) ] }
     @records = []
+    @untaxed_by_year = {}
   end
 
   # What a RetirementPlan::TaxedFlows::Year is taxed on with these months:
@@ -62,6 +64,7 @@ class RetirementPlan::AccountLedger
                            accounts: after_converting(passed, outcome.converted), sources: sources_of(passed, taxed: bill), bill: bill, converted: outcome.converted, allowance: outcome.allowance)
     carry(passed, opening, contribution - workplace, workplace, year.share) if bill
     convert(outcome.converted, year.year)
+    @untaxed_by_year[year.year] = untaxed if bill
     @balances = @records.last.accounts.balances
     @paid_in = with_conversions_open_in(year.year + 1, passed.paid_in)
   end

@@ -1,4 +1,4 @@
-<%# locals: (plan:) %>
+<%# locals: (plan:, goal:) %>
 <%# A strategy of the user's own. %>
 <section id="own-strategy" class="space-y-4 max-w-2xl">
   <div>
@@ -6,7 +6,7 @@
     <p class="text-sm text-secondary mt-1"><%= t(".body") %></p>
   </div>
 
-  <%= styled_form_with model: plan, scope: :retirement_plan, url: planning_optimization_path(plan_id: plan.id), method: :patch, class: "space-y-4" do |f| %>
+  <%= styled_form_with model: plan, scope: :retirement_plan, url: planning_optimization_path(plan_id: plan.id, goal: goal), method: :patch, class: "space-y-4" do |f| %>
     <% if plan.errors.any? %>
       <%= render "shared/form_errors", model: plan %>
     <% end %>
