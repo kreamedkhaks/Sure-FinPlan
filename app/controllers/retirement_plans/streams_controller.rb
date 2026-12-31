@@ -16,7 +16,7 @@ class RetirementPlans::StreamsController < ApplicationController
   def new
     @stream = @retirement_plan.streams.new(kind: params[:kind].presence_in(RetirementPlan::Stream::KINDS) || "expense", indexed: true)
     preset = RetirementPlan::Preset.find(params[:preset])
-    preset&.apply(@stream, plan: @retirement_plan, as_of: Date.current)
+    preset&.apply(@stream, outlook: saved_outlook)
     prefill_income(params[:income_type].presence_in(RetirementPlan::Stream::INCOME_TYPES) || "salary") if @stream.income? && preset.nil?
     prefill_pay if @stream.taxed?
     set_page
@@ -80,8 +80,10 @@ class RetirementPlans::StreamsController < ApplicationController
 
     # Read again, so nothing entered here is in it.
     def saved_outlook
-      plan = @retirement_plan.new_record? ? RetirementPlan.for(Current.user) : Current.user.retirement_plans.find(@retirement_plan.id)
-      RetirementPlan::Outlook.new(plan, as_of: Date.current)
+      @saved_outlook ||= begin
+        plan = @retirement_plan.new_record? ? RetirementPlan.for(Current.user) : Current.user.retirement_plans.find(@retirement_plan.id)
+        RetirementPlan::Outlook.new(plan, as_of: Date.current)
+      end
     end
 
     # One of the plan's own lines, so the plan is drawn with what is entered. A

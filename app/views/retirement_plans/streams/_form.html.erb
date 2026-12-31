@@ -26,7 +26,7 @@
                      url: added ? retirement_plan_streams_path(params_of_plan) : retirement_plan_stream_path(stream, params_of_plan),
                      method: added ? :post : :patch, html: { novalidate: true, id: "plan-line-form" },
                      data: plan_panel_form_data(controller: "retirement-stream-form plan-timeline",
-                                                retirement_stream_form_usual_value: (retirement_stream_presets(side, plan: plan, as_of: outlook.as_of).to_json if added),
+                                                retirement_stream_form_usual_value: (retirement_stream_presets(side, outlook: outlook).to_json if added),
                                                 retirement_stream_form_work_value: RetirementPlan::Preset.work_keys.to_json,
                                                 plan_timeline_first_value: simulation&.first_year || Date.current.year, plan_timeline_last_value: simulation&.last_year || Date.current.year,
                                                 plan_timeline_birth_year_value: plan.birth_year, plan_timeline_birth_month_value: plan.birth_month || 1, plan_timeline_marks_value: marks.map(&:to_h).to_json,
@@ -61,7 +61,7 @@
                    { data: { retirement_stream_form_target: "frequency", plan_timeline_target: "frequency", action: "retirement-stream-form#update" } } %>
       <p class="@xs:col-span-2 text-xs text-secondary"><%= t("planning.panel.amount_hint.#{side}") %></p>
       <% if side == :spending %>
-        <% insurance_price_hints(plan, as_of: outlook.as_of).each do |kind, hint| %>
+        <% insurance_price_hints(outlook).each do |kind, hint| %>
           <%= tag.p hint, class: "@xs:col-span-2 text-xs text-secondary", hidden: preset.key != kind, data: { retirement_stream_form_target: "about", preset: kind } %>
         <% end %>
       <% end %>

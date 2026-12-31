@@ -557,6 +557,7 @@ en:
             one: "This is Part B and an average drug plan for one person in %{year}."
             other: "This is Part B and an average drug plan for %{count} people in %{year}."
           medicare: Add the price of any other cover, such as Medigap. Your plan adds the surcharge for higher incomes.
+          from_now: You retire once Medicare has started, so this runs from now. Change the start to when you need it.
           needs_taxes: Turn on tax brackets under Taxes to count that.
         frequency: How often
         frequencies:
