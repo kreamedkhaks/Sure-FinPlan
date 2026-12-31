@@ -2,12 +2,13 @@
 # its search reads, as RetirementPlan::MonteCarloCache does.
 class RetirementPlan::OptimizerCache
   # Part of the key: raise it when what is searched, or the engine, changes.
-  VERSION = 1
+  VERSION = 2
   SHOWN = 5
 
   # `current` is the plan as it is, `without` the same without its strategy,
-  # nil when it has none, and `best` the first few RetirementPlan::Optimizer::Trys.
-  Results = Data.define(:current, :without, :best)
+  # nil when it has none, `best` the first few RetirementPlan::Optimizer::Trys,
+  # and `idle` the RetirementPlan::Optimizer::Idle the first of them gains by.
+  Results = Data.define(:current, :without, :best, :idle)
 
   class << self
     # Nil, and nothing cached, when there is nothing to search.
@@ -16,7 +17,7 @@ class RetirementPlan::OptimizerCache
       return unless optimizer.possible?
 
       Rails.cache.fetch(key(plan, optimizer, goal, as_of), expires_in: RetirementPlan::MonteCarloCache::EXPIRES_IN) do
-        Results.new(current: optimizer.current, without: optimizer.without_strategy, best: optimizer.ranked.first(SHOWN))
+        Results.new(current: optimizer.current, without: optimizer.without_strategy, best: optimizer.ranked.first(SHOWN), idle: optimizer.idle)
       end
     end
 

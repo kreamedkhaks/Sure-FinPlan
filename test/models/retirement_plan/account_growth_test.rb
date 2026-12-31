@@ -70,6 +70,36 @@ class RetirementPlan::AccountGrowthTest < ActiveSupport::TestCase
     assert_not @plan.update(savings_account: accounts(:property))
   end
 
+  test "required withdrawals that aren't spent go to the biggest brokerage account" do
+    small = add_account("A brokerage", "brokerage", 5_000)
+    add_account("College", "529_plan", 900_000)
+    add_account("IRA", "ira", 500_000)
+    @plan.update!(tax_by_bracket: true)
+
+    assert_equal @cash.id, reloaded.account_pool(as_of: AS_OF).pool.savings_to
+    assert_equal @invested, reloaded.unspent_withdrawals_account(as_of: AS_OF)
+    set @invested, access: "never"
+    assert_equal small, reloaded.unspent_withdrawals_account(as_of: AS_OF)
+  end
+
+  test "an account chosen for savings takes them instead, unless it is for retirement" do
+    ira = add_account("IRA", "ira", 500_000)
+    @plan.update!(tax_by_bracket: true, savings_account: @cash)
+    assert_equal @cash, reloaded.unspent_withdrawals_account(as_of: AS_OF)
+
+    @plan.update!(savings_account: ira)
+    assert_equal @invested, reloaded.unspent_withdrawals_account(as_of: AS_OF)
+  end
+
+  test "without a brokerage account they go to cash" do
+    @invested.accountable.update!(subtype: "ira")
+    @plan.update!(tax_by_bracket: true)
+    assert_equal @cash, reloaded.unspent_withdrawals_account(as_of: AS_OF)
+
+    @plan.update!(tax_by_bracket: false)
+    assert_nil reloaded.unspent_withdrawals_account(as_of: AS_OF)
+  end
+
   test "money that cannot be used yet does not pay for a year" do
     set @invested, access: "never"
     @plan.streams.create!(kind: "one_off", source: "manual", name: "Boat", annual_amount: 50_000, start_year: 2027, valued_on: AS_OF)

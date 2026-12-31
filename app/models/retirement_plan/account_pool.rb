@@ -69,6 +69,11 @@ class RetirementPlan::AccountPool
       free_in?(year, month) ? 0 : penalty_rate
     end
 
+    # Whether anything can be put in and taken out again, and its growth is taxed.
+    def brokerage?
+      source == :taxable && tax != :free && access_year.nil?
+    end
+
     # What its balance is divided by to give what has to come out in a year, or
     # nil when nothing does.
     def divisor_in(year)
@@ -120,9 +125,10 @@ class RetirementPlan::AccountPool
   # `savings_to` is the account that takes what a year saves: the first in
   # cash unless told otherwise. `retirement_savings_to` takes what is paid
   # into a workplace plan, and falls back to the first retirement account,
-  # one taxed on the way out before one that never is. `sources` is every one of
-  # SOURCES in the order to draw on them.
-  def initialize(pots, savings_to: nil, retirement_savings_to: nil, sources: SOURCES)
+  # one taxed on the way out before one that never is. `reinvested_to` takes what
+  # had to come out and wasn't needed. `sources` is every one of SOURCES in the
+  # order to draw on them.
+  def initialize(pots, savings_to: nil, retirement_savings_to: nil, reinvested_to: nil, sources: SOURCES)
     raise ArgumentError, "a pool needs an account" if pots.empty?
     raise ArgumentError, "an order needs every source" unless sources.sort == SOURCES.sort
 
@@ -133,25 +139,30 @@ class RetirementPlan::AccountPool
     @retirement_savings_to = known(retirement_savings_to) || (pots.select { |pot| pot.kind == :retirement }.min_by.with_index { |pot, index| [ pot.tax == :free ? 1 : 0, index ] })&.id || @savings_to
     # Money that had to come out can't go back into a retirement account.
     open = pots.reject { |pot| pot.kind == :retirement }
-    @reinvested_to = open.any? { |pot| pot.id == @savings_to } ? @savings_to : open.min_by.with_index { |pot, index| [ KINDS.index(pot.kind), index ] }&.id || @savings_to
+    @reinvested_to = known(reinvested_to) || (open.any? { |pot| pot.id == @savings_to } ? @savings_to : open.min_by.with_index { |pot, index| [ KINDS.index(pot.kind), index ] }&.id || @savings_to)
   end
 
   # The same pool with alike accounts as one, and their balances added up: the
   # totals are the same, for less work.
   def merged(balances)
     groups = pots.group_by(&:settings).values
-    pool = self.class.new(groups.map(&:first), savings_to: first_alike(savings_to, groups), retirement_savings_to: first_alike(retirement_savings_to, groups), sources: sources)
+    pool = self.class.new(groups.map(&:first), savings_to: first_alike(savings_to, groups), retirement_savings_to: first_alike(retirement_savings_to, groups),
+                                               reinvested_to: first_alike(reinvested_to, groups), sources: sources)
     [ pool, groups.to_h { |alike| [ alike.first.id, alike.sum { |pot| balances.fetch(pot.id) } ] } ]
   end
 
   # The pool with the markets `step` a year better, or worse.
   def with_return_step(step)
     moved = pots.map { |pot| pot.steady ? pot : pot.with(growth_rate: [ pot.growth_rate + step, -1 ].max) }
-    self.class.new(moved, savings_to: savings_to, retirement_savings_to: retirement_savings_to, sources: sources)
+    self.class.new(moved, savings_to: savings_to, retirement_savings_to: retirement_savings_to, reinvested_to: reinvested_to, sources: sources)
   end
 
   def with_sources(sources)
-    self.class.new(pots, savings_to: savings_to, retirement_savings_to: retirement_savings_to, sources: sources)
+    self.class.new(pots, savings_to: savings_to, retirement_savings_to: retirement_savings_to, reinvested_to: reinvested_to, sources: sources)
+  end
+
+  def with_reinvested_to(id)
+    self.class.new(pots, savings_to: savings_to, retirement_savings_to: retirement_savings_to, reinvested_to: id, sources: sources)
   end
 
   # The accounts money comes out of in a month, in turn: what is free to take

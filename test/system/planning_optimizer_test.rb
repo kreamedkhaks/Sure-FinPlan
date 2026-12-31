@@ -24,7 +24,9 @@ class PlanningOptimizerTest < ApplicationSystemTestCase
 
     within("[data-strategy='best-1']") { click_button I18n.t("retirement_plans.optimizer.try") }
 
-    assert_text I18n.t("planning.optimizations.update.success")
+    # The comparison works out both plans before it shows. Its notice goes away
+    # by itself, so the page is what to wait for.
+    assert_selector "h1", text: I18n.t("planning.comparisons.show.title"), wait: 30
     assert_predicate @plan.reload.what_if, :present?
     assert_nil @plan.strategy_bracket
   end

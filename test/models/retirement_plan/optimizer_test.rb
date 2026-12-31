@@ -58,6 +58,33 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
     assert_equal short.sort.reverse, short
   end
 
+  test "says what the best strategy adds once unspent withdrawals are invested" do
+    hold accounts(:depository) => 400_000, accounts(:investment) => 3_000_000
+    @plan.account_settings.create!(account: accounts(:depository), growth_rate: 0.001)
+    assert_nil optimizer.idle, "has nowhere better to go"
+
+    brokerage = open_brokerage
+    assert_nil optimizer.idle, "goes to the brokerage account already"
+
+    @plan.update!(savings_account: accounts(:depository))
+    found = optimizer
+    idle = found.idle
+    gain = found.ranked.first.net_estate - found.current.net_estate
+
+    assert_equal [ accounts(:depository).id, brokerage.id ], [ idle.held_in, idle.invested_in ]
+    assert_in_delta 0.001, idle.growth_rate
+    assert_operator idle.gain, :<, gain * 0.9
+    assert_nil optimizer(goal: "taxes").idle
+  end
+
+  test "money that isn't left idle explains nothing" do
+    open_brokerage
+    @plan.update!(savings_account: accounts(:depository))
+    @plan.streams.first.update!(annual_amount: 110_000)
+
+    assert_nil optimizer.idle, "spends all that has to come out"
+  end
+
   test "needs tax by the brackets and something to project" do
     assert optimizer.possible?
 
@@ -70,6 +97,13 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
   private
     def optimizer(**options)
       RetirementPlan::Optimizer.new(RetirementPlan.find(@plan.id), balance_sheet: balance_sheet, as_of: @as_of, **options)
+    end
+
+    def open_brokerage
+      brokerage = @user.family.accounts.create!(name: "Brokerage", balance: 0, currency: "USD", owner: @user, accountable: Investment.new(subtype: "brokerage"))
+      hold brokerage => 100_000
+      @plan.account_settings.create!(account: brokerage, growth_rate: 0.07)
+      brokerage
     end
 
     def outlook(plan)
