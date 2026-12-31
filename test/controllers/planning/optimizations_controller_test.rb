@@ -44,6 +44,7 @@ class Planning::OptimizationsControllerTest < ActionDispatch::IntegrationTest
     end
     draft = @plan.reload.what_if
     assert_redirected_to planning_comparison_path(first: @plan.id, second: draft.id)
+    assert_equal I18n.t("planning.optimizations.update.success"), flash[:notice]
     assert draft.tax_strategy(as_of: Date.current)
 
     [ planning_optimization_path(plan_id: draft.id), planning_flows_path(plan_id: draft.id), planning_accounts_path(plan_id: draft.id), planning_comparison_path(first: @plan.id, second: draft.id) ].each do |path|

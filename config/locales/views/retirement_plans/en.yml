@@ -43,6 +43,8 @@ en:
         retirement_month: Month you retire
         end_age: Plan to age
         birth_year: Year of birth
+        birth_month: Month of birth
+        partner_birth_month: Your partner's month of birth
         living_costs: Living costs
         amount: Amount
         safe_withdrawal_rate_percent: Safe withdrawal rate
@@ -244,12 +246,13 @@ en:
       current: Your plan now
       no_strategy: No tax strategy
       nothing_better: Nothing we tried beats your plan as it is.
-      lasts: The best strategy makes your money last to the end of your plan.
+      found: These are the best strategies we found for your plan.
+      idle: "%{part} of that comes from required withdrawals you don't spend. They build up in %{held_in}, which grows %{rate} a year, and this strategy leaves fewer of them. If that money went to %{invested_in} instead, the same strategy would add %{gain}."
+      idle_all: "All of that comes from required withdrawals you don't spend. They build up in %{held_in}, which grows %{rate} a year, and this strategy leaves fewer of them. If that money went to %{invested_in} instead, the same strategy wouldn't add anything."
       better:
         estate: "The best strategy adds %{amount} to what your estate keeps."
         taxes: "The best strategy saves %{amount} of tax over your plan."
         net_worth: "The best strategy leaves %{amount} more net worth at the end."
-      runs_out: "Money runs out in %{year}"
       until_age: "Stops converting at %{age}"
       yearly_cap: "Converts at most %{amount} a year"
       usual_order: Uses the usual withdrawal order
@@ -264,7 +267,7 @@ en:
         net_worth: Net worth at the end
       try: Try it
       try_this: "Try it: %{name}"
-      note: Amounts are in today's money, on your plan's expected growth. This is an estimate, not tax advice. Check your chance of success after you choose one.
+      note: Amounts are in today's money, on your plan's expected growth. A strategy can gain from tax, and from keeping money in accounts that grow faster. This is an estimate, not tax advice. Check your chance of success after you choose one.
     withdrawal_order:
       title: Withdrawal order
       body: When a year costs more than it brings in, the money comes from these, top to bottom. Drag them to change the order. Amounts are in today's money.
@@ -307,7 +310,6 @@ en:
       table_label: "%{year} month by month"
       month: Month
       end_value: End of month
-      short: The shaded months need more money than your plan can take out.
     planner:
       add_spending: Add spending
       settings: Open the plan's inputs

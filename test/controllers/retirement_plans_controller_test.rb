@@ -347,6 +347,25 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-plan-inputs-target=chosenAge][hidden]"
   end
 
+  test "the months of birth can be set, a partner's only when the plan has one" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
+    get retirement_plan_url
+    assert_select "select[name='retirement_plan[birth_month]'] option[selected]", 0
+    assert_select "select[name='retirement_plan[partner_birth_month]']", 0
+
+    plan.update!(partner_birth_year: 1990)
+    patch retirement_plan_url, params: { retirement_plan: { birth_month: "9", partner_birth_month: "4" } }
+    assert_equal [ 9, 4 ], plan.reload.values_at(:birth_month, :partner_birth_month)
+
+    get retirement_plan_url
+    assert_select "select[name='retirement_plan[birth_month]'] option[selected]", text: "September"
+    assert_select "select[name='retirement_plan[partner_birth_month]'] option[selected]", text: "April"
+    assert_select "[data-text='less']", text: /Born Sep 1985/
+
+    patch retirement_plan_url, params: { retirement_plan: { birth_month: "" } }
+    assert_nil plan.reload.birth_month
+  end
+
   private
     def plan_with_salary
       plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 6, 30), own_income: true, streams_seeded_on: Date.current)

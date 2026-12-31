@@ -91,7 +91,8 @@ The built-in FI milestones and Coast FI are checked at each month's end too
 reach the success target (`MonteCarlo#confident_year`), the ages a page shows (the one someone turns that year) and
 the ages tax and required withdrawals go by.
 
-A month of birth, blank for January, sets the month an account opens in and the
+A month of birth, blank for January and asked for by the setup and the planner's
+inputs, sets the month an account opens in and the
 month a new plan retires in. The pool says which months accounts open in
 (`AccountPool#openings_in`), and a stretch ends before each.
 
@@ -111,7 +112,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
 - `withdrawal_order.rb`: which type of money pays first.
 - `tax_strategy.rb`: a bracket to stay within and what is done up to it; `tax_strategies.rb` a plan's own. `AccountLedger` carries it out, inside the year that settles its tax.
-- `optimizer.rb`: searches for the best one; `optimizer_cache.rb` keeps the answer.
+- `optimizer.rb`: searches for the best one, and works out how much of its gain is only from unspent required withdrawals sitting in an account that grows less (`#idle`); `optimizer_cache.rb` keeps the answer.
 - `estate.rb`: what the plan leaves behind; `estate_terms.rb` the rates a plan takes off it.
 - `account_cost.rb`: how much of an investment account is cost, from its holdings.
 - `required_withdrawals.rb`: what has to come out of pre-tax accounts, by age.
@@ -204,7 +205,8 @@ shared by all their plans.
   account gives up its share from 73 or 75, by its owner's age, for plans with
   brackets. `AccountPool` works it out from the balances, so simulated markets
   have their own. `withdrawal` is still what the year needed: the rest is the
-  year's `reinvested`, which goes to an account that isn't for retirement.
+  year's `reinvested`, which goes to the account the user chose for savings, or
+  else the brokerage account that holds the most. Without one it goes to cash.
 - **Interest and dividends are taxed each year.** All a cash account grows by is
   interest. A brokerage account pays `AccountSuggestion::DIVIDEND_RATE` unless
   its setting says otherwise. Both go by the balance as the year starts, and

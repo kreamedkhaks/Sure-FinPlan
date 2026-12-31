@@ -4,6 +4,8 @@
 # only: the figures come from a RetirementPlan::OptimizerCache::Results.
 class RetirementPlans::OptimizerComponent < ViewComponent::Base
   Row = Data.define(:key, :name, :details, :try)
+  # The part of a gain from which it is said what else it comes from.
+  IDLE_PART = 0.1
 
   attr_reader :plan, :results, :goal
 
@@ -25,17 +27,30 @@ class RetirementPlans::OptimizerComponent < ViewComponent::Base
   def headline
     best = better.first
     return t("retirement_plans.optimizer.nothing_better") if best.nil?
-    return t("retirement_plans.optimizer.lasts") if best.lasts && !current.lasts
+    # One that covers more of the plan's spending ranks first even with less of
+    # what the goal goes by.
+    return t("retirement_plans.optimizer.found") unless gain_of(best).positive?
 
-    t("retirement_plans.optimizer.better.#{goal}", amount: money((figure(best) - figure(current)).abs))
+    t("retirement_plans.optimizer.better.#{goal}", amount: money(gain_of(best)))
   end
 
   def figures
     %i[net_estate taxes net_worth]
   end
 
-  def shortfall(try)
-    t("retirement_plans.optimizer.runs_out", year: try.depletion_year) unless try.lasts
+  # How much of the best one's gain comes from money that sits idle in the plan
+  # as it is, when that is a good part of it.
+  def idle_note
+    best, idle = better.first, results.idle
+    return if best.nil? || idle.nil? || !gain_of(best).positive?
+
+    part = gain_of(best) - idle.gain
+    return if part < gain_of(best) * IDLE_PART
+
+    from = { held_in: name_of(idle.held_in), rate: helpers.plan_percentage(idle.growth_rate), invested_in: name_of(idle.invested_in) }
+    return t("retirement_plans.optimizer.idle_all", **from) unless idle.gain.round.positive?
+
+    t("retirement_plans.optimizer.idle", part: money(part), gain: money(idle.gain), **from)
   end
 
   def usable?(row)
@@ -56,8 +71,16 @@ class RetirementPlans::OptimizerComponent < ViewComponent::Base
       @better ||= results.best.select do |try|
         next try.lasts if try.lasts != current.lasts
 
-        (figure(try) - figure(current)) * direction > 100
+        gain_of(try) > 100
       end
+    end
+
+    def gain_of(try)
+      (figure(try) - figure(current)) * direction
+    end
+
+    def name_of(account_id)
+      plan.user.family.accounts.find(account_id).name
     end
 
     def figure(try)

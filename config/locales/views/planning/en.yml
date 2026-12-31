@@ -21,6 +21,7 @@ en:
       form:
         savings_account: Money left over each year goes to
         first_cash_account: Your first cash account
+        unspent_withdrawals: "Required withdrawals you don't spend go to %{account}."
     panel:
       add: Add to plan
       unnamed: New line
@@ -451,7 +452,7 @@ en:
       steps:
         people:
           title: Who is this plan for?
-          body: Years of birth place everything on your timeline.
+          body: Birth dates place everything on your timeline. Without a month, your plan goes by January.
           name: First name
           add_partner: Add a partner
           remove_partner: Remove your partner
@@ -459,6 +460,8 @@ en:
           remove_child: Remove this child
           birth_year: Year of birth
           choose_year: Choose a year
+          birth_month: Month of birth
+          choose_month: Choose a month
           birth_year_everywhere: Changing this updates your other plans too.
           age: Age %{age}
           timeline: Your timeline, from today to age %{end}

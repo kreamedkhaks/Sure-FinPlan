@@ -37,11 +37,6 @@ class RetirementPlans::MonthsComponent < ViewComponent::Base
             .map { |marker| marker.name || t("retirement_plans.planner.milestones.names.#{marker.key}") }
   end
 
-  # Whether a month needs more than the plan can take out.
-  def short?(month)
-    month.short >= RetirementPlan::Stretch::SLACK
-  end
-
   def money(amount)
     Money.new(amount, currency).format(precision: 0)
   end

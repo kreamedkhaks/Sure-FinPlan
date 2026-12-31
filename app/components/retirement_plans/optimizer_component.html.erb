@@ -1,11 +1,14 @@
 <div id="optimizer-results" class="space-y-4">
   <p class="text-lg font-medium text-primary privacy-sensitive" data-optimizer-headline><%= headline %></p>
+  <% if idle_note %>
+    <p class="max-w-3xl text-sm text-secondary privacy-sensitive" data-optimizer-idle><%= idle_note %></p>
+  <% end %>
 
   <%= render DS::Table.new(rows: rows, id: "optimizer-strategies", label: t("retirement_plans.optimizer.strategies"), row_opts: ->(row) { { data: { strategy: row.key } } }) do |table| %>
     <% table.with_column(t("retirement_plans.optimizer.strategy"), row_header: true) do |row| %>
       <span class="block font-medium text-primary min-w-48 whitespace-normal"><%= row.name %></span>
-      <% [ row.details, shortfall(row.try) ].compact.each do |detail| %>
-        <span class="block text-xs font-normal text-secondary whitespace-normal privacy-sensitive"><%= detail %></span>
+      <% if row.details %>
+        <span class="block text-xs font-normal text-secondary whitespace-normal privacy-sensitive"><%= row.details %></span>
       <% end %>
     <% end %>
     <% figures.each do |figure| %>

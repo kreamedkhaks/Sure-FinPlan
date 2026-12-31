@@ -8,7 +8,7 @@
 class RetirementPlan::MonteCarloCache
   # Part of the key: raise it when the result's shape or the engine changes,
   # so a result cached by older code is not read back.
-  VERSION = 13
+  VERSION = 14
   EXPIRES_IN = 1.day
 
   class << self
@@ -78,7 +78,7 @@ class RetirementPlan::MonteCarloCache
       end
 
       def accounts_read(accounts)
-        [ accounts.pool.pots.map(&:to_h), accounts.balances, accounts.paid_in, accounts.pool.savings_to, accounts.pool.retirement_savings_to, accounts.pool.sources, accounts.strategy.to_h ] if accounts
+        [ accounts.pool.pots.map(&:to_h), accounts.balances, accounts.paid_in, accounts.pool.savings_to, accounts.pool.retirement_savings_to, accounts.pool.reinvested_to, accounts.pool.sources, accounts.strategy.to_h ] if accounts
       end
   end
 end
