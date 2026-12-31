@@ -33,7 +33,7 @@ class Family::MarketDataRefresherTest < ActiveSupport::TestCase
   test "downloads the prices of a security held in several accounts once, overwriting stored prices" do
     security = Security.create!(ticker: "RFSH", exchange_operating_mic: "XNAS")
     2.times do |i|
-      account = @family.accounts.create!(name: "Brokerage #{i}", currency: "USD", balance: 0, accountable: Investment.new)
+      account = @family.accounts.create!(name: "Brokerage #{i}", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
       account.holdings.create!(security: security, date: Date.current, qty: 1, price: 100, amount: 100, currency: "USD")
     end
 
@@ -47,7 +47,7 @@ class Family::MarketDataRefresherTest < ActiveSupport::TestCase
 
   test "logs a price refresh the provider reports as failed" do
     security = Security.create!(ticker: "RFSH", exchange_operating_mic: "XNAS")
-    account = @family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = @family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     account.holdings.create!(security: security, date: Date.current, qty: 1, price: 100, amount: 100, currency: "USD")
 
     Security.any_instance.expects(:import_provider_prices).returns([ 0, "Rate limit exceeded" ])

@@ -189,4 +189,31 @@ class InvestmentTest < ActiveSupport::TestCase
     first_group_label = grouped.first[0]
     assert_equal I18n.t("accounts.subtype_regions.in"), first_group_label
   end
+
+  test "a new investment needs a known subtype" do
+    assert_not Investment.new.valid?
+    assert_not Investment.new(subtype: "piggy_bank").valid?
+    assert Investment.new(subtype: "brokerage").valid?
+  end
+
+  test "a chosen subtype can't be cleared, and an untyped account from before can still be saved" do
+    investment = Investment.create!(subtype: "ira")
+    assert_not investment.update(subtype: "")
+
+    investment.update_column(:subtype, nil)
+    assert investment.update(subtype: "")
+    assert investment.update(subtype: "roth_ira")
+  end
+
+  test "suggests a subtype from an account's name" do
+    {
+      "Vanguard 401(k)" => "401k", "Acme Roth 401k" => "roth_401k", "Fidelity Roth IRA" => "roth_ira", "SEP-IRA" => "sep_ira",
+      "Rollover IRA" => "ira", "Fidelity HSA Investment" => "hsa", "Vanguard UK ISA" => "isa", "Lifetime ISA" => "lisa",
+      "Charles Schwab Brokerage" => "brokerage", "Individual" => nil, "Lisa's account" => nil, nil => nil
+    }.each { |name, subtype| subtype ? assert_equal(subtype, Investment.suggested_subtype(name), name) : assert_nil(Investment.suggested_subtype(name), name) }
+  end
+
+  test "every suggestion is a subtype Sure has" do
+    assert_empty Investment::SUBTYPE_NAME_PATTERNS.values - Investment::SUBTYPES.keys
+  end
 end

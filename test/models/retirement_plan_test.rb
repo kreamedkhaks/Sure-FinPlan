@@ -132,7 +132,7 @@ class RetirementPlanTest < ActiveSupport::TestCase
     own_account(owner: @member, amount: 400_000, accountable: Property.new)
     assert_equal base, RetirementPlan.for(@member).projection(as_of: AS_OF).current_assets
 
-    own_account(owner: @member, amount: 2_000, accountable: Investment.new)
+    own_account(owner: @member, amount: 2_000, accountable: Investment.new(subtype: "brokerage"))
     own_account(owner: @member, amount: 300, accountable: Crypto.new)
     assert_equal base + 2_300, RetirementPlan.for(@member).projection(as_of: AS_OF).current_assets
   end

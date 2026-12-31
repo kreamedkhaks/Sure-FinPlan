@@ -17,8 +17,10 @@
             <% @available_accounts.each do |account| %>
               <% Rails.logger.debug "Sophtron account data: #{account.inspect}" %>
               <% has_blank_name = account[:account_name].blank? %>
+              <% asks_type = @accountable_type == "Investment" && !has_blank_name %>
+              <%= tag.div class: "space-y-2", data: ({ controller: "account-type-selector", account_type_selector_account_id_value: account[:id], account_type_selector_type_value: @accountable_type } if asks_type) do %>
               <label class="flex items-start gap-3 rounded-lg border <%= has_blank_name ? "border-destructive bg-container-inset opacity-60" : "border-primary bg-container-inset hover:bg-container-inset-hover" %> p-3 <%= has_blank_name ? "cursor-not-allowed" : "cursor-pointer" %> transition-colors">
-                <%= check_box_tag "account_ids[]", account[:id], false, disabled: has_blank_name, class: "mt-1" %>
+                <%= check_box_tag "account_ids[]", account[:id], false, disabled: has_blank_name, class: "mt-1", data: ({ account_type_selector_target: "account", action: "account-type-selector#updateSubtype" } if asks_type) %>
                 <div class="flex-1">
                   <div class="text-sm font-medium <%= has_blank_name ? "text-destructive" : "text-primary" %>">
                     <% if has_blank_name %>
@@ -37,6 +39,14 @@
                   <% end %>
                 </div>
               </label>
+              <% if asks_type %>
+                <div class="px-3 pb-1" data-account-type-selector-target="subtypeContainer">
+                  <div class="subtype-select hidden" data-type="Investment">
+                    <%= render "investments/subtype_select", name: "account_subtypes[#{account[:id]}]", account_name: account[:account_name] %>
+                  </div>
+                </div>
+              <% end %>
+              <% end %>
             <% end %>
           </div>
 

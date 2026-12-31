@@ -109,7 +109,7 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
       name: "Brokerage",
       currency: "EUR",
       balance: 0,
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     security = Security.create!(ticker: "AAPL", exchange_operating_mic: "XNAS")
@@ -151,7 +151,7 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
 
   test "needs rates from a saved lot cost's currency into the account's, from the day the lot was acquired" do
     family = Family.create!(name: "Costed", currency: "GBP")
-    account = family.accounts.create!(name: "Broker", currency: "GBP", balance: 100, accountable: Investment.new)
+    account = family.accounts.create!(name: "Broker", currency: "GBP", balance: 100, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "LOTCOST", exchange_operating_mic: "XLON")
     entry = account.entries.create!(name: "Buy", date: 40.days.ago.to_date, amount: 100, currency: "GBP",
                                     entryable: Trade.new(security: security, qty: 10, price: 10, currency: "GBP"))
@@ -171,7 +171,7 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
       name: "Brokerage",
       currency: "USD",
       balance: 0,
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     security = Security.create!(ticker: "SHEL", exchange_operating_mic: "XLON")
@@ -195,7 +195,7 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
       name: "Brokerage",
       currency: "USD",
       balance: 0,
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     security = Security.create!(ticker: "AAPL", exchange_operating_mic: "XNAS")
@@ -216,7 +216,7 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
       name: "Brokerage",
       currency: "USD",
       balance: 0,
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     security = Security.create!(ticker: "AAPL", exchange_operating_mic: "XNAS")
@@ -271,7 +271,7 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
             .at_least_once
 
     family = Family.create!(name: "Smith", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "AAPL", exchange_operating_mic: "XNAS")
     account.entries.create!(
       name: "Buy AAPL", date: 10.days.ago.to_date, amount: 100, currency: "USD",
@@ -289,7 +289,7 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
       name: "Brokerage",
       currency: "USD",
       balance: 0,
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     current_sec    = Security.create!(ticker: "CURR", exchange_operating_mic: "XNAS")
@@ -338,10 +338,10 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
   test "a closed account stays quiet after another account extends the shared prices" do
     security = Security.create!(ticker: "SHARED", exchange_operating_mic: "XNAS")
     closed_account = Family.create!(name: "Closed", currency: "USD").accounts.create!(
-      name: "Sold", currency: "USD", balance: 0, accountable: Investment.new
+      name: "Sold", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage")
     )
     open_account = Family.create!(name: "Open", currency: "USD").accounts.create!(
-      name: "Held", currency: "USD", balance: 0, accountable: Investment.new
+      name: "Held", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage")
     )
     buy_date  = 30.days.ago.to_date
     sold_date = 5.days.ago.to_date
@@ -374,7 +374,7 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
       name: "Brokerage",
       currency: "USD",
       balance: 0,
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     security = Security.create!(ticker: "AAPL", exchange_operating_mic: "XNAS")
@@ -422,7 +422,7 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
       name: "Brokerage",
       currency: "USD",
       balance: 0,
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     online_sec  = Security.create!(ticker: "ONLN", exchange_operating_mic: "XNAS")
@@ -460,7 +460,7 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
       name: "Brokerage",
       currency: "USD",
       balance: 0,
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     security = Security.create!(ticker: "INVALID", exchange_operating_mic: "XNAS")
@@ -511,7 +511,7 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
       name: "Brokerage",
       currency: "USD",
       balance: 0,
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     security = Security.create!(ticker: "PE500", exchange_operating_mic: "XPAR")
@@ -558,7 +558,7 @@ class Account::MarketDataImporterTest < ActiveSupport::TestCase
 
   test "backfills a closed provider-held position once and then skips it" do
     family = Family.create!(name: "Smith", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "OLDPROV", exchange_operating_mic: "XNAS")
     provider_item = family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     provider_account = provider_item.coinstats_accounts.create!(name: "Provider", currency: "USD")

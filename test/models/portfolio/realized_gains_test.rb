@@ -536,7 +536,7 @@ class Portfolio::RealizedGainsTest < ActiveSupport::TestCase
     def create_account(currency: "USD")
       @family.accounts.create!(
         name: "Brokerage #{SecureRandom.hex(3)}", balance: 0, cash_balance: 0,
-        currency: currency, accountable: Investment.new
+        currency: currency, accountable: Investment.new(subtype: "brokerage")
       )
     end
 

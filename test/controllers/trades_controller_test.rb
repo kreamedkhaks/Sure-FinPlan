@@ -816,7 +816,7 @@ class TradesControllerTest < ActionDispatch::IntegrationTest
 
   test "naming another account's lot on a sale is refused" do
     _account, _buy, sale = lot_choice_account(method: "fifo")
-    other = families(:empty).accounts.create!(name: "Other", balance: 0, currency: "USD", accountable: Investment.new, cost_basis_method: "fifo")
+    other = families(:empty).accounts.create!(name: "Other", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"), cost_basis_method: "fifo")
     theirs = create_trade(sale.trade.security, account: other, qty: 5, price: 10, date: 3.days.ago.to_date)
 
     patch trade_url(sale), params: { entry: { entryable_attributes: { id: sale.entryable_id, lot_source_entry_id: theirs.id } } }

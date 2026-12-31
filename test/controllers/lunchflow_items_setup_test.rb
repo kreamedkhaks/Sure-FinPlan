@@ -80,7 +80,7 @@ class LunchflowItemsSetupTest < ActionDispatch::IntegrationTest
 
   test "a subtype the account type doesn't have is dropped" do
     post complete_account_setup_lunchflow_item_url(@item), params: {
-      account_types: { @investment_account.id => "Investment" },
+      account_types: { @investment_account.id => "Loan" },
       account_subtypes: { @investment_account.id => "not_a_subtype" }
     }
 
@@ -94,7 +94,8 @@ class LunchflowItemsSetupTest < ActionDispatch::IntegrationTest
     second.update_column(:name, "")
 
     post complete_account_setup_lunchflow_item_url(@item), params: {
-      account_types: { @investment_account.id => "Investment", second.id => "Depository" }
+      account_types: { @investment_account.id => "Investment", second.id => "Depository" },
+      account_subtypes: { @investment_account.id => "brokerage" }
     }
 
     assert @investment_account.reload.account_provider.present?

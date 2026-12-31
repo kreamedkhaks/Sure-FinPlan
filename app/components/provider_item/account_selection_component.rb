@@ -35,6 +35,22 @@ class ProviderItem::AccountSelectionComponent < ApplicationComponent
     extra_fields.present? && !existing_account? && !option.blank_name?
   end
 
+  # A new investment account is asked for its type here, as it is created
+  # straight from this form.
+  def investment_type_for?(option)
+    accountable_type == "Investment" && !existing_account? && !option.blank_name?
+  end
+
+  def subtype_data(option)
+    { controller: "account-type-selector", account_type_selector_account_id_value: option.id, account_type_selector_type_value: accountable_type }
+  end
+
+  def account_checkbox_data
+    return {} unless accountable_type == "Investment"
+
+    { account_type_selector_target: "account", action: "account-type-selector#updateSubtype" }
+  end
+
   def selectable?
     options.any? { |option| !option.blank_name? }
   end

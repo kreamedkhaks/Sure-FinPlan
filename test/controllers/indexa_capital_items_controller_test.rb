@@ -198,14 +198,27 @@ class IndexaCapitalItemsControllerTest < ActionDispatch::IntegrationTest
 
     assert_difference "Account.count", 1 do
       post complete_account_setup_indexa_capital_item_url(@item), params: {
-        account_ids: [ ica.id ]
+        account_ids: [ ica.id ],
+        account_subtypes: { ica.id => "mutual_fund" }
       }
     end
 
     assert_response :redirect
     ica.reload
-    assert_not_nil ica.current_account
+    assert_equal "mutual_fund", ica.current_account.subtype
     assert_equal "Investment", ica.current_account.accountable_type
+  end
+
+  test "complete_account_setup creates and skips nothing while an account has no type" do
+    ica = indexa_capital_accounts(:mutual_fund)
+
+    assert_no_difference "Account.count" do
+      post complete_account_setup_indexa_capital_item_url(@item), params: { account_ids: [ ica.id ], setup_account_ids: @item.indexa_capital_accounts.ids }
+    end
+
+    assert_redirected_to setup_accounts_indexa_capital_item_path(@item)
+    assert_equal I18n.t("investments.subtype_required"), flash[:alert]
+    assert_empty @item.indexa_capital_accounts.where(ignored: true)
   end
 
   test "complete_account_setup skips already linked accounts" do
@@ -214,7 +227,7 @@ class IndexaCapitalItemsControllerTest < ActionDispatch::IntegrationTest
     # Pre-link
     account = Account.create!(
       family: @family, name: "Existing Fund", balance: 1000, currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     AccountProvider.create!(account: account, provider: ica)
 
@@ -245,7 +258,7 @@ class IndexaCapitalItemsControllerTest < ActionDispatch::IntegrationTest
   test "link_existing_account links manual account to indexa_capital_account" do
     manual_account = Account.create!(
       family: @family, name: "Manual Investment", balance: 0, currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     ica = indexa_capital_accounts(:pension_plan)
@@ -267,13 +280,13 @@ class IndexaCapitalItemsControllerTest < ActionDispatch::IntegrationTest
     # Pre-link
     account = Account.create!(
       family: @family, name: "Linked Fund", balance: 1000, currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     AccountProvider.create!(account: account, provider: ica)
 
     target_account = Account.create!(
       family: @family, name: "Target", balance: 0, currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     assert_no_difference "AccountProvider.count" do
@@ -312,7 +325,8 @@ class IndexaCapitalItemsControllerTest < ActionDispatch::IntegrationTest
     assert_difference "Account.count", 1 do
       post complete_account_setup_indexa_capital_item_url(@item), params: {
         setup_account_ids: [ mutual_fund.id, pension_plan.id ],
-        account_ids: [ mutual_fund.id ]
+        account_ids: [ mutual_fund.id ],
+        account_subtypes: { mutual_fund.id => "mutual_fund" }
       }
     end
 
@@ -358,7 +372,7 @@ class IndexaCapitalItemsControllerTest < ActionDispatch::IntegrationTest
   test "linking an ignored account to an existing Sure account stops ignoring it" do
     pension_plan = indexa_capital_accounts(:pension_plan)
     pension_plan.ignore!
-    manual_account = Account.create!(family: @family, name: "Manual Pension", balance: 0, currency: "EUR", accountable: Investment.new)
+    manual_account = Account.create!(family: @family, name: "Manual Pension", balance: 0, currency: "EUR", accountable: Investment.new(subtype: "brokerage"))
 
     post link_existing_account_indexa_capital_items_url, params: { account_id: manual_account.id, indexa_capital_account_id: pension_plan.id }
 

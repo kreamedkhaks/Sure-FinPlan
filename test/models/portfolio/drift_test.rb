@@ -258,7 +258,7 @@ class Portfolio::DriftTest < ActiveSupport::TestCase
 
     def create_account(currency, balance)
       @family.accounts.create!(name: "Investment #{SecureRandom.hex(3)}", balance: balance, cash_balance: 0,
-                               currency: currency, accountable: Investment.new)
+                               currency: currency, accountable: Investment.new(subtype: "brokerage"))
     end
 
     def create_holding(account, asset_class, amount, currency)

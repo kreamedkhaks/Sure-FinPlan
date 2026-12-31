@@ -222,11 +222,32 @@ class AccountImportTest < ActiveSupport::TestCase
       currency_col_label: "currency"
     )
     @import.generate_rows_from_csv
-    @import.mappings.account_types.find_by(key: "User")&.update!(value: "User") ||
-      Import::AccountTypeMapping.create!(import: @import, key: "User", value: "User")
+    @import.mappings.account_types.find_or_initialize_by(key: "User").tap { |mapping| mapping.value = "User" }.save!(validate: false)
+    assert_not @import.publishable?
 
     assert_no_difference "Account.count" do
       assert_raises(ArgumentError) { @import.import! }
     end
+  end
+
+  test "an investment account type is not complete until its kind is chosen" do
+    @import.update!(
+      raw_file_str: "name,type,balance,currency\nOld plan,401(k),100.00,USD\nStocks,Investment,50.00,USD",
+      entity_type_col_label: "type", name_col_label: "name", amount_col_label: "balance", currency_col_label: "currency"
+    )
+    @import.generate_rows_from_csv
+    @import.reload.sync_mappings
+
+    assert_equal "Investment:401k", @import.mappings.find_by!(key: "401(k)").value
+    stocks = @import.mappings.find_by!(key: "Investment")
+    assert_nil stocks.value
+    assert_not stocks.update(value: "Investment")
+    assert_not @import.reload.publishable?
+
+    stocks.update!(value: "Investment:brokerage")
+    assert @import.reload.publishable?
+    @import.import!
+
+    assert_equal({ "Old plan" => "401k", "Stocks" => "brokerage" }, @import.accounts.to_h { |account| [ account.name, account.subtype ] })
   end
 end

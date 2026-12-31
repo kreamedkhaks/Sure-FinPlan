@@ -7,7 +7,7 @@ class Holding::CurrentForInvestmentAccountsTest < ActiveSupport::TestCase
       name: "Investment",
       balance: 2100,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
   end
 
@@ -38,7 +38,7 @@ class Holding::CurrentForInvestmentAccountsTest < ActiveSupport::TestCase
       name: "Second investment",
       balance: 100,
       currency: "USD",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     coinstats_item = @family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     first_provider = AccountProvider.create!(
@@ -127,7 +127,7 @@ class Holding::CurrentForInvestmentAccountsTest < ActiveSupport::TestCase
         name: "Manual investment",
         balance: 1000,
         currency: "USD",
-        accountable: Investment.new
+        accountable: Investment.new(subtype: "brokerage")
       )
     end
 

@@ -25,7 +25,7 @@ class Api::V1::HoldingsControllerTest < ActionDispatch::IntegrationTest
     @other_member = users(:family_member)
     @private_account = @family.accounts.create!(
       name: "Member Brokerage",
-      accountable: Investment.new,
+      accountable: Investment.new(subtype: "brokerage"),
       balance: 5000,
       currency: "USD",
       owner: @other_member

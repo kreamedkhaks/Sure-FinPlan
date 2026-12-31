@@ -130,7 +130,7 @@ class Security::MergerTest < ActiveSupport::TestCase
   # A split changes the share count of every account holding the target, not
   # only of the accounts that referenced the source.
   test "a split moved onto the target rebuilds an account that only held the target" do
-    other = families(:empty).accounts.create!(name: "Target only", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    other = families(:empty).accounts.create!(name: "Target only", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     other.holdings.create!(security: @listed, date: 1.day.ago.to_date, qty: 5, price: 10, amount: 50, currency: "USD")
     Security::Split.create!(security: @placeholder, ex_date: 10.days.ago.to_date, numerator: 2, denominator: 1, source: "manual")
 

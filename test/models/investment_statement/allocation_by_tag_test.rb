@@ -120,7 +120,7 @@ class InvestmentStatement::AllocationByTagTest < ActiveSupport::TestCase
 
     def investment_account(balance:, currency: "USD", owner: users(:empty))
       @family.accounts.create!(name: "Brokerage #{SecureRandom.hex(3)}", balance: balance, currency: currency,
-                               owner: owner, accountable: Investment.new)
+                               owner: owner, accountable: Investment.new(subtype: "brokerage"))
     end
 
     def hold(account, amount, tags: [])

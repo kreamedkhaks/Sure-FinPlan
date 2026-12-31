@@ -5,7 +5,7 @@ class Balance::SyncCacheTest < ActiveSupport::TestCase
     @family = families(:dylan_family)
     @account = @family.accounts.create!(
       name: "Test Account",
-      accountable: Investment.new,
+      accountable: Investment.new(subtype: "brokerage"),
       currency: "USD",
       balance: 1000
     )

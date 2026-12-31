@@ -987,6 +987,26 @@ class SimplefinItemsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Old Bitcoin"
   end
 
+  test "an investment account suggests its type and is not created without one" do
+    named, unnamed = [ "Vanguard 401(k)", "Individual" ].map do |name|
+      @simplefin_item.simplefin_accounts.create!(name: name, account_id: "sf_#{name.parameterize}", currency: "USD", current_balance: 100, account_type: "investment", raw_holdings_payload: [ { "symbol" => "VTI" } ])
+    end
+
+    get setup_accounts_simplefin_item_url(@simplefin_item)
+    assert_select "select[name='account_subtypes[#{named.id}]'] option[selected][value='401k']"
+    assert_select "[data-type=Investment] select[name='account_subtypes[#{unnamed.id}]'] option[selected]", count: 0
+
+    types = { named.id => "Investment", unnamed.id => "Investment" }
+    assert_no_difference "Account.count" do
+      post complete_account_setup_simplefin_item_url(@simplefin_item), params: { account_types: types, account_subtypes: { named.id => "401k", unnamed.id => "" } }
+    end
+    assert_redirected_to setup_accounts_simplefin_item_url(@simplefin_item)
+
+    SimplefinItem.any_instance.stubs(:sync_later)
+    post complete_account_setup_simplefin_item_url(@simplefin_item), params: { account_types: types, account_subtypes: { named.id => "401k", unnamed.id => "brokerage" } }
+    assert_equal %w[401k brokerage], [ named, unnamed ].map { |account| account.reload.current_account.subtype }
+  end
+
   test "complete_account_setup deletes stale account when delete action selected" do
     # Create a linked SimpleFIN account that will be stale
     stale_sfa = @simplefin_item.simplefin_accounts.create!(

@@ -16,7 +16,7 @@ class TradeRepublicAccountHoldingsProcessorTest < ActiveSupport::TestCase
       balance: 0,
       cash_balance: 0,
       currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     @tr_account.ensure_account_provider!(@account)
     @tr_account.reload
@@ -127,7 +127,7 @@ class TradeRepublicAccountHoldingsProcessorTest < ActiveSupport::TestCase
       balance: 0,
       cash_balance: 0,
       currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
     other_holding = other_account.holdings.create!(
       security: isin_security,
@@ -736,7 +736,7 @@ class TradeRepublicAccountHoldingsProcessorTest < ActiveSupport::TestCase
       security_locked: true
     )
     other_account = @family.accounts.create!(
-      name: "Other broker", balance: 0, currency: "EUR", accountable: Investment.new
+      name: "Other broker", balance: 0, currency: "EUR", accountable: Investment.new(subtype: "brokerage")
     )
     other = other_account.holdings.create!(
       security: shared, date: Date.current - 30, qty: 1, price: 1, amount: 1, currency: "EUR"

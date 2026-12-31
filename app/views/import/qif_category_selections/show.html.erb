@@ -81,6 +81,21 @@
       </div>
     <% end %>
 
+    <%# ── Types of the investment accounts to create ─────────────── %>
+    <% if @new_investment_accounts.any? %>
+      <div class="space-y-3">
+        <h2 class="text-lg font-medium text-primary"><%= t(".investment_accounts_heading") %></h2>
+        <p class="text-sm text-secondary"><%= t(".investment_accounts_description", product_name: product_name) %></p>
+        <% @new_investment_accounts.each_with_index do |name, index| %>
+          <div class="space-y-1">
+            <p class="text-sm font-medium text-primary"><%= name %></p>
+            <%= hidden_field_tag "investment_accounts[#{index}][name]", name, id: nil %>
+            <%= render "investments/subtype_select", name: "investment_accounts[#{index}][subtype]", account_name: name, selected: @import.investment_subtype_for(name), required: true %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+
     <%# ── Categories ─────────────────────────────────────────────── %>
     <% if @categories.any? %>
       <div class="space-y-3">

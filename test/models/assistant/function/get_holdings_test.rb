@@ -23,7 +23,7 @@ class Assistant::Function::GetHoldingsTest < ActiveSupport::TestCase
   end
 
   test "get_holdings security filter does not reach another user's private account" do
-    private_account = @user.family.accounts.create!(name: "Member Brokerage", accountable: Investment.new, balance: 0, currency: "USD", owner: users(:family_member))
+    private_account = @user.family.accounts.create!(name: "Member Brokerage", accountable: Investment.new(subtype: "brokerage"), balance: 0, currency: "USD", owner: users(:family_member))
     hidden = private_account.holdings.create!(security: securities(:aapl), date: Date.current, qty: 9, price: 200, amount: 1800, currency: "USD")
 
     rows = @fn.call("page" => 1, "securities" => [ "AAPL" ])[:holdings]
@@ -236,7 +236,7 @@ class Assistant::Function::GetHoldingsTest < ActiveSupport::TestCase
     def linked_account
       account = @user.family.accounts.create!(
         name: "Linked Brokerage", balance: 20000, cash_balance: 4000, currency: "USD",
-        accountable: Investment.new, owner: @user
+        accountable: Investment.new(subtype: "brokerage"), owner: @user
       )
       provider_item = @user.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
       provider_account = provider_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -244,7 +244,7 @@ class Assistant::Function::GetHoldingsTest < ActiveSupport::TestCase
     end
 
     def investment_account(name, currency:)
-      @user.family.accounts.create!(name: name, balance: 0, currency: currency, accountable: Investment.new, owner: @user)
+      @user.family.accounts.create!(name: name, balance: 0, currency: currency, accountable: Investment.new(subtype: "brokerage"), owner: @user)
     end
 
     def tickers(params)

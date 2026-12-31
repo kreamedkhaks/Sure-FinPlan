@@ -120,6 +120,7 @@ class LunchflowItemsControllerTest < ActionDispatch::IntegrationTest
     assert_select "title", text: "Lunch‑Flow-Konten einrichten"
     assert_select "[role=option]", text: "Untertyp auswählen"
     assert_select "[role=option]", text: "Typ auswählen"
+    assert_select "option", text: "Investmenttyp auswählen"
 
     [
       "Nicht registriertes Anlagekonto",
@@ -136,10 +137,10 @@ class LunchflowItemsControllerTest < ActionDispatch::IntegrationTest
       "Kreditlinie",
       "Unternehmenskredit"
     ].each do |label|
-      assert_select "[role=option]", text: label
+      assert_select "[role=option], option", text: label
     end
 
-    assert_select "[role=option]", text: "UGMA-Treuhandkonto"
+    assert_select "option", text: "UGMA-Treuhandkonto"
 
     refute_includes response.body, "Select subtype"
     refute_includes response.body, "Select type"
@@ -270,13 +271,40 @@ class LunchflowItemsControllerTest < ActionDispatch::IntegrationTest
     assert_match "Api key can't be blank", flash[:alert]
   end
 
+  test "setting up an investment account without a type creates nothing" do
+    lunchflow_account = lunchflow_accounts(:investment_account)
+
+    assert_no_difference "Account.count" do
+      post complete_account_setup_lunchflow_item_url(lunchflow_items(:one)), params: { account_types: { lunchflow_account.id => "Investment" } }
+    end
+
+    assert_redirected_to setup_accounts_lunchflow_item_url(lunchflow_items(:one))
+    assert_equal I18n.t("investments.subtype_required"), flash[:alert]
+  end
+
+  test "picking new investment accounts to link asks for each one's type, and needs it" do
+    LunchflowItem.any_instance.stubs(:sync_later)
+    stub_lunchflow_accounts([ { id: "lf_new", name: "My Roth IRA", currency: "USD", institution_name: "Bank", status: "ACTIVE" } ])
+    item = lunchflow_items(:one)
+
+    get select_accounts_lunchflow_items_url(lunchflow_item_id: item.id, accountable_type: "Investment")
+    assert_select "select[name='account_subtypes[lf_new]'] option[selected][value=roth_ira]"
+
+    params = { lunchflow_item_id: item.id, accountable_type: "Investment", account_ids: [ "lf_new" ] }
+    assert_no_difference([ "Account.count", "LunchflowAccount.count" ]) { post link_accounts_lunchflow_items_url, params: params }
+    assert_equal I18n.t("investments.subtype_required"), flash[:alert]
+
+    post link_accounts_lunchflow_items_url, params: params.merge(account_subtypes: { lf_new: "roth_ira" })
+    assert_equal "roth_ira", LunchflowAccount.find_by!(account_id: "lf_new").current_account.subtype
+  end
+
   test "complete_account_setup's stream lists only the manual accounts the viewer can access" do
     own, shared, private_account = create_manual_accounts_for_scope_test
 
     lunchflow_account = lunchflow_accounts(:investment_account)
 
     post complete_account_setup_lunchflow_item_url(lunchflow_items(:one)),
-         params: { account_types: { lunchflow_account.id => "Investment" } },
+         params: { account_types: { lunchflow_account.id => "Investment" }, account_subtypes: { lunchflow_account.id => "brokerage" } },
          headers: { "Turbo-Frame" => "modal" }
 
     assert_turbo_stream action: "update", target: "manual-accounts"

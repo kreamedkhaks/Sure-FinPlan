@@ -4,6 +4,7 @@
 <% if inferred[:confidence] == :high && inferred[:type] == account_type && inferred[:subtype].present? %>
   <% selected_value = inferred[:subtype] %>
 <% end %>
+<% selected_value = Investment.suggested_subtype(simplefin_account.name) if account_type == "Investment" && selected_value.blank? %>
 <% needs_attention = subtype_config[:options].present? && selected_value.blank? %>
 
 <div class="subtype-select" data-type="<%= account_type %>" data-needs-attention="<%= needs_attention %>" style="display: none;">
@@ -15,12 +16,16 @@
           <span>Please select a <%= account_type == "Depository" ? "subtype" : "type" %></span>
         </div>
       <% end %>
+      <% if account_type == "Investment" %>
+        <%= render "investments/subtype_select", name: "account_subtypes[#{simplefin_account.id}]", account_name: simplefin_account.name, selected: selected_value %>
+      <% else %>
       <%= label_tag "account_subtypes[#{simplefin_account.id}]", subtype_config[:label],
                    class: "block text-sm font-medium text-primary mb-2" %>
       <%= select_tag "account_subtypes[#{simplefin_account.id}]",
                     options_for_select([["Select #{account_type == 'Depository' ? 'subtype' : 'type'}", ""]] + subtype_config[:options], selected_value),
                     { class: "appearance-none bg-container border border-primary rounded-md px-3 py-2 text-sm leading-6 text-primary focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none w-full",
                       data: { action: "change->account-type-selector#clearWarning" } } %>
+      <% end %>
     </div>
   <% else %>
     <p class="text-sm text-secondary"><%= subtype_config[:message] %></p>

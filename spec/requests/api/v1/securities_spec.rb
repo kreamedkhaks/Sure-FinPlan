@@ -54,7 +54,7 @@ RSpec.describe 'API V1 Securities', type: :request do
       name: 'Investment Account',
       balance: 50_000,
       currency: 'USD',
-      accountable: Investment.create!
+      accountable: Investment.create!(subtype: "brokerage")
     )
   end
 

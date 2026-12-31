@@ -69,7 +69,7 @@ class SharesightAccount::ProcessorTest < ActiveSupport::TestCase
       raw_payouts_payload: PAYOUTS,
       raw_cash_transactions_payload: CASH_TRANSACTIONS
     )
-    @account = @family.accounts.create!(name: "Shares", balance: 0, cash_balance: 0, currency: "AUD", accountable: Investment.new)
+    @account = @family.accounts.create!(name: "Shares", balance: 0, cash_balance: 0, currency: "AUD", accountable: Investment.new(subtype: "brokerage"))
     @sharesight_account.ensure_account_provider!(@account)
 
     # Already in the DB, so the resolver doesn't go searching a price provider.
