@@ -18,8 +18,16 @@ en:
         city: "Some places in %{state} tax what you earn on top of the state, so check for yours. If you pay tax where you work instead, choose that place. If neither has one, choose Somewhere else and enter 0."
         district: "Many school districts in %{state} add a share of your state tax. Choose Somewhere else and enter that share, or 0 if yours has none."
     savings_accounts:
+      update:
+        invalid: Choose a different account for each target and the remaining savings. Enter a positive amount for each target or clear both fields to remove it.
       form:
-        savings_account: Money left over each year goes to
+        priorities: Savings priorities
+        hint: "Set a cash reserve or taxable investment target, then choose a different account below for the rest. New savings refill balances in order. Targets stay fixed in %{currency} and remain available to spend."
+        priority: "Priority %{number}"
+        target: Target balance
+        skip: No target
+        savings_account: Send remaining savings to
+        save: Save savings priorities
         first_cash_account: Your first cash account
         unspent_withdrawals: "Required withdrawals you don't spend go to %{account}."
     panel:

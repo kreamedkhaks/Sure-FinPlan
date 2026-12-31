@@ -537,6 +537,7 @@ Rails.application.routes.draw do
       post :preview, on: :collection
       patch :preview, on: :member
     end
+    resources :purchases, except: %i[index show]
     resource :savings_account, only: :update
     resource :withdrawal_order, only: %i[update destroy]
     resource :estate, only: %i[edit update] do

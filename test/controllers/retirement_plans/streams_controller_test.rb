@@ -12,6 +12,25 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     ensure_tailwind_build
   end
 
+  test "regular expenses default to essential and save a validated flexible share" do
+    plan = RetirementPlan.create!(**PLANNED, user: @user)
+    stream = plan.streams.create!(name: "Groceries", kind: "expense", annual_amount: 6_000)
+    assert_equal 0, stream.reload.flexible_percent
+    get edit_retirement_plan_stream_url(stream, plan_id: plan.id)
+    assert_select "select[name='retirement_plan_stream[flexibility]'] option[selected][value=essential]"
+    url = retirement_plan_stream_url(stream, plan_id: plan.id)
+    patch url, params: { retirement_plan_stream: { flexibility: "partial", flexible_percent: "25" } }
+    assert_response :redirect
+    assert_equal 25, stream.reload.to_simulation_stream(currency: stream.currency, date: Date.current).flexible_percent
+    patch url, params: { retirement_plan_stream: { flexibility: "partial", flexible_percent: "101" } }
+    assert_response :unprocessable_entity
+    assert_equal 25, stream.reload.flexible_percent
+    patch url, params: { retirement_plan_stream: { flexibility: "discretionary" } }
+    assert_equal 100, stream.reload.flexible_percent
+    patch url, params: { retirement_plan_stream: { frequency: "once", start_year: Date.current.year } }
+    assert_nil stream.reload.flexible_percent
+  end
+
   test "a user without preview access is turned away from the streams" do
     @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
 

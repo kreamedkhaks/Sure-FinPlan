@@ -85,11 +85,11 @@ class RetirementPlan::Simulation
   # income is taxed when its amount is before tax. `coverage` marks an expense as
   # health insurance: :marketplace or :medicare. `id` is the plan's line it
   # comes from.
-  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working, :treatment, :contributions, :start_month, :end_month, :id, :coverage) do
+  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working, :treatment, :contributions, :start_month, :end_month, :id, :coverage, :flexible_percent) do
     def initialize(kind:, annual_amount:, start_year: nil, end_year: nil, indexed: true, valued_on: nil, seeded: false, growth_rate: 0, every_years: nil,
-                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false, treatment: nil, contributions: [], start_month: nil, end_month: nil, id: nil, coverage: nil)
+                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false, treatment: nil, contributions: [], start_month: nil, end_month: nil, id: nil, coverage: nil, flexible_percent: nil)
       super(kind: kind.to_s, annual_amount: annual_amount.to_d, start_year:, end_year:, indexed:, valued_on:, seeded:, growth_rate: growth_rate.to_d, every_years:,
-            repayment:, start_link:, end_link:, part_time:, working:, treatment:, contributions:, start_month:, end_month:, id:, coverage:)
+            repayment:, start_link:, end_link:, part_time:, working:, treatment:, contributions:, start_month:, end_month:, id:, coverage:, flexible_percent:)
     end
 
     def linked?
@@ -490,6 +490,19 @@ class RetirementPlan::Simulation
   # included: 1 from 1 January, a 31st of a twelfth from 31 December.
   def first_year_fraction
     @first_year_fraction ||= 1 - position_in_year(as_of)
+  end
+
+  # Before classification, existing expenses follow the plan rule. Only
+  # recurring expenses can fund a cut, never a loan payment or a tax bill.
+  def reduced_withdrawal(year, stretch, cut)
+    draw = stretch.withdrawal.to_f
+    return draw if cut.zero? || draw.zero? || year <= retirement_year
+
+    span = Span.new(month: stretch.month, share: stretch.share, retired: true)
+    available = amounts(year, "expense", span).sum do |stream, amount|
+      stream.repayment ? 0.0 : amount.to_f * (stream.flexible_percent || 100) / 100
+    end
+    draw - [ draw * cut, available ].min
   end
 
   # Whether none of a year's row saves: every year from the retirement year

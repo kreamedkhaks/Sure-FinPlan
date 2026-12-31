@@ -124,7 +124,7 @@ class RetirementPlansController < ApplicationController
     end
 
     def submitted_inputs
-      settings = params.fetch(:retirement_plan, {}).permit(*RetirementPlan::Inputs::SETTINGS, *RetirementPlan::Inputs::RETIREMENT)
+      settings = params.fetch(:retirement_plan, {}).permit(*RetirementPlan::Inputs::SETTINGS, *RetirementPlan::Inputs::RETIREMENT, RetirementPlan::Inputs::ALLOCATION)
       lines = params.slice(:streams).permit(streams: {}).to_h.fetch(:streams, {}).select { |_, line| line.is_a?(Hash) }
       RetirementPlan::Inputs.new(@retirement_plan, settings: settings, streams: lines.transform_values { |line| line.slice(*RetirementPlan::Inputs::STREAM) })
     end

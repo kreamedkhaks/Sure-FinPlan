@@ -7,14 +7,16 @@ A personal fork of [Sure](https://github.com/we-promise/sure), the open source p
 
 ## What this fork adds
 
-Sure already has a retirement planner, which it offers as a preview feature. This fork builds on it with a **Planning** mode beside the everyday app:
+Planning mode uses your Everyday balances as a starting point. Each person can create named plans, compare two projections and explore changes in a What If draft.
 
-- **Accounts.** Growth, fees and access ages for each account in a plan, and what each one holds over time.
-- **Several plans.** Copy a plan, compare two side by side, or try a What If without changing the original.
-- **Guided setup.** Starts a plan from the income, expenses, partner and children you enter.
-- **Income and spending.** Salaries, raises, part-time years, 401(k) contributions with an employer match, and repeating or one-off costs.
-- **Milestones.** Reached at a year, an age or an amount. Income and spending can start or end with them.
-- **U.S. taxes.** Federal, state and local tax estimated from brackets.
+- **Setup and milestones** — Model a household, income, spending and retirement. Tie changes to a date, an age or a financial target.
+- **Assets** — Project accounts, property, vehicles and debts. Schedule home and vehicle purchases with financing, ownership costs and a later sale.
+- **Flows** — Set ordered balance targets for cash and taxable accounts, choose where surplus savings go and set a withdrawal order.
+- **Growth and inflation** — Use simple rates or an optional age-based mix of stocks, bonds and cash. Individual account overrides take precedence.
+- **Expenses and Chance of success** — Mark recurring costs as essential, discretionary or partly flexible. Optionally reduce withdrawals after simulated losses. The plan protects essential spending and limits each cut to the flexible amount available.
+- **Taxes and estate** — Explore U.S. taxes, Roth conversions, gain harvesting, required distributions, health insurance costs and projected inheritance.
+
+See the [planning guide](docs/llm-guides/financial-planning.md#current-status) for scope and modeling limits. When upgrading an existing installation, apply the [planning migrations](docs/llm-guides/financial-planning.md#planning-upgrade-checks) before opening the planner.
 
 To turn it on, enable preview features under **Settings → Preferences**, then use the **Everyday | Planning** switch at the top right.
 

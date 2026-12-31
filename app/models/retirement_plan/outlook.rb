@@ -56,7 +56,7 @@ class RetirementPlan::Outlook
     RetirementPlan::NetWorth.new(
       simulation: simulation,
       groups: RetirementPlan::AccountRoles.new(plan, balance_sheet: balance_sheet, as_of: as_of, changed: changed).groups,
-      property_rate: plan.property_growth_rate, own_rates: plan.home_growth_rates
+      property_rate: plan.property_growth_rate, own_rates: plan.home_growth_rates, purchases: plan.purchase_schedules
     )
   end
 

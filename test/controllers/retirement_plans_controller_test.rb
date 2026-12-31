@@ -155,6 +155,44 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='retirement_plan[return_volatility_percent]']"
   end
 
+  test "flexible withdrawals are optional and validated independently of growth rates" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
+    plan.streams.create!(kind: "expense", name: "Living", annual_amount: 100)
+    get planning_chance_url
+    assert_select "input[name='retirement_plan[withdrawal_cut_percent]']"
+    url = retirement_plan_url(plan_id: plan.id, topic: "chance")
+    patch url, params: { retirement_plan: { withdrawal_cut_percent: "15" } }
+    assert_redirected_to planning_chance_path
+    assert_equal 0.15.to_d, plan.reload.withdrawal_cut
+    assert_not plan.growth_by_type?
+    patch url, params: { retirement_plan: { withdrawal_cut_percent: "101" } }
+    assert_response :unprocessable_entity
+    assert_equal 0.15.to_d, plan.reload.withdrawal_cut
+    patch url, params: { retirement_plan: { withdrawal_cut_percent: "0" } }
+    assert_predicate plan.reload.withdrawal_cut, :zero?
+  end
+
+  test "advanced allocation previews, saves partial updates and switches back to simple rates" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
+    plan.streams.create!(kind: "expense", name: "Living", annual_amount: 100)
+    get planning_growth_url
+    assert_select "#plan-glide-path:not([checked])"
+    assert_select "[data-glide-path-target=editor][hidden]"
+    fields = { retirement_plan: { allocation: { enabled: "1", stock_growth: "6", start_stocks: "70" } } }
+    patch preview_retirement_plan_url(plan_id: plan.id, topic: "growth"), params: fields
+    assert_response :success
+    assert_not plan.reload.allocation.enabled?
+    patch retirement_plan_url(plan_id: plan.id, topic: "growth"), params: fields
+    assert_redirected_to planning_growth_path
+    assert plan.reload.allocation.enabled?
+    patch retirement_plan_url(plan_id: plan.id, topic: "growth"), params: { retirement_plan: { allocation: { start_bonds: "60" } } }
+    assert_response :unprocessable_entity
+    assert_equal "15", plan.reload.allocation.settings["start_bonds"]
+    patch retirement_plan_url(plan_id: plan.id, topic: "growth"), params: { retirement_plan: { allocation: { enabled: "0" } } }
+    assert_not plan.reload.allocation.enabled?
+    assert_equal "6", plan.allocation.settings["stock_growth"]
+  end
+
   test "saving writes the signed-in user's plan, in fractions, and nobody else's" do
     others = RetirementPlan.create!(user: @other, safe_withdrawal_rate: BigDecimal("0.03"))
 

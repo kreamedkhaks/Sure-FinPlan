@@ -44,6 +44,8 @@ module RetirementPlan::AccountGrowth
     return if birth_year.nil?
 
     accounts = account_pool(as_of: as_of)
+    return accounts if accounts&.pool&.targets&.any?
+
     accounts unless !bracket_taxes? && accounts&.pool&.pots&.all? { |pot| pot.plain?(expected_annual_return, year: as_of.year) }
   end
 
@@ -67,9 +69,11 @@ module RetirementPlan::AccountGrowth
       settings = accounts.index_by(&:id).transform_values do |account|
         (saved[account.id] || RetirementPlan::AccountSetting.new).tap { |setting| setting.account = account }
       end
-      pots = settings.values.map { |setting| pot_for(setting) }
+      path = allocation
+      path = nil unless birth_year && path.enabled? && path.valid?
+      pots = settings.values.map { |setting| pot_for(setting, path: path, year: as_of.year) }
       opened = converts ? roths_to_open(pots) : []
-      pool = RetirementPlan::AccountPool.new(pots + opened, savings_to: savings_account_id, reinvested_to: reinvested_to(pots, held), sources: withdrawal_sources)
+      pool = RetirementPlan::AccountPool.new(pots + opened, savings_to: savings_account_id, targets: savings_targets, reinvested_to: reinvested_to(pots, held), sources: withdrawal_sources)
       balances = without_overdrafts(held.merge(opened.to_h { |pot| [ pot.id, BigDecimal("0") ] }), pool, as_of)
       paid_in = pool.pots.select(&:layered).to_h { |pot| [ pot.id, balances.fetch(pot.id) * (settings.key?(pot.id) ? paid_in_share(settings.fetch(pot.id)).clamp(0, 1) : 0) ] }
       RetirementPlan::Simulation::Accounts.new(pool: pool, balances: balances, paid_in: paid_in, strategy: tax_strategy(as_of: as_of))
@@ -94,12 +98,13 @@ module RetirementPlan::AccountGrowth
 
     # Cash with a rate, its own or its type's, holds steady while the markets
     # move.
-    def pot_for(setting)
+    def pot_for(setting, path: nil, year: nil)
       account = setting.account
+      path = nil unless account.accountable_type == "Investment" && setting.growth_rate.nil?
       suggestion = setting.suggestion
       access = setting.access_terms
       owner = setting.owner&.to_sym || suggestion.owner(user: user)
-      RetirementPlan::AccountPool::Pot.new(id: account.id, kind: suggestion.kind, source: suggestion.source, growth_rate: setting.growth_rate || usual_growth_rate(account),
+      RetirementPlan::AccountPool::Pot.new(id: account.id, kind: suggestion.kind, source: suggestion.source, growth_rate: path&.in_year(year)&.growth || setting.growth_rate || usual_growth_rate(account), glide_path: path,
                                            steady: suggestion.steady? && (setting.growth_rate || type_growth_rate(account)).present?,
                                            fee_rate: setting.fee_rate, penalty_rate: access.penalty_rate, locked: access.kind.in?(%w[locked never]),
                                            **opening_of(access, owner), layered: suggestion.layered?, owner: owner,

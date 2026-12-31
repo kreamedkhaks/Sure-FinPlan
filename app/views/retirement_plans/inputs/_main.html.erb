@@ -20,7 +20,13 @@
     <% end %>
   <% end %>
   <% plan.streams.select(&:salary?).each do |salary| %><%= plan_amount_slider(salary, label: salary.name, place: "main") %><% end %>
-  <%= plan_setting_slider(plan, :expected_annual_return_percent, place: "main") %>
+  <% if plan.allocation.enabled? %>
+    <div class="py-4">
+      <%= render DS::Link.new(text: t("retirement_plans.inputs.allocation.title"), icon: "chart-line", variant: "outline", href: planning_growth_path(plan_id: plan.id)) %>
+    </div>
+  <% else %>
+    <%= plan_setting_slider(plan, :expected_annual_return_percent, place: "main") %>
+  <% end %>
   <%= plan_setting_slider(plan, :end_age) %>
   <%= render layout: "retirement_plans/inputs/group", locals: { title: t("retirement_plans.inputs.groups.less"), text_key: "less", text: texts.fetch("less") } do %>
     <% if plan.birth_year %><%= plan_birth_year_slider(plan, as_of: outlook.as_of) %><% end %>

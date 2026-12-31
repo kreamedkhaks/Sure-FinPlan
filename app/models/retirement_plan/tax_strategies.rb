@@ -150,7 +150,7 @@ module RetirementPlan::TaxStrategies
         access = RetirementPlan::AccountSuggestion::Access.new(kind: "penalty", age: RetirementPlan::AccountSuggestion::RETIREMENT_ACCESS_AGE,
                                                                penalty_rate: RetirementPlan::AccountSuggestion::RETIREMENT_PENALTY)
         RetirementPlan::AccountPool::Pot.new(id: "#{NEW_ROTH}#{pot.owner}", kind: :retirement, source: :tax_free, tax: :free, layered: true, owner: pot.owner,
-                                             growth_rate: pot.growth_rate, fee_rate: pot.fee_rate, steady: pot.steady, penalty_rate: access.penalty_rate,
+                                             growth_rate: pot.growth_rate, glide_path: pot.glide_path, fee_rate: pot.fee_rate, steady: pot.steady, penalty_rate: access.penalty_rate,
                                              **opening_of(access, pot.owner))
       end
     end

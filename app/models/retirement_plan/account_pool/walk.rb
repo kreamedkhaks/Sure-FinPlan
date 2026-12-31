@@ -35,6 +35,7 @@ class RetirementPlan::AccountPool::Walk
     @growth = pool.pots.to_h { |pot| [ pot.id, 0 ] }
     @fees = @growth.dup
     @shortfall = 0
+    @saved = Hash.new(0)
     @reinvested = 0
   end
 
@@ -47,13 +48,18 @@ class RetirementPlan::AccountPool::Walk
     allowance = @allowance && @allowance * stretch.share / @share_left / months
     while left.positive?
       month = month_of(stretch.withdrawal.zero? ? 0 : stretch.withdrawal / months, required_a_month(stretch), stretch.month, allowance: allowance)
-      count = month.last ? left.downto(2).find { |n| lasts?(month, stretch, n) } || 1 : 1
+      # Once all targets are full and cannot shrink, the remaining deposits
+      # can grow together in the remainder account.
+      batch = month.last && (@pool.targets.empty? || stretch.savings.zero? || targets_stay_full?(month))
+      count = batch ? left.downto(2).find { |n| lasts?(month, stretch, n) } || 1 : 1
       move(month, stretch, count)
       left -= count
       @allowance -= month.limited * count if @allowance
     end
     @share_left -= stretch.share
   end
+
+  attr_reader :saved
 
   def balances = rounded(@balances)
   def withdrawals = rounded(@withdrawals)
@@ -76,9 +82,20 @@ class RetirementPlan::AccountPool::Walk
       note(payment, 1)
     end
 
+    def targets_stay_full?(month)
+      @pool.targets.all? do |id, target|
+        account = pot(id)
+        month.outs.fetch(id, 0).zero? && @balances.fetch(id) >= target &&
+          (1 + account.growth_in(@year)) * (1 - account.fee_rate) >= 1
+      end
+    end
+
     def receive(amount)
-      @balances[@pool.savings_to] += amount
-      @paid_in[@pool.savings_to] += amount if @paid_in.key?(@pool.savings_to)
+      RetirementPlan::SavingsPriorities.allocate(amount, @balances, @pool.targets, @pool.savings_to) do |id, value|
+        @balances[id] += value
+        @saved[id] += value
+        @paid_in[id] += value if @paid_in.key?(id)
+      end
     end
 
     def required_a_month(stretch)
@@ -136,7 +153,11 @@ class RetirementPlan::AccountPool::Walk
 
     def move(month, stretch, count)
       saved = Hash.new(0)
-      saved[@pool.savings_to] += stretch.savings * count / stretch.months
+      surplus = stretch.savings * count / stretch.months
+      if @pool.targets.empty? || count > 1
+        saved[@pool.savings_to] += surplus
+        @saved[@pool.savings_to] += surplus
+      end
       stretch.deposits.each { |deposit, amount| saved[@pool.deposit_to(deposit)] += amount * count / stretch.months }
       back = { @pool.reinvested_to => month.spare * count }
 
@@ -146,6 +167,7 @@ class RetirementPlan::AccountPool::Walk
         [ pot.id, grow(pot, stretch, count, out:, put_in:) ]
       end
       note(month, count)
+      receive(surplus) if count == 1 && surplus.positive? && @pool.targets.any?
       saved.each { |id, amount| @paid_in[id] += amount if @paid_in.key?(id) }
     end
 
@@ -175,7 +197,7 @@ class RetirementPlan::AccountPool::Walk
     end
 
     def factors(pot, stretch, count)
-      @pool.factors_for(pot, count == stretch.months ? stretch.share : stretch.share * count / stretch.months, count)
+      @pool.factors_for(pot, count == stretch.months ? stretch.share : stretch.share * count / stretch.months, count, year: @year)
     end
 
     def note(month, count)

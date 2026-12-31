@@ -8,10 +8,25 @@ Use the Ruby version in [`.ruby-version`](../../.ruby-version) and dependencies 
 Start environment configuration from [`.env.local.example`](../../.env.local.example)
 and [`.env.test.example`](../../.env.test.example); never commit secrets or local credentials.
 
-These are command references, not permission to start servers, restart the app,
-edit credentials or automatically migrate a database. Run setup/database operations
-only when that environment work has been explicitly requested. In particular,
-`bin/setup` prepares the database and restarts the app; it is not a read-only check.
+For routine local development, agents may take these steps without asking:
+
+- Use the Ruby version in `.ruby-version`. If the shell selects system Ruby, prepend
+  `$HOME/.rbenv/versions/$(cat .ruby-version)/bin` to PATH if installed.
+- Reuse a running SureAM server. If needed, start `bin/rails server -b 127.0.0.1 -p 3000`
+  in development on a free port. Leave existing processes alone.
+- Run local checks and tests. Before database work, verify the effective Rails
+  environment, host and database, including URL overrides. Use only loopback or
+  local socket connections to `sure_development` in development or `sure_test`
+  (including parallel test databases) in test.
+- Check migration status and read all pending migrations before running
+  `bin/rails db:migrate` or tests that may migrate automatically. Proceed only
+  when all pending changes are additive and relevant to the task, such as new
+  tables or nullable columns without data updates.
+
+Ask first for other migrations, data changes outside tests, setup, resets,
+rollbacks, seeds, worker startup, or any remote or production database work.
+`bin/setup` prepares the database and restarts the app. Never run `rails credentials`
+or touch `tmp/restart.txt`.
 
 | Task | Command |
 | --- | --- |

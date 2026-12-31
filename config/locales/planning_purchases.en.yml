@@ -1,0 +1,36 @@
+en:
+  planning:
+    purchases:
+      list:
+        title: Planned purchases
+        hint: See how buying or selling affects your plan. Everyday accounts stay unchanged.
+        home: Plan a home purchase
+        vehicle: Plan a vehicle purchase
+        edit: Edit
+        review: "The purchase month for %{name} has arrived. If you added it to Everyday, remove this planned purchase to avoid counting it twice."
+        summary: "%{date} · %{price} · %{upfront} upfront"
+        payment: "Loan payment %{amount}/mo"
+        sale: "Sale in %{date} nets %{amount}"
+      form:
+        home: Home purchase
+        vehicle: Vehicle purchase
+        hint: "Use future prices in %{currency}. Purchases and sales take place at the start of the month. Enter a negative growth rate for depreciation."
+        name: Name
+        buy_on: Purchase month (next month or later)
+        price: Purchase price
+        closing_cost: Upfront costs
+        growth: Annual change in value (%)
+        financing: Financing and ownership
+        loan_hint: Enter zero for a cash purchase. The plan pays the difference upfront and starts fixed monthly payments in the purchase month.
+        loan: Amount borrowed
+        apr: Annual interest rate (%)
+        term: Loan term (years)
+        annual_cost: Fixed annual ownership costs
+        sale: Optional sale
+        sale_hint: Leave the month blank to keep the asset. A sale uses the projected value less selling costs and the remaining loan. Taxes on gains are excluded.
+        sell_on: Sale month
+        selling_cost: Selling costs
+        save: Save purchase
+        cancel: Cancel
+        delete: Remove purchase
+        confirm: Remove this purchase and its financing from the plan?

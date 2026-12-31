@@ -10,7 +10,7 @@
 - Keep comments focused on non-obvious intent, constraints, and current behavior—not implementation diaries or issue/PR history. Put that history in commits and PR descriptions. Update or remove stale comments when changing code.
 - Ruby uses two-space indentation, `snake_case` methods/variables and `CamelCase` classes. JavaScript uses `lowerCamelCase` variables/functions and `PascalCase` classes; follow Biome. Keep domain logic out of ERB.
 - Never commit secrets; use environment variables and `.env.local` for local configuration.
-- Do not start `rails server`, touch `tmp/restart.txt`, run `rails credentials`, or automatically run migrations. Setup and database commands in the [development guide](docs/llm-guides/development.md) are for explicitly requested environment work.
+- For local development, follow the [development guide](docs/llm-guides/development.md). Reuse running services, start a loopback-only Rails server when needed, and run tests and reviewed additive local migrations without asking. Never touch `tmp/restart.txt` or run `rails credentials`.
 - New migrations use the current Rails migration version; leave historical migration versions intact.
 
 ## Tests and pull requests
