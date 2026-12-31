@@ -101,6 +101,18 @@ class ProviderItem::AccountFlow
       all_subtype_options.slice(*supported_types)
     end
 
+    # Whether an account to be set up as an investment has no type, chosen or
+    # reported by the provider.
+    def investment_subtype_missing?(account_types:, account_subtypes:)
+      ids = account_types.select { |_, type| type == "Investment" }.keys
+
+      item.provider_accounts.where(id: ids).any? do |provider_account|
+        next if provider_account.account_provider.present?
+
+        !Investment::SUBTYPES.key?(account_subtypes[provider_account.id.to_s]) && provider_account.try(:suggested_subtype).blank?
+      end
+    end
+
     def complete_setup!(account_types:, account_subtypes:, account_extras: {})
       created_accounts = []
       skipped_count = 0

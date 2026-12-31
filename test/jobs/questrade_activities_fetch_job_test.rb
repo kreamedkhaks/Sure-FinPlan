@@ -7,7 +7,7 @@ class QuestradeActivitiesFetchJobTest < ActiveJob::TestCase
     @questrade_account = questrade_item.questrade_accounts.create!(
       questrade_account_id: "53999999", name: "TFSA (53999999)", currency: "CAD", current_balance: 1500
     )
-    @account = @family.accounts.create!(name: "TFSA", balance: 0, currency: @family.currency, accountable: Investment.new)
+    @account = @family.accounts.create!(name: "TFSA", balance: 0, currency: @family.currency, accountable: Investment.new(subtype: "brokerage"))
     @questrade_account.ensure_account_provider!(@account)
     @questrade_account.reload
 

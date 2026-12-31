@@ -1,0 +1,10 @@
+<%= tag.div class: "flex items-center gap-1", data: controller_data do %>
+  <% if symbol %><span class="text-sm text-secondary" aria-hidden="true"><%= symbol %></span><% end %>
+  <div class="grow min-w-0"><%= form.text_field field, **input_options %></div>
+  <%# The arrow keys do the same, so these are for the pointer alone. %>
+  <div class="flex flex-col -my-1 -mr-1.5 pointer-coarse:hidden" aria-hidden="true">
+    <% { up: "chevron-up", down: "chevron-down" }.each do |way, icon| %>
+      <button type="button" tabindex="-1" class="px-0.5 rounded-sm hover:bg-container-inset-hover" data-action="number-step#<%= way %>"><%= helpers.icon(icon, size: "xs") %></button>
+    <% end %>
+  </div>
+<% end %>

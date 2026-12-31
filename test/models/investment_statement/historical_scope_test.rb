@@ -6,14 +6,14 @@ class InvestmentStatement::HistoricalScopeTest < ActiveSupport::TestCase
   end
 
   test "includes disabled investment accounts and excludes other types and excluded accounts" do
-    active = create_account(accountable: Investment.new)
+    active = create_account(accountable: Investment.new(subtype: "brokerage"))
     crypto = create_account(accountable: Crypto.new)
-    disabled = create_account(accountable: Investment.new)
+    disabled = create_account(accountable: Investment.new(subtype: "brokerage"))
     disabled.update!(status: "disabled", disabled_at: 3.days.ago)
     depository = create_account(accountable: Depository.new)
-    excluded = create_account(accountable: Investment.new)
+    excluded = create_account(accountable: Investment.new(subtype: "brokerage"))
     excluded.update!(exclude_from_reports: true)
-    deleted = create_account(accountable: Investment.new)
+    deleted = create_account(accountable: Investment.new(subtype: "brokerage"))
     deleted.update!(status: "pending_deletion")
 
     scope = InvestmentStatement::HistoricalScope.new(@family)
@@ -25,8 +25,8 @@ class InvestmentStatement::HistoricalScopeTest < ActiveSupport::TestCase
   end
 
   test "active_until_dates covers only disabled accounts, cut off the day before disabling" do
-    active = create_account(accountable: Investment.new)
-    disabled = create_account(accountable: Investment.new)
+    active = create_account(accountable: Investment.new(subtype: "brokerage"))
+    disabled = create_account(accountable: Investment.new(subtype: "brokerage"))
     disabled_on = 3.days.ago
     disabled.update!(status: "disabled", disabled_at: disabled_on)
 
@@ -38,7 +38,7 @@ class InvestmentStatement::HistoricalScopeTest < ActiveSupport::TestCase
   end
 
   test "includes draft investment accounts" do
-    draft = create_account(accountable: Investment.new)
+    draft = create_account(accountable: Investment.new(subtype: "brokerage"))
     draft.update!(status: "draft")
 
     scope = InvestmentStatement::HistoricalScope.new(@family)
@@ -48,7 +48,7 @@ class InvestmentStatement::HistoricalScopeTest < ActiveSupport::TestCase
   end
 
   test "a disabled account without disabled_at is cut off the day before it was last updated" do
-    disabled = create_account(accountable: Investment.new)
+    disabled = create_account(accountable: Investment.new(subtype: "brokerage"))
     disabled.update!(status: "disabled", disabled_at: nil)
     disabled.update_column(:updated_at, 5.days.ago)
 
@@ -59,9 +59,9 @@ class InvestmentStatement::HistoricalScopeTest < ActiveSupport::TestCase
 
   test "with a user, an account shared without include_in_finances is out of scope" do
     shared_user = users(:new_email)
-    owned = create_account(accountable: Investment.new)
+    owned = create_account(accountable: Investment.new(subtype: "brokerage"))
     owned.update!(owner: shared_user)
-    shared_excluded = create_account(accountable: Investment.new)
+    shared_excluded = create_account(accountable: Investment.new(subtype: "brokerage"))
     shared_excluded.share_with!(shared_user, permission: "read_only", include_in_finances: false)
 
     scope = InvestmentStatement::HistoricalScope.new(@family, user: shared_user)
@@ -74,7 +74,7 @@ class InvestmentStatement::HistoricalScopeTest < ActiveSupport::TestCase
   end
 
   test "accounts are loaded once per instance" do
-    create_account(accountable: Investment.new)
+    create_account(accountable: Investment.new(subtype: "brokerage"))
     scope = InvestmentStatement::HistoricalScope.new(@family)
 
     queries = capture_sql_queries do

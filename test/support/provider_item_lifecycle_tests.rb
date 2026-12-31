@@ -336,7 +336,7 @@ module ProviderItemLifecycleTests
     test "lifecycle: an existing account of a type the provider does not support is neither offered nor linked" do
       provider_item.class.any_instance.expects(:sync_later).never
       account_flow_class.any_instance.stubs(:fetch_accounts).returns(api_accounts_for([ "unsupported-1" ]))
-      account = provider_item.family.accounts.create!(name: "Unsupported", balance: 0, currency: "USD", accountable: unsupported_accountable_type.constantize.new)
+      account = provider_item.family.accounts.create!(name: "Unsupported", balance: 0, currency: "USD", accountable: unsupported_accountable_type == "Investment" ? Investment.new(subtype: "brokerage") : unsupported_accountable_type.constantize.new)
       invalid_type = I18n.t("#{provider_item.provider_key}_items.link_accounts.invalid_account_type")
 
       with_memory_cache do

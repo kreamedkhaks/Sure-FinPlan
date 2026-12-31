@@ -12,6 +12,6 @@
     <% end %>
   </div>
   <div data-tax-home-target="rate" hidden>
-    <%= f.number_field local_rate, label: t("planning.tax_home.local_rate"), help_text: t("planning.tax_home.local_rate_hint"), step: "0.001", min: "0", max: RetirementPlan::Setup::LOCAL_RATE_LIMIT %>
+    <%= f.number_field local_rate, label: t("planning.tax_home.local_rate"), help_text: t("planning.tax_home.local_rate_hint"), step: "any", min: "0", max: RetirementPlan::Setup::LOCAL_RATE_LIMIT %>
   </div>
 </div>

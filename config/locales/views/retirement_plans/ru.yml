@@ -141,16 +141,10 @@ ru:
         living_costs: Расходы на жизнь
       form:
         kind: Тип
-        kinds:
-          expense: Расход
-          income: Доход, например пенсия
-          one_off: Разовая сумма
         name: Название
         annual_amount: Сумма
         annual_amount_hint: Для расходов и доходов укажите сумму за год. Разовая сумма учитывается только в год начала.
-        start_year: Год начала
         start_year_placeholder: Текущий год
-        end_year: Год окончания
         end_year_placeholder: Конец плана
         end_year_hint: Для разовой суммы оставьте поле пустым.
         indexed: Индексировать с учётом инфляции

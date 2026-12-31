@@ -1,4 +1,5 @@
 class EnableBankingItemsController < ApplicationController
+  include InvestmentSubtypeRequirable
   include EnableBankingItems::MapsHelper
   include SafeProviderRedirect
   before_action :set_enable_banking_item, only: [ :update, :destroy, :sync, :select_bank, :authorize, :reauthorize, :setup_accounts, :complete_account_setup, :new_connection ]
@@ -256,6 +257,12 @@ class EnableBankingItemsController < ApplicationController
       return
     end
 
+    account_subtypes = params[:account_subtypes] || {}
+    if investment_subtype_missing?(selected_uids.index_with { accountable_type }, account_subtypes)
+      redirect_to accounts_path, alert: t("investments.subtype_required"), status: :see_other
+      return
+    end
+
     created_accounts = []
     already_linked_accounts = []
 
@@ -281,7 +288,7 @@ class EnableBankingItemsController < ApplicationController
               balance: enable_banking_account.current_balance || 0,
               currency: enable_banking_account.currency || "EUR",
               accountable_type: accountable_type,
-              accountable_attributes: {}
+              accountable_attributes: accountable_type == "Investment" ? { subtype: account_subtypes[uid] } : {}
             },
             skip_initial_sync: true
           )
@@ -361,6 +368,11 @@ class EnableBankingItemsController < ApplicationController
   def complete_account_setup
     account_types = params[:account_types] || {}
     account_subtypes = params[:account_subtypes] || {}
+
+    if investment_subtype_missing?(account_types, account_subtypes)
+      redirect_to accounts_path, alert: t("investments.subtype_required"), status: :see_other
+      return
+    end
 
     # The modal's date field is optional: a blank one means no lower bound, so
     # the first fetch imports as much history as the bank provides.

@@ -193,7 +193,7 @@ class HoldingLotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "another family's lot id is 404" do
-    other = families(:empty).accounts.create!(name: "Other", balance: 0, currency: "USD", accountable: Investment.new)
+    other = families(:empty).accounts.create!(name: "Other", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     other_lot = HoldingLot.create!(account: other, security: @security, source_entry: create_trade(@security, account: other, qty: 1, price: 10, date: Date.current), qty: 1, currency: "USD")
 
     patch holding_lot_path(@holding, other_lot), params: { holding_lot: { total_cost_basis: "5" } }

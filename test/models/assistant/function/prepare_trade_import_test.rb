@@ -194,7 +194,7 @@ class Assistant::Function::PrepareTradeImportTest < ActiveSupport::TestCase
   # The imports page refuses to delete an import on an account the user
   # cannot write, so replacing one must refuse too.
   test "an import on an account the user cannot write is not replaced" do
-    other_account = @family.accounts.create!(name: "Member's own", balance: 0, currency: "USD", accountable: Investment.new, owner: users(:family_member))
+    other_account = @family.accounts.create!(name: "Member's own", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: users(:family_member))
     other_account.account_shares.destroy_all
     other = @family.imports.create!(type: "TradeImport", account: other_account, date_format: "%d/%m/%Y")
 
@@ -317,7 +317,7 @@ class Assistant::Function::PrepareTradeImportTest < ActiveSupport::TestCase
   # The boundary is access, not family: a member's account in the same family
   # that was never shared with this user is refused too.
   test "an account the user cannot access is refused, even in their own family" do
-    other = @family.accounts.create!(name: "Member's own", balance: 0, currency: "USD", accountable: Investment.new, owner: users(:family_member))
+    other = @family.accounts.create!(name: "Member's own", balance: 0, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: users(:family_member))
     other.account_shares.destroy_all
 
     result = assert_no_difference("Import.count") { @fn.call("csv_content" => BROKER_CSV, "account_id" => other.id) }

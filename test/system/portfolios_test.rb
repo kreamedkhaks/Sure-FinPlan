@@ -169,7 +169,7 @@ class PortfoliosTest < ApplicationSystemTestCase
   # would put every line's last point at the same height.
   test "the account comparison draws a line for each account on one scale" do
     { "First" => [ 1_000, 200 ], "Second" => [ 2_000, -400 ] }.each do |name, (opening, gain)|
-      account = @user.family.accounts.create!(name: name, balance: opening + gain, currency: "USD", accountable: Investment.new, owner: @user)
+      account = @user.family.accounts.create!(name: name, balance: opening + gain, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
       lay_balance account: account, date: 3.days.ago.to_date, opening: opening, closing: opening
       lay_balance account: account, date: 1.day.ago.to_date, opening: opening, closing: opening + gain, market_flow: gain
     end
@@ -187,7 +187,7 @@ class PortfoliosTest < ApplicationSystemTestCase
   # Two runs are two subpaths, so nothing is drawn across the days between.
   test "a comparison line breaks where nothing was held" do
     whole, gap = %w[Whole Gap].map do |name|
-      @user.family.accounts.create!(name: name, balance: 1_000, currency: "USD", accountable: Investment.new, owner: @user).tap do |account|
+      @user.family.accounts.create!(name: name, balance: 1_000, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user).tap do |account|
         lay_balance account: account, date: 20.days.ago.to_date, opening: 1_000, closing: 1_000
       end
     end
@@ -337,7 +337,7 @@ class PortfoliosTest < ApplicationSystemTestCase
   # assertion is on where it is drawn.
   test "an income row opens on its payments on a phone, with the amounts in view" do
     payer = Security.create!(ticker: "TSTINC", name: "Test Income Fund")
-    account = @user.family.accounts.create!(name: "Broker", balance: 1_000, currency: "USD", accountable: Investment.new, owner: @user)
+    account = @user.family.accounts.create!(name: "Broker", balance: 1_000, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
     account.balances.create!(date: Date.current, currency: "USD", balance: 1_000)
     account.entries.create!(
       name: "Dividend", date: Date.current, amount: -12, currency: "USD",
@@ -362,7 +362,7 @@ class PortfoliosTest < ApplicationSystemTestCase
   test "a check can be turned off and its limit changed from the X-ray section" do
     @user.family.accounts.destroy_all
     [ 70_000, 30_000 ].each_with_index do |amount, index|
-      account = @user.family.accounts.create!(name: "Broker #{index}", balance: amount, currency: "USD", accountable: Investment.new, owner: @user)
+      account = @user.family.accounts.create!(name: "Broker #{index}", balance: amount, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
       security = Security.create!(ticker: "XR#{index}", exchange_operating_mic: "XNAS", offline: true, asset_class: "equity")
       account.holdings.create!(security: security, date: Date.current, qty: 1, price: amount, amount: amount, currency: "USD")
     end
@@ -386,7 +386,7 @@ class PortfoliosTest < ApplicationSystemTestCase
   private
     def compare_two_accounts_over(period)
       %w[First Second].each do |name|
-        account = @user.family.accounts.create!(name: name, balance: 1_100, currency: "USD", accountable: Investment.new, owner: @user)
+        account = @user.family.accounts.create!(name: name, balance: 1_100, currency: "USD", accountable: Investment.new(subtype: "brokerage"), owner: @user)
         lay_balance account: account, date: period.ago.to_date, opening: 1_000, closing: 1_000
         lay_balance account: account, date: 1.day.ago.to_date, opening: 1_000, closing: 1_100, market_flow: 100
       end

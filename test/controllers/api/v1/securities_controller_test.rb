@@ -44,7 +44,7 @@ class Api::V1::SecuritiesControllerTest < ActionDispatch::IntegrationTest
 
     other_account = families(:empty).accounts.create!(
       name: "Other Investment Account",
-      accountable: Investment.new,
+      accountable: Investment.new(subtype: "brokerage"),
       balance: 1000,
       currency: "USD"
     )
@@ -163,7 +163,7 @@ class Api::V1::SecuritiesControllerTest < ActionDispatch::IntegrationTest
 
   test "does not list a security held only in a member's account the caller cannot access" do
     private_account = @family.accounts.create!(
-      name: "Member Brokerage", accountable: Investment.new, balance: 0, currency: "USD", owner: users(:family_member)
+      name: "Member Brokerage", accountable: Investment.new(subtype: "brokerage"), balance: 0, currency: "USD", owner: users(:family_member)
     )
     private_security = Security.create!(ticker: "PRIV#{SecureRandom.hex(4).upcase}", name: "Private Holding", country_code: "US")
     private_account.holdings.create!(security: private_security, date: Date.current, qty: 1, price: 1, amount: 1, currency: "USD")

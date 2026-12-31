@@ -33,9 +33,9 @@ class MonarchImport::Converter
   # account_name what a new Sure account is called. target is an existing
   # manual Account to import into, or nil to create one. current_balance is
   # today's balance as Sure shows it, with amounts owed positive.
-  Choice = Data.define(:name, :type, :closed, :include, :transactions, :current_balance, :target, :account_name) do
-    def initialize(account_name: nil, **attributes)
-      super(account_name: account_name || attributes[:name], **attributes)
+  Choice = Data.define(:name, :type, :subtype, :closed, :include, :transactions, :current_balance, :target, :account_name) do
+    def initialize(account_name: nil, subtype: nil, **attributes)
+      super(account_name: account_name || attributes[:name], subtype: subtype, **attributes)
     end
 
     def liability?
@@ -216,7 +216,7 @@ class MonarchImport::Converter
           "name" => choice.account_name,
           "accountable_type" => choice.type,
           "accountable" => {},
-          "subtype" => nil,
+          "subtype" => choice.subtype,
           "balance" => money((balance || 0) * sign),
           "status" => choice.closed ? "disabled" : "active",
           # The opening balance and history come from the valuations.

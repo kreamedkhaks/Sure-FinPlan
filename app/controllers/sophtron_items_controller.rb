@@ -1,4 +1,5 @@
 class SophtronItemsController < ApplicationController
+  include InvestmentSubtypeRequirable
   include SyncStats::Collector
 
   CONNECTION_STATUS_MAX_POLLS = 45
@@ -241,6 +242,12 @@ class SophtronItemsController < ApplicationController
       return
     end
 
+    account_subtypes = params[:account_subtypes] || {}
+    if investment_subtype_missing?(selected_account_ids.index_with { accountable_type }, account_subtypes)
+      redirect_to new_account_path, alert: t("investments.subtype_required"), status: :see_other
+      return
+    end
+
     accounts_data = item.fetch_remote_accounts(force: true)
 
     created_accounts = []
@@ -272,7 +279,7 @@ class SophtronItemsController < ApplicationController
             balance: 0,
             currency: account_data[:currency] || "USD",
             accountable_type: accountable_type,
-            accountable_attributes: {}
+            accountable_attributes: accountable_type == "Investment" ? { subtype: account_subtypes[account_id] } : {}
           },
           skip_initial_sync: true
         )
@@ -536,6 +543,11 @@ class SophtronItemsController < ApplicationController
   def complete_account_setup
     account_types = params[:account_types] || {}
     account_subtypes = params[:account_subtypes] || {}
+
+    if investment_subtype_missing?(account_types, account_subtypes)
+      redirect_to setup_accounts_sophtron_item_path(@sophtron_item), alert: t("investments.subtype_required"), status: :see_other
+      return
+    end
     valid_types = Provider::SophtronAdapter.supported_account_types
     created_accounts = []
     skipped_count = 0

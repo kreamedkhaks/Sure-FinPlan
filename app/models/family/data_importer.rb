@@ -489,6 +489,9 @@ class Family::DataImporter
         # nil top-level subtype would wipe the nested one. The nested value
         # wins, matching SureImport::Preflight#validate_accountables.
         imported_subtype = accountable_data["subtype"].presence || data["subtype"].presence
+        # Files saved before investments needed a type can hold one without it.
+        # Restoring can't stop to ask, and "other" is taxed as it was before.
+        imported_subtype ||= Investment.suggested_subtype(data["name"]) || "other" if created && accountable.is_a?(Investment)
         account.subtype = imported_subtype if imported_subtype
         # A file from before the setting existed leaves the account's own.
         account.cost_basis_method = data["cost_basis_method"] if Account.cost_basis_methods.key?(data["cost_basis_method"])

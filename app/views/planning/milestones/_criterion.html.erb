@@ -25,7 +25,8 @@
 
   <div class="divide-y divide-subdued" data-subject="year">
     <%= operator.("year") %>
-    <%= row.(:year, width: :narrow) { number.(:year, required: true) } %>
+    <%= row.(:year, width: :narrow) { number.(:year, required: true, min: "1900", max: "2200") } %>
+    <%= row.(:month) { f.select :month, retirement_stream_months, label: false, include_blank: t("retirement_plans.streams.form.start_of_year") } %>
   </div>
   <div class="divide-y divide-subdued" data-subject="age">
     <%= operator.("age") %>
@@ -41,7 +42,7 @@
   <div class="divide-y divide-subdued" data-subject="metric">
     <%= row.(:measure, label: :metric) { f.select :measure, milestone_measure_options(milestone.retirement_plan, criterion), label: false } %>
     <%= operator.("metric") %>
-    <%= row.(:amount) { number.(:amount, step: "any", min: "0", required: true, value: plan_number(criterion.amount)) } %>
+    <%= row.(:amount) { render(RetirementPlans::NumberFieldComponent.new(form: f, field: :amount, value: criterion.amount, min: 0, fine: true, required: true)) } %>
     <%= row.(:target, hint: t("#{scope}.metric_hint")) { f.select :target, RetirementPlan::MilestoneCriterion::TARGETS.map { |target| [ t("#{scope}.targets.#{target}"), target ] }, label: false } %>
   </div>
   <div class="py-2" data-field="remove">

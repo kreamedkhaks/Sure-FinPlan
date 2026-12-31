@@ -29,7 +29,7 @@ class Api::V1::SecurityPricesControllerTest < ActionDispatch::IntegrationTest
 
     other_account = families(:empty).accounts.create!(
       name: "Other Investment Account",
-      accountable: Investment.new,
+      accountable: Investment.new(subtype: "brokerage"),
       balance: 1000,
       currency: "USD"
     )
@@ -188,7 +188,7 @@ class Api::V1::SecurityPricesControllerTest < ActionDispatch::IntegrationTest
 
   test "does not list prices of a security held only in a member's account the caller cannot access" do
     private_account = @family.accounts.create!(
-      name: "Member Brokerage", accountable: Investment.new, balance: 0, currency: "USD", owner: users(:family_member)
+      name: "Member Brokerage", accountable: Investment.new(subtype: "brokerage"), balance: 0, currency: "USD", owner: users(:family_member)
     )
     private_security = Security.create!(ticker: "PRIV#{SecureRandom.hex(4).upcase}", name: "Private Holding", country_code: "US")
     private_account.holdings.create!(security: private_security, date: Date.current, qty: 1, price: 1, amount: 1, currency: "USD")
@@ -306,7 +306,7 @@ class Api::V1::SecurityPricesControllerTest < ActionDispatch::IntegrationTest
 
   test "a security the caller cannot write to is not found, however it is named" do
     other_offline = Security.create!(ticker: "OTHER#{SecureRandom.hex(3).upcase}", offline: true)
-    other_account = families(:empty).accounts.create!(name: "Theirs", accountable: Investment.new, balance: 1, currency: "AUD")
+    other_account = families(:empty).accounts.create!(name: "Theirs", accountable: Investment.new(subtype: "brokerage"), balance: 1, currency: "AUD")
     other_account.entries.create!(
       date: 3.days.ago.to_date, name: "Buy", amount: 1, currency: "AUD",
       entryable: Trade.new(security: other_offline, qty: 1, price: 1, currency: "AUD")
@@ -316,7 +316,7 @@ class Api::V1::SecurityPricesControllerTest < ActionDispatch::IntegrationTest
     AccountShare.create!(account: @account, user: @user, permission: "read_only")
     # The caller does hold an offline security, so a lookup that lost the
     # requested id would find this one instead of returning 404.
-    own_account = @family.accounts.create!(name: "Mine", owner: @user, accountable: Investment.new, balance: 1, currency: "AUD")
+    own_account = @family.accounts.create!(name: "Mine", owner: @user, accountable: Investment.new(subtype: "brokerage"), balance: 1, currency: "AUD")
     own_security = offline_security_held_by(own_account)
 
     [ other_offline.id, shared_read_only.id, SecureRandom.uuid, "not-a-uuid" ].each do |security_id|
@@ -409,7 +409,7 @@ class Api::V1::SecurityPricesControllerTest < ActionDispatch::IntegrationTest
   # A linked account's holdings come from its provider, and its (reverse) sync
   # keeps them, so a holding there is enough.
   test "a linked account's holding is enough, with no trade" do
-    linked = @family.accounts.create!(name: "Linked", owner: @user, accountable: Investment.new, balance: 200, currency: "AUD")
+    linked = @family.accounts.create!(name: "Linked", owner: @user, accountable: Investment.new(subtype: "brokerage"), balance: 200, currency: "AUD")
     AccountProvider.create!(account: linked, provider: lunchflow_accounts(:investment_account))
     security = offline_security_held_without_trade(linked)
     Account.any_instance.expects(:sync_later).once
@@ -446,7 +446,7 @@ class Api::V1::SecurityPricesControllerTest < ActionDispatch::IntegrationTest
   # must not write them, even through an account the guest could write to.
   test "a guest cannot import prices" do
     guest = users(:intro_user)
-    account = guest.family.accounts.create!(name: "Guest's", owner: guest, accountable: Investment.new, balance: 200, currency: "AUD")
+    account = guest.family.accounts.create!(name: "Guest's", owner: guest, accountable: Investment.new(subtype: "brokerage"), balance: 200, currency: "AUD")
     security = offline_security_held_by(account)
     key = ApiKey.create!(user: guest, name: "Guest Key", scopes: [ "read_write" ], source: "mobile", display_key: "guest_#{SecureRandom.hex(8)}")
 

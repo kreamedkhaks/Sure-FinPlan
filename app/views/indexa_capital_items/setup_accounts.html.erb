@@ -38,7 +38,10 @@
             <h3 class="font-medium text-primary"><%= t("indexa_capital_items.setup_accounts.accounts_count", count: @unlinked_accounts.count) %></h3>
 
             <% @unlinked_accounts.each do |indexa_capital_account| %>
-              <div class="border border-primary rounded-lg p-4 hover:bg-surface transition-colors">
+              <div class="border border-primary rounded-lg p-4 hover:bg-surface transition-colors"
+                 data-controller="account-type-selector"
+                 data-account-type-selector-account-id-value="<%= indexa_capital_account.id %>"
+                 data-account-type-selector-type-value="Investment">
                 <%= hidden_field_tag "setup_account_ids[]", indexa_capital_account.id, id: nil %>
                 <div class="flex items-center gap-3">
                   <input type="checkbox"
@@ -46,6 +49,8 @@
                          name="account_ids[]"
                          value="<%= indexa_capital_account.id %>"
                          checked
+                         data-account-type-selector-target="account"
+                         data-action="account-type-selector#updateSubtype"
                          class="cursor-pointer">
                   <label for="account_<%= indexa_capital_account.id %>" class="flex-1 cursor-pointer">
                     <h4 class="font-medium text-primary"><%= indexa_capital_account.name %></h4>
@@ -60,6 +65,11 @@
                       <p class="text-xs text-secondary"><%= indexa_capital_account.account_number %></p>
                     <% end %>
                   </label>
+                </div>
+                <div class="mt-3 pl-7" data-account-type-selector-target="subtypeContainer">
+                  <div class="subtype-select hidden" data-type="Investment">
+                    <%= render "investments/subtype_select", name: "account_subtypes[#{indexa_capital_account.id}]", account_name: "#{indexa_capital_account.name} #{indexa_capital_account.account_type}" %>
+                  </div>
                 </div>
                 <div class="mt-3 pl-7" data-controller="stop-propagation" data-action="click->stop-propagation#stop">
                   <label for="sync_start_<%= indexa_capital_account.id %>" class="block text-xs text-secondary mb-1">

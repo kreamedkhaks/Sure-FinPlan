@@ -101,7 +101,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
   test "a foreign-account disposal is listed in family currency, not re-labelled" do
     date = Date.current.beginning_of_month
     account = @family.accounts.create!(name: "Brokerage EUR", balance: 10_000,
-                                       currency: "EUR", accountable: Investment.new)
+                                       currency: "EUR", accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "EUX#{SecureRandom.hex(3)}", name: "Euro Listed")
 
     ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: date, rate: 1.5)
@@ -128,7 +128,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
   test "a disposal carried in a third currency is converted, not passed through at parity" do
     date = Date.current.beginning_of_month
     account = @family.accounts.create!(name: "Brokerage USD", balance: 10_000,
-                                       currency: "USD", accountable: Investment.new)
+                                       currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "EUX#{SecureRandom.hex(3)}", name: "Euro Listed")
 
     # The fixtures already hold EUR->GBP for today and yesterday, so on the 1st
@@ -158,7 +158,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     ExchangeRate.stubs(:provider).returns(nil)
     date = Date.current.beginning_of_month
     account = @family.accounts.create!(name: "Brokerage JPY", balance: 1_000_000,
-                                       currency: "JPY", accountable: Investment.new)
+                                       currency: "JPY", accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "JPX#{SecureRandom.hex(3)}", name: "Tokyo Listed")
     ExchangeRate.where(from_currency: "JPY", to_currency: "USD").delete_all
 
@@ -185,7 +185,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     ExchangeRate.stubs(:provider).returns(nil)
     date = Date.current.beginning_of_month
     account = @family.accounts.create!(name: "Brokerage USD", balance: 10_000,
-                                       currency: "USD", accountable: Investment.new)
+                                       currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "EUX#{SecureRandom.hex(3)}", name: "Euro Listed")
     ExchangeRate.where(from_currency: "EUR", to_currency: "USD").delete_all
 
@@ -206,7 +206,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
   test "a holding with no rate into family currency is left out of unrealised gains" do
     ExchangeRate.stubs(:provider).returns(nil)
     account = @family.accounts.create!(name: "Brokerage JPY", balance: 1_000_000,
-                                       currency: "JPY", accountable: Investment.new)
+                                       currency: "JPY", accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "JPX#{SecureRandom.hex(3)}", name: "Tokyo Listed")
     ExchangeRate.where(from_currency: "JPY", to_currency: "USD").delete_all
 
@@ -224,7 +224,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
 
   test "a top holding with no exchange rate is listed without a value, on screen and in print" do
     ExchangeRate.stubs(:provider).returns(nil)
-    account = @family.accounts.create!(name: "Brokerage JPY", balance: 750_000, currency: "JPY", accountable: Investment.new)
+    account = @family.accounts.create!(name: "Brokerage JPY", balance: 750_000, currency: "JPY", accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "JPT#{SecureRandom.hex(3)}", name: "Tokyo Top")
     account.holdings.create!(security: security, date: Date.current, qty: 5, price: 150_000, amount: BigDecimal(750_000), currency: "JPY")
 
@@ -240,7 +240,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
 
   test "a top holding's value notes the positions it leaves out, on screen and in print" do
     ExchangeRate.stubs(:provider).returns(nil)
-    account = @family.accounts.create!(name: "Brokerage JPY", balance: 750_000, currency: "JPY", accountable: Investment.new)
+    account = @family.accounts.create!(name: "Brokerage JPY", balance: 750_000, currency: "JPY", accountable: Investment.new(subtype: "brokerage"))
     account.holdings.create!(security: securities(:aapl), date: Date.current, qty: 5, price: 150_000, amount: BigDecimal(750_000), currency: "JPY")
 
     [ reports_path, print_reports_path ].each do |path|
@@ -255,7 +255,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
   test "a holding's gain line is converted, or shows no data without a rate" do
     ExchangeRate.stubs(:provider).returns(nil)
     account = @family.accounts.create!(name: "Brokerage JPY", balance: 1_000_000,
-                                       currency: "JPY", accountable: Investment.new)
+                                       currency: "JPY", accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "JPL#{SecureRandom.hex(3)}", name: "Tokyo Listed")
     account.holdings.create!(security: security, date: Date.current, qty: 5, price: 150_000,
                              amount: BigDecimal(750_000), currency: "JPY", cost_basis: 100_000)
@@ -281,7 +281,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
   # of the page rather than this.
   test "the card preloads the rates its disposals need" do
     account = @family.accounts.create!(name: "Brokerage USD", balance: 50_000,
-                                       currency: "USD", accountable: Investment.new)
+                                       currency: "USD", accountable: Investment.new(subtype: "brokerage"))
     seed_foreign_disposals(account, 3)
 
     Trade.expects(:preload_exchange_rates).at_least_once.with do |trades|
@@ -298,7 +298,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
   test "the card preloads the lot disposals its fifo sales read" do
     date = Date.current.beginning_of_month
     account = @family.accounts.create!(name: "Brokerage FIFO", balance: 10_000, currency: "USD",
-                                       cost_basis_method: "fifo", accountable: Investment.new)
+                                       cost_basis_method: "fifo", accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "FIF#{SecureRandom.hex(3)}", name: "Fifo Listed")
     create_trade(security, account: account, qty: 60, date: date - 20, price: 12)
     create_trade(security, account: account, qty: 40, date: date - 10, price: 20)
@@ -1812,7 +1812,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
 
   test "a transfer out is not listed among the period's sales" do
     account = @family.accounts.create!(name: "Wallet", balance: 100, currency: "USD",
-                                       accountable: Investment.new)
+                                       accountable: Investment.new(subtype: "brokerage"))
     security = Security.find_or_create_by!(ticker: "MOVE") { |sec| sec.name = "Movable" }
     Holding.create!(account: account, security: security, date: 10.days.ago.to_date,
                     qty: 100, price: 2, amount: 200, currency: "USD", cost_basis: 1)
@@ -2854,7 +2854,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     # +close: false+ leaves it open; +excluded: true+ marks the sale excluded.
     def closed_account_with_disposal(date:, label: "Sell", owner: @user, close: true, excluded: false)
       account = @family.accounts.create!(name: "Closed brokerage", balance: 0, currency: "USD",
-                                         accountable: Investment.new, owner: owner)
+                                         accountable: Investment.new(subtype: "brokerage"), owner: owner)
       security = Security.create!(ticker: "CLS#{SecureRandom.hex(3)}", name: "Closed Position")
       account.holdings.create!(security: security, date: date, qty: 5, price: 150,
                                amount: BigDecimal(750), currency: "USD", cost_basis: 100)

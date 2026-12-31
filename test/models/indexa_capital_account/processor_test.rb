@@ -12,7 +12,7 @@ class IndexaCapitalAccount::ProcessorTest < ActiveSupport::TestCase
       name: "Test Investment",
       balance: 10000,
       currency: "EUR",
-      accountable: Investment.new
+      accountable: Investment.new(subtype: "brokerage")
     )
 
     @indexa_capital_account.ensure_account_provider!(@account)

@@ -745,7 +745,7 @@ class RedbarkAccount::ProcessorTest < ActiveSupport::TestCase
         name: "Test #{accountable_class.name} (#{provider.inspect}) #{SecureRandom.hex(3)}",
         balance: 0,
         currency: @currency,
-        accountable: accountable_class.new(card_attributes)
+        accountable: accountable_class.new(accountable_class == Investment ? { subtype: "brokerage" } : card_attributes)
       )
       redbark_account = @redbark_item.redbark_accounts.create!(
         redbark_account_id: "rb_test_#{SecureRandom.hex(4)}",

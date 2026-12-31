@@ -142,7 +142,7 @@ class SharesightItem::ImporterTest < ActiveSupport::TestCase
         name: sharesight_account.name,
         balance: 0,
         currency: sharesight_account.currency,
-        accountable: Investment.new
+        accountable: Investment.new(subtype: "brokerage")
       )
       sharesight_account.ensure_account_provider!(account)
     end

@@ -18,7 +18,7 @@ Everything here is behind the [preview-feature gate](gating-a-preview-feature.md
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
 | Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
-| Income and spending | Raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
+| Income and spending | Presets in groups, raises, part-time years, repeating and one-time amounts, workplace contributions with a match, a Social Security estimate | Spousal and survivor benefits, health cover |
 | Milestones | By date, age, another milestone, or an amount, including one account's balance | |
 | Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time | Bonds |
 | Withdrawals | An order by type of money that the user can change, and a chosen account for savings | Savings priorities, a cash reserve |
@@ -113,7 +113,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `required_withdrawals.rb`: what has to come out of pre-tax accounts, by age.
 - `account_ledger.rb`: one record a year of what each account gave, how it was taxed and what was left.
 - `taxed_flows.rb`, `taxed_savings.rb`: tax on what leaves the accounts.
-- `stream.rb`: a line of income or spending. `line_years.rb` is what each comes to in every year.
+- `stream.rb`: a line of income or spending. `preset.rb` is what a line can be, such as travel, with its group, icon and usual dates. `line_years.rb` is what each comes to in every year.
 - `milestone.rb`, `milestone_criterion.rb`: milestones the user adds. `milestones.rb` is the built-in FI ones.
 - `monte_carlo.rb`, `account_replay.rb`, `monte_carlo_cache.rb`: simulated markets.
 - `inputs.rb`: changes made in the planner's panel, for a preview or a save.
@@ -132,10 +132,10 @@ Controllers and routes:
 
 Views and JavaScript:
 
-- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart. `PanelComponent` is one of its items opened in place of the list: rows, and steps that open in place of them. `TimelineComponent` is when an item starts and ends, as handles that snap to milestones: a drag goes by whole years, and the fields below it take a month too.
+- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart. `PanelComponent` is one of its items opened in place of the list: rows, and a section for each further step that unfolds where it is. `TimelineComponent` is when an item starts and ends, as handles that snap to milestones: a drag goes by whole years. `MomentFieldComponent` is the menu for either end: now, a milestone, an age or a month. `NumberFieldComponent` is an amount or a percentage, with arrows that change it by a step that suits its size.
 - `app/views/planning/`, `app/views/retirement_plans/`, with the planner's panel in `inputs/` and its fields in `PlanInputsHelper`.
 - `app/views/layouts/shared/_mode_switch.html.erb`, `_planning_sidebar.html.erb`; `_planning_steps.html.erb` for the steps on a phone; `ApplicationHelper#planning_nav_items` for the menu.
-- `app/javascript/controllers/`: `plan_setup*`, `plan_inputs`, `projection_chart`, `milestone_form`, `account_setting_form`, `retirement_stream_form` and `tax_home` controllers.
+- `app/javascript/controllers/`: `plan_setup*`, `plan_inputs`, `projection_chart`, `milestone_form`, `account_setting_form`, `retirement_stream_form`, `plan_timeline`, `number_step` and `tax_home` controllers.
 
 Tests mirror these paths, with system tests in `test/system/planning_mode_test.rb`,
 `planning_milestones_test.rb` and `retirement_plans_test.rb`.
@@ -292,6 +292,14 @@ tables: brackets grow with inflation from those years.
 6. To change it on the planner, add it to `RetirementPlan::Inputs` and to one of
    the panel's groups in `app/views/retirement_plans/inputs/`.
 7. Test the calculation on its own, then the page.
+
+### Adding something income or spending can be
+
+Add it to `RetirementPlan::Preset::ALL`, with its name and hint under
+`retirement_plans.presets`. A line saved without a preset goes by its type and
+its name, so add a pattern to `NAMES` if people already have such lines. A new
+group also needs a name in `planning.sections.groups` and a color in
+`LinesSectionComponent::COLORS`: one that means nothing else on the page.
 
 ### Adding a planning page
 

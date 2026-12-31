@@ -20,7 +20,9 @@
         <%= form_with url: complete_account_setup_questrade_item_path(@questrade_item), method: :post, data: { turbo_frame: "_top" }, class: "space-y-6" do %>
           <div class="space-y-4">
             <% @unlinked_accounts.each do |questrade_account| %>
-              <div class="border border-primary rounded-lg p-4">
+              <div class="border border-primary rounded-lg p-4 space-y-3"
+                   data-controller="account-type-selector"
+                   data-account-type-selector-account-id-value="<%= questrade_account.id %>">
                 <h4 class="font-medium text-primary"><%= questrade_account.name %></h4>
                 <p class="text-xs text-secondary mb-3">
                   <%= [ questrade_account.account_type, questrade_account.currency ].compact.join(" · ") %>
@@ -31,11 +33,18 @@
                 </label>
                 <select id="account_type_<%= questrade_account.id %>"
                         name="accounts[<%= questrade_account.id %>][account_type]"
+                        data-account-type
+                        data-action="change->account-type-selector#updateSubtype"
                         class="bg-container border border-primary rounded px-2 py-1 text-sm text-primary w-full">
                   <option value="investment" selected><%= t(".types.investment") %></option>
                   <option value="depository"><%= t(".types.depository") %></option>
                   <option value="skip"><%= t(".types.skip") %></option>
                 </select>
+                <div data-account-type-selector-target="subtypeContainer">
+                  <div class="subtype-select hidden" data-type="investment">
+                    <%= render "investments/subtype_select", name: "accounts[#{questrade_account.id}][subtype]", account_name: "#{questrade_account.name} #{questrade_account.account_type}" %>
+                  </div>
+                </div>
               </div>
             <% end %>
           </div>

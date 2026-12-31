@@ -10,7 +10,7 @@ class Security::Price::ImportWindowsTest < ActiveSupport::TestCase
 
   test "uses the last positive holding for a closed position without trades" do
     family = Family.create!(name: "Smith", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "HIST", exchange_operating_mic: "XNAS")
     held_date = 10.days.ago.to_date
 
@@ -25,7 +25,7 @@ class Security::Price::ImportWindowsTest < ActiveSupport::TestCase
 
   test "recognizes a new manual buy before holdings are rematerialized" do
     family = Family.create!(name: "Smith", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "REOPEN", exchange_operating_mic: "XNAS")
     buy_date = 20.days.ago.to_date
 
@@ -46,7 +46,7 @@ class Security::Price::ImportWindowsTest < ActiveSupport::TestCase
 
   test "a materialized zero holding closes a position even when raw trade quantities are positive" do
     family = Family.create!(name: "Smith", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "SPLIT", exchange_operating_mic: "XNAS")
     buy_date = 30.days.ago.to_date
     sell_date = 5.days.ago.to_date
@@ -66,7 +66,7 @@ class Security::Price::ImportWindowsTest < ActiveSupport::TestCase
 
   test "recognizes a buy after a closed provider snapshot" do
     family = Family.create!(name: "Smith", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "LINKED", exchange_operating_mic: "XNAS")
     provider_item = family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     provider_account = provider_item.coinstats_accounts.create!(name: "Provider", currency: "USD")
@@ -116,7 +116,7 @@ class Security::Price::ImportWindowsTest < ActiveSupport::TestCase
   # legacy NULL must not abort the window for every other security.
   test "a trade with no quantity does not abort the windows" do
     family = Family.create!(name: "Smith", currency: "USD")
-    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
     security = Security.create!(ticker: "NULLQTY", exchange_operating_mic: "XNAS")
     entry = account.entries.create!(name: "Buy", date: 10.days.ago.to_date, amount: 100, currency: "USD",
                                     entryable: Trade.new(security: security, qty: 1, price: 100, currency: "USD", investment_activity_label: "Buy"))
@@ -129,7 +129,7 @@ class Security::Price::ImportWindowsTest < ActiveSupport::TestCase
     # Bought 10, sold 10, and holdings already rebuilt to zero through today.
     def closed_manual_position(ticker)
       family = Family.create!(name: "Smith", currency: "USD")
-      account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+      account = family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new(subtype: "brokerage"))
       security = Security.create!(ticker: ticker, exchange_operating_mic: "XNAS")
       account.entries.create!(name: "Buy", date: 20.days.ago.to_date, amount: 1000, currency: "USD",
                               entryable: Trade.new(security: security, qty: 10, price: 100, currency: "USD", investment_activity_label: "Buy"))
