@@ -18,7 +18,7 @@ module RetirementPlan::TaxStrategies
     "strategy_from_age" => nil, "strategy_until_age" => nil,
     "conversions_from_age" => nil, "conversions_until_age" => nil, "conversions_yearly_cap" => nil,
     "shields_from_age" => nil, "shields_until_age" => nil,
-    "harvests_from_age" => nil, "harvests_until_age" => nil, "harvests_yearly_cap" => nil,
+    "harvests_from_age" => nil, "harvests_until_age" => nil, "harvests_yearly_cap" => nil, "harvests_gains_limit" => nil,
     # Which accounts these two draw on, by id; none for all of them.
     "conversions_account_ids" => [].freeze, "harvests_account_ids" => [].freeze
   }.freeze
@@ -36,7 +36,7 @@ module RetirementPlan::TaxStrategies
 
     validates :strategy_target, inclusion: { in: TARGETS.keys }
     validates :strategy_bracket, inclusion: { in: STRATEGY_BRACKETS }, allow_nil: true
-    validates :strategy_gains_limit, inclusion: { in: GAINS_BRACKETS }, allow_nil: true
+    validates :strategy_gains_limit, :harvests_gains_limit, inclusion: { in: GAINS_BRACKETS }, allow_nil: true
     validates :strategy_subsidy_limit, inclusion: { in: RetirementPlan::HealthCosts::SUBSIDY_LIMITS }, allow_nil: true
     validates :strategy_surcharge_tier, inclusion: { in: RetirementPlan::HealthCosts::SURCHARGE_TIERS }, allow_nil: true
     validates :strategy_income_target, :conversions_yearly_cap, :harvests_yearly_cap, numericality: { greater_than: 0 }, allow_nil: true
@@ -130,6 +130,7 @@ module RetirementPlan::TaxStrategies
         convert: settings["strategy_converts"], shield: settings["strategy_shields"], harvest: settings["strategy_harvests"],
         years: years_between(settings, "strategy"), converting: years_between(settings, "conversions"), shielding: years_between(settings, "shields"),
         harvesting: years_between(settings, "harvests"), conversion_cap: settings["conversions_yearly_cap"], harvest_cap: settings["harvests_yearly_cap"],
+        harvest_gains_bracket: settings["harvests_gains_limit"],
         converting_from: settings["conversions_account_ids"], harvesting_from: settings["harvests_account_ids"],
         base_year: as_of.year, inflation_rate: inflation_rate
       )

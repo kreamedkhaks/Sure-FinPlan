@@ -1,0 +1,3 @@
+<%# locals: (f:, plan:) %>
+<%# Blank leaves harvesting to the limits of the whole strategy. %>
+<%= f.select :harvests_gains_limit, strategy_gains_options(plan), { label: t("tax_strategies.limits.harvests_gains.field"), include_blank: t("tax_strategies.limits.harvests_gains.none") } %>

@@ -243,6 +243,9 @@ shared by all their plans.
 - **A gains limit lowers it too.** `strategy_gains_limit` is the rate of the
   bracket gains stay in. `Taxes#gains_room` counts them on top of other income
   and stops at that bracket's end, in every year. Gains that have to be taken can still go over it.
+- **Harvesting can have a gains limit of its own.** `harvests_gains_limit` counts
+  only in `TaxStrategy#room` for gains, so conversions still fill the target.
+  With both limits set, the lower one counts.
 - **Harvesting changes cost, not balances.** `AccountLedger` takes gains as the
   year ends, up to what is left of the target after conversions, taxes them that
   year and adds them to the account's cost. Nothing is spent or moved.

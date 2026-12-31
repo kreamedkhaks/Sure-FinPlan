@@ -86,6 +86,26 @@ class Planning::StrategyModulesControllerTest < ActionDispatch::IntegrationTest
     assert_empty draft.reload.conversions_account_ids
   end
 
+  test "harvesting can stay in a gains bracket of its own" do
+    follow_strategy
+    get edit_planning_roth_conversions_path(plan_id: @plan.id)
+    assert_select "[name='retirement_plan[harvests_gains_limit]']", count: 0
+    get edit_planning_gain_harvesting_path(plan_id: @plan.id)
+    assert_select "#module-settings select[name='retirement_plan[harvests_gains_limit]'] option", count: 3
+
+    patch planning_gain_harvesting_path(plan_id: @plan.id), params: { retirement_plan: { strategy_harvests: "1", harvests_gains_limit: "0" } }
+    follow_redirect!
+    draft = @plan.reload.what_if
+    assert_equal [ 0, nil ], [ draft.harvests_gains_limit, draft.strategy_gains_limit ]
+    assert_select "#module-settings-card", text: /Harvests at 0%/
+
+    patch planning_gain_harvesting_path(plan_id: draft.id), params: { retirement_plan: { strategy_harvests: "1", harvests_gains_limit: "" } }
+    assert_nil draft.reload.harvests_gains_limit
+
+    patch planning_gain_harvesting_path(plan_id: draft.id), params: { retirement_plan: { harvests_gains_limit: "20" } }
+    assert_response :unprocessable_entity
+  end
+
   test "choosing no account, or ages the wrong way round, is refused in place" do
     follow_strategy
     patch planning_gain_harvesting_path(plan_id: @plan.id), params: { sources: "chosen", retirement_plan: { strategy_harvests: "1" } }

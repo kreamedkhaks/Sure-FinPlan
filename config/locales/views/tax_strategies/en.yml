@@ -45,6 +45,7 @@ en:
         accounts:
           one: "Harvests in %{count} chosen account"
           other: "Harvests in %{count} chosen accounts"
+        gains: "Harvests at %{rate}%"
     targets:
       bracket:
         name: Tax bracket
@@ -78,6 +79,11 @@ en:
         name: Capital gains bracket
         hint: Stay within a specific capital gains tax bracket.
         field: Stay within
+      harvests_gains:
+        name: Capital gains bracket
+        hint: The highest rate to harvest gains at. It limits only harvesting, so Roth conversions still fill your target.
+        field: Harvest within
+        none: No separate limit
       niit:
         name: Avoid NIIT
         hint: Cap income to avoid the 3.8% net investment income tax.
