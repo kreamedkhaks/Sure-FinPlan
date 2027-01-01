@@ -493,7 +493,7 @@ class RetirementPlan < ApplicationRecord
   end
 
   def purchase_schedules
-    purchases.map(&:schedule)
+    purchases.flat_map { |purchase| purchase.schedules(birth_year && end_age ? birth_year + end_age : Date.current.year) }
   end
 
   # The streams the simulation reads: each converted into the family's
@@ -647,7 +647,7 @@ class RetirementPlan < ApplicationRecord
                                                              every_years: stream.every_years, start_link: stream.start_link, end_link: stream.end_link)
           nil
         end
-        converted.concat(purchase_schedules.flat_map(&:streams))
+        converted.concat(purchase_schedules.flat_map { |schedule| schedule.streams(last_year: birth_year && end_age && birth_year + end_age) })
         SimulationStreams.new(streams: converted, left_out: left_out, repayments: repayments)
       end
     end

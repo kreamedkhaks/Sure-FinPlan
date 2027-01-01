@@ -1,0 +1,28 @@
+<%= render DS::Dialog.new(width: "md", responsive: true) do |dialog| %>
+  <% dialog.with_header(title: t(@owned ? "planning.real_assets.owned" : "planning.real_assets.future")) %>
+  <% dialog.with_body do %>
+    <div data-controller="asset-picker" class="space-y-3">
+      <%= search_field_tag :search, nil, placeholder: t(".search"), "aria-label": t(".search"), autocomplete: "off",
+            class: "form-field w-full text-sm", data: { asset_picker_target: "search", action: "input->asset-picker#filter" } %>
+      <div data-asset-picker-target="back" hidden>
+        <%= render DS::Button.new(type: "button", variant: "outline", icon: "arrow-left", text: t(".back"), data: { action: "asset-picker#reset" }) %>
+      </div>
+      <div class="grid gap-2 sm:grid-cols-2" data-asset-picker-target="groups">
+        <% RetirementPlan::AssetPreset::GROUPS.each do |group, items| %>
+          <button type="button" data-action="asset-picker#open" data-group="<%= group %>" class="rounded-xl bg-container-inset p-4 text-left hover:bg-surface focus-ring">
+            <%= icon(items.values.first, class: "text-link mb-2") %>
+            <span class="block font-medium text-primary"><%= t(".#{group}") %></span>
+            <span class="text-xs text-secondary"><%= t(".#{group}_hint") %></span>
+          </button>
+        <% end %>
+      </div>
+      <% RetirementPlan::AssetPreset.all.each do |asset| %>
+        <%= tag.div hidden: asset.key != "custom", data: { asset_picker_target: "item", group: asset.group, label: "#{asset.name} #{t(".#{asset.group}")}" } do %>
+          <%= render DS::Link.new(text: asset.name, icon: asset.icon, variant: "outline", class: "w-full justify-start",
+                frame: "modal", href: asset_preset_path(asset, @retirement_plan, @owned)) %>
+        <% end %>
+      <% end %>
+      <p hidden data-asset-picker-target="empty" class="text-sm text-secondary"><%= t(".empty") %></p>
+    </div>
+  <% end %>
+<% end %>

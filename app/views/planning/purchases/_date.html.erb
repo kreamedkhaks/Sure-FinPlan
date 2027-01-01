@@ -1,0 +1,37 @@
+<%# locals: (f:, key:, dates:, purchase:) %>
+<div class="space-y-3 pb-4 max-sm:[&>div:first-child]:flex-col max-sm:[&>div:first-child]:items-stretch" data-date="<%= key %>">
+  <%= purchase_row(key) do |row| %>
+    <%= f.month_field key, "aria-labelledby": row.label_id, required: key == :buy_on, class: "form-field min-w-0 w-full sm:w-44 shrink-0 h-14 rounded-xl" %>
+  <% end %>
+  <% start = Date.current.year
+     finish = [ start + 50, purchase.public_send(key)&.year.to_i, @retirement_plan.end_age.to_i + @retirement_plan.birth_year.to_i ].max %>
+  <div class="flex justify-between text-xs text-secondary tabular-nums">
+    <% 6.times do |i| %><span><%= start + ((finish - start) * i / 5.0).round %></span><% end %>
+  </div>
+  <%= tag.input type: "range", min: start, max: finish,
+        step: 1, class: "slider w-full focus-ring", "aria-label": t(".year"), data: { year: key } %>
+  <div class="flex gap-2 items-center flex-wrap">
+    <output class="text-xs text-secondary"></output>
+    <% dates.each do |name, month| %>
+      <%= render DS::Button.new(type: "button", text: name, variant: "outline", size: "sm", data: { action: "purchase#date", month: month }) %>
+    <% end %>
+  </div>
+  <details>
+    <summary class="cursor-pointer py-2 text-sm text-planning"><%= t(".specific") %></summary>
+    <div class="grid grid-cols-2 gap-2 mb-3">
+      <% %w[year age].each do |unit| %>
+        <%= label_tag "#{key}_#{unit}", class: "text-xs text-secondary" do %>
+          <%= t(".#{unit}") %>
+          <%= number_field_tag "#{key}_#{unit}", nil, autocomplete: "off", class: "form-field w-full", data: { unit: unit } %>
+        <% end %>
+      <% end %>
+    </div>
+    <div class="grid grid-cols-4 gap-2">
+      <% t("date.abbr_month_names").drop(1).each_with_index do |month, i| %>
+        <%= render DS::Button.new(type: "button", text: month, variant: "outline", size: :sm, class: "aria-pressed:bg-link/10 aria-pressed:text-link",
+              data: { action: "purchase#month", number: i + 1 }) %>
+      <% end %>
+    </div>
+  </details>
+  <% if dates.any? %><p class="text-xs text-secondary"><%= t(".dates") %></p><% end %>
+</div>

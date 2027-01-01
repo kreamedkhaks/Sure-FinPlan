@@ -10,7 +10,7 @@ A personal fork of [Sure](https://github.com/we-promise/sure), the open source p
 Planning mode uses your Everyday balances as a starting point. Each person can create named plans, compare two projections and explore changes in a What If draft.
 
 - **Setup and milestones** — Model a household, income, spending and retirement. Tie changes to a date, an age or a financial target.
-- **Assets** — Project accounts, property, vehicles and debts. Schedule home and vehicle purchases with financing, ownership costs and a later sale.
+- **Assets** — Project accounts, property, vehicles and debts. Use **Add a current asset** to record something you own. Choose **Plan a purchase** to model property, rentals, vehicles or valuables, including financing, ownership costs, sales and replacements.
 - **Flows** — Set ordered balance targets for cash and taxable accounts, choose where surplus savings go and set a withdrawal order.
 - **Growth and inflation** — Use simple rates or an optional age-based mix of stocks, bonds and cash. Individual account overrides take precedence.
 - **Expenses and Chance of success** — Mark recurring costs as essential, discretionary or partly flexible. Optionally reduce withdrawals after simulated losses. The plan protects essential spending and limits each cut to the flexible amount available.

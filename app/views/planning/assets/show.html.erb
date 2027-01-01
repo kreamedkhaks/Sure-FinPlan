@@ -1,4 +1,15 @@
 <%= render layout: "planning/sections/page", locals: { section: :assets, plan: @retirement_plan, outlook: @outlook } do %>
+  <div class="grid gap-3 sm:grid-cols-2">
+    <% { owned: "house", future: "calendar-plus" }.each do |mode, symbol| %>
+      <%= link_to new_planning_purchase_path(plan_id: @retirement_plan.id, mode: mode), data: { turbo_frame: "modal" },
+                  class: "flex items-center gap-3 rounded-xl border border-primary bg-container p-4 hover:bg-container-inset focus-ring" do %>
+        <span class="rounded-xl bg-link/10 p-3"><%= icon(symbol, class: "text-link") %></span>
+        <span class="grow"><span class="block text-sm font-medium text-primary"><%= t("planning.real_assets.#{mode}") %></span>
+          <span class="block text-xs text-secondary"><%= t("planning.real_assets.#{mode}_hint") %></span></span>
+        <%= icon("plus", class: "text-secondary") %>
+      <% end %>
+    <% end %>
+  </div>
+  <%= render "planning/purchases/list", plan: @retirement_plan if @retirement_plan.purchases.any? %>
   <%= render RetirementPlans::AssetsSectionComponent.new(plan: @retirement_plan, account_roles: @account_roles, net_worth: @net_worth, outlook: @outlook, currency: Current.family.currency, estate: @estate) %>
-  <%= render "planning/purchases/list", plan: @retirement_plan %>
 <% end %>

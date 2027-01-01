@@ -51,11 +51,11 @@ class RetirementPlan::NetWorth
     @rows ||= simulation.rows.map do |row|
       years = simulation.first_year_fraction + (row.year - simulation.first_year)
 
-      homes, cars, loans = purchased_in(row.year, 12, years)
+      homes, cars, loans, other = purchased_in(row.year, 12, years)
       Row.new(
         year: row.year, age: row.age, savings: row.end_value_real,
         property: homes + property_after(years), vehicles: cars + today.vehicles * compound(1 - VEHICLE_DEPRECIATION, years),
-        other: today.other, debts: loans + total_of(steady_debts) + repaid_debts_in(row.year, years)
+        other: today.other + other, debts: loans + total_of(steady_debts) + repaid_debts_in(row.year, years)
       )
     end
   end
@@ -63,9 +63,9 @@ class RetirementPlan::NetWorth
   # What is held outside the savings and what is owed, at the end of a month.
   def beside_savings_in(year, month)
     years = simulation.first_year_fraction + (year - simulation.first_year) - BigDecimal(12 - month) / 12
-    homes, cars, loans = purchased_in(year, month, years)
+    homes, cars, loans, other = purchased_in(year, month, years)
     debts = loans + total_of(steady_debts) + repaid_debts_in(year, years, month)
-    [ homes + cars + property_after(years) + today.vehicles * compound(1 - VEHICLE_DEPRECIATION, years) + today.other - debts, debts ]
+    [ homes + cars + other + property_after(years) + today.vehicles * compound(1 - VEHICLE_DEPRECIATION, years) + today.other - debts, debts ]
   end
 
   def at_retirement
@@ -86,11 +86,11 @@ class RetirementPlan::NetWorth
     attr_reader :simulation, :accounts
 
     def purchased_in(year, month, years)
-      return [ 0, 0, 0 ] if @purchases.empty?
+      return [ 0, 0, 0, 0 ] if @purchases.empty?
 
       date = Date.new(year, month, 1)
       prices = compound(1 + simulation.inflation_rate, years)
-      homes = cars = loans = 0.to_d
+      homes = cars = loans = other = 0.to_d
       @purchases.each do |purchase|
         next unless purchase.held_at?(date)
 
@@ -98,12 +98,14 @@ class RetirementPlan::NetWorth
         value = purchase.value(elapsed)
         if purchase.kind == "home"
           homes += value
+        elsif purchase.kind == "other"
+          other += value
         else
           cars += value
         end
         loans += purchase.balance(elapsed)
       end
-      [ homes / prices, cars / prices, loans / prices ]
+      [ homes / prices, cars / prices, loans / prices, other / prices ]
     end
 
     def funding

@@ -7,12 +7,7 @@
       <%= render DS::Alert.new(variant: :warning, message: t(".review", name: purchase.name)) %>
     <% end %>
     <%= render DS::SettingRow.new(label: purchase.name, hint: planned_purchase_summary(purchase)) do %>
-      <%= render DS::Link.new(text: t(".edit"), variant: "outline", href: edit_planning_purchase_path(purchase, plan_id: plan.id)) %>
+      <%= render DS::Link.new(text: t(".edit"), variant: "outline", frame: "modal", href: edit_planning_purchase_path(purchase, plan_id: plan.id)) %>
     <% end %>
   <% end %>
-  <div class="flex flex-wrap gap-2">
-    <% { home: "house", vehicle: "car-front" }.each do |kind, symbol| %>
-      <%= render DS::Link.new(text: t(".#{kind}"), icon: symbol, variant: "outline", href: new_planning_purchase_path(plan_id: plan.id, kind: kind)) %>
-    <% end %>
-  </div>
 </section>

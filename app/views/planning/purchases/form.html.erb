@@ -1,40 +1,76 @@
 <% plan_id = @retirement_plan.id
-   url = @purchase.persisted? ? planning_purchase_path(@purchase, plan_id: plan_id) : planning_purchases_path(plan_id: plan_id) %>
-<div class="max-w-2xl mx-auto space-y-4 pb-8">
-  <h1 class="text-2xl font-bold text-primary"><%= t(@purchase.kind == "vehicle" ? ".vehicle" : ".home") %></h1>
-  <p class="text-sm text-secondary"><%= t(".hint", currency: Current.family.currency) %></p>
-  <% if @purchase.errors.any? %>
-    <%= render DS::Alert.new(variant: :warning, message: @purchase.errors.full_messages.to_sentence) %>
-  <% end %>
-  <%= styled_form_with model: @purchase, scope: :purchase, url: url, class: "space-y-4" do |f| %>
+   purchase = @purchase
+   steps = purchase_steps(purchase)
+   preset = RetirementPlan::AssetPreset.find(purchase.preset)
+   dates = purchase_dates(@retirement_plan)
+   url = purchase.persisted? ? planning_purchase_path(purchase, plan_id: plan_id) : planning_purchases_path(plan_id: plan_id) %>
+<%= render DS::Dialog.new(width: :full, scrollable: false, disable_click_outside: true,
+      content_class: "max-w-[57.5rem]! rounded-3xl! [&>div]:min-h-0 [&>div]:py-0 theme-dark:bg-[color-mix(in_srgb,var(--color-surface)_88%,var(--utility-text-primary))]") do |dialog| %>
+  <%= form_with model: purchase, scope: :purchase, url: url, class: "flex flex-col min-h-0 px-4 sm:px-12",
+        data: { turbo_frame: "_top", controller: "purchase", action: "input->purchase#update change->purchase#update submit->purchase#check",
+                purchase_currency_value: Current.family.currency, purchase_birth_value: @retirement_plan.birth_year,
+                purchase_words_value: t(".words").to_json } do |f| %>
     <%= f.hidden_field :kind %>
-    <%= f.text_field :name, label: t(".name"), required: true, maxlength: 80 %>
-    <div class="grid gap-3 sm:grid-cols-2">
-      <%= f.month_field :buy_on, label: t(".buy_on"), required: true %>
-      <%= f.number_field :price, label: t(".price"), min: 0.01, step: 0.01, required: true %>
-      <%= f.number_field :closing_cost, label: t(".closing_cost"), min: 0, step: 0.01, required: true %>
-      <%= f.number_field :growth, label: t(".growth"), min: -100, max: 100, step: 0.0001, required: true %>
+    <%= f.hidden_field :preset %>
+    <header class="relative flex items-center gap-3 py-5 sm:pt-10 shrink-0">
+      <span class="size-12 rounded-full flex items-center justify-center bg-planning theme-dark:bg-planning/70 text-(--utility-text-primary) shadow-sm shrink-0">
+        <%= icon(preset&.icon || (purchase.kind == "vehicle" ? "car-front" : "house"), size: :md, color: :current, class: "text-inverse theme-dark:text-primary") %>
+      </span>
+      <h2 id="<%= dialog.title_id %>" class="min-w-0 grow text-lg font-semibold outline-hidden" tabindex="-1" autofocus>
+        <button type="button" data-action="purchase#rename" class="flex max-w-full items-center gap-3 focus-ring rounded-lg" data-purchase-target="title">
+          <span class="truncate"><%= purchase.name.presence || t(".#{purchase.kind}") %></span>
+          <%= icon("pencil", size: :sm) %>
+        </button>
+        <%= f.text_field :name, hidden: true, required: true, maxlength: 80, "aria-label": t(".name"), class: "form-field w-full",
+              data: { action: "blur->purchase#finishRename keydown.enter->purchase#finishRename:prevent" } %>
+      </h2>
+      <details class="relative" data-purchase-target="actions" data-action="focusout->purchase#leaveActions">
+        <summary class="flex h-8 w-12 cursor-pointer items-center justify-center rounded-xl border border-secondary hover:bg-container-inset focus-ring" aria-label="<%= t(".actions") %>"><%= icon("ellipsis", size: :sm) %></summary>
+        <div class="absolute z-20 right-0 top-10 bg-container shadow-lg rounded-xl border border-primary p-2 grid gap-1 w-52">
+          <%= render DS::Button.new(type: "button", text: t(".rename"), icon: "pencil", variant: "ghost", data: { action: "purchase#rename" }) %>
+          <%= render DS::Button.new(type: "button", text: t(".steps.more"), icon: "settings", variant: "ghost", data: { action: "purchase#open", section: "more" }) %>
+          <% if purchase.persisted? %>
+            <%= link_to t(".delete"), url, class: "text-sm text-destructive text-center py-2", data: { turbo_method: :delete, turbo_frame: "_top", turbo_confirm: t(".confirm") } %>
+          <% end %>
+        </div>
+      </details>
+    </header>
+    <% if purchase.errors.any? %>
+      <%= render DS::Alert.new(variant: :warning, message: purchase.errors.full_messages.to_sentence) %>
+    <% end %>
+    <div data-purchase-target="menu" class="overflow-y-auto overscroll-contain">
+      <% steps.each do |key, symbol| %>
+        <button type="button" data-action="purchase#open" data-section="<%= key %>" class="group flex w-full min-h-20 sm:min-h-[5.625rem] gap-4 py-4 items-center text-left border-b border-primary theme-dark:border-current/5 last:border-0 hover:bg-planning/5 focus-ring">
+          <span class="shrink-0 flex items-center justify-center size-10 rounded-xl text-planning theme-dark:text-planning/80 bg-planning/10 group-hover:bg-planning/15">
+            <%= icon(symbol, color: :current, class: ("[&>path:last-child]:fill-current" if key == :usage)) %>
+          </span>
+          <span class="grow tracking-wide">
+            <span class="block text-base text-primary"><%= t(".steps.#{key}") %></span>
+            <span class="block text-[0.8125rem] leading-5 text-secondary theme-dark:text-current/65" data-summary="<%= key %>"></span>
+          </span>
+          <%= icon("chevron-right") %>
+        </button>
+      <% end %>
     </div>
-    <h2 class="font-medium text-primary"><%= t(".financing") %></h2>
-    <p class="text-sm text-secondary"><%= t(".loan_hint") %></p>
-    <div class="grid gap-3 sm:grid-cols-2">
-      <%= f.number_field :loan, label: t(".loan"), min: 0, step: 0.01, required: true %>
-      <%= f.number_field :apr, label: t(".apr"), min: 0, max: 100, step: 0.0001, required: true %>
-      <%= f.number_field :term, label: t(".term"), min: 1, max: 50, required: true %>
-      <%= f.number_field :annual_cost, label: t(".annual_cost"), min: 0, step: 0.01, required: true %>
+    <div data-purchase-target="navigation" hidden class="shrink-0">
+      <div class="flex justify-between items-center gap-2 pb-4">
+        <%= render DS::Button.new(type: "button", variant: "icon", icon: "arrow-left", "aria-label": t(".all"), data: { action: "purchase#menu" }) %>
+        <h3 tabindex="-1" class="grow font-medium text-primary outline-hidden" data-purchase-target="heading"></h3>
+        <div class="flex items-center gap-1">
+          <%= render DS::Button.new(type: "button", variant: "icon", icon: "chevron-left", "aria-label": t(".previous"), data: { action: "purchase#previous", purchase_target: "previous" }) %>
+          <button type="button" class="text-sm text-secondary whitespace-nowrap focus-ring" data-action="purchase#menu" data-purchase-target="position"></button>
+          <%= render DS::Button.new(type: "button", variant: "icon", icon: "chevron-right", "aria-label": t(".next"), data: { action: "purchase#next", purchase_target: "next" }) %>
+        </div>
+      </div>
     </div>
-    <h2 class="font-medium text-primary"><%= t(".sale") %></h2>
-    <p class="text-sm text-secondary"><%= t(".sale_hint") %></p>
-    <div class="grid gap-3 sm:grid-cols-2">
-      <%= f.month_field :sell_on, label: t(".sell_on") %>
-      <%= f.number_field :selling_cost, label: t(".selling_cost"), min: 0, step: 0.01, required: true %>
-    </div>
-    <div class="flex gap-2">
-      <%= f.submit t(".save") %>
-      <%= render DS::Link.new(text: t(".cancel"), variant: "outline", href: planning_assets_path(plan_id: plan_id)) %>
-    </div>
+    <% steps.each_key do |key| %>
+      <section hidden data-purchase-target="step" data-key="<%= key %>" data-label="<%= t(".steps.#{key}") %>" class="overflow-y-auto overscroll-contain rounded-2xl bg-container-inset theme-dark:bg-surface/20 px-3 sm:px-5 divide-y divide-current/10">
+        <%= render "planning/purchases/fields", key: key, f: f, purchase: purchase, dates: dates %>
+      </section>
+    <% end %>
+    <footer class="flex justify-end items-center gap-4 py-4 sm:py-6 shrink-0">
+      <%= render DS::Button.new(type: "button", text: t(".cancel"), variant: "ghost", data: { action: "DS--dialog#close" }) %>
+      <%= render DS::Button.new(type: "submit", text: t(purchase.persisted? ? ".save" : ".add"), class: "min-w-36 h-11 bg-planning! text-inverse! theme-dark:text-primary! rounded-xl!") %>
+    </footer>
   <% end %>
-  <% if @purchase.persisted? %>
-    <%= render DS::Button.new(text: t(".delete"), variant: "destructive", href: url, method: :delete, confirm: t(".confirm")) %>
-  <% end %>
-</div>
+<% end %>

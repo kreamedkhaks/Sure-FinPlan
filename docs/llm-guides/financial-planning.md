@@ -9,12 +9,12 @@ Update this guide in the same pull request as the change it describes,
 
 ## Current status
 
-As of December 31, 2026, the implementation includes planned purchases, savings priorities, glide paths and expense-level flexibility. Verification against PostgreSQL is still pending. Everything here is behind the [preview-feature gate](gating-a-preview-feature.md).
+As of January 1, 2027, the planner includes a searchable real asset picker, planned purchases, savings priorities, glide paths and expense-level flexibility. Everything here is behind the [preview-feature gate](gating-a-preview-feature.md).
 
 | Area | Built | Not built |
 | --- | --- | --- |
 | Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading, pages for Chance of success, Taxes, and Growth and inflation beside them, an Optimize group with Tax strategy, Roth conversions, Drawdown and Gain harvesting in it, and the plans at the bottom; an expense, income, account, property or milestone opens beside its chart in a shared panel | |
-| Net worth | Savings, property, vehicles and debts projected together, including planned home and vehicle purchases, loans and subsequent sales | Selling an existing Everyday asset |
+| Net worth | Savings, property, vehicles and debts projected together, including future property, vehicle and other purchases, rental income, value limits, loans, ownership costs, sales and replacements | Selling an existing Everyday asset |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
 | Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
@@ -39,6 +39,7 @@ Run `bin/rails db:migrate:status` in the intended environment and apply outstand
 | 20261231190000 | Planned purchases | Add a financed purchase in Assets, copy the plan and verify that changing the sale date affects only the copy. |
 | 20261231200000 | Ordered savings targets | In Flows, fill two targets in order and verify the surplus destination. |
 | 20261231210000 | Expense flexibility | Check that an older expense shows Plan default and a new recurring expense starts as Essential. Save a partial share and reopen it. |
+| 20270101160000 | Purchase assumptions | Search for a rental, change financing, select a sale and repeat it. Check that a copy has independent settings. |
 
 Advanced allocation and the plan-wide withdrawal cut reuse existing settings. Verify that switching off advanced allocation restores simple rates and that a zero withdrawal cut leaves simulated withdrawals unchanged. Compare the base projection before and after classifying an expense. Only the simulated outcomes should change.
 
@@ -172,7 +173,7 @@ Locales are in `config/locales/views/planning/`, `views/retirement_plans/` and
 | --- | --- |
 | `retirement_plans` | Plan settings, ordered `savings_targets` and account rates, allocation and withdrawal cuts in `growth_rates`. Each user has one `main` plan. A What If draft has `what_if_of_id`. |
 | `retirement_plan_streams` | Income and spending lines with a nullable `flexible_percent` for recurring expenses |
-| `retirement_plan_purchases` | Planned homes and vehicles with purchase, financing, holding and sale assumptions |
+| `retirement_plan_purchases` | Planned real assets with core price, date and financing columns plus optional JSONB assumptions |
 | `retirement_plan_contributions` | What goes from an income into a retirement account. No account means the plan's first one. |
 | `retirement_plan_milestones`, `retirement_plan_milestone_criteria` | Milestones and the conditions that make them happen |
 | `retirement_plan_accounts` | The accounts chosen to fund it. No rows means every eligible one. |
@@ -355,16 +356,36 @@ own gaps. Keep these two calculations in sync.
 
 ## Planned purchases
 
-Assets keeps future homes and vehicles in `RetirementPlan::Purchase` rows owned
-by the plan. Copies and What If drafts have independent rows. They never create
-an Everyday account. `PurchaseSchedule` turns nominal family-currency amounts
-into simulation streams and month-end asset and debt values. The price less
-the loan plus upfront costs comes out at the start of the purchase month.
-Fixed monthly payments and ownership costs run from that month through the
-month before sale. The loan stops earlier if paid off. At sale, the projected
-value less the remaining debt and selling costs is a receipt or a shortfall.
-No tax on the gain is calculated. Remove the planned transaction when it is
-recorded in Everyday to avoid counting the same asset twice.
+In Assets, **Add a current asset** uses the existing account creation policy
+and creates an Everyday account. Optional original price and date establish
+an opening valuation with a separate reconciliation for today. The account owner
+is the signed-in user. **Plan a purchase** creates a plan-owned purchase only.
+Both use the searchable `AssetPreset` chooser. The original asset and debt
+picker remains available. Copies and What If drafts have independent purchases.
+
+The purchase editor opens on a summary of nine settings for property and eight
+for other assets. Open a row to edit it, then use Back or the page counter to
+return to the summary. The pencil renames the asset. New House presets start
+with 3.9% appreciation, 1.45% tax, 0.43% insurance and 1% maintenance. These
+are editable examples. The preset never changes a saved purchase. Dates chosen from milestones and ages are snapshots.
+Sliders and typed amounts drive instant nominal estimates. The server validates
+and calculates the saved projection. The `assumptions` object defaults to empty
+for older purchases. Valuables and other presets use the existing home financing
+columns but contribute to the other assets total, outside property and vehicles.
+
+`PurchaseSchedule` charges price less loan plus fees at the start of the month.
+Market value may differ from price. Growth respects optional bounds. Fixed-rate
+loans amortize monthly with an optional payment override and smaller final payment.
+Rental income can be enabled independently of property type. Older rentals without an explicit switch keep their original rental behavior. Costs and rent run through the month before sale. The anniversary value sets
+maintenance, improvements and insurance. Tax uses the assessment and optional
+annual growth cap. Improvements are costs only. Rent is ordinary income under
+bracket taxes. The sale nets out remaining principal, percentage and fixed fees.
+Replacement cycles repeat the holding period after an optional gap, scaling
+amounts until the selected year or plan end.
+
+Funding and receipts follow normal plan flows. There is no property-specific
+capital gains exemption, forced sale, offset loan account or liquidity flag.
+Remove a planned purchase once recorded in Everyday to avoid double counting.
 
 ## Simplifications
 

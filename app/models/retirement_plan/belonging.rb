@@ -42,10 +42,12 @@ class RetirementPlan::Belonging
   RATES = 0..50
 
   attr_reader :plan, :account, :kind, :value, :interest_rate, :years_left
-  attr_accessor :repayments
+  attr_accessor :repayments, :original_price, :purchased_on
 
   delegate :name, to: :account
 
+  validates :original_price, numericality: { greater_than_or_equal_to: 0, less_than: VALUE_LIMIT }, allow_blank: true
+  validate :check_purchase_history, if: :records_history?
   validate :name_is_given
   validate :value_is_an_amount
   validate :terms_are_numbers, if: :asks_terms?
@@ -169,12 +171,26 @@ class RetirementPlan::Belonging
         .tap { |account| account.subtype = kind.subtype if kind.subtype }
     end
 
+    def records_history?
+      added? && kind.group != :debts && (original_price.present? || purchased_on.present?)
+    end
+
+    def check_purchase_history
+      errors.add(:original_price, :blank) if original_price.blank?
+      date = Date.iso8601(purchased_on.to_s)
+      errors.add(:purchased_on, :invalid) unless date && date > Entry.min_supported_date && date < Date.current
+    rescue Date::Error
+      errors.add(:purchased_on, :invalid)
+    end
+
     def create
       set_terms
       Account.transaction do
+        opening = records_history? ? Date.iso8601(purchased_on) : nil
         added = user.family.accounts.create_and_sync(
           { name: account.name, balance: value, currency: account.currency, owner: user, subtype: account.subtype,
-            accountable_type: kind.accountable_type, accountable_attributes: terms }.compact, skip_initial_sync: true
+            accountable_type: kind.accountable_type, accountable_attributes: opening ? { initial_balance: original_price } : terms }.compact,
+          skip_initial_sync: true, opening_balance_date: opening
         )
         # Read again, as a loan settles its schedule before it has its account.
         @account = Account.find(added.id)

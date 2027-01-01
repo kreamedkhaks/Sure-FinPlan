@@ -1,0 +1,28 @@
+<%= render DS::Dialog.new(responsive: true) do |dialog| %>
+  <% dialog.with_header(title: t("planning.real_assets.owned"), subtitle: t(".hint")) %>
+  <% dialog.with_body do %>
+    <%= styled_form_with model: @belonging, scope: :retirement_plan_belonging, method: :post, class: "space-y-4",
+          url: planning_belongings_path(plan_id: @retirement_plan.id, owned: 1), data: { turbo_frame: "_top" } do |f| %>
+      <% if @belonging.errors.any? %>
+        <%= render DS::Alert.new(variant: :warning, message: @belonging.errors.full_messages.to_sentence) %>
+      <% end %>
+      <%= f.hidden_field :kind, value: @belonging.kind.key %>
+      <%= f.text_field :name, label: t("planning.belongings.form.name"), required: true %>
+      <% if @belonging.subtypes.any? %>
+        <%= f.select :subtype, @belonging.subtypes.map { |key, names| [ names[:long], key ] }, label: t("planning.belongings.form.subtype") %>
+      <% end %>
+      <%= render "planning/belongings/value", f: f, belonging: @belonging %>
+      <%= render DS::Disclosure.new(title: t(".history"), align: :left, open: @belonging.original_price.present? || @belonging.purchased_on.present?) do %>
+        <div class="space-y-3">
+          <p class="text-xs text-secondary"><%= t(".history_hint") %></p>
+          <%= f.number_field :original_price, label: t(".original_price"), min: 0, step: 0.01 %>
+          <%= f.date_field :purchased_on, label: t(".purchased_on"), min: Entry.min_supported_date.next_day, max: Date.yesterday %>
+        </div>
+      <% end %>
+      <div class="flex justify-between">
+        <%= render DS::Link.new(text: t("planning.purchases.choose.back"), icon: "arrow-left", frame: "modal", variant: "outline", href: new_planning_purchase_path(plan_id: @retirement_plan.id, mode: :owned)) %>
+        <%= f.submit t("planning.panel.add") %>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

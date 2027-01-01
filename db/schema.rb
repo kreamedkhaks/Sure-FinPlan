@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_210000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2519,8 +2519,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_210000) do
     t.decimal "growth", precision: 7, scale: 4, default: "3.0", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "assumptions", default: {}, null: false
     t.index ["retirement_plan_id"], name: "index_retirement_plan_purchases_on_retirement_plan_id"
     t.check_constraint "(kind::text = ANY (ARRAY['home'::character varying, 'vehicle'::character varying]::text[])) AND length(TRIM(BOTH FROM name)) > 0", name: "chk_plan_purchase_kind"
+    t.check_constraint "jsonb_typeof(assumptions) = 'object'::text", name: "chk_plan_purchase_assumptions"
     t.check_constraint "price > 0::numeric AND loan >= 0::numeric AND loan <= price AND closing_cost >= 0::numeric AND annual_cost >= 0::numeric AND selling_cost >= 0::numeric", name: "chk_plan_purchase_amounts"
     t.check_constraint "sell_on IS NULL OR sell_on > buy_on", name: "chk_plan_purchase_dates"
     t.check_constraint "term >= 1 AND term <= 50 AND apr >= 0::numeric AND apr <= 100::numeric AND growth >= '-100'::integer::numeric AND growth <= 100::numeric", name: "chk_plan_purchase_rates"

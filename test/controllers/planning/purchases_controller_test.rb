@@ -11,6 +11,57 @@ class Planning::PurchasesControllerTest < ActionDispatch::IntegrationTest
     ensure_tailwind_build
   end
 
+  test "the asset picker leads to separate owned and future dialogs" do
+    get planning_assets_path(plan_id: @plan.id)
+    assert_select "a[data-turbo-frame=modal][href*='mode=future']"
+    get new_planning_purchase_path(plan_id: @plan.id, mode: "future")
+    assert_select "turbo-frame#modal input[type=search]"
+    assert_select "a[href*='preset=rental']"
+    get new_planning_purchase_path(plan_id: @plan.id, preset: "rental")
+    assert_select "turbo-frame#modal [data-purchase-target=step]", count: 9
+    assert_select "option[value=rental][selected]"
+    assert_select "input[type=range]", minimum: 6
+    get new_planning_belonging_path(plan_id: @plan.id, kind: "property", preset: "rental")
+    assert_select "turbo-frame#modal option[value=investment_property][selected]"
+  end
+
+  test "house opens on an overview with nine matching detail pages and editable assumptions" do
+    get new_planning_purchase_path(plan_id: @plan.id, preset: "house")
+    assert_response :success
+    keys = %w[purchase financing usage change taxes expenses sale recurrence more]
+    assert_select "[data-purchase-target=menu] button" do |rows|
+      assert_equal keys, rows.map { |row| row["data-section"] }
+    end
+    assert_select "section[data-purchase-target=step][hidden]", count: 9
+    assert_select "input[name='purchase[growth]'][value='3.9']"
+    assert_select "input[name='purchase[property_tax]'][value='1.45']"
+    assert_select "input[name='purchase[insurance]'][value='0.43']"
+    assert_select "input[name='purchase[maintenance]'][value='1']"
+  end
+
+  test "a currently owned vehicle keeps its original price and current value" do
+    post planning_belongings_path(plan_id: @plan.id, owned: 1), params: { retirement_plan_belonging: {
+      kind: "vehicle", name: "Test boat", value: "25000", original_price: "30000", purchased_on: Date.current.last_year.iso8601
+    } }
+    assert_response :redirect
+    account = @user.family.accounts.find_by!(name: "Test boat")
+    assert_equal 30_000, account.opening_anchor_balance
+    assert_equal 25_000, account.balance
+    assert_empty @plan.purchases
+  end
+
+  test "purchase options survive edits and validate before saving" do
+    post planning_purchases_path(plan_id: @plan.id), params: { purchase: @fields.merge(preset: "car", minimum: 7000, insurance: "2.5") }
+    assert_response :redirect
+    item = @plan.purchases.sole
+    assert_equal "2.5", item.insurance
+    get edit_planning_purchase_path(item, plan_id: @plan.id)
+    assert_select "turbo-frame#modal [data-purchase-target=step]", count: 8
+    patch planning_purchase_path(item, plan_id: @plan.id), params: { purchase: { minimum: 50_000 } }
+    assert_response :unprocessable_entity
+    assert_equal 7000, item.reload.minimum.to_i
+  end
+
   test "a planned purchase and its financing belong only to the displayed plan" do
     get new_planning_purchase_path(plan_id: @plan.id, kind: "vehicle")
     assert_response :success
@@ -26,6 +77,14 @@ class Planning::PurchasesControllerTest < ActionDispatch::IntegrationTest
       delete planning_purchase_path(purchase, plan_id: @plan.id)
       assert_empty @plan.purchases.reload
     end
+  end
+
+  test "payments that cannot cover interest and replacement without sale are rejected" do
+    [ { apr: 6, monthly_payment: 100 }, { repeat_gap: 0 } ].each do |options|
+      post planning_purchases_path(plan_id: @plan.id), params: { purchase: @fields.merge(options) }
+      assert_response :unprocessable_entity
+    end
+    assert_empty @plan.purchases
   end
 
   test "a loan larger than the price and a sale in the purchase month are rejected" do

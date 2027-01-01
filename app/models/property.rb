@@ -1,6 +1,9 @@
 class Property < ApplicationRecord
   include Accountable
 
+  # Passed to Account.create_and_sync for the opening valuation.
+  attribute :initial_balance, :decimal
+
   SUBTYPES = {
     "single_family_home" => { short: "Single Family Home", long: "Single Family Home" },
     "multi_family_home" => { short: "Multi-Family Home", long: "Multi-Family Home" },

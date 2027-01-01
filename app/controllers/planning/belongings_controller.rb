@@ -13,6 +13,11 @@ class Planning::BelongingsController < ApplicationController
 
   def new
     @belonging = belonging(kind: RetirementPlan::Belonging.kind(params[:kind]) || RetirementPlan::Belonging::KINDS.first)
+    if (asset = RetirementPlan::AssetPreset.find(params[:preset])) && asset.owned_kind == @belonging.kind.key
+      @belonging.name = asset.name
+      @belonging.subtype = { "rental" => "investment_property", "commercial" => "commercial", "building" => "commercial" }[asset.key]
+      return render :owned
+    end
     @belonging.name = nil if @belonging.kind.key == "other_debt"
     set_page
   end
@@ -23,6 +28,8 @@ class Planning::BelongingsController < ApplicationController
 
     if @belonging.save
       redirect_to after_adding, status: :see_other, notice: t(".success", name: @belonging.name)
+    elsif params[:owned] == "1"
+      render :owned, status: :unprocessable_entity
     else
       set_page
       render :new, status: :unprocessable_entity
@@ -78,7 +85,7 @@ class Planning::BelongingsController < ApplicationController
 
     # A home's growth and costs come next, unless it is land or such.
     def after_adding
-      @belonging.kind.key == "home" ? edit_planning_home_path(@belonging.account) : planning_assets_path
+      @belonging.kind.key == "home" ? edit_planning_home_path(@belonging.account, plan_id: params[:plan_id]) : planning_assets_path(plan_id: params[:plan_id])
     end
 
     def set_page
@@ -97,6 +104,6 @@ class Planning::BelongingsController < ApplicationController
     end
 
     def entered
-      params.require(:retirement_plan_belonging).permit(:name, :value, :subtype, :interest_rate, :years_left, :repayments).to_h.symbolize_keys
+      params.require(:retirement_plan_belonging).permit(:name, :value, :original_price, :purchased_on, :subtype, :interest_rate, :years_left, :repayments).to_h.symbolize_keys
     end
 end

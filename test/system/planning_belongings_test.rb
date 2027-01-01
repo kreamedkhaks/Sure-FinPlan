@@ -10,6 +10,26 @@ class PlanningBelongingsTest < ApplicationSystemTestCase
     sign_in @user
   end
 
+  test "a future purchase opens from search and saves financing without an Everyday account" do
+    visit planning_assets_path
+    click_on I18n.t("planning.real_assets.future")
+    find("dialog input[type=search]").set("boat")
+    click_on I18n.t("planning.real_assets.types.boat")
+    assert_selector "[data-summary=purchase]", text: "Bought for"
+    find("[data-section=purchase]").click
+    find("#purchase_price").set("40000")
+    select "Financed", from: "payment_method"
+    find("[data-purchase-target=next]").click
+    assert_selector "[data-figure=payment]", text: "533.33"
+    find("#down").set("10000")
+    assert_selector "[data-figure=payment]", text: "500"
+    click_on I18n.t("planning.purchases.form.all")
+    assert_selector "[data-summary=financing]", text: "500 a month"
+    click_on I18n.t("planning.purchases.form.add")
+    assert_selector "h2", text: I18n.t("planning.purchases.list.title")
+    assert_equal 30_000, @plan.purchases.reload.sole.loan
+  end
+
   test "a mortgage is added beside the chart, with its repayments" do
     visit planning_assets_path
     click_on I18n.t("planning.sections.assets.add")
