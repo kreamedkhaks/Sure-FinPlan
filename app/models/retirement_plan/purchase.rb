@@ -48,6 +48,14 @@ class RetirementPlan::Purchase < ApplicationRecord
     asset && asset.owned_kind == "valuables" ? "other" : kind
   end
 
+  def icon
+    RetirementPlan::AssetPreset.find(preset)&.icon || (kind == "vehicle" ? "car-front" : "house")
+  end
+
+  def color
+    RetirementPlan::Belonging::COLORS.fetch({ "home" => :property, "vehicle" => :vehicles, "other" => :other }.fetch(asset_kind))
+  end
+
   def schedules(last_year)
     schedule.instances(last_year)
   end

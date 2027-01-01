@@ -20,7 +20,7 @@ class Planning::PurchasesControllerTest < ActionDispatch::IntegrationTest
     get new_planning_purchase_path(plan_id: @plan.id, preset: "rental")
     assert_select "turbo-frame#modal [data-purchase-target=step]", count: 9
     assert_select "option[value=rental][selected]"
-    assert_select "input[type=range]", minimum: 6
+    assert_select "input[name='purchase[price]']"
     get new_planning_belonging_path(plan_id: @plan.id, kind: "property", preset: "rental")
     assert_select "turbo-frame#modal option[value=investment_property][selected]"
   end
@@ -48,6 +48,26 @@ class Planning::PurchasesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 30_000, account.opening_anchor_balance
     assert_equal 25_000, account.balance
     assert_empty @plan.purchases
+  end
+
+  test "a refused purchase answers in its dialog, and a saved one leaves it for the page" do
+    dialog = { "Turbo-Frame" => "modal" }
+    post planning_purchases_path(plan_id: @plan.id), params: { purchase: @fields.merge(minimum: 90_000) }, headers: dialog
+    assert_response :unprocessable_entity
+    assert_select "turbo-frame#modal [data-purchase-target=menu]"
+    assert_includes response.body, "can’t be more than what it is worth when you buy it"
+
+    post planning_purchases_path(plan_id: @plan.id), params: { purchase: @fields }, headers: dialog
+    assert_select "turbo-frame#modal turbo-stream[action=redirect][target='#{planning_assets_path(plan_id: @plan.id)}']"
+
+    get planning_assets_path(plan_id: @plan.id)
+    assert_select "[data-section-group=planned] a[data-turbo-frame=modal][href='#{edit_planning_purchase_path(@plan.purchases.sole, plan_id: @plan.id)}']", text: /25,000/
+  end
+
+  test "a rate keeps the decimals it was given" do
+    post planning_purchases_path(plan_id: @plan.id), params: { purchase: @fields.merge(apr: "6.125") }
+    get edit_planning_purchase_path(@plan.purchases.sole, plan_id: @plan.id)
+    assert_select "input[name='purchase[apr]'][value='6.125']"
   end
 
   test "purchase options survive edits and validate before saving" do

@@ -32,6 +32,7 @@ en:
         unspent_withdrawals: "Required withdrawals you don't spend go to %{account}."
     panel:
       add: Add to plan
+      cancel: Cancel
       unnamed: New line
       not_saved: Not saved yet. The dashes on the chart are your saved plan.
       not_added: Not in your plan yet. The dashes on the chart are your plan without it.

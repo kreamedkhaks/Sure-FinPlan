@@ -1,5 +1,5 @@
 class Planning::PurchasesController < ApplicationController
-  include RetirementPlanScoped
+  include RetirementPlanScoped, StreamExtensions
 
   before_action :require_preview_features!
   before_action :enter_planning_mode
@@ -37,7 +37,7 @@ class Planning::PurchasesController < ApplicationController
 
   def destroy
     @purchase.destroy!
-    return_to_assets
+    redirect_to assets_path, status: :see_other, notice: t(".success", name: @purchase.name)
   end
 
   private
@@ -61,13 +61,13 @@ class Planning::PurchasesController < ApplicationController
 
     def save_purchase
       if @purchase.save
-        return_to_assets
+        frame_redirect_to assets_path, notice: t(".success", name: @purchase.name)
       else
         render :form, status: :unprocessable_entity
       end
     end
 
-    def return_to_assets
-      redirect_to planning_assets_path(plan_id: @retirement_plan.id), status: :see_other
+    def assets_path
+      planning_assets_path(plan_id: @retirement_plan.id)
     end
 end

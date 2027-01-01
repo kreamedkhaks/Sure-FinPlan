@@ -1,15 +1,19 @@
-<div class="@container space-y-5" data-plan-presets>
+<%= tag.div class: "@container space-y-5", data: { plan_presets: true, controller: ("plan-chooser" if search_text) } do %>
+  <% if search_text %>
+    <%= render DS::SearchInput.new(placeholder: search_text, autofocus: true, autocomplete: "off", data: { plan_chooser_target: "input", action: "input->plan-chooser#filter" }) %>
+    <p hidden class="text-sm text-secondary" role="status" data-plan-chooser-target="empty"><%= empty_text %></p>
+  <% end %>
   <% groups.each do |group| %>
-    <section>
-      <h3 class="text-sm font-medium text-secondary mb-2"><%= group.name %></h3>
-      <ul class="grid grid-cols-1 @sm:grid-cols-2 @xl:grid-cols-3 gap-2">
+    <section data-plan-chooser-target="group">
+      <% if group.name %><h3 class="text-sm font-medium text-secondary mb-2"><%= group.name %></h3><% end %>
+      <ul class="<%= list_classes %>">
         <% group.choices.each do |choice| %>
-          <li>
-            <%= link_to href(choice), data: { turbo_frame: "_top", preset: choice.key }, class: "flex items-center gap-3 h-full p-3 rounded-xl shadow-border-xs bg-container hover:bg-container-inset-hover focus-ring transition-colors" do %>
+          <li data-plan-chooser-target="choice" data-name="<%= [ choice.name, group.name ].compact.join(" ") %>">
+            <%= link_to href(choice), data: { turbo_frame: frame, preset: choice.key }, class: "flex items-center gap-3 h-full p-3 rounded-xl shadow-border-xs bg-container hover:bg-container-inset-hover focus-ring transition-colors" do %>
               <%= render DS::FilledIcon.new(icon: choice.icon, hex_color: group.color, size: "lg", rounded: true) %>
               <span class="min-w-0">
                 <span class="block text-sm font-medium text-primary"><%= choice.name %></span>
-                <span class="block text-xs text-secondary"><%= choice.hint %></span>
+                <% if choice.hint %><span class="block text-xs text-secondary"><%= choice.hint %></span><% end %>
               </span>
             <% end %>
           </li>
@@ -17,4 +21,4 @@
       </ul>
     </section>
   <% end %>
-</div>
+<% end %>

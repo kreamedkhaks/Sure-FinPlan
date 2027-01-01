@@ -1,93 +1,79 @@
 <%# locals: (key:, f:, purchase:, dates:) %>
-<% label = ->(field) { t("planning.purchases.form.#{field}") }
-   control = "form-field min-w-0 w-2/5 sm:w-1/2 shrink-0 h-14 rounded-xl text-right tabular-nums"
-   amount = lambda do |field, **opts|
-     purchase_row(field) do |row|
-       f.number_field(field, "aria-labelledby": row.label_id, "aria-describedby": row.hint_id, class: control, min: 0, step: 0.01, **opts)
-     end
-   end %>
+<% label = ->(field) { t("planning.purchases.form.#{field}") } %>
 <% if key == :purchase %>
   <%= render "planning/purchases/date", f: f, key: :buy_on, dates: dates, purchase: purchase %>
-  <%= purchase_slider(purchase, :price, max: purchase.kind == "vehicle" ? 100_000 : 1_000_000, limit: 10**15, step: 100, unit: :money) %>
-  <%= amount.call(:market_value, placeholder: label.call(:same)) %>
-  <%= purchase_row(:financed) do |row| %>
-    <%= select_tag :payment_method, options_for_select([[label.call(:cash), "cash"], [label.call(:credit), "credit"]], purchase.loan.to_d.positive? ? "credit" : "cash"),
-          class: control, "aria-labelledby": row.label_id, data: { switch: "financed" } %>
+  <%= purchase_number(f, :price, unit: :money, placeholder: "0") %>
+  <%= purchase_number(f, :market_value, unit: :money) %>
+  <%= purchase_row(:financed, field: "payment_method", width: :wide) do %>
+    <%= select_tag :payment_method, options_for_select([ [ label.call(:cash), "cash" ], [ label.call(:credit), "credit" ] ], purchase.loan.to_d.positive? ? "credit" : "cash"),
+          class: "form-field__input", data: { switch: "financed" } %>
   <% end %>
 <% elsif key == :financing %>
   <%= purchase_switch(:borrow, purchase.loan.to_d.positive?) %>
-  <div data-visible="financed" class="divide-y divide-current/10">
-    <%= purchase_row(:down) do |row| %>
-      <%= number_field_tag :down, purchase.price.to_d - purchase.loan.to_d, min: 0, step: 0.01, autocomplete: "off", class: control, "aria-labelledby": row.label_id %>
-    <% end %>
-    <%= purchase_slider(purchase, :apr, max: 15) %>
-    <%= purchase_row(:source) do %><span class="text-sm font-medium"><%= label.call(:auto) %></span><% end %>
-    <%= purchase_row(:interest_type) do %><span class="text-sm font-medium"><%= label.call(:fixed) %></span><% end %>
-    <%= amount.call(:monthly_payment, placeholder: label.call(:automatic)) %>
-    <%= purchase_slider(purchase, :term, min: 1, max: 50, limit: 50, unit: :number, step: 1) %>
-    <%= purchase_slider(purchase, :loan, max: purchase.kind == "vehicle" ? 80_000 : 800_000, limit: 10**15, step: 100, unit: :money) %>
-    <p class="text-sm text-secondary py-4" data-figure="payoff"></p>
+  <div data-visible="financed" class="divide-y divide-subdued">
+    <%= purchase_number(f, :down, unit: :money, value: purchase.price.to_d - purchase.loan.to_d, id: "down", name: nil) %>
+    <%= purchase_number(f, :loan, unit: :money, data: { blank: 0 }) %>
+    <%= purchase_number(f, :apr, unit: :percent, step: 0.25, max: 100, data: { blank: 0 }) %>
+    <%= purchase_number(f, :term, step: 1, min: 1, max: 50, data: { blank: purchase.term }) %>
+    <%= purchase_number(f, :monthly_payment, unit: :money) %>
+    <p class="text-sm text-secondary py-3" data-figure="payoff"></p>
   </div>
 <% elsif key == :usage %>
-  <%= purchase_row(:usage) do |row| %>
-    <%= f.select :usage, %w[personal secondary rental].map { |type| [ label.call(type), type ] }, {}, class: control, "aria-labelledby": row.label_id %>
+  <%= purchase_row(:usage, field: f.field_id(:usage), width: :wide) do %>
+    <%= f.select :usage, %w[personal secondary rental].map { |type| [ label.call(type), type ] }, label: false %>
   <% end %>
   <%= purchase_switch(:rent, purchase.rental_income?) %>
-  <div data-visible="rental"><%= amount.call(:monthly_rent) %></div>
+  <div data-visible="rental"><%= purchase_number(f, :monthly_rent, unit: :money, placeholder: "0") %></div>
 <% elsif key == :change %>
-  <%= purchase_row(:direction) do |row| %>
-    <%= select_tag :direction, options_for_select(%w[appreciate depreciate flat].map { |v| [label.call(v), v] }),
-          class: control, "aria-labelledby": row.label_id, data: { action: "input->purchase#direction" } %>
-  <% end %>
-  <%= purchase_slider(purchase, :growth, min: -100, max: 100, step: 0.1) %>
+  <%= purchase_number(f, :growth, unit: :percent, step: 0.5, min: -100, max: 100, data: { blank: 0 }) %>
   <% %i[maximum minimum].each do |field| %>
-    <%= tag.div data: { bound: field } do %>
-      <%= purchase_optional_amount(purchase, field, :none) %>
-    <% end %>
+    <%= tag.div(data: { bound: field }) { purchase_number(f, field, unit: :money, placeholder: label.call(:none)) } %>
   <% end %>
-  <p class="text-sm text-secondary py-4" data-figure="forecast"></p>
+  <p class="text-sm text-secondary py-3 privacy-sensitive" data-figure="forecast"></p>
 <% elsif key == :taxes %>
-  <%= purchase_slider(purchase, :property_tax, max: 5) %>
-  <%= purchase_optional_amount(purchase, :assessed_value, :market_value) %>
-  <%= purchase_optional_amount(purchase, :assessment_cap, :default, max: 100) %>
-  <p class="text-sm text-secondary py-4" data-figure="taxes"></p>
+  <%= purchase_number(f, :property_tax, unit: :percent, step: 0.05, max: 100, placeholder: "0") %>
+  <%= purchase_number(f, :assessed_value, unit: :money) %>
+  <%= purchase_number(f, :assessment_cap, unit: :percent, step: 0.5, max: 100, placeholder: label.call(:none)) %>
+  <p class="text-sm text-secondary py-3 privacy-sensitive" data-figure="taxes"></p>
 <% elsif key == :expenses %>
   <% %i[maintenance improvement insurance].each do |field| %>
-    <%= purchase_slider(purchase, field, max: 10) %>
+    <%= purchase_number(f, field, unit: :percent, step: 0.05, max: 100, placeholder: "0") %>
   <% end %>
-  <%= amount.call(:monthly_dues) %>
-  <p class="text-sm text-secondary py-4" data-figure="costs"></p>
+  <%= purchase_number(f, :monthly_dues, unit: :money, placeholder: "0") %>
+  <p class="text-sm text-secondary py-3 privacy-sensitive" data-figure="costs"></p>
 <% elsif key == :sale %>
-  <%= purchase_row(:selling) do |row| %>
-    <%= select_tag :sale_timing, options_for_select([[label.call(:never), "never"], [label.call(:schedule), "date"]], purchase.sell_on ? "date" : "never"),
-          class: control, "aria-labelledby": row.label_id, data: { switch: "selling" } %>
+  <%= purchase_row(:selling, field: "sale_timing", width: :wide) do %>
+    <%= select_tag :sale_timing, options_for_select([ [ label.call(:never), "never" ], [ label.call(:schedule), "date" ] ], purchase.sell_on ? "date" : "never"),
+          class: "form-field__input", data: { switch: "selling" } %>
   <% end %>
-  <div data-visible="selling" class="divide-y divide-current/10">
+  <div data-visible="selling" class="divide-y divide-subdued">
     <%= render "planning/purchases/date", f: f, key: :sell_on, dates: dates, purchase: purchase %>
-    <%= purchase_slider(purchase, :broker_fee, max: 10) %>
-    <%= amount.call(:selling_cost) %>
-    <%= purchase_row(:destination) do %><span class="text-sm font-medium"><%= label.call(:auto) %></span><% end %>
-    <p class="text-sm text-secondary py-4" data-figure="proceeds"></p>
+    <%= purchase_number(f, :broker_fee, unit: :percent, step: 0.5, max: 100, placeholder: "0") %>
+    <%= purchase_number(f, :selling_cost, unit: :money, data: { blank: 0 }) %>
+    <div class="py-3">
+      <p class="text-sm text-secondary privacy-sensitive" data-figure="proceeds"></p>
+      <p class="text-xs text-secondary"><%= label.call(:sale_hint) %></p>
+    </div>
   </div>
 <% elsif key == :recurrence %>
   <%= purchase_switch(:repeat, purchase.repeat_gap.present?) %>
-  <div data-visible="repeat" class="divide-y divide-current/10">
-    <%= amount.call(:repeat_gap, step: 1, max: 100) %>
-    <%= purchase_slider(purchase, :repeat_scale, min: -99, max: 100) %>
-    <%= amount.call(:repeat_until, min: Date.current.year, max: 9999, step: 1, placeholder: label.call(:end_plan)) %>
-    <p class="text-xs text-secondary py-4"><%= label.call(:repeat_hint) %></p>
+  <div data-visible="repeat" class="divide-y divide-subdued">
+    <%= purchase_number(f, :repeat_gap, step: 1, max: 100) %>
+    <%= purchase_number(f, :repeat_scale, unit: :percent, step: 1, min: -99, max: 100, placeholder: "0") %>
+    <%= purchase_number(f, :repeat_until, step: 1, min: Date.current.year, max: 9999, placeholder: label.call(:end_plan)) %>
+    <p class="text-xs text-secondary py-3"><%= label.call(:repeat_hint) %></p>
   </div>
 <% else %>
-  <%= amount.call(:closing_cost) %>
-  <%= amount.call(:annual_cost) %>
+  <%= purchase_number(f, :closing_cost, unit: :money, data: { blank: 0 }) %>
+  <%= purchase_number(f, :annual_cost, unit: :money, data: { blank: 0 }) %>
 <% end %>
-<% if %i[purchase financing].include?(key) %>
-  <div class="grid grid-cols-3 gap-2 py-4" aria-live="polite">
+<% if key.in?(%i[purchase financing]) %>
+  <dl class="grid grid-cols-3 gap-2 py-3" aria-live="polite">
     <% %i[upfront payment equity].each do |metric| %>
       <div>
-        <p class="text-xs text-secondary"><%= label.call(metric) %></p>
-        <output data-figure="<%= metric %>" class="block font-medium tabular-nums text-sm text-primary break-all"></output>
+        <dt class="text-xs text-secondary"><%= label.call(metric) %></dt>
+        <dd data-figure="<%= metric %>" class="text-sm font-medium text-primary tabular-nums break-words privacy-sensitive"></dd>
       </div>
     <% end %>
-  </div>
+  </dl>
 <% end %>

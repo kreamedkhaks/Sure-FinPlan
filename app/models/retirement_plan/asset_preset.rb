@@ -27,6 +27,14 @@ class RetirementPlan::AssetPreset < Data.define(:key, :group, :icon, :owned_kind
     I18n.t("planning.real_assets.types.#{key}")
   end
 
+  # Its name says what it is for.
+  def hint
+  end
+
+  def color
+    RetirementPlan::Belonging::COLORS.fetch(group == :valuables ? :other : group)
+  end
+
   def defaults
     vehicle = group == :vehicles
     defaults = { name: name, kind: vehicle ? "vehicle" : "home", preset: key,

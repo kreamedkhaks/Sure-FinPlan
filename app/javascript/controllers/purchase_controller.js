@@ -1,9 +1,9 @@
 import { Controller } from "@hotwired/stimulus";
 
+// What a purchase comes to while it is entered: a summary of its settings, each
+// opened in the summary's place. The server works out what is saved.
 export default class extends Controller {
   static targets = [
-    "title",
-    "actions",
     "heading",
     "menu",
     "navigation",
@@ -15,56 +15,17 @@ export default class extends Controller {
   static values = { currency: String, birth: Number, words: Object };
 
   connect() {
-    this.format = new Intl.NumberFormat(document.documentElement.lang || "en", {
+    const language = document.documentElement.lang || "en";
+    this.format = new Intl.NumberFormat(language, {
       style: "currency",
       currency: this.currencyValue,
-      maximumFractionDigits: 2,
+      trailingZeroDisplay: "stripIfInteger",
     });
-    this.summaryFormat = new Intl.NumberFormat(
-      document.documentElement.lang || "en",
-      {
-        style: "currency",
-        currency: this.currencyValue,
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
-      },
-    );
-    this.element.noValidate = true;
-    this.update();
-    if (!this.value("name")) this.rename();
-  }
-  leaveActions(event) {
-    if (!this.actionsTarget.contains(event.relatedTarget))
-      this.actionsTarget.open = false;
-  }
-  rename() {
-    this.actionsTarget.open = false;
-    this.titleTarget.hidden = true;
-    const input = this.field("name");
-    input.hidden = false;
-    input.focus();
-    input.select();
-  }
-  finishRename() {
-    const input = this.field("name");
-    const title = this.titleTarget.querySelector("span");
-    input.value = input.value.trim() || title.textContent.trim();
-    title.textContent = input.value;
-    this.titleTarget.hidden = false;
-    input.hidden = true;
-  }
-  optional(event) {
-    const input = this.field(event.target.dataset.optional);
-    input.hidden = event.target.value === "auto";
-    input.required = !input.hidden;
-    if (input.hidden) input.value = "";
-    else input.focus();
-  }
-  direction(event) {
-    const multiplier = { appreciate: 1, depreciate: -1, flat: 0 }[
-      event.target.value
-    ];
-    this.set("growth", multiplier * (Math.abs(this.number("growth")) || 1));
+    this.plain = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
+    this.monthFormat = new Intl.DateTimeFormat(language, {
+      month: "short",
+      year: "numeric",
+    });
     this.update();
   }
 
@@ -75,13 +36,20 @@ export default class extends Controller {
     return this.field(key)?.value ?? "";
   }
   number(key) {
-    return Number(this.value(key)) || 0;
+    return this.amount(this.field(key));
   }
-  set(key, value) {
-    const input = this.field(key);
+  // Amounts have their digits grouped while they are shown.
+  amount(input) {
+    return Number(input?.value.replace(/[,\s]/g, "")) || 0;
+  }
+  // The event stays on the field, where it groups the digits again.
+  put(input, value) {
     if (!input || input.value === String(value)) return;
     input.value = value;
-    if (input.type === "hidden") input.dispatchEvent(new Event("change"));
+    input.dispatchEvent(new Event("change"));
+  }
+  set(key, value) {
+    this.put(this.field(key), value);
   }
   toggle(key) {
     return this.element.querySelector(`[data-switch="${key}"]`);
@@ -103,7 +71,6 @@ export default class extends Controller {
     this.show(this.index + 1);
   }
   show(index) {
-    this.actionsTarget.open = false;
     const steps = this.stepTargets;
     const back = this.index;
     this.index = index;
@@ -121,16 +88,9 @@ export default class extends Controller {
       this.menuTarget.querySelectorAll("button")[back]?.focus();
     } else {
       this.headingTarget.textContent = steps[index].dataset.label;
-      steps[index].scrollTop = 0;
       this.headingTarget.focus({ preventScroll: true });
     }
-  }
-  month(event) {
-    const button = event.currentTarget;
-    const key = button.closest("[data-date]").dataset.date;
-    const year = this.value(key).slice(0, 4);
-    this.set(key, `${year}-${button.dataset.number.padStart(2, "0")}`);
-    this.update();
+    this.element.parentElement.scrollTop = 0;
   }
   date(event) {
     const key = event.currentTarget.closest("[data-date]").dataset.date;
@@ -147,26 +107,27 @@ export default class extends Controller {
     for (const block of this.element.querySelectorAll("[data-bound]")) {
       const key = block.dataset.bound;
       block.hidden =
-        this.field(key).hidden &&
-        (key === "maximum" ? growth <= 0 : growth >= 0);
+        !this.value(key) && (key === "maximum" ? growth <= 0 : growth >= 0);
     }
-    this.element.elements.namedItem("direction").value =
-      growth === 0 ? "flat" : growth > 0 ? "appreciate" : "depreciate";
     if (source === this.field("usage") && source.value === "rental")
       this.toggle("rent").checked = true;
     const price = this.number("price");
     const down = this.element.elements.namedItem("down");
     if (source === down) {
-      this.set("loan", Math.max(0, price - Number(down.value)).toFixed(2));
+      this.set("loan", Math.max(0, price - this.amount(down)).toFixed(2));
     } else if (
-      ["borrow", "financed"].includes(mode) &&
       financed.value === "credit" &&
-      !this.number("loan")
+      (["borrow", "financed"].includes(mode) || source === this.field("price"))
     ) {
-      this.set("loan", (price * 0.8).toFixed(2));
+      // Most of the price, until the loan is set to something else.
+      const loan = this.number("loan");
+      if (!loan || loan === this.suggested) {
+        this.suggested = Number((price * 0.8).toFixed(2));
+        this.set("loan", this.suggested);
+      }
     }
     const loan = financed.value === "credit" ? this.number("loan") : 0;
-    if (source !== down) down.value = (price - loan).toFixed(2);
+    if (source !== down) this.put(down, Number((price - loan).toFixed(2)));
     const selling = this.toggle("selling");
     const repeat = this.toggle("repeat");
     if (mode === "selling" && selling.value === "never") repeat.checked = false;
@@ -194,46 +155,60 @@ export default class extends Controller {
       );
     }
     for (const block of this.element.querySelectorAll("[data-date]")) {
-      const key = block.dataset.date;
-      const slider = block.querySelector("[data-year]");
-      if (source === slider)
-        this.set(key, `${slider.value}-${this.value(key).slice(5) || "01"}`);
-      const unit = source?.dataset.unit;
-      if (unit && block.contains(source) && source.value) {
-        const selected =
-          Number(source.value) + (unit === "age" ? this.birthValue : 0);
-        if (selected >= Number(slider.min) && selected <= 9999)
-          this.set(key, `${selected}-${this.value(key).slice(5) || "01"}`);
-      }
-      const year = Number(this.value(key).slice(0, 4));
-      for (const input of block.querySelectorAll("[data-unit]")) {
-        const age = input.dataset.unit === "age";
-        input.disabled = age && !this.birthValue;
-        if (source !== input || event.type === "change")
-          input.value = year ? year - (age ? this.birthValue : 0) : "";
-      }
-      for (const button of block.querySelectorAll("[data-number]")) {
-        button.setAttribute(
-          "aria-pressed",
-          String(
-            Number(button.dataset.number) === Number(this.value(key).slice(5)),
-          ),
-        );
-      }
-      slider.value = year || slider.min;
-      slider.style.setProperty(
-        "--slider-fill",
-        `${(100 * (slider.value - slider.min)) / (slider.max - slider.min)}%`,
-      );
-      block.querySelector("output").textContent =
-        year && this.birthValue
-          ? this.wordsValue.age.replace("{age}", year - this.birthValue)
-          : "";
+      this.updateDate(block, event);
     }
-    if (price)
-      this.element.querySelector("#purchase_price").setCustomValidity("");
-    this.field("market_value").placeholder = this.format.format(price);
+    this.checkDates(flags.selling);
+    this.field("market_value").placeholder = this.plain.format(price);
+    this.field("assessed_value").placeholder = this.plain.format(
+      this.number("market_value") || price,
+    );
     this.preview(price, loan, flags);
+  }
+  // A month's fields, its slider and its age say the same, whichever is used.
+  updateDate(block, event) {
+    const key = block.dataset.date;
+    const source = event?.target;
+    const slider = block.querySelector("[data-year]");
+    const unit = block.contains(source) && source.dataset.unit;
+    let [year, month] = this.value(key).split("-");
+    if (source === slider) year = slider.value;
+    if (unit === "month") month = source.value.padStart(2, "0");
+    if (["year", "age"].includes(unit) && source.value) {
+      const entered =
+        Number(source.value) + (unit === "age" ? this.birthValue : 0);
+      if (entered >= Number(slider.min) && entered <= 9999) year = entered;
+    }
+    if (year) this.set(key, `${year}-${month || "01"}`);
+
+    const shown = {
+      month: Number(month) || 1,
+      year: year || "",
+      age: year && this.birthValue ? year - this.birthValue : "",
+    };
+    for (const input of block.querySelectorAll("[data-unit]")) {
+      if (input.dataset.unit === "age") input.disabled = !this.birthValue;
+      // A year being typed is left alone until it is done.
+      if (source !== input || event.type === "change")
+        input.value = shown[input.dataset.unit];
+    }
+    slider.value = year || slider.min;
+    slider.style.setProperty(
+      "--slider-fill",
+      `${(100 * (slider.value - slider.min)) / (slider.max - slider.min)}%`,
+    );
+  }
+  checkDates(selling) {
+    const now = new Date();
+    const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const buy = this.value("buy_on");
+    const saved = this.field("buy_on").closest("[data-date]").dataset.saved;
+    this.refuse("buy_on", buy <= thisMonth && buy !== saved, "future");
+    this.refuse("sell_on", selling && this.value("sell_on") <= buy, "after");
+  }
+  refuse(key, refused, word) {
+    this.element
+      .querySelector(`#${key}_month`)
+      .setCustomValidity(refused ? this.wordsValue[word] : "");
   }
   preview(price, loan, flags) {
     const money = (amount) => this.format.format(amount);
@@ -308,10 +283,9 @@ export default class extends Controller {
           : words.insufficient,
       proceeds: words.proceeds.replace("{value}", money(proceeds)),
     };
-    this.field("monthly_payment").placeholder = figures.payment;
+    this.field("monthly_payment").placeholder = this.plain.format(payment);
     figures.taxes = money(taxes) + words.year;
     figures.costs = money(costs) + words.year;
-    const full = this.summaryFormat;
     const change =
       n("growth") < 0
         ? words.falls
@@ -319,13 +293,14 @@ export default class extends Controller {
           ? words.rises
           : words.flat;
     const summaries = {
-      purchase: words.bought.replace("{value}", full.format(price)),
-      financing:
-        !flags.financed && price
-          ? words.cash
-          : words.finance
-              .replace("{apr}", flags.financed ? n("apr") : 0)
-              .replace("{value}", full.format(payment)),
+      purchase: price
+        ? `${this.monthName("buy_on")} \u00b7 ${money(price)}`
+        : words.unpriced,
+      financing: !flags.financed
+        ? words.cash
+        : words.finance
+            .replace("{apr}", n("apr"))
+            .replace("{value}", money(payment)),
       usage: [
         this.field("usage")?.selectedOptions[0]?.text,
         flags.rental && n("monthly_rent")
@@ -343,7 +318,7 @@ export default class extends Controller {
               .replace("{insurance}", n("insurance"))
               .replace("{maintenance}", n("maintenance")),
       sale: flags.selling
-        ? `${this.value("sell_on")} \u00b7 ${figures.proceeds}`
+        ? `${this.monthName("sell_on")} \u00b7 ${figures.proceeds}`
         : words.keep,
       recurrence: flags.repeat
         ? words.gap.replace("{years}", n("repeat_gap"))
@@ -364,17 +339,16 @@ export default class extends Controller {
     for (const el of this.element.querySelectorAll("[data-figure]"))
       el.textContent = figures[el.dataset.figure];
   }
+  monthName(key) {
+    const [year, month] = this.value(key).split("-").map(Number);
+    return year ? this.monthFormat.format(new Date(year, month - 1)) : "";
+  }
   check(event) {
-    if (!this.number("price")) {
-      event.preventDefault();
-      this.show(0);
-      const input = this.element.querySelector("#purchase_price");
-      input.setCustomValidity(this.wordsValue.price);
-      input.reportValidity();
-      input.addEventListener("input", () => input.setCustomValidity(""), {
-        once: true,
-      });
-      return;
+    // Typing in the field again takes this back.
+    if (!this.number("price"))
+      this.field("price").setCustomValidity(this.wordsValue.price);
+    for (const input of this.element.querySelectorAll("[data-blank]")) {
+      if (!input.value.trim()) this.put(input, input.dataset.blank);
     }
     if (!this.toggle("rent")?.checked) this.set("monthly_rent", "");
     if (this.toggle("financed").value === "cash") {
@@ -391,13 +365,12 @@ export default class extends Controller {
       this.set("repeat_until", "");
       this.set("repeat_scale", 0);
     }
-    this.field("sell_on").required = this.toggle("selling").value === "date";
-    const invalid = this.element.querySelector("input:invalid");
-    if (invalid) {
-      event.preventDefault();
-      this.show(this.stepTargets.findIndex((step) => step.contains(invalid)));
-      if (invalid === this.field("name")) this.rename();
-      invalid.reportValidity();
-    }
+    const invalid = this.element.querySelector("input:invalid, select:invalid");
+    if (!invalid) return;
+
+    event.preventDefault();
+    const step = this.stepTargets.findIndex((one) => one.contains(invalid));
+    if (step >= 0) this.show(step);
+    invalid.reportValidity();
   }
 }

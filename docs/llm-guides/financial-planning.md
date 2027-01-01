@@ -156,7 +156,7 @@ Controllers and routes:
 Views and JavaScript:
 
 - `app/models/retirement_plan/belonging.rb`: a property, vehicle, valuable or debt as Planning adds and changes it. It is saved as an account, and has the icon, group and color every planning page shows it with. `Outlook#net_worth(changed:)` draws one that isn't saved.
-- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart. `PanelComponent` is one of its items opened in place of the list: rows, and a section for each further step that unfolds where it is. `TimelineComponent` is when an item starts and ends, as handles that snap to milestones: a drag goes by whole years. `MomentFieldComponent` is the menu for either end: now, a milestone, an age or a month. `NumberFieldComponent` is an amount or a percentage, with arrows that change it by a step that suits its size.
+- `app/components/retirement_plans/`: charts, milestones, taxes, comparison and simulated markets. `SectionComponent` is the layout every step with a list beside a chart shares, and draws the same items as cards under the overview's chart. `PanelComponent` is one of its items opened in place of the list: rows, and a section for each further step that unfolds where it is. `TimelineComponent` is when an item starts and ends, as handles that snap to milestones: a drag goes by whole years. `MomentFieldComponent` is the menu for either end: now, a milestone, an age or a month. `NumberFieldComponent` is an amount or a percentage, with arrows that change it by a step that suits its size. `DialogPanelComponent` is the popup for adding something in steps: a header with its icon and name, a body that scrolls, and Cancel beside the button that saves. `ChooserComponent` lists what can be added, with an optional search.
 - `app/views/planning/`, `app/views/retirement_plans/`, with the planner's panel in `inputs/` and its fields in `PlanInputsHelper`.
 - `app/views/layouts/shared/_mode_switch.html.erb`, `_planning_sidebar.html.erb`; `_planning_steps.html.erb` for the steps on a phone; `ApplicationHelper#planning_nav_items` for the menu.
 - `app/javascript/controllers/`: `plan_setup*`, `plan_inputs`, `projection_chart`, `milestone_form`, `contribution_form`, `account_setting_form`, `retirement_stream_form`, `plan_timeline`, `number_step` and `tax_home` controllers.
@@ -363,12 +363,18 @@ is the signed-in user. **Plan a purchase** creates a plan-owned purchase only.
 Both use the searchable `AssetPreset` chooser. The original asset and debt
 picker remains available. Copies and What If drafts have independent purchases.
 
+Both open in `DialogPanelComponent`, in the `modal` frame. Forms in it submit
+inside the frame, so a refused one keeps its place over the page, and
+`frame_redirect_to` leaves the popup after saving. Planned purchases are listed
+with the other assets and open in the same popup.
+
 The purchase editor opens on a summary of nine settings for property and eight
-for other assets. Open a row to edit it, then use Back or the page counter to
-return to the summary. The pencil renames the asset. New House presets start
+for other assets. Open a row to edit it, then use the arrows beside the page
+counter, or the arrow back to the summary. The name is edited in the header.
+Financing suggests a loan of 80% of the price until a down payment is typed. New House presets start
 with 3.9% appreciation, 1.45% tax, 0.43% insurance and 1% maintenance. These
 are editable examples. The preset never changes a saved purchase. Dates chosen from milestones and ages are snapshots.
-Sliders and typed amounts drive instant nominal estimates. The server validates
+Typed amounts drive instant nominal estimates. The server validates
 and calculates the saved projection. The `assumptions` object defaults to empty
 for older purchases. Valuables and other presets use the existing home financing
 columns but contribute to the other assets total, outside property and vehicles.

@@ -2,7 +2,7 @@
 # beside the assets' chart. Found by its account. A property has more to it, and
 # opens as a home once it is there.
 class Planning::BelongingsController < ApplicationController
-  include PlanningAccountSaves
+  include PlanningAccountSaves, StreamExtensions
 
   before_action :require_account_creation!, only: %i[choose new create]
   before_action :set_account, only: %i[edit update]
@@ -27,7 +27,8 @@ class Planning::BelongingsController < ApplicationController
     @belonging = belonging(kind: entered_kind, **entered)
 
     if @belonging.save
-      redirect_to after_adding, status: :see_other, notice: t(".success", name: @belonging.name)
+      # The dialog's form stays in its frame, so that a mistake is shown over the page.
+      frame_redirect_to after_adding, notice: t(".success", name: @belonging.name)
     elsif params[:owned] == "1"
       render :owned, status: :unprocessable_entity
     else

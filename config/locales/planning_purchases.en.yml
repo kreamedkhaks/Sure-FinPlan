@@ -30,30 +30,29 @@ en:
         hint: This creates an Everyday account shared across your plans. Enter its current value.
     purchases:
       choose:
-        search: Search real assets
-        back: All categories
-        property: Real estate
-        property_hint: Homes, rentals and land
+        search: Search assets
+        back: All assets
+        property: Property
         vehicles: Vehicles
-        vehicles_hint: Cars, motorcycles and boats
         valuables: Valuables
-        valuables_hint: Jewelry, art and more
         other: Other assets
-        other_hint: Equipment or a custom asset
         empty: No matching assets. Try another search.
       date:
         year: Year
         age: Age
-        specific: Choose an age or month
+        month: Month
         dates: Choose a milestone to copy its current date. Later milestone changes won’t move this date.
+      create:
+        success: "%{name} added to your plan"
+      update:
+        success: "%{name} updated"
+      destroy:
+        success: "%{name} removed from your plan"
+      due:
+        review: "The purchase month for %{name} has arrived. If you added it to Everyday, remove this planned purchase to avoid counting it twice."
       list:
         title: Planned purchases
-        hint: See how buying or selling affects your plan. Everyday accounts stay unchanged.
-        home: Plan a home purchase
-        vehicle: Plan a vehicle purchase
-        edit: Edit
-        review: "The purchase month for %{name} has arrived. If you added it to Everyday, remove this planned purchase to avoid counting it twice."
-        summary: "%{date} · %{price} · %{upfront} upfront"
+        summary: "%{date} · %{upfront} upfront"
         payment: "Loan payment %{amount}/mo"
         sale: "Sale in %{date} nets %{amount}"
       form:
@@ -61,37 +60,21 @@ en:
         vehicle: Vehicle purchase
         title: Plan a purchase
         edit: Edit purchase
-        hint: Enter upfront fees in addition to the purchase price. Cash flows follow the plan’s normal account order.
-        all: Back
-        add: Add
-        rename: Rename
-        actions: Asset actions
-        auto: Automatic
-        fixed: Fixed rate
-        source: Down Payment Source
-        interest_type: Interest Type
-        destination: Send Proceeds To
+        all: All settings
+        add: Add to plan
         rent: Generate rental income
-        direction: Change
-        appreciate: Appreciate
-        depreciate: Depreciate
-        flat: No change
         cash: Pay in full
         credit: Financed
         none: None
-        default: Default
-        custom: Custom
         never: Never
         schedule: Choose a date
         help:
-          buy_on: When you’ll buy this asset, starting next month
+          buy_on: Next month or later
           price: The amount you’ll pay for the asset
-          market_value: What the asset will be worth when you buy it
+          market_value: What it will be worth when you buy it. Leave blank for the same as the price.
           financed: How you’ll pay for the purchase
-          borrow: Borrow part or all of the purchase price
-          down: The amount you’ll pay upfront
-          source: The plan uses its normal cash flow and account order.
-          interest_type: Interest accrues monthly on the outstanding balance.
+          borrow: Borrow part or all of the price at a fixed rate
+          down: What you’ll pay upfront, from the plan’s usual accounts
           loan: The amount left to finance after your down payment
           apr: The yearly interest rate on the loan
           term: Used to calculate payments when the monthly amount is blank
@@ -99,13 +82,12 @@ en:
           usage: How you plan to use this property
           rent: Earn income from all or part of the property
           monthly_rent: Gross rent before expenses, treated as ordinary income
-          direction: How the asset’s value changes each year
-          growth: Annual percentage change, negative for depreciation
+          growth: Use a minus for something that loses value
           maximum: Stop increasing at this value
           minimum: Stop depreciating at this value
           property_tax: Percentage of assessed value paid each year
-          assessed_value: Enter a different tax valuation or use market value
-          assessment_cap: Maximum yearly increase in assessed value (%)
+          assessed_value: The value taxed in the first year. Leave blank to use the market value.
+          assessment_cap: The most the assessed value can rise in a year
           maintenance: Repairs and routine upkeep as a percentage of value
           improvement: Annual spending as a percentage of value. Include any added value in the growth rate.
           insurance: Annual premiums as a percentage of value
@@ -114,7 +96,6 @@ en:
           sell_on: Choose a month after purchase
           broker_fee: Percentage of the sale price paid in fees
           selling_cost: Additional fixed costs deducted from the sale
-          destination: The proceeds enter plan cash flow after costs and loan payoff. Capital gains taxes are excluded.
           repeat: Replace this asset after selling it
           repeat_gap: Years from sale to the next purchase
           repeat_scale: Percentage adjustment for each replacement
@@ -127,17 +108,18 @@ en:
           purchase: Purchase
           financing: Financing
           usage: Usage
-          change: Change Over Time
+          change: Change over time
           taxes: Taxes
           expenses: Expenses
           sale: Sale
           recurrence: Recurrence
-          more: More Options
+          more: More options
         words:
-          age: "Age {age}"
           position: "{page} of {count}"
           price: Enter a purchase price greater than zero.
-          bought: "Bought for {value}"
+          unpriced: Set a date and price
+          future: Choose next month or later.
+          after: Choose a month after the purchase.
           finance: "{apr}% APR, {value} a month"
           rises: "Appreciates {rate}% a year"
           falls: "Depreciates {rate}% a year"
@@ -159,53 +141,70 @@ en:
         upfront: Cash upfront
         payment: Monthly loan
         equity: Initial equity
-        same: Same as price
-        market_value: Market Value
-        financed: Payment Method
+        market_value: Market value
+        financed: Payment method
         borrow: Use a fixed-rate loan
-        down: Down Payment
-        usage: Property Type
-        personal: Primary Residence
-        rental: Rental Property
+        down: Down payment
+        usage: Property type
+        personal: Primary residence
+        rental: Rental property
         secondary: Second property
         monthly_rent: Monthly rental income
-        rent_hint: Rent is ordinary income under bracket taxes. Residence-specific tax exemptions are excluded.
         minimum: Minimum
         maximum: Maximum
-        property_tax: Yearly Property Tax
-        assessed_value: Assessed Value
-        assessment_cap: Reassessment Behavior
-        maintenance: Yearly Maintenance Costs
-        insurance: Yearly Insurance Costs
-        improvement: Yearly Improvement Costs
-        monthly_dues: Monthly HOA Fees
-        cost_hint: Percentages apply each year to the asset’s projected value. Improvements count as spending. Include any increase in value in the growth rate.
+        property_tax: Yearly property tax
+        assessed_value: Assessed value
+        assessment_cap: Yearly rise in assessed value, at most
+        maintenance: Yearly maintenance costs
+        insurance: Yearly insurance costs
+        improvement: Yearly improvement costs
+        monthly_dues: Monthly HOA fees
         selling: Timing
-        broker_fee: Broker’s Fee
+        broker_fee: Broker’s fee
         repeat: Repeat
         repeat_hint: Each purchase keeps the same holding period. A zero gap replaces the asset in the sale month. Set the sale month under Sale.
-        repeat_gap: Years Between
-        repeat_scale: Scaling
+        repeat_gap: Years between
+        repeat_scale: Change in cost each time
         repeat_until: Until
         end_plan: End of plan
         name: Name
-        buy_on: Purchase Date
-        price: Purchase Price
+        buy_on: Purchase date
+        price: Purchase price
         closing_cost: Upfront costs
-        growth: Per Year
-        financing: Financing and ownership
-        loan_hint: Enter zero for a cash purchase. The plan pays the difference upfront and starts fixed monthly payments in the purchase month.
+        growth: Change each year
         loan: Amount borrowed
-        apr: Annual Percentage Rate
-        term: Years to Pay Off
-        monthly_payment: Monthly Payment
-        automatic: Calculate from term
+        apr: Interest rate
+        term: Years to pay off
+        monthly_payment: Monthly payment
         annual_cost: Fixed annual ownership costs
-        sale: Optional sale
-        sale_hint: A sale uses the projected value less selling costs and the remaining loan. Taxes on gains are excluded.
+        sale_hint: The proceeds go into the plan’s cash flow. Taxes on gains are excluded.
         sell_on: Sale month
         selling_cost: Selling costs
         save: Save purchase
-        cancel: Close
         delete: Remove purchase
         confirm: Remove this purchase and its financing from the plan?
+  activerecord:
+    errors:
+      models:
+        retirement_plan/purchase:
+          attributes:
+            buy_on:
+              invalid: must be next month or later
+            minimum:
+              invalid: can’t be more than what it is worth when you buy it
+            maximum:
+              invalid: can’t be less than what it is worth when you buy it
+            monthly_payment:
+              invalid: must pay off the loan within 50 years
+            repeat_until:
+              invalid: can’t be before the sale
+  activemodel:
+    attributes:
+      retirement_plan/belonging:
+        purchased_on: Purchase date
+    errors:
+      models:
+        retirement_plan/belonging:
+          attributes:
+            purchased_on:
+              invalid: must be a day before today

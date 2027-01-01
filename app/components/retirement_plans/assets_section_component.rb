@@ -40,6 +40,10 @@ class RetirementPlans::AssetsSectionComponent < ViewComponent::Base
   end
 
   def groups
+    [ *held_groups, *planned_group ]
+  end
+
+  def held_groups
     COLORS.keys.filter_map do |key|
       rows = rows_by_group.fetch(key, [])
       next if rows.empty?
@@ -79,6 +83,21 @@ class RetirementPlans::AssetsSectionComponent < ViewComponent::Base
   end
 
   private
+    # What the plan buys later, which is nobody's account yet.
+    def planned_group
+      purchases = plan.purchases.reject(&:new_record?).sort_by(&:buy_on)
+      return if purchases.empty?
+
+      RetirementPlans::SectionComponent::Group.new(
+        key: :planned, name: t("planning.purchases.list.title"), color: "var(--color-planning)", items: purchases.map { |purchase|
+          RetirementPlans::SectionComponent::Item.new(
+            id: purchase.id, name: purchase.name, icon: purchase.icon, summary: helpers.planned_purchase_summary(purchase), amount: Money.new(purchase.price, currency).format(precision: 0),
+            href: helpers.edit_planning_purchase_path(purchase, plan_id: plan.id), frame: :modal
+          )
+        }
+      )
+    end
+
     def rows_by_group
       @rows_by_group ||= account_roles.groups.flat_map(&:rows).reject { |row| row.switchable? }.group_by { |row| RetirementPlan::Belonging.kind_of(row.account).group }
     end
