@@ -53,7 +53,7 @@ class Planning::TaxStrategiesController < ApplicationController
 
   # A few seconds of the search, in a frame that asks again until it is done.
   def results
-    saved = @retirement_plan.with_saved_strategy
+    saved = @retirement_plan.with_saved_strategy(as_of: @as_of)
     @results = RetirementPlan::OptimizerCache.advance(saved, goal: @goal, depth: @depth, balance_sheet: balance_sheet, as_of: @as_of)
     @optimizer = RetirementPlan::Optimizer.new(saved, goal: @goal, depth: @depth, balance_sheet: balance_sheet, as_of: @as_of)
   end
@@ -85,7 +85,7 @@ class Planning::TaxStrategiesController < ApplicationController
       common = RetirementPlan::CommonStrategies::ALL[params[:common]]
       return none.merge(common) if common
 
-      sent = params.require(:retirement_plan).permit(*RetirementPlan::TaxStrategies::STRATEGY_ATTRIBUTES, **LISTS.index_with([]))
+      sent = params.require(:retirement_plan).permit(*RetirementPlan::TaxStrategies::FORM_FIELDS, **LISTS.index_with([]))
       LISTS.each { |list| sent[list] = sent[list].compact_blank if sent.key?(list) }
       params[:editing] ? sent : none.merge(sent.to_h)
     end

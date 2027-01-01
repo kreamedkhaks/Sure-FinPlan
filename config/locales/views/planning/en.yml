@@ -226,7 +226,7 @@ en:
         harvests:
           draw_on: Harvest in
           all: All taxable accounts
-        time_range_hint: Leave both blank to act at any time during the plan.
+        time_range_hint: Leave both at Any to act at any time during the plan. A milestone starts or stops it on the next January 1.
         cap: Annual cap
         cap_hint: The most to move in one year, in today's money.
     tax_strategies:
@@ -293,9 +293,9 @@ en:
         limits: Constraints
         modules: Modules
         time_range: Time range
-        time_range_hint: Leave both blank to let the strategy act at any time during the plan.
-        from_age: From age
-        until_age: Until age
+        time_range_hint: Leave both at Any to let the strategy act at any time during the plan. A milestone starts or stops it on the next January 1.
+        starts: From
+        stops: Until
         yearly_cap: "Most a year (%{currency})"
         any: Any
         save: Save

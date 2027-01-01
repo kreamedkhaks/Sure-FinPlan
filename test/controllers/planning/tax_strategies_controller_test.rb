@@ -122,9 +122,37 @@ class Planning::TaxStrategiesControllerTest < ActionDispatch::IntegrationTest
     follow_strategy
     get edit_planning_tax_strategy_path(plan_id: @plan.id), headers: { "Turbo-Frame" => "drawer" }
     assert_select "#strategy-settings [name='retirement_plan[harvests_yearly_cap]']"
-    assert_select "#strategy-settings [name='retirement_plan[strategy_from_age]']"
+    RetirementPlan::StrategyWindows::FIELDS.each { |field| assert_select "#strategy-settings [name='retirement_plan[#{field}]']", count: 1 }
 
     patch planning_tax_strategy_path(plan_id: @plan.id, editing: true), params: { retirement_plan: { conversions_from_age: "70", conversions_until_age: "65" } }
+    assert_response :unprocessable_entity
+    assert_nil @plan.reload.what_if
+  end
+
+  test "a window can follow a milestone, in a What If with its own copy of it" do
+    follow_strategy
+    move = @plan.custom_milestones.create!(name: "Move", criteria_attributes: [ { subject: "year", operator: "in", year: Date.current.year + 4 } ])
+    get edit_planning_tax_strategy_path(plan_id: @plan.id), headers: { "Turbo-Frame" => "drawer" }
+    assert_select "#strategy-settings button[data-anchor='#{move.id}']", text: /Move/, count: RetirementPlan::StrategyWindows::ENDS.size * 2
+
+    patch planning_tax_strategy_path(plan_id: @plan.id, editing: true),
+          params: { retirement_plan: { conversions_from_anchor: move.id, conversions_from_year: "", conversions_until_anchor: "", conversions_until_year: (Date.current.year + 8).to_s, strategy_until_anchor: "retirement" } }
+    draft = @plan.reload.what_if
+    copy = draft.custom_milestones.sole
+    assert_not_equal move, copy
+    assert_equal [ copy.id, nil, 70, "retirement" ], [ draft.conversions_from_anchor, draft.conversions_from_age, draft.conversions_until_age, draft.strategy_until_anchor ]
+    assert_empty @plan.strategy_anchors
+
+    get planning_tax_strategy_path(plan_id: draft.id)
+    assert_select "#strategy-overview", text: /Until retirement.*Converts from Move to age 70/m
+  end
+
+  test "another plan's milestone is refused" do
+    follow_strategy
+    other = RetirementPlan.create!(user: @user, main: false, name: "Other")
+    theirs = other.custom_milestones.create!(name: "Theirs", criteria_attributes: [ { subject: "year", operator: "in", year: 2040 } ])
+    patch planning_tax_strategy_path(plan_id: @plan.id, editing: true), params: { retirement_plan: { conversions_from_anchor: theirs.id } }
+
     assert_response :unprocessable_entity
     assert_nil @plan.reload.what_if
   end

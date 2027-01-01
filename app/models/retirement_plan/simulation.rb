@@ -227,6 +227,10 @@ class RetirementPlan::Simulation
     def with_return_step(step)
       with(pool: pool.with_return_step(step))
     end
+
+    def with_moments(moments)
+      strategy&.linked? ? with(strategy: strategy.with_moments(moments)) : self
+    end
   end
 
   def initialize(as_of:, current_assets:, annual_contribution:, expected_annual_return:, inflation_rate:, streams:, retirement_year:, birth_year:, end_age:, retirement_on: nil, savings: nil, moments: {}, accounts: nil, taxes: nil, health: nil, savings_mix: nil, limits: nil)
@@ -235,7 +239,7 @@ class RetirementPlan::Simulation
     @annual_contribution = annual_contribution.to_d
     @savings = savings
     @moments = moments
-    @accounts = accounts
+    @accounts = accounts&.with_moments(moments)
     @taxes = taxes&.with_moments(moments)
     @health = health.with_taxes(@taxes) if health && taxes && streams.any?(&:coverage)
     # Its limits are something a strategy can aim for without any insurance.

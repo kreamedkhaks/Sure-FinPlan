@@ -80,11 +80,11 @@ class RetirementPlan::OptimizerTest < ActiveSupport::TestCase
     @plan.update!(strategy_bracket: 12, strategy_converts: true)
     draft = @plan.start_what_if!
     draft.update!(strategy_bracket: 24, end_age: 85)
-    saved = draft.with_saved_strategy
+    saved = draft.with_saved_strategy(as_of: Date.current)
 
     assert_equal [ 12, 85 ], [ saved.strategy_bracket, saved.end_age ]
     assert_equal 24, draft.reload.strategy_bracket
-    assert_same @plan, @plan.with_saved_strategy
+    assert_same @plan, @plan.with_saved_strategy(as_of: Date.current)
   end
 
   test "searching saves nothing" do

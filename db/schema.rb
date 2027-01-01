@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_200000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2499,6 +2499,8 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_200000) do
     t.string "tax_state"
     t.string "tax_place"
     t.decimal "tax_local_rate", precision: 6, scale: 5
+    t.uuid "copied_from_id"
+    t.index ["copied_from_id"], name: "index_retirement_plan_milestones_on_copied_from_id"
     t.index ["retirement_plan_id"], name: "index_retirement_plan_milestones_on_retirement_plan_id"
     t.check_constraint "tax_local_rate IS NULL OR tax_local_rate >= 0::numeric AND tax_local_rate < 1::numeric", name: "chk_retirement_plan_milestones_tax_local_rate"
   end
@@ -2674,6 +2676,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_200000) do
     t.uuid "harvests_account_ids", default: [], null: false, array: true
     t.integer "harvests_gains_limit"
     t.jsonb "savings_targets", default: [], null: false
+    t.jsonb "strategy_anchors", default: {}, null: false
     t.index ["savings_account_id"], name: "index_retirement_plans_on_savings_account_id"
     t.index ["user_id", "name"], name: "index_retirement_plans_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_retirement_plans_on_user_id", unique: true, where: "main"
@@ -2692,6 +2695,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_200000) do
     t.check_constraint "inflation_rate > '-1'::integer::numeric AND inflation_rate <= 1::numeric", name: "chk_retirement_plans_inflation_rate"
     t.check_constraint "insurance_household_size IS NULL OR insurance_household_size > 0", name: "chk_retirement_plans_insurance_household_size"
     t.check_constraint "jsonb_typeof(savings_targets) = 'array'::text", name: "chk_retirement_plans_savings_targets"
+    t.check_constraint "jsonb_typeof(strategy_anchors) = 'object'::text", name: "chk_retirement_plans_strategy_anchors"
     t.check_constraint "mode::text = ANY (ARRAY['traditional'::character varying::text, 'fire'::character varying::text])", name: "chk_retirement_plans_mode"
     t.check_constraint "part_time_share >= 0::numeric AND part_time_share < 1::numeric", name: "chk_retirement_plans_part_time_share"
     t.check_constraint "partner_birth_month IS NULL OR partner_birth_month >= 1 AND partner_birth_month <= 12", name: "chk_retirement_plans_partner_birth_month"
@@ -3810,6 +3814,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_200000) do
   add_foreign_key "retirement_plan_milestone_criteria", "accounts", on_delete: :nullify
   add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "milestone_id", on_delete: :cascade
   add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "other_milestone_id"
+  add_foreign_key "retirement_plan_milestones", "retirement_plan_milestones", column: "copied_from_id", on_delete: :nullify
   add_foreign_key "retirement_plan_milestones", "retirement_plans", on_delete: :cascade
   add_foreign_key "retirement_plan_purchases", "retirement_plan_milestones", column: "buy_milestone_id"
   add_foreign_key "retirement_plan_purchases", "retirement_plan_milestones", column: "repeat_until_milestone_id"

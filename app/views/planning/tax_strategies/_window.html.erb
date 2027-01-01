@@ -1,0 +1,12 @@
+<%# locals: (f:, plan:, prefix:) %>
+<%# When a part of the strategy starts and stops: a year, an age, or a milestone to follow. %>
+<div class="grid grid-cols-2 gap-3">
+  <% RetirementPlan::StrategyWindows::ENDS.fetch(prefix).zip([ [ :starts, 1 ], [ :stops, 12 ] ]) do |name, (side, blank_month)| %>
+    <div class="min-w-0 space-y-1">
+      <label class="block text-xs text-secondary" for="<%= name %>_chosen"><%= t("planning.tax_strategies.edit.#{side}") %></label>
+      <%= render RetirementPlans::MomentMenuComponent.new(form: f, id: "#{name}_chosen", fields: { anchor: :"#{name}_anchor", year: :"#{name}_year" }, marks: strategy_marks(plan), wide: true, blank_month: blank_month,
+                                                          unset: RetirementPlans::MomentMenuComponent::Unset.new(text: t("planning.tax_strategies.edit.any"), icon: "infinity"),
+                                                          **strategy_years(plan), milestones_url: planning_milestones_path(plan_id: plan.id)) %>
+    </div>
+  <% end %>
+</div>

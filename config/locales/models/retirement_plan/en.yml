@@ -101,6 +101,9 @@ en:
         end_offset_years: Years after the end
     errors:
       models:
+        retirement_plan:
+          not_in_plan: must follow a milestone of this plan
+          same_milestone: "can't follow the milestone it starts with"
         retirement_plan/milestone:
           attributes:
             base:

@@ -72,6 +72,34 @@ class PlanningTaxStrategyTest < ApplicationSystemTestCase
     assert_equal [ accounts(:investment).id ], @plan.reload.what_if.conversions_account_ids
   end
 
+  test "conversions follow a milestone, and a year takes its place" do
+    year = Date.current.year
+    @plan.update!(strategy_bracket: 12, strategy_converts: true)
+    @plan.custom_milestones.create!(name: "Move", criteria_attributes: [ { subject: "year", operator: "in", year: year + 4 } ])
+    visit planning_roth_conversions_path
+    find("#module-settings-card").click
+    find("#conversions_from_chosen").click
+    find("button[data-anchor]", text: "Move").click
+    assert_selector "#conversions_from_chosen", text: "Move"
+    find("#conversions_until_chosen").click
+    fill_in I18n.t("planning.moment.search"), with: "70"
+    send_keys :enter
+    assert_selector "#conversions_until_chosen", text: (year + 8).to_s
+    within("#module-settings") { click_button I18n.t("planning.tax_strategies.edit.save") }
+
+    assert_selector "#module-settings-card", text: "Converts from Move to age 70", wait: 30
+    draft = @plan.reload.what_if
+    assert_equal [ draft.custom_milestones.sole.id, 70 ], [ draft.conversions_from_anchor, draft.conversions_until_age ]
+
+    find("#module-settings-card").click
+    find("#conversions_from_chosen").click
+    fill_in I18n.t("planning.moment.search"), with: (year + 2).to_s
+    send_keys :enter
+    within("#module-settings") { click_button I18n.t("planning.tax_strategies.edit.save") }
+    assert_selector "#module-settings-card", text: "Converts from 64 to 70", wait: 30
+    assert_empty draft.reload.strategy_anchors
+  end
+
   test "another figure changes one chart and leaves the other" do
     @plan.update!(strategy_bracket: 12, strategy_converts: true)
     visit planning_tax_strategy_path

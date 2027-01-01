@@ -16,13 +16,21 @@ en:
       surcharge: "below IRMAA cliff %{number}"
       subsidy: "below %{limit}% FPL"
       income: "to %{amount} of taxable income"
+    windows:
+      strategy: Tax strategy
+      conversions: Roth conversions
+      shields: Withdrawal shielding
+      harvests: Gain harvesting
     chips:
+      age: "age %{age}"
+      retirement: retirement
       gains: "Gains at %{rate}%"
       niit: No NIIT
       surcharge: "Below IRMAA cliff %{number}"
       subsidy: "Below %{limit}% FPL"
       strategy:
         between: "Ages %{from} to %{to}"
+        between_named: "From %{from} to %{to}"
         from: "From %{from}"
         until: "Until %{to}"
       converts:

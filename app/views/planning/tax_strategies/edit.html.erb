@@ -30,7 +30,7 @@
                 <%= f.toggle "strategy_#{one}", "aria-labelledby": row.label_id, "aria-describedby": row.hint_id, data: { form_parts_target: "answer", answer: one } %>
               <% end %>
               <%= tag.div class: "grid grid-cols-2 gap-3", data: { form_parts_target: "part", answer: one, when: "true" } do %>
-                <%= render "planning/tax_strategies/ages", f: f, prefix: prefix %>
+                <div class="col-span-2"><%= render "planning/tax_strategies/window", f: f, plan: @retirement_plan, prefix: prefix %></div>
                 <% if @retirement_plan.has_attribute?("#{prefix}_yearly_cap") %>
                   <div class="col-span-2"><%= render "planning/tax_strategies/cap", f: f, plan: @retirement_plan, prefix: prefix %></div>
                 <% end %>
@@ -46,7 +46,7 @@
       <section class="space-y-3">
         <h3 class="text-sm font-semibold text-primary"><%= t(".time_range") %></h3>
         <p class="text-sm text-secondary mb-3"><%= t(".time_range_hint") %></p>
-        <div class="grid grid-cols-2 gap-3"><%= render "planning/tax_strategies/ages", f: f, prefix: "strategy" %></div>
+        <%= render "planning/tax_strategies/window", f: f, plan: @retirement_plan, prefix: "strategy" %>
       </section>
 
       <%= f.submit t(".save") %>

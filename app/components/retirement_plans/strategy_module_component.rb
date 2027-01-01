@@ -51,7 +51,7 @@ class RetirementPlans::StrategyModuleComponent < ViewComponent::Base
   end
 
   def chips
-    helpers.strategy_module_chips(settings, one)
+    helpers.strategy_module_chips(settings, one, plan: plan)
   end
 
   def metric

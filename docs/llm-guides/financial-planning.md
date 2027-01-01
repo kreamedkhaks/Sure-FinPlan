@@ -19,12 +19,12 @@ As of January 1, 2027, the planner includes a searchable real asset picker, plan
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
 | Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
 | Income and spending | Presets in groups, raises, part-time years that can start and end with a milestone, repeating and one-time amounts, essential, partially flexible and discretionary recurring expenses, contributions from pay to several accounts with the employer's part, yearly U.S. or own limits and Roth choices, a Social Security estimate, an estimated price for marketplace insurance and Medicare | Spousal and survivor benefits; contributions with dates of their own |
-| Milestones | Income, spending and planned purchases that move with them. By date, age, another milestone, or an amount, including one account's balance; a move can change the state and city that tax the plan | |
+| Milestones | Income, spending, planned purchases and the years of a tax strategy that move with them. By date, age, another milestone, or an amount, including one account's balance; a move can change the state and city that tax the plan | |
 | Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time. Optional stock, bond and cash glide path | Independent bond market shocks |
 | Withdrawals | Configurable withdrawal order, ordered cash and taxable account balance targets, a destination for remaining savings and a yearly savings and withdrawals chart | |
 | Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, and each year's rates and filled brackets, for plans in dollars | Other countries' brackets |
 | Health insurance | The marketplace subsidy and Medicare's surcharges from each year's income, on lines with those presets, in dollars | Medicaid, premiums of a chosen plan |
-| Tax strategy | Roth conversions, pre-tax withdrawals held back and gains harvested, up to a federal bracket, a Medicare surcharge, a multiple of the poverty level or a set income, with further limits, ages and yearly caps; set up step by step, from a list of common ones, or by a search of four depths over them and the withdrawal order for one of seven goals; its own page with what it changes by year, over the plan and in each account; a page for each part with its settings, the accounts it draws on and what it changes alone, and on Drawdown the withdrawal order; opened as a What If | Spending by a withdrawal rule such as 4% |
+| Tax strategy | Roth conversions, pre-tax withdrawals held back and gains harvested, up to a federal bracket, a Medicare surcharge, a multiple of the poverty level or a set income, with further limits, years that go by age or follow milestones, and yearly caps; set up step by step, from a list of common ones, or by a search of four depths over them and the withdrawal order for one of seven goals; its own page with what it changes by year, over the plan and in each account; a page for each part with its settings, the accounts it draws on and what it changes alone, and on Drawdown the withdrawal order; opened as a What If | Spending by a withdrawal rule such as 4% |
 | Estate | What is left at the end of the plan after debts, heirs' tax, costs, charity and federal estate tax, and in the comparison of two plans | State estate tax, trusts, tax on a home's gain |
 | Risk | Simulated markets, chance of success, worst-first stress test, likely range on the chart, optional withdrawal cuts after losses capped by each expense’s flexible share | |
 
@@ -41,6 +41,7 @@ Run `bin/rails db:migrate:status` in the intended environment and apply outstand
 | 20261231210000 | Expense flexibility | Check that an older expense shows Plan default and a new recurring expense starts as Essential. Save a partial share and reopen it. |
 | 20270101160000 | Purchase assumptions | Search for a rental, change financing, select a sale and repeat it. Check that a copy has independent settings. |
 | 20270101200000 | Purchases that follow milestones | Buy something with a milestone, move the milestone and verify that the purchase moves in Assets. |
+| 20270101210000 | Tax strategies that follow milestones | Start conversions with a milestone, move the milestone and verify that the years of conversions move. Do the same in a What If, then keep it. |
 
 Advanced allocation and the plan-wide withdrawal cut reuse existing settings. Verify that switching off advanced allocation restores simple rates and that a zero withdrawal cut leaves simulated withdrawals unchanged. Compare the base projection before and after classifying an expense. Only the simulated outcomes should change.
 
@@ -128,7 +129,7 @@ Model layer, in `app/models/retirement_plan/` beside `app/models/retirement_plan
 - `taxes.rb`, `taxes/tables.rb`, `bracket_taxes.rb`: what a household owes.
 - `health_costs.rb`: what income adds to the price of health insurance or takes off; `premium_estimate.rb` what a line for it starts at.
 - `withdrawal_order.rb`: which type of money pays first.
-- `tax_strategy.rb`: what income to fill up to, the limits on it, and what is done up to there; `tax_strategies.rb` a plan's own, and `common_strategies.rb` the ready-made ones. `AccountLedger` carries it out, inside the year that settles its tax.
+- `tax_strategy.rb`: what income to fill up to, the limits on it, and what is done up to there; `tax_strategies.rb` a plan's own, `strategy_windows.rb` when it and its parts start and stop, and `common_strategies.rb` the ready-made ones. `AccountLedger` carries it out, inside the year that settles its tax.
 - `optimizer.rb`: searches for the best one, a part at a time with `#advance`, and works out how much of its gain is only from unspent required withdrawals sitting in an account that grows less (`#idle`). `optimizer_cache.rb` runs a few seconds of it for each request and keeps the tries, so a page that asks again goes on from there and no background job is needed. Every try is compared with the plan without a strategy.
 - `strategy_path.rb`: each of its `METRICS` by year and over the plan under one strategy, for `StrategyImpactComponent` and `StrategyEffectsComponent` on Tax strategy and `StrategyChartComponent` on Compare. Years past the limit count only for a strategy that holds withdrawals back. `Optimizer#path_of` and `Comparison::Side#path` give one; the cache holds none.
 - `estate.rb`: what the plan leaves behind; `estate_terms.rb` the rates a plan takes off it.
@@ -172,11 +173,11 @@ Locales are in `config/locales/views/planning/`, `views/retirement_plans/` and
 
 | Table | Holds |
 | --- | --- |
-| `retirement_plans` | Plan settings, ordered `savings_targets` and account rates, allocation and withdrawal cuts in `growth_rates`. Each user has one `main` plan. A What If draft has `what_if_of_id`. |
+| `retirement_plans` | Plan settings, ordered `savings_targets` and account rates, allocation and withdrawal cuts in `growth_rates`, and the milestones its tax strategy follows in `strategy_anchors`. Each user has one `main` plan. A What If draft has `what_if_of_id`. |
 | `retirement_plan_streams` | Income and spending lines with a nullable `flexible_percent` for recurring expenses |
 | `retirement_plan_purchases` | Planned real assets with core price, date and financing columns, the milestones they are bought, sold and last replaced with, plus optional JSONB assumptions |
 | `retirement_plan_contributions` | What goes from an income into a retirement account. No account means the plan's first one. |
-| `retirement_plan_milestones`, `retirement_plan_milestone_criteria` | Milestones and the conditions that make them happen |
+| `retirement_plan_milestones`, `retirement_plan_milestone_criteria` | Milestones and the conditions that make them happen. `copied_from_id` is the milestone one in a copied plan was made from. |
 | `retirement_plan_accounts` | The accounts chosen to fund it. No rows means every eligible one. |
 | `retirement_plan_account_settings` | An account's growth, fee, dividends, access, owner and cost basis (`paid_in`). No row means its type's rate, no fee and the usual access rules of its kind. |
 
@@ -254,6 +255,20 @@ shared by all their plans.
   the conversion's tax goes back into what the year needs. A year already begun
   has none. Simulated markets carry the tax of the expected path, so they don't
   repeat the conversions themselves.
+- **A strategy's years can follow milestones.** `strategy_anchors` names what an
+  end follows, in place of its age, and `Simulation` gives it its years with
+  `TaxStrategy#with_moments`. What starts with a milestone starts in the first
+  whole year from it, as a move does, and what stops with it runs through the
+  year before, so a milestone is never moved by what follows it. One behind
+  already starts it now. One never reached never starts it, or never stops it.
+  Deleting a milestone leaves the ages it gave.
+- **A What If has its own milestones.** Its strategy follows its copies, so
+  settings never go from a plan to its What If as they are: see
+  `strategy_from_baseline` and `saved_strategy_settings`, which go by
+  `copied_from_id`. The search for the best strategy tries ages only.
+- **Account access and the retirement date follow nothing.** Access goes by the
+  rules of an account and its owner's age. Milestones can follow retirement and
+  money, which both need the retirement date first.
 - **Health insurance settles with the year's tax.** Premiums are expenses. A
   line whose preset is `marketplace` or `medicare` has a `Stream#coverage`, and
   `HealthCosts` puts the subsidy and the surcharge for it in the year's `Bill`.

@@ -1,5 +1,5 @@
 <%= form_with url: planning_tax_strategy_path(plan_id: plan.id), method: :patch, data: { turbo_frame: "_top" } do %>
-  <% settings.each do |attribute, value| %>
+  <% settings.except("strategy_anchors").each do |attribute, value| %>
     <% if value.is_a?(Array) %>
       <% [ "", *value ].each do |one| %>
         <%= hidden_field_tag "retirement_plan[#{attribute}][]", one, id: nil %>

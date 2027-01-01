@@ -135,7 +135,7 @@ class RetirementPlan::Timeline
     # `account_detail` is a RetirementPlan::Simulation::Accounts with every
     # account on its own, for milestones that follow one.
     def simulate(milestones: [], wealth: nil, account_detail: nil, **inputs)
-      return RetirementPlan::Simulation.new(**inputs) if milestones.empty? && inputs.fetch(:streams).none?(&:linked?)
+      return RetirementPlan::Simulation.new(**inputs) if milestones.empty? && inputs.fetch(:streams).none?(&:linked?) && !inputs[:accounts]&.strategy&.linked?
 
       new(milestones:, wealth:, account_detail:, **inputs).simulation
     end

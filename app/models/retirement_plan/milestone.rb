@@ -104,10 +104,19 @@ class RetirementPlan::Milestone < ApplicationRecord
     RetirementPlan::MilestoneCriterion.where(other_milestone_id: id)
   end
 
+  # What of the tax strategy starts, or stops, with it.
+  def starting_strategies
+    strategies("_from")
+  end
+
+  def ending_strategies
+    strategies("_until")
+  end
+
   # The same criteria under the same name. What is tied to this one stays with
   # it.
   def duplicate!
-    copy = retirement_plan.custom_milestones.new(attributes.except("id", "retirement_plan_id", "created_at", "updated_at"))
+    copy = retirement_plan.custom_milestones.new(attributes.except("id", "retirement_plan_id", "copied_from_id", "created_at", "updated_at"))
     criteria.each { |criterion| copy.criteria.build(criterion.attributes.except("id", "milestone_id", "created_at", "updated_at")) }
     copy.save!
     copy
@@ -119,7 +128,7 @@ class RetirementPlan::Milestone < ApplicationRecord
   # without the link it would start now.
   def remove(moments)
     moment = moments[id]
-    waiting = moment ? [] : (starting_streams.pluck(:name) + slowing_streams.pluck(:name) + buying_purchases.pluck(:name) + followers.includes(:milestone).map { |criterion| criterion.milestone.name }).uniq
+    waiting = moment ? [] : (starting_streams.pluck(:name) + slowing_streams.pluck(:name) + buying_purchases.pluck(:name) + starting_strategies + followers.includes(:milestone).map { |criterion| criterion.milestone.name }).uniq
     if waiting.any?
       errors.add(:base, :waited_for, names: waiting.to_sentence)
       return false
@@ -131,23 +140,29 @@ class RetirementPlan::Milestone < ApplicationRecord
       slowing_streams.each { |stream| stream.update!(part_time_from_anchor: nil, **first_part_time_month(moment)) }
       resuming_streams.each { |stream| stream.update!(part_time_to_anchor: nil, **last_part_time_month(moment)) }
       (buying_purchases + selling_purchases + replacing_purchases).uniq.each { |purchase| purchase.let_go!(id, moments) }
+      retirement_plan.update!(retirement_plan.strategy_without_anchors([ id ], moments)) if retirement_plan.strategy_ends_at(id).any?
       followers.each { |criterion| criterion.settle!(moment) }
       reload.destroy!
     end
     true
   rescue ActiveRecord::RecordInvalid => error
     # Something that ends before it starts never ran, and no pair of years says so.
-    errors.add(:base, :unsettled, name: error.record.try(:name) || name)
+    errors.add(:base, :unsettled, name: error.record.is_a?(RetirementPlan) ? I18n.t("tax_strategies.windows.strategy") : error.record.try(:name) || name)
     false
   end
 
   # What starts, ends or follows with it, by name.
   def tied_names
-    { starting: (starting_streams.pluck(:name) + slowing_streams.pluck(:name)).uniq, ending: (ending_streams.pluck(:name) + resuming_streams.pluck(:name)).uniq,
+    { starting: (starting_streams.pluck(:name) + slowing_streams.pluck(:name)).uniq + starting_strategies,
+      ending: (ending_streams.pluck(:name) + resuming_streams.pluck(:name)).uniq + ending_strategies,
       buying: buying_purchases.pluck(:name), selling: selling_purchases.pluck(:name), replacing: replacing_purchases.pluck(:name), following: followers.includes(:milestone).map { |criterion| criterion.milestone.name }.uniq }
   end
 
   private
+    def strategies(side)
+      retirement_plan.strategy_ends_at(id).filter_map { |name| I18n.t("tax_strategies.windows.#{name.delete_suffix(side)}") if name.end_with?(side) }
+    end
+
     def first_part_time_month(moment)
       first = RetirementPlan::Timeline.date_of(moment.from)
       { part_time_from: first[:year], part_time_from_month: first[:month] }
