@@ -1,16 +1,17 @@
 <%# locals: (f:, key:, marks:, purchase:, label: key, unset: nil) %>
-<%# A month, chosen from the menu or by dragging its year. A milestone's month is copied. %>
-<% saved = purchase.public_send(key)
+<%# A month, chosen from the menu or by dragging its year, or a milestone to follow. %>
+<% anchor = key.to_s.sub("_on", "_anchor").to_sym
+   saved = purchase.public_send(key)
    stored = purchase.public_send(:"#{key}_in_database")
    from = [ Date.current.next_month.beginning_of_month, stored ].compact.min
    start = Date.current.year
    finish = [ start + 50, saved&.year.to_i, @retirement_plan.end_age.to_i + @retirement_plan.birth_year.to_i ].max %>
-<div class="py-3 space-y-3" data-date="<%= key %>" data-saved="<%= stored&.strftime("%Y-%m") %>" data-from="<%= from.strftime("%Y-%m") %>">
+<div class="py-3 space-y-3" data-date="<%= key %>" data-anchor-field="<%= anchor %>" data-saved="<%= stored&.strftime("%Y-%m") %>" data-from="<%= from.strftime("%Y-%m") %>">
   <div>
     <label class="block text-sm font-medium text-primary" for="<%= key %>_chosen"><%= t("planning.purchases.form.#{label}") %></label>
     <p class="text-xs text-secondary"><%= t("planning.purchases.form.help.#{label}") %></p>
   </div>
-  <%= render RetirementPlans::MomentMenuComponent.new(form: f, id: "#{key}_chosen", fields: { date: key }, unset: unset, marks: marks, from: from, slider: start..finish, wide: true,
+  <%= render RetirementPlans::MomentMenuComponent.new(form: f, id: "#{key}_chosen", fields: { anchor: anchor, date: key }, unset: unset, marks: marks, from: from, slider: start..finish, wide: true,
                                                       birth: [ @retirement_plan.birth_year, @retirement_plan.birth_month ], milestones_url: planning_milestones_path(plan_id: @retirement_plan.id)) %>
   <p class="text-xs text-destructive" role="alert" data-refused="<%= key %>"></p>
   <div data-dragged>

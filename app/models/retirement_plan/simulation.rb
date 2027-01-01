@@ -84,16 +84,17 @@ class RetirementPlan::Simulation
   # split at a date, it is paid for the days before it. `treatment` says how
   # income is taxed when its amount is before tax. `coverage` marks an expense as
   # health insurance: :marketplace or :medicare. `id` is the plan's line it
-  # comes from.
-  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working, :treatment, :contributions, :start_month, :end_month, :id, :coverage, :flexible_percent) do
+  # comes from. `purchase` is a PurchaseSchedule::Pending, whose own lines take
+  # this one's place once its milestones are settled.
+  Stream = Data.define(:kind, :annual_amount, :start_year, :end_year, :indexed, :valued_on, :seeded, :growth_rate, :every_years, :repayment, :start_link, :end_link, :part_time, :working, :treatment, :contributions, :start_month, :end_month, :id, :coverage, :flexible_percent, :purchase) do
     def initialize(kind:, annual_amount:, start_year: nil, end_year: nil, indexed: true, valued_on: nil, seeded: false, growth_rate: 0, every_years: nil,
-                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false, treatment: nil, contributions: [], start_month: nil, end_month: nil, id: nil, coverage: nil, flexible_percent: nil)
+                   repayment: false, start_link: nil, end_link: nil, part_time: nil, working: false, treatment: nil, contributions: [], start_month: nil, end_month: nil, id: nil, coverage: nil, flexible_percent: nil, purchase: nil)
       super(kind: kind.to_s, annual_amount: annual_amount.to_d, start_year:, end_year:, indexed:, valued_on:, seeded:, growth_rate: growth_rate.to_d, every_years:,
-            repayment:, start_link:, end_link:, part_time:, working:, treatment:, contributions:, start_month:, end_month:, id:, coverage:, flexible_percent:)
+            repayment:, start_link:, end_link:, part_time:, working:, treatment:, contributions:, start_month:, end_month:, id:, coverage:, flexible_percent:, purchase:)
     end
 
     def linked?
-      start_link.present? || end_link.present? || part_time&.linked?
+      start_link.present? || end_link.present? || part_time&.linked? || purchase.present?
     end
 
     def one_off?

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_160000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2507,7 +2507,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_160000) do
     t.uuid "retirement_plan_id", null: false
     t.string "name", limit: 80, null: false
     t.string "kind", null: false
-    t.date "buy_on", null: false
+    t.date "buy_on"
     t.date "sell_on"
     t.decimal "price", precision: 18, scale: 2, null: false
     t.decimal "loan", precision: 18, scale: 2, default: "0.0", null: false
@@ -2520,8 +2520,18 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_160000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.jsonb "assumptions", default: {}, null: false
+    t.uuid "buy_milestone_id"
+    t.boolean "buy_at_retirement", default: false, null: false
+    t.uuid "sell_milestone_id"
+    t.boolean "sell_at_retirement", default: false, null: false
+    t.uuid "repeat_until_milestone_id"
+    t.boolean "repeat_until_at_retirement", default: false, null: false
+    t.index ["buy_milestone_id"], name: "index_retirement_plan_purchases_on_buy_milestone_id"
+    t.index ["repeat_until_milestone_id"], name: "index_retirement_plan_purchases_on_repeat_until_milestone_id"
     t.index ["retirement_plan_id"], name: "index_retirement_plan_purchases_on_retirement_plan_id"
+    t.index ["sell_milestone_id"], name: "index_retirement_plan_purchases_on_sell_milestone_id"
     t.check_constraint "(kind::text = ANY (ARRAY['home'::character varying, 'vehicle'::character varying]::text[])) AND length(TRIM(BOTH FROM name)) > 0", name: "chk_plan_purchase_kind"
+    t.check_constraint "buy_on IS NOT NULL OR buy_milestone_id IS NOT NULL OR buy_at_retirement", name: "chk_plan_purchase_bought"
     t.check_constraint "jsonb_typeof(assumptions) = 'object'::text", name: "chk_plan_purchase_assumptions"
     t.check_constraint "price > 0::numeric AND loan >= 0::numeric AND loan <= price AND closing_cost >= 0::numeric AND annual_cost >= 0::numeric AND selling_cost >= 0::numeric", name: "chk_plan_purchase_amounts"
     t.check_constraint "sell_on IS NULL OR sell_on > buy_on", name: "chk_plan_purchase_dates"
@@ -3801,6 +3811,9 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_160000) do
   add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "milestone_id", on_delete: :cascade
   add_foreign_key "retirement_plan_milestone_criteria", "retirement_plan_milestones", column: "other_milestone_id"
   add_foreign_key "retirement_plan_milestones", "retirement_plans", on_delete: :cascade
+  add_foreign_key "retirement_plan_purchases", "retirement_plan_milestones", column: "buy_milestone_id"
+  add_foreign_key "retirement_plan_purchases", "retirement_plan_milestones", column: "repeat_until_milestone_id"
+  add_foreign_key "retirement_plan_purchases", "retirement_plan_milestones", column: "sell_milestone_id"
   add_foreign_key "retirement_plan_purchases", "retirement_plans", on_delete: :cascade
   add_foreign_key "retirement_plan_streams", "accounts", on_delete: :nullify
   add_foreign_key "retirement_plan_streams", "retirement_plan_milestones", column: "end_milestone_id"

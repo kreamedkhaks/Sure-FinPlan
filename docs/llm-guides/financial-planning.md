@@ -19,7 +19,7 @@ As of January 1, 2027, the planner includes a searchable real asset picker, plan
 | Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
 | Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
 | Income and spending | Presets in groups, raises, part-time years that can start and end with a milestone, repeating and one-time amounts, essential, partially flexible and discretionary recurring expenses, contributions from pay to several accounts with the employer's part, yearly U.S. or own limits and Roth choices, a Social Security estimate, an estimated price for marketplace insurance and Medicare | Spousal and survivor benefits; contributions with dates of their own |
-| Milestones | By date, age, another milestone, or an amount, including one account's balance; a move can change the state and city that tax the plan | |
+| Milestones | Income, spending and planned purchases that move with them. By date, age, another milestone, or an amount, including one account's balance; a move can change the state and city that tax the plan | |
 | Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time. Optional stock, bond and cash glide path | Independent bond market shocks |
 | Withdrawals | Configurable withdrawal order, ordered cash and taxable account balance targets, a destination for remaining savings and a yearly savings and withdrawals chart | |
 | Taxes | U.S. federal, payroll, state and local brackets, required withdrawals, yearly tax on interest and dividends, and each year's rates and filled brackets, for plans in dollars | Other countries' brackets |
@@ -40,6 +40,7 @@ Run `bin/rails db:migrate:status` in the intended environment and apply outstand
 | 20261231200000 | Ordered savings targets | In Flows, fill two targets in order and verify the surplus destination. |
 | 20261231210000 | Expense flexibility | Check that an older expense shows Plan default and a new recurring expense starts as Essential. Save a partial share and reopen it. |
 | 20270101160000 | Purchase assumptions | Search for a rental, change financing, select a sale and repeat it. Check that a copy has independent settings. |
+| 20270101200000 | Purchases that follow milestones | Buy something with a milestone, move the milestone and verify that the purchase moves in Assets. |
 
 Advanced allocation and the plan-wide withdrawal cut reuse existing settings. Verify that switching off advanced allocation restores simple rates and that a zero withdrawal cut leaves simulated withdrawals unchanged. Compare the base projection before and after classifying an expense. Only the simulated outcomes should change.
 
@@ -173,7 +174,7 @@ Locales are in `config/locales/views/planning/`, `views/retirement_plans/` and
 | --- | --- |
 | `retirement_plans` | Plan settings, ordered `savings_targets` and account rates, allocation and withdrawal cuts in `growth_rates`. Each user has one `main` plan. A What If draft has `what_if_of_id`. |
 | `retirement_plan_streams` | Income and spending lines with a nullable `flexible_percent` for recurring expenses |
-| `retirement_plan_purchases` | Planned real assets with core price, date and financing columns plus optional JSONB assumptions |
+| `retirement_plan_purchases` | Planned real assets with core price, date and financing columns, the milestones they are bought, sold and last replaced with, plus optional JSONB assumptions |
 | `retirement_plan_contributions` | What goes from an income into a retirement account. No account means the plan's first one. |
 | `retirement_plan_milestones`, `retirement_plan_milestone_criteria` | Milestones and the conditions that make them happen |
 | `retirement_plan_accounts` | The accounts chosen to fund it. No rows means every eligible one. |
@@ -373,7 +374,25 @@ for other assets. Open a row to edit it, then use the arrows beside the page
 counter, or the arrow back to the summary. The name is edited in the header.
 Financing suggests a loan of 80% of the price until a down payment is typed. New House presets start
 with 3.9% appreciation, 1.45% tax, 0.43% insurance and 1% maintenance. These
-are editable examples. The preset never changes a saved purchase. Dates chosen from milestones and ages are snapshots.
+are editable examples. The preset never changes a saved purchase.
+
+A purchase, its sale and the last year of its replacements each have a date or
+follow a milestone or retirement (`RetirementPlan::Anchored`), and move with it.
+An age is a date. `Timeline.settle` gives a followed purchase its dates, through
+`PurchaseSchedule::Pending`, as it does a line's, so a milestone that goes by
+money sees what was bought with an earlier one. Ask
+`RetirementPlan#purchase_schedules` with the simulation's `moments` for the dates:
+without them, what waits for a milestone is left out.
+
+- A milestone already behind buys or sells next month, the first the plan can
+  still act in: nothing is owned until it is paid for. Assets warns of it.
+- A purchase whose milestone is never reached, or switched off, isn't made, and a
+  sale isn't either.
+- A sale that a milestone moves to the purchase or before it doesn't happen.
+  Assets warns of it, and choosing such dates is refused.
+- Deleting a milestone leaves the dates it gave (`Purchase#let_go!`). One never
+  reached can't be deleted while a purchase waits for it.
+
 A sale's menu has **Never** among its choices. The slider under each date drags its year.
 Typed amounts drive instant nominal estimates. The server validates
 and calculates the saved projection. The `assumptions` object defaults to empty

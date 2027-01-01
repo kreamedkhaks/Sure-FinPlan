@@ -6,8 +6,8 @@
 # `moment-menu` controller, which says `moment-menu:changed` for the form to follow.
 #
 # A form keeps a moment as a year with or without its month, or as one date
-# ("2031-04"). With an `anchor` field a milestone is followed wherever it moves;
-# without one its month is copied.
+# ("2031-04"). Give it an `anchor` field wherever there are `marks`, so that a
+# milestone is followed wherever it moves: without one its month is copied.
 class RetirementPlans::MomentMenuComponent < ViewComponent::Base
   # Where no moment is chosen: what that means, such as the end of the plan.
   # `detail` is said beside it.

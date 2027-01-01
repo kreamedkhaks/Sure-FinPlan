@@ -107,6 +107,35 @@ class Planning::PurchasesControllerTest < ActionDispatch::IntegrationTest
     assert_empty @plan.purchases
   end
 
+  test "a purchase follows a milestone, and says so once that is here or the sale comes too early" do
+    year = Date.current.year
+    house = @plan.custom_milestones.new(name: "New job")
+    house.criteria.build(subject: "year", operator: "in", year: year + 3, month: 5)
+    house.save!
+    post planning_purchases_path(plan_id: @plan.id), params: { purchase: @fields.merge(buy_on: "", buy_anchor: house.id, sell_on: "#{year + 6}-01") }
+    purchase = @plan.purchases.sole
+    assert_equal [ house.id, nil ], [ purchase.buy_anchor, purchase.buy_on ]
+    get planning_assets_path(plan_id: @plan.id)
+    assert_select "[data-section-group=planned]", text: /May #{year + 3} with New job/
+
+    house.criteria.first.update!(year: year + 8)
+    get planning_assets_path(plan_id: @plan.id)
+    assert_select "[data-section-group=planned]", text: /May #{year + 8} with New job/
+    assert_includes response.body, "no longer comes after its purchase"
+
+    house.criteria.first.update!(year: year - 1)
+    get planning_assets_path(plan_id: @plan.id)
+    assert_includes response.body, "New job is already here"
+    get edit_planning_purchase_path(purchase, plan_id: @plan.id)
+    assert_select "[data-date=buy_on] [data-moment-menu-target=option][data-anchor='#{house.id}']"
+
+    house.criteria.first.update!(year: year + 150)
+    get planning_assets_path(plan_id: @plan.id)
+    assert_select "[data-section-group=planned]", text: /Waits for New job/
+    get delete_planning_milestone_path(house, plan_id: @plan.id)
+    assert_select "[data-tied] li", text: "Car is bought with it"
+  end
+
   test "a loan larger than the price and a sale in the purchase month are rejected" do
     post planning_purchases_path(plan_id: @plan.id), params: { purchase: @fields.merge(loan: 26_000, sell_on: @fields[:buy_on]) }
     assert_response :unprocessable_entity

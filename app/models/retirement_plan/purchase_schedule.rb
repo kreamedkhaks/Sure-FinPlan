@@ -1,8 +1,57 @@
 # Amounts are nominal in the family's currency. Buy and sell at the start of
 # a month. Pay the lender at each month end, starting in the purchase month.
-class RetirementPlan::PurchaseSchedule < Data.define(:kind, :buy_on, :sell_on, :price, :loan, :term, :apr, :growth, :closing_cost, :annual_cost, :selling_cost, :assumptions)
-  def initialize(assumptions: {}, **)
+class RetirementPlan::PurchaseSchedule < Data.define(:kind, :buy_on, :sell_on, :price, :loan, :term, :apr, :growth, :closing_cost, :annual_cost, :selling_cost, :assumptions, :buy_link, :sell_link, :end_link)
+  # One that waits for the plan's milestones, as a RetirementPlan::Timeline
+  # settles it: nothing at all until what it is bought with is reached.
+  Pending = Data.define(:schedule, :earliest, :last_year) do
+    def streams(moments)
+      settled = schedule.settle(moments, earliest: earliest)
+      settled ? settled.instances(last_year).flat_map { |one| one.streams(last_year: last_year) } : []
+    end
+  end
+
+  # The first month a plan can still buy or sell in.
+  def self.earliest(as_of)
+    as_of.next_month.beginning_of_month
+  end
+
+  # The links are the milestones it is bought, sold and last replaced with, by
+  # id, each in place of its date.
+  def initialize(assumptions: {}, buy_link: nil, sell_link: nil, end_link: nil, **)
     super
+  end
+
+  def links
+    [ buy_link, sell_link, end_link ].compact
+  end
+
+  def linked?
+    links.any?
+  end
+
+  # When it is bought and sold, each nil where its milestone never comes. A
+  # milestone already behind counts from `earliest`: what it buys isn't owned
+  # yet, and still has to be paid for.
+  def dates(moments, earliest:)
+    [ [ buy_link, buy_on ], [ sell_link, sell_on ] ].map do |link, date|
+      next date if link.nil?
+
+      moment = moments[link] or next
+      [ Date.new(*RetirementPlan::Timeline.date_of(moment.from).values), earliest ].max
+    end
+  end
+
+  # With the dates its milestones give it; nil when it is never bought. A sale
+  # that doesn't come after the purchase never happens.
+  def settle(moments, earliest:)
+    return self unless linked?
+
+    bought, sold = dates(moments, earliest: earliest)
+    return if bought.nil?
+
+    sold = nil if sold && sold <= bought
+    terms = end_link ? assumptions.merge("repeat_until" => moments[end_link]&.year).compact : assumptions
+    with(buy_on: bought, sell_on: sold, assumptions: terms, buy_link: nil, sell_link: nil, end_link: nil)
   end
 
   def instances(last_year)

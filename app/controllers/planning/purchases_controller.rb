@@ -50,7 +50,7 @@ class Planning::PurchasesController < ApplicationController
     end
 
     def purchase_params
-      fields = params.require(:purchase).permit(:kind, :name, :buy_on, :price, :loan, :apr, :term,
+      fields = params.require(:purchase).permit(:kind, :name, :buy_on, :buy_anchor, :sell_anchor, :repeat_until_anchor, :price, :loan, :apr, :term,
         :growth, :closing_cost, :annual_cost, :sell_on, :selling_cost, *RetirementPlan::Purchase::OPTIONS)
       # HTML month controls omit the day required by Active Record's date type.
       %i[buy_on sell_on].each do |field|

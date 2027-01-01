@@ -57,7 +57,7 @@ class PlanningBelongingsTest < ApplicationSystemTestCase
     assert_equal Date.current.year + 3, @plan.purchases.reload.sole.buy_on.year
   end
 
-  test "a sale is dated by typing it, by its slider or from a milestone, and comes after the purchase" do
+  test "a sale is dated by typing it, by its slider or with a milestone, and comes after the purchase" do
     year = Date.current.year
     house = @plan.custom_milestones.new(name: "New house")
     house.criteria.build(subject: "year", operator: "in", year: year + 9, month: 5)
@@ -88,7 +88,21 @@ class PlanningBelongingsTest < ApplicationSystemTestCase
     find("#purchase_price").set("40000")
     click_on I18n.t("planning.purchases.form.add")
     assert_selector "[data-section-group=planned]", text: "$40,000"
-    assert_equal Date.new(year + 9, 5, 1), @plan.purchases.reload.sole.sell_on
+    assert_equal [ house.id, nil ], @plan.purchases.reload.sole.then { |car| [ car.sell_anchor, car.sell_on ] }
+
+    house.criteria.first.update!(year: year + 12)
+    visit planning_assets_path
+    assert_selector "[data-section-group=planned]", text: "May #{year + 12} with New house"
+    find("[data-section-group=planned] a").click
+    assert_selector "[data-summary=sale]", text: "New house · May #{year + 12}"
+    find("[data-section=sale]").click
+    assert_selector "#sell_on_chosen", text: "New house"
+    assert_no_selector "[data-date=sell_on] [data-dragged]"
+    find("#sell_on_chosen").click
+    pick_month year: year + 10, month: "March"
+    click_on I18n.t("planning.purchases.form.save")
+    assert_selector "[data-section-group=planned]", text: "Mar #{year + 10}"
+    assert_equal [ nil, Date.new(year + 10, 3, 1) ], @plan.purchases.reload.sole.then { |car| [ car.sell_anchor, car.sell_on ] }
   end
 
   test "something already owned is added in the dialog with its original price" do

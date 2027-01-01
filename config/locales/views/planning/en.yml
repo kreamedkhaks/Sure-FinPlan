@@ -445,13 +445,16 @@ en:
         success: "%{name} deleted"
       delete:
         heading: "Delete %{name}?"
-        tied: "These are tied to it. They'll keep the years they have now:"
+        tied: "These are tied to it. They'll keep the dates they have now:"
         tied_never: "These are tied to it, and your plan never reaches it:"
         untied: Nothing is tied to this milestone.
         sides:
           starting: "%{name} starts with it"
           ending: "%{name} ends with it"
           following: "%{name} follows it"
+          buying: "%{name} is bought with it"
+          selling: "%{name} is sold with it"
+          replacing: "%{name} is replaced until it"
         confirm: Delete milestone
     plans:
       main: Main plan
