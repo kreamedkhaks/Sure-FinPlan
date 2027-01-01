@@ -9,6 +9,7 @@ class RetirementPlansController < ApplicationController
   before_action :enter_planning_mode, only: :show
   before_action :set_retirement_plan
   before_action :set_topic, only: %i[show preview update]
+  before_action :leave_session_alone, only: %i[monte_carlo chart]
 
   # One reference date for every figure on the page.
   def show
@@ -124,7 +125,7 @@ class RetirementPlansController < ApplicationController
     end
 
     def submitted_inputs
-      settings = params.fetch(:retirement_plan, {}).permit(*RetirementPlan::Inputs::SETTINGS, *RetirementPlan::Inputs::RETIREMENT)
+      settings = params.fetch(:retirement_plan, {}).permit(*RetirementPlan::Inputs::SETTINGS, *RetirementPlan::Inputs::RETIREMENT, RetirementPlan::Inputs::ALLOCATION)
       lines = params.slice(:streams).permit(streams: {}).to_h.fetch(:streams, {}).select { |_, line| line.is_a?(Hash) }
       RetirementPlan::Inputs.new(@retirement_plan, settings: settings, streams: lines.transform_values { |line| line.slice(*RetirementPlan::Inputs::STREAM) })
     end

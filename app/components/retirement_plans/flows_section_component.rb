@@ -23,7 +23,7 @@ class RetirementPlans::FlowsSectionComponent < ViewComponent::Base
   def groups
     return [] if pool.nil?
 
-    [ group(:saving, [ left_over, *workplace_savings ]), group(:drawing, draws) ]
+    [ group(:saving, [ *priority_items, left_over, *workplace_savings ]), group(:drawing, draws) ]
   end
 
   def figures
@@ -48,7 +48,7 @@ class RetirementPlans::FlowsSectionComponent < ViewComponent::Base
 
   # The accounts what is left over each year can go to.
   def savings_accounts
-    @savings_accounts ||= plan.eligible_funding_accounts.where(id: plan.funding_account_ids).order(:name).to_a
+    @savings_accounts ||= plan.eligible_funding_accounts.where(id: plan.funding_account_ids).includes(:accountable).order(:name).to_a
   end
 
   private
@@ -71,6 +71,14 @@ class RetirementPlans::FlowsSectionComponent < ViewComponent::Base
 
     def group(key, items)
       RetirementPlans::SectionComponent::Group.new(key: key, name: t("planning.sections.flows.#{key}"), color: COLORS.fetch(key), items: items)
+    end
+
+    def priority_items
+      pool.targets.map.with_index(1) do |(id, target), place|
+        account = accounts.fetch(id)
+        name = t("planning.sections.flows.place", place: place, account: account.name)
+        item("target-#{id}", name, t("planning.savings_accounts.form.target"), "goal", amount: Money.new(target, currency).format)
+      end
     end
 
     def left_over

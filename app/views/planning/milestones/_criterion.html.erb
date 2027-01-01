@@ -25,8 +25,10 @@
 
   <div class="divide-y divide-subdued" data-subject="year">
     <%= operator.("year") %>
-    <%= row.(:year, width: :narrow) { number.(:year, required: true, min: "1900", max: "2200") } %>
-    <%= row.(:month) { f.select :month, retirement_stream_months, label: false, include_blank: t("retirement_plans.streams.form.start_of_year") } %>
+    <%= row.(:year_chosen, label: :month, width: :none) do %>
+      <% plan = milestone.retirement_plan %>
+      <%= render RetirementPlans::MomentMenuComponent.new(form: f, id: f.field_id(:year_chosen), fields: { year: :year, month: :month }, blank_month: 1, birth: [ plan.birth_year, plan.birth_month ], month_only: true, required: true) %>
+    <% end %>
   </div>
   <div class="divide-y divide-subdued" data-subject="age">
     <%= operator.("age") %>

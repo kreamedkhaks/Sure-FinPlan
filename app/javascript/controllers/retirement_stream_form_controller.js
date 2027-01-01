@@ -9,6 +9,8 @@ export default class extends Controller {
     "name",
     "frequency",
     "regular",
+    "flexibility",
+    "partial",
     "work",
     "every",
     "everyYears",
@@ -21,8 +23,6 @@ export default class extends Controller {
     "endLink",
     "indexed",
     "growth",
-    "dated",
-    "month",
     "about",
   ];
 
@@ -53,6 +53,7 @@ export default class extends Controller {
       const { name: _, amount, growth_rate_percent: growth, ...when } = usual;
       for (const [field, value] of Object.entries(when)) {
         input(field).value = value;
+        input(field).dispatchEvent(new Event("change"));
       }
       if (amount !== undefined && input("amount").value === "") {
         input("amount").value = amount;
@@ -70,6 +71,12 @@ export default class extends Controller {
     const work = this.workValue.includes(this.presetTarget.value);
 
     for (const section of this.regularTargets) this.#show(section, regular);
+    if (this.hasFlexibilityTarget) {
+      this.#show(
+        this.partialTarget,
+        regular && this.flexibilityTarget.value === "partial",
+      );
+    }
     for (const section of this.workTargets) {
       this.#show(section, regular && work);
     }
@@ -83,20 +90,8 @@ export default class extends Controller {
     if (!once) this.#show(this.endLinkTarget, this.endAnchorTarget.value);
     this.#show(this.growthTarget, this.indexedTarget.checked);
 
-    // A year is for what no milestone decides.
-    for (const part of this.datedTargets) {
-      const anchor = document.getElementById(part.dataset.anchor);
-      this.#show(part, !anchor.disabled && anchor.value === "");
-    }
-
     for (const text of this.aboutTargets) {
       text.hidden = text.dataset.preset !== this.presetTarget.value;
-    }
-
-    // A month is of a year, so without one there is nothing to choose.
-    for (const month of this.monthTargets) {
-      const year = document.getElementById(month.dataset.year);
-      this.#show(month, !year.disabled && year.value !== "");
     }
   }
 

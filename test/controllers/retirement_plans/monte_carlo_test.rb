@@ -33,6 +33,10 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
     get monte_carlo_retirement_plan_url
   end
 
+  def assert_session_sent(sent)
+    assert_equal sent, Array(response.headers["Set-Cookie"]).join("\n").include?("#{Rails.application.config.session_options[:key]}="), request.path
+  end
+
   def heatmap_labels
     css_select("#retirement-plan-heatmap thead th").drop(1).map { |th| th.text.strip }
   end
@@ -66,6 +70,21 @@ class RetirementPlans::MonteCarloTest < ActionDispatch::IntegrationTest
     RetirementPlan::MonteCarlo.any_instance.expects(:percentiles).never
     get chart_retirement_plan_url(as_of: Date.current.iso8601, plan_id: @plan.id)
     assert_select "[data-chart-range]"
+  end
+
+  # Answered after a save, they would bring back the session from before it.
+  test "the frames leave the session, and a notice waiting in it, alone" do
+    patch retirement_plan_url, params: { retirement_plan: { end_age: 91 } }
+    assert_session_sent true
+
+    [ chart_retirement_plan_url, monte_carlo_retirement_plan_url, chance_planning_tax_strategy_url ].each do |url|
+      get url, params: { plan_id: @plan.id }
+      assert_response :success
+      assert_session_sent false
+    end
+
+    get retirement_plan_url
+    assert_select "p", text: I18n.t("retirement_plans.update.success")
   end
 
   test "another user's chart is not found" do

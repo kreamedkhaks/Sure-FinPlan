@@ -59,7 +59,11 @@ module PlanningHelper
   def account_terms_text(account, plan:, setting: nil)
     growth = setting&.growth_rate || (plan.usual_growth_rate(account) if plan.growth_by_type?)
     parts = []
-    parts << t("planning.accounts.terms_text.growth", rate: plan_percentage(growth)) if growth
+    if account.accountable_type == "Investment" && setting&.growth_rate.nil? && plan.allocation.enabled?
+      parts << t("retirement_plans.inputs.allocation.title")
+    elsif growth
+      parts << t("planning.accounts.terms_text.growth", rate: plan_percentage(growth))
+    end
     access = setting&.access_terms || RetirementPlan::AccountSuggestion.new(account).access
     parts << t("planning.accounts.terms_text.fee", rate: plan_percentage(setting.fee_rate)) if setting&.fee_rate&.positive?
     parts << t("planning.accounts.terms_text.#{access.kind}", age: age_text(access.age), rate: plan_percentage(access.penalty_rate)) unless access.kind == "open"

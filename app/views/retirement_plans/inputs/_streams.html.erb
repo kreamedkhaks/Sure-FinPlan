@@ -1,6 +1,9 @@
 <%# locals: (side:, plan:, outlook:, texts:) %>
 <%# The plan's lines on one side, each opening on the numbers behind it. %>
 <% streams = plan.streams.select { |stream| stream.taxed? == (side == :income) }.sort_by { |stream| [ stream.kind, stream.start_year || 0, stream.name ] } %>
+<% simulation = outlook.simulation
+   years = plan_line_years(plan, as_of: outlook.as_of)
+   marks = RetirementPlans::TimelineComponent.marks(plan, simulation: simulation, name: t("planning.milestones.retirement")) if streams.any? %>
 <% home_ids = plan.homes.map(&:id) if streams.any?(&:home_cost) %>
 <div id="retirement-plan-<%= side %>">
   <% if side == :income || streams.any? %>
@@ -13,8 +16,8 @@
                                                                       amount_key: "stream-#{stream.id}-amount", amount: texts.fetch("stream-#{stream.id}-amount") } do %>
           <%= plan_amount_slider(stream) %>
           <% plan_stream_percents(stream).each do |name| %><%= plan_stream_percent_slider(stream, name) %><% end %>
-          <% %i[start_year end_year].each do |name| %>
-            <% if stream.public_send(name) %><%= plan_stream_year_slider(stream, name, as_of: outlook.as_of) %><% end %>
+          <% (stream.frequency == "once" ? %i[start] : %i[start end]).each do |end_of_it| %>
+            <%= render "retirement_plans/inputs/moment", stream: stream, side: end_of_it, plan: plan, marks: marks, years: years, saved: retirement_stream_moment(stream, end_of_it) %>
           <% end %>
           <div class="flex flex-wrap gap-2 py-3">
             <% if stream.home_cost && stream.account_id.in?(home_ids) %>

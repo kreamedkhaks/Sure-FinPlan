@@ -55,7 +55,7 @@
     <% menu.with_button(text: t("planning.milestones.list.add"), variant: "primary", icon: "plus", full_width: true) %>
     <% RetirementPlan::Milestone::PRESETS.each do |preset, options| %>
       <% menu.with_item(variant: "link", text: t("retirement_plans.milestones.presets.#{preset}"), icon: options[:icon],
-                        href: helpers.new_planning_milestone_path(preset: preset, plan_id: plan.id), data: { turbo_frame: RetirementPlans::SectionComponent::FRAME }) %>
+                        href: helpers.new_planning_milestone_path(preset: preset, plan_id: plan.id), data: { turbo_frame: :modal }) %>
     <% end %>
   <% end %>
 </div>

@@ -75,7 +75,7 @@ class RetirementPlan::AccountLedger
                            accounts: after_converting(passed, outcome.converted), sources: sources_of(passed, taxed: bill), bill: bill, converted: outcome.converted,
                            harvested: outcome.harvested, shielded: outcome.shielded, allowance: outcome.allowance, taxed_income: (year.income.drawing(outcome.taxed) if bill),
                            over_limit: bill.present? && over_limit?(outcome, year))
-    carry(passed, opening, contribution - workplace, stretches, year.share) if bill
+    carry(passed, opening, stretches, year) if bill
     outcome.harvested.each { |id, gain| @savings.fetch(id).add_basis(gain) }
     convert(outcome.converted, year.year)
     @untaxed_by_year[year.year] = untaxed if bill
@@ -173,7 +173,7 @@ class RetirementPlan::AccountLedger
       @strategy.harvested_among(@pool.harvestable).each_with_object({}) do |pot, harvested|
         savings = @savings.fetch(pot.id).dup
         savings.move(withdrawn: passed.withdrawals.fetch(pot.id, 0), growth: passed.growth.fetch(pot.id) - passed.fees.fetch(pot.id))
-        savings.add_basis(yearly_income_of(pot, @balances, year.share))
+        savings.add_basis(yearly_income_of(pot, @balances, year))
         gain = [ savings.gain, left ].min.floor(2)
         next unless gain.positive?
 
@@ -183,8 +183,8 @@ class RetirementPlan::AccountLedger
     end
 
     # The interest and dividends of a year, taxed as they are paid.
-    def yearly_income_of(pot, opening, share)
-      opening.fetch(pot.id) * (pot.interest_rate + pot.dividend_rate) * share
+    def yearly_income_of(pot, opening, year)
+      opening.fetch(pot.id) * pot.income_rates(year.year).sum * year.share
     end
 
     def after_converting(passed, converted)
@@ -235,25 +235,26 @@ class RetirementPlan::AccountLedger
       return @earned.last if @earned && @earned.first == year.year
 
       earned = @pool.pots.reduce(RetirementPlan::Taxes::Drawn.new) do |sum, pot|
-        next sum if pot.interest_rate.zero? && pot.dividend_rate.zero?
+        interest, dividend = pot.income_rates(year.year)
+        next sum if interest.zero? && dividend.zero?
 
         held = @balances.fetch(pot.id).to_f * year.share.to_f
-        sum + RetirementPlan::Taxes::Drawn.of(pot.owner, interest: held * pot.interest_rate.to_f, gain: held * pot.dividend_rate.to_f)
+        sum + RetirementPlan::Taxes::Drawn.of(pot.owner, interest: held * interest.to_f, gain: held * dividend.to_f)
       end
       @earned = [ year.year, earned ]
       earned
     end
 
     # Moves what is known of each account's money along with its balance.
-    def carry(passed, opening, saved, stretches, share)
+    def carry(passed, opening, stretches, year)
       @pool.pots.each do |pot|
         savings = @savings.fetch(pot.id)
         savings.move(withdrawn: passed.withdrawals.fetch(pot.id, 0), growth: passed.growth.fetch(pot.id) - passed.fees.fetch(pot.id))
         # Taxed already, so it isn't a gain when it comes out.
-        savings.add_basis(yearly_income_of(pot, opening, share))
+        savings.add_basis(yearly_income_of(pot, opening, year))
       end
       @savings.fetch(@pool.reinvested_to).add_as(:taxable, passed.reinvested)
-      @savings.fetch(@pool.savings_to).add_as(pot(@pool.savings_to).tax, saved)
+      passed.saved.each { |id, saved| @savings.fetch(id).add_as(pot(id).tax, saved) }
       # What went in before tax is taxed when it comes out, wherever it goes.
       stretches.flat_map { |stretch| stretch.deposits.to_a }.each do |deposit, amount|
         id = @pool.deposit_to(deposit)

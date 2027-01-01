@@ -15,6 +15,7 @@ module PlanInputsHelper
     cash_growth_rate_percent: { min: 0, max: 5, step: 0.05, limit: 100 },
     crypto_growth_rate_percent: { min: 0, max: 25, step: 0.5, limit: 100 },
     property_growth_rate_percent: { min: 0, max: 10, step: 0.1, limit: 100 },
+    withdrawal_cut_percent: { min: 0, max: 30, step: 1, limit: 100, ticks: 5 },
     return_volatility_percent: { min: 0, max: 30, step: 0.5, limit: 100 },
     success_target_percent: { min: 50, max: 100, step: 1, ticks: 10 },
     savings_rate_percent: { min: 0, max: 100, step: 1, ticks: 20 },
@@ -60,11 +61,19 @@ module PlanInputsHelper
                                 scale: STREAM_SCALES.fetch(name), unit: :percent)
   end
 
-  # The years the plan runs over.
-  def plan_stream_year_slider(stream, name, as_of:)
-    plan = stream.retirement_plan
+  # The years a line can be dragged through.
+  def plan_line_years(plan, as_of:)
     last = plan.birth_year ? [ plan.birth_year + plan.end_age, as_of.year + 1 ].max : as_of.year + 60
-    stream_slider(stream, name, label: t("retirement_plans.inputs.fields.stream.#{name}"), scale: { min: as_of.year, max: last, limit: last + 50, edges: true }, unit: :number)
+    as_of.year..last
+  end
+
+  # The year a line starts or ends in. It has no way back of its own, as it goes
+  # with the menu that holds the same field.
+  def plan_stream_year_slider(stream, name, years:)
+    value = stream.public_send(name)
+    first = [ years.first, value ].compact.min
+    render DS::SliderField.new(name: "streams[#{stream.id}][#{name}]", id: "stream_#{stream.id}_#{name}", label: t("retirement_plans.inputs.fields.stream.#{name}"), value: value,
+                               min: first, max: years.last, step: 1, limit: years.last + 50, ticks: [ first, years.last ], unit: :number)
   end
 
   # The percentages of a line that are worth a slider: what it is not set up

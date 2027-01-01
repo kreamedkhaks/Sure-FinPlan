@@ -1,5 +1,5 @@
 # The changes made in the panel beside a plan's chart: to the plan's own
-# settings, and to the amounts, rates and years of its lines. They can be
+# settings, and to the amounts, rates and dates of its lines. They can be
 # applied to draw the plan with them, or saved together.
 #
 # The panel asks for ages where the plan keeps dates, so a retirement age moves
@@ -7,12 +7,14 @@
 class RetirementPlan::Inputs
   SETTINGS = %i[
     safe_withdrawal_rate_percent expected_annual_return_percent savings_rate_percent retirement_date
-    birth_year birth_month partner_birth_month end_age inflation_rate_percent mode return_volatility_percent success_target_percent
+    birth_year birth_month partner_birth_month end_age inflation_rate_percent mode return_volatility_percent withdrawal_cut_percent success_target_percent
     pay_growth_rate_percent part_time_share_percent part_time_from part_time_to
     tax_by_bracket tax_joint tax_state tax_place tax_local_rate_percent insurance_household_size
   ].concat(RetirementPlan::TypeGrowth::STORED.map { |type| :"#{type}_growth_rate_percent" }).freeze
+  ALLOCATION = { allocation: RetirementPlan::GlidePath::FIELDS }.freeze
   RETIREMENT = %i[retirement_age retirement_month].freeze
-  STREAM = %i[amount growth_rate_percent tax_rate_percent contribution_rate_percent employer_rate_percent start_year end_year start_month end_month].freeze
+  STREAM = %i[amount growth_rate_percent tax_rate_percent contribution_rate_percent employer_rate_percent
+              start_anchor start_edge start_offset_years start_year start_month end_anchor end_edge end_offset_years end_year end_month].freeze
 
   attr_reader :plan
 

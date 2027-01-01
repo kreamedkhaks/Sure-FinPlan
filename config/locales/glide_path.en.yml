@@ -1,0 +1,33 @@
+en:
+  retirement_plans:
+    monte_carlo:
+      mix_heatmap: Chance of success by change in annual return (percentage points) and savings rate
+      mix_axes: Change / savings
+      mix_base: As planned
+      mix_assumptions: "The stock share of the glide path scales the market shock each year. Bond and cash returns follow the rates you set."
+    inputs:
+      growth:
+        saved: saved portfolio mix
+        basic: simple growth rates
+        advanced: Advanced portfolio allocation
+        hint: Set the mix of stocks, bonds and cash by age.
+      allocation:
+        title: Portfolio glide path
+        explanation: Set the mix at two ages and optionally add a point between them. Cash fills the remaining share. The plan adjusts the mix evenly each year and holds it steady outside these ages.
+        stocks: Stocks (%)
+        bonds: Bonds (%)
+        cash: Cash
+        age: Age
+        return: annual return
+        start: Starting mix
+        middle: Intermediate mix (optional)
+        end: Final mix
+        rates: Annual return assumptions
+        rate_hint: Use nominal rates before fees. Price changes exclude dividends and interest, which the plan reinvests. Only the stock share takes market shocks in simulations.
+        stock_growth: Stock price change (%)
+        dividend: Dividend yield (%)
+        bond_growth: Bond price change (%)
+        yield_rate: Bond yield (%)
+        cash_rate: Cash interest (%)
+        scope: Applies to investment accounts without a custom growth rate. It replaces their default returns and dividend assumptions. Bank accounts keep their own rates.
+        invalid: Enter increasing ages, complete each mix and keep stocks plus bonds at or below 100%. Check the return assumptions as well.

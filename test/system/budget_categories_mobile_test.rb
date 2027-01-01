@@ -11,12 +11,10 @@ class BudgetCategoriesMobileTest < ApplicationSystemTestCase
     @budget.budget_categories.update_all(budgeted_spending: 1234.56)
   end
 
-  teardown { page.current_window.resize_to(1400, 1400) }
-
   # A subcategory's row is indented, so it is the first to run out of room.
   test "every category row fits on a phone" do
     [ 390, 360 ].each do |width|
-      page.current_window.resize_to(width, 844)
+      resize_to_phone(width, 844)
       visit budget_budget_categories_path(@budget)
       assert_text "Movies and Streaming"
 

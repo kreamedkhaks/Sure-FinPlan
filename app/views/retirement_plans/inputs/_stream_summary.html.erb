@@ -6,7 +6,8 @@
      (retirement_stream_contributions(stream) if (stream.contribution_rate + stream.employer_rate).positive?),
      (retirement_stream_part_time(stream) if stream.part_time?),
      (t("retirement_plans.show.fixed") if !stream.indexed),
-     (t("retirement_plans.show.growth.#{stream.growth_rate.positive? ? "faster" : "slower"}", rate: percent.(stream.growth_rate_percent.abs)) if stream.indexed && !stream.growth_rate.zero?)
+     (t("retirement_plans.show.growth.#{stream.growth_rate.positive? ? "faster" : "slower"}", rate: percent.(stream.growth_rate_percent.abs)) if stream.indexed && !stream.growth_rate.zero?),
+     (t("retirement_plans.streams.form.summary.#{stream.flexibility}", share: stream.flexible_percent) if stream.classifiable?)
    ].compact %>
 <%= retirement_stream_line(stream) %>
 <% if retirement_stream_never_starts?(stream, moments) %>· <span class="text-warning" data-never-starts><%= t("retirement_plans.show.never_starts") %></span><% end %>

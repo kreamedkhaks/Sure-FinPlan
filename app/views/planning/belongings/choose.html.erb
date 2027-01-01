@@ -1,9 +1,9 @@
-<%# Each choice opens a panel for what is added, beside the assets' chart. %>
+<%# Each choice opens in the same dialog. %>
 <%= render DS::Dialog.new(width: "lg") do |dialog| %>
   <% dialog.with_header(title: t(".title")) %>
   <% dialog.with_body do %>
     <%= render RetirementPlans::ChooserComponent.new(groups: RetirementPlan::Belonging.offered.map { |group, kinds|
           RetirementPlans::ChooserComponent::Group.new(name: t("planning.sections.groups.#{group == :other ? :valuables : group}"), color: RetirementPlans::AssetsSectionComponent::COLORS.fetch(group), choices: kinds)
-        }, address: ->(kind) { new_planning_belonging_path(kind: kind.key, plan_id: params[:plan_id]) }) %>
+        }, address: ->(kind) { new_planning_belonging_path(kind: kind.key, plan_id: params[:plan_id]) }, frame: :modal) %>
   <% end %>
 <% end %>

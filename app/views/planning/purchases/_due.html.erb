@@ -1,0 +1,7 @@
+<%# locals: (plan:) %>
+<%# A purchase whose month has come is counted twice once it is in Everyday. %>
+<% plan.purchases.sort_by(&:buy_on).each do |purchase| %>
+  <% if purchase.buy_on <= Date.current %>
+    <%= render DS::Alert.new(variant: :warning, message: t(".review", name: purchase.name)) %>
+  <% end %>
+<% end %>

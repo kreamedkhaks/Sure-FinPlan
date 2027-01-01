@@ -114,14 +114,21 @@ module RetirementPlansHelper
 
   # For the form around a RetirementPlans::PanelComponent: each change goes to
   # the controller that draws the chart again. `action` is what else follows one.
-  def plan_panel_form_data(action: nil, **data)
-    panel = "input->plan-panel#changed change->plan-panel#changed submit->plan-panel#wait turbo:submit-start->plan-panel#submitting turbo:submit-end->plan-panel#submitted"
-    { turbo_frame: "_top", plan_panel_target: "form", action: [ panel, action ].compact.join(" "), **data }
+  # In a dialog the form stays in its frame, so a mistake is shown over the page.
+  def plan_panel_form_data(action: nil, dialog: nil, **data)
+    panel = "input->plan-panel#changed change->plan-panel#changed moment-menu:changed->plan-panel#changed moment-menu:settled->plan-panel#settled submit->plan-panel#wait turbo:submit-start->plan-panel#submitting turbo:submit-end->plan-panel#submitted"
+    { turbo_frame: dialog ? "modal" : "_top", plan_panel_target: "form", action: [ panel, action ].compact.join(" "), **data }
   end
 
   # What that controller sends the form with, to the chart's own frame.
-  def plan_panel_preview_button(url)
-    tag.button(type: "submit", hidden: true, formaction: url, data: { plan_panel_target: "previewButton", turbo_frame: RetirementPlans::SectionOutlookComponent::FRAME })
+  def plan_panel_preview_button(url, dialog: nil)
+    outlook = RetirementPlans::SectionOutlookComponent
+    tag.button(type: "submit", hidden: true, formaction: url, data: { plan_panel_target: "previewButton", turbo_frame: dialog ? outlook::DIALOG_FRAME : outlook::FRAME })
+  end
+
+  # Added from a dialog, rather than on a page of its own.
+  def plan_dialog?
+    turbo_frame_request_id == "modal"
   end
 
   # A figure for a number field, without zeros it doesn't need. Text that is no

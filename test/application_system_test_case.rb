@@ -22,6 +22,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     end
 
     reset_viewport
+    use_light_color_scheme
   end
 
   if ENV["SELENIUM_REMOTE_URL"].present?
@@ -100,7 +101,29 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
       sleep 0.05 until yield || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
     end
 
+    # Chrome won't make a window narrower than about 500px on some systems, so
+    # a phone's width is emulated. reset_viewport ends it.
+    def resize_to_phone(width, height)
+      browser = page.driver.browser
+      if browser.respond_to?(:execute_cdp)
+        browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: width, height: height, deviceScaleFactor: 1, mobile: false)
+      else
+        page.current_window.resize_to(width, height)
+      end
+    end
+
+    # Pages follow the system's theme, which would otherwise be that of the
+    # computer running the tests.
+    def use_light_color_scheme
+      browser = page.driver.browser
+      return unless browser.respond_to?(:execute_cdp)
+
+      browser.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-color-scheme", value: "light" } ])
+    end
+
     def reset_viewport
+      browser = page&.driver&.browser
+      browser.execute_cdp("Emulation.clearDeviceMetricsOverride") if browser.respond_to?(:execute_cdp)
       page.current_window.resize_to(DEFAULT_VIEWPORT_WIDTH, DEFAULT_VIEWPORT_HEIGHT) if page&.current_window
     end
 

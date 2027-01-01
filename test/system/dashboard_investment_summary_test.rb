@@ -18,7 +18,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   end
 
   test "the holdings table fits a phone without scrolling" do
-    page.current_window.resize_to(390, 844)
+    resize_to_phone(390, 844)
     sign_in @user
     visit root_path
 
@@ -26,7 +26,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   end
 
   test "the holdings table fits a small phone without scrolling" do
-    page.current_window.resize_to(375, 812)
+    resize_to_phone(375, 812)
     sign_in @user
     visit root_path
 
@@ -34,7 +34,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   end
 
   test "the holdings table fits a 360px phone without scrolling" do
-    page.current_window.resize_to(360, 800)
+    resize_to_phone(360, 800)
     sign_in @user
     visit root_path
 
@@ -75,7 +75,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   end
 
   test "the holdings table scrolls sideways when even two columns do not fit" do
-    page.current_window.resize_to(280, 700)
+    resize_to_phone(280, 700)
     sign_in @user
     visit root_path
 
@@ -135,7 +135,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   end
 
   test "the holdings region scrolls from the keyboard" do
-    page.current_window.resize_to(280, 700)
+    resize_to_phone(280, 700)
     sign_in @user
     visit root_path
 

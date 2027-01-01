@@ -77,7 +77,7 @@ class RetirementPlan::MonteCarlo
   # With `own_income` the plan's lines hold its income and spending, so there
   # is no contribution: `annual_income` and `savings_rate` are this year's, and
   # another savings rate puts that much more, or less, away each year.
-  def initialize(simulation_inputs:, retirement_year:, annual_income:, savings_rate:, volatility:, seed:, paths:, retirement_on: nil, own_income: false)
+  def initialize(simulation_inputs:, retirement_year:, annual_income:, savings_rate:, volatility:, seed:, paths:, withdrawal_cut: 0, retirement_on: nil, own_income: false)
     @inputs = simulation_inputs
     @retirement_year = retirement_year
     @retirement_on = retirement_on
@@ -85,6 +85,7 @@ class RetirementPlan::MonteCarlo
     @own_income = own_income
     @savings_rate = savings_rate.to_d
     @volatility = volatility
+    @withdrawal_cut = withdrawal_cut.to_f
     @sigma = volatility.to_f
     @seed = seed
     @paths = self.class.paths_for(paths, accounts: simulation_inputs[:accounts])
@@ -238,7 +239,7 @@ class RetirementPlan::MonteCarlo
     end
 
     def run_accounts(sim, keep_values:, worst_first:)
-      replay = RetirementPlan::AccountReplay.new(sim)
+      replay = RetirementPlan::AccountReplay.new(sim, withdrawal_cut: @withdrawal_cut)
       sorted_from = worst_first_from(sim)
       survived = 0
       values = [] if keep_values
@@ -263,14 +264,18 @@ class RetirementPlan::MonteCarlo
       # can take a valid return past it, and a negative factor would flip
       # the portfolio's sign rather than empty it.
       base = [ 1 + sim.return_rate.to_f, 0.0 ].max
-      sim.stretches.map do |stretches|
+      sim.stretches.each_with_index.map do |stretches, index|
         whole = stretches.sum(&:share).to_f
-        stretches.map do |stretch|
+        # The market multiplier that would leave this year's opening capital flat.
+        threshold = 1.0 / (base**whole) if @withdrawal_cut.positive? && sim.first_year + index >= sim.retirement_year
+        months = stretches.map do |stretch|
           count = stretch.months
           growth = base**stretch.share.to_f
+          reduced = sim.reduced_withdrawal(sim.first_year + index, stretch, @withdrawal_cut) / count
           [ count, stretch.withdrawal.to_f / count, (stretch.savings + stretch.workplace).to_f / count, stretch.received.to_f - stretch.one_off.to_f,
-            growth, growth**(1.0 / count), stretch.share.to_f / whole ]
+            growth, growth**(1.0 / count), stretch.share.to_f / whole, reduced ]
         end
+        [ months, threshold ]
       end
     end
 
@@ -280,8 +285,10 @@ class RetirementPlan::MonteCarlo
       lasted = true
       path_values = [] if keep_values
 
-      years.each_with_index do |stretches, t|
-        stretches.each do |count, withdrawn, saved, at_once, growth, monthly, part|
+      lost = false
+      years.each_with_index do |(stretches, threshold), t|
+        stretches.each do |count, withdrawn, saved, at_once, growth, monthly, part, reduced|
+          withdrawn = reduced if lost
           if part == 1
             growth *= market[t]
             monthly *= monthly_market[t]
@@ -303,6 +310,7 @@ class RetirementPlan::MonteCarlo
             value = 0.0 if value < 0
           end
         end
+        lost = threshold && market[t] < threshold - 1e-12
         path_values << value if keep_values
       end
 

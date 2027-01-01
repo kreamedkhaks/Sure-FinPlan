@@ -1,0 +1,24 @@
+<header class="sticky -top-4 z-10 -mt-4 pt-4 pb-3 px-4 bg-container space-y-2">
+  <h2 id="<%= dialog.title_id %>" tabindex="-1" autofocus class="sr-only"><%= heading %></h2>
+  <% if back_href %>
+    <%= render DS::Link.new(text: back_text, variant: "ghost", size: "sm", icon: "chevron-left", href: back_href, frame: :modal, class: "-ml-2") %>
+  <% end %>
+  <div class="flex items-center gap-3">
+    <span data-step-text="icon"><%= render DS::FilledIcon.new(icon: icon, hex_color: color, size: "lg", rounded: true) %></span>
+    <div class="grow min-w-0"><%= title %></div>
+    <%= actions %>
+    <%= dialog.close_button %>
+  </div>
+</header>
+
+<div class="grow px-4 pt-1 pb-4 space-y-4">
+  <% if errors.any? %>
+    <%= render DS::Alert.new(variant: :error, message: errors.to_sentence) %>
+  <% end %>
+  <%= content %>
+</div>
+
+<%= tag.footer class: "sticky -bottom-4 z-10 -mb-4 p-4 bg-container border-t border-subdued flex justify-end gap-2", data: footer_data do %>
+  <%= render DS::Button.new(text: t("planning.panel.cancel"), variant: "ghost", data: { action: "DS--dialog#close" }) %>
+  <%= render DS::Button.new(text: save_text, type: "submit") %>
+<% end %>

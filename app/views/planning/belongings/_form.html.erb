@@ -1,15 +1,18 @@
-<%# locals: (belonging:, plan:) %>
-<%# Something owned or owed, as the panel beside them all. %>
+<%# locals: (belonging:, plan:, dialog: nil) %>
+<%# Something owned or owed, as the panel beside them all or in a dialog. %>
 <% account = belonging.account
    added = belonging.added?
    scope = "planning.belongings.form"
    params_of_plan = { plan_id: plan.id }.compact %>
 <%= styled_form_with model: belonging, scope: :retirement_plan_belonging, method: added ? :post : :patch,
                      url: added ? planning_belongings_path(params_of_plan) : planning_belonging_path(account, params_of_plan),
-                     html: { novalidate: true, id: "plan-belonging-form" }, data: plan_panel_form_data do |f| %>
+                     html: { novalidate: true, id: "plan-belonging-form" }, class: (RetirementPlans::DialogPanelComponent::FORM_CLASS if dialog),
+                     data: plan_panel_form_data(dialog: dialog) do |f| %>
   <% if added %><%= f.hidden_field :kind, value: belonging.kind.key, id: nil %><% end %>
   <%= render RetirementPlans::PanelComponent.new(icon: belonging.kind.icon, color: belonging.kind.color, added: added, errors: belonging.errors.full_messages,
-                                                 back_text: t("planning.sections.assets.title"), back_href: planning_assets_path, save_text: t("planning.panel.add")) do |panel| %>
+                                                 back_text: dialog ? t("planning.panel.all_types") : t("planning.sections.assets.title"),
+                                                 back_href: dialog ? choose_planning_belongings_path(params_of_plan) : planning_assets_path, save_text: t("planning.panel.add"),
+                                                 dialog: dialog, heading: t("planning.belongings.choose.title")) do |panel| %>
     <% panel.with_title do %>
       <% if belonging.editable? %>
         <%= f.text_field :name, label: false, required: true, "aria-label": t("#{scope}.name"), placeholder: t("#{scope}.name"),
@@ -48,5 +51,5 @@
       <% end %>
     <% end %>
   <% end %>
-  <%= plan_panel_preview_button(added ? preview_planning_belongings_path(params_of_plan) : preview_planning_belonging_path(account, params_of_plan)) %>
+  <%= plan_panel_preview_button(added ? preview_planning_belongings_path(params_of_plan) : preview_planning_belonging_path(account, params_of_plan), dialog: dialog) %>
 <% end %>

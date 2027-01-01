@@ -52,6 +52,18 @@ class Planning::MilestonesControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='milestone[criteria_attributes][0][amount]'][value='50']"
   end
 
+  test "a milestone is added in a dialog over the page" do
+    get planning_milestones_url
+    assert_select "a[href='#{new_planning_milestone_path(preset: "home", plan_id: @plan.id)}'][data-turbo-frame=modal]"
+
+    get new_planning_milestone_url(preset: "home"), headers: { "Turbo-Frame" => "modal" }
+    assert_select "turbo-frame#modal dialog #plan-milestone-form[data-turbo-frame=modal]"
+
+    post planning_milestones_url, params: { milestone: { name: "", preset: "home" } }, headers: { "Turbo-Frame" => "modal" }
+    assert_response :unprocessable_entity
+    assert_select "turbo-frame#modal dialog #plan-milestone-form"
+  end
+
   test "saves conditions on money and dates together" do
     post planning_milestones_url, params: { milestone: { name: "Rich and old", preset: "custom", criteria_attributes: {
       "0" => { subject: "metric", operator: "reaches", measure: "net_worth", target: "today", amount: "1000000" },

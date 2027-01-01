@@ -110,7 +110,7 @@ export default class extends Controller {
 
   // One at a time, the next as soon as it is back: dragging changes faster than
   // the chart can be drawn, and a new request would cancel the last. A number
-  // half typed waits for the rest.
+  // half typed waits for the rest, and so does a date that has to be chosen.
   #preview() {
     this.outdated = this.drawing;
     if (this.drawing || this.keeping || !this.#drawable) return;
@@ -125,7 +125,10 @@ export default class extends Controller {
       document.getElementById(frame) !== null &&
       this.#fields().every(
         (field) =>
-          field.disabled || !this.#numeric(field) || field.validity.valid,
+          field.disabled ||
+          (field.type === "hidden"
+            ? !field.required || field.value !== ""
+            : !this.#numeric(field) || field.validity.valid),
       )
     );
   }

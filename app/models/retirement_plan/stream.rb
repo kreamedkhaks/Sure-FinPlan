@@ -13,6 +13,11 @@
 class RetirementPlan::Stream < ApplicationRecord
   include RetirementPlan::Anchored
 
+  # A null share on a pre-existing expense keeps the plan's withdrawal rule.
+  attribute :flexible_percent, :integer, default: 0
+  attr_writer :flexibility
+  FLEXIBILITY = %w[essential partial discretionary].freeze
+
   KINDS = %w[expense income one_off one_off_income].freeze
   ONE_OFF_KINDS = %w[one_off one_off_income].freeze
   # How often an amount comes round, and how many times that is a year.
@@ -51,12 +56,15 @@ class RetirementPlan::Stream < ApplicationRecord
   before_validation :follow_frequency, if: -> { @frequency }
   before_validation :follow_preset, if: :will_save_change_to_preset?
   before_validation :drop_settings_of_other_kinds
+  before_validation :apply_flexibility
   before_validation :annualize_amount, if: -> { @entered_amount }
   before_validation :leave_home_value, if: -> { home_rate && !will_save_change_to_home_rate? }
   before_validation :value_amount_today, if: -> { will_save_change_to_annual_amount? || will_save_change_to_indexed? || one_off_paid_now? }
   before_validation :date_one_off, if: :one_off_paid_now?
-  after_save { @entered_amount = @frequency = nil }
+  after_save { @entered_amount = @frequency = @flexibility = nil }
 
+  validates :flexibility, inclusion: { in: [ *FLEXIBILITY, "plan" ] }, if: :classifiable?
+  validates :flexible_percent, numericality: { only_integer: true, in: 1..99 }, if: -> { classifiable? && flexibility == "partial" }
   validates :name, presence: true
   validates :currency, presence: true
   validates :kind, inclusion: { in: KINDS }
@@ -199,6 +207,25 @@ class RetirementPlan::Stream < ApplicationRecord
     [ end_anchor, end_edge, end_offset_years ] if end_anchor
   end
 
+  def classifiable?
+    kind == "expense" && !repayment?
+  end
+
+  def flexibility_options
+    flexible_percent.nil? && persisted? && kind == "expense" ? [ "plan", *FLEXIBILITY ] : FLEXIBILITY
+  end
+
+  def flexibility
+    return @flexibility if @flexibility
+
+    case flexible_percent
+    when nil then "plan"
+    when 0 then "essential"
+    when 100 then "discretionary"
+    else "partial"
+    end
+  end
+
   # A loan's repayments, unless the user made the line something else.
   def repayment?
     source == "seeded_loan" && kind == "expense"
@@ -285,7 +312,7 @@ class RetirementPlan::Stream < ApplicationRecord
     amount = Money.new(current_annual_amount, self.currency).exchange_to(currency, date: date).amount
     kept = simulated_share
     treatment = RetirementPlan::Taxes::Treatment.for(self) if taxed_by_bracket?
-    RetirementPlan::Simulation::Stream.new(id:, kind:, annual_amount: amount * kept, treatment:, start_year:, end_year:, start_month:, end_month:, indexed:, coverage:,
+    RetirementPlan::Simulation::Stream.new(id:, kind:, annual_amount: amount * kept, flexible_percent:, treatment:, start_year:, end_year:, start_month:, end_month:, indexed:, coverage:,
                                            valued_on: follows_home? ? date : valued_on, seeded: source != "manual" && kind == "expense", growth_rate: simulated_growth_rate, every_years:,
                                            repayment: repayment?, start_link:, end_link:, contributions: simulated_contributions(kept, currency: currency, date: date),
                                            part_time: (simulated_part_time if part_time?))
@@ -311,6 +338,20 @@ class RetirementPlan::Stream < ApplicationRecord
       end
       self.amount_period = @frequency unless one_off
       self.every_years = nil unless @frequency == "repeats"
+    end
+
+    def apply_flexibility
+      unless classifiable?
+        @flexibility = nil
+        self.flexible_percent = nil
+        return
+      end
+
+      case flexibility
+      when "essential" then self.flexible_percent = 0
+      when "discretionary" then self.flexible_percent = 100
+      when "plan" then self.flexible_percent = nil
+      end
     end
 
     # What it is says what type of income it is.

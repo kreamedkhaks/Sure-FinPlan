@@ -1,0 +1,40 @@
+<%# Something owned already, kept as an account from when it was bought. %>
+<% scope = "planning.belongings.form"
+   params_of_plan = { plan_id: @retirement_plan.id }.compact %>
+<%= render DS::Dialog.new(**RetirementPlans::DialogPanelComponent::DIALOG) do |dialog| %>
+  <%= styled_form_with model: @belonging, scope: :retirement_plan_belonging, method: :post, url: planning_belongings_path(owned: 1, **params_of_plan),
+                       class: RetirementPlans::DialogPanelComponent::FORM_CLASS do |f| %>
+    <%= f.hidden_field :kind, value: @belonging.kind.key %>
+    <%= render RetirementPlans::DialogPanelComponent.new(dialog: dialog, icon: @belonging.kind.icon, color: @belonging.kind.color, heading: t("planning.real_assets.owned"), save_text: t("planning.purchases.form.add"),
+                                                         back_text: t("planning.purchases.choose.back"), back_href: new_planning_purchase_path(mode: :owned, **params_of_plan),
+                                                         errors: @belonging.errors.full_messages) do |panel| %>
+      <% panel.with_title do %>
+        <%= f.text_field :name, label: false, required: true, "aria-label": t("#{scope}.name"), placeholder: t("#{scope}.name"),
+                         class: "form-field__input px-2 py-1.5 bg-transparent text-lg font-semibold rounded-md hover:bg-container-inset focus:bg-container-inset" %>
+      <% end %>
+      <p class="text-sm text-secondary"><%= t(".hint") %></p>
+      <div class="bg-container shadow-border-xs rounded-xl px-4 divide-y divide-subdued">
+        <%= render "planning/belongings/value", f: f, belonging: @belonging %>
+        <% if @belonging.subtypes.any? %>
+          <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:subtype), label: t("#{scope}.subtype"), width: :wide) do %>
+            <%= f.select :subtype, @belonging.subtypes.map { |key, names| [ names[:long], key ] }, label: false %>
+          <% end %>
+        <% end %>
+      </div>
+      <section class="bg-container shadow-border-xs rounded-xl px-4 divide-y divide-subdued">
+        <div class="py-3">
+          <h3 class="text-sm font-medium text-primary"><%= t(".history") %></h3>
+          <p class="text-xs text-secondary"><%= t(".history_hint") %></p>
+        </div>
+        <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:original_price), label: t(".original_price"), width: :wide) do %>
+          <%= render RetirementPlans::NumberFieldComponent.new(form: f, field: :original_price, value: @belonging.original_price, symbol: Money::Currency.new(@belonging.account.currency).symbol, min: 0) %>
+        <% end %>
+        <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:purchased_on_chosen), label: t(".purchased_on"), width: :none) do %>
+          <% first, last = Entry.min_supported_date.next_month.beginning_of_month, Date.yesterday.beginning_of_month %>
+          <%= render RetirementPlans::MomentMenuComponent.new(form: f, id: f.field_id(:purchased_on_chosen), fields: { date: :purchased_on }, from: first, to: last, slider: first.year..last.year,
+                                                              unset: RetirementPlans::MomentMenuComponent::Unset.new(text: t(".starts_today"), icon: "play"), birth: [ @retirement_plan.birth_year, @retirement_plan.birth_month ]) %>
+        <% end %>
+      </section>
+    <% end %>
+  <% end %>
+<% end %>

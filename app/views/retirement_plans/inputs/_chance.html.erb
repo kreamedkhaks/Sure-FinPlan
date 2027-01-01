@@ -2,4 +2,8 @@
 <div class="divide-y divide-subdued">
   <%= plan_setting_slider(plan, :return_volatility_percent) %>
   <%= plan_setting_slider(plan, :success_target_percent) %>
+  <%= render DS::Disclosure.new(title: t(".advanced"), align: "left", open: plan.withdrawal_cut.positive?, body_class: "mt-3") do %>
+    <%= plan_setting_slider(plan, :withdrawal_cut_percent) %>
+    <p class="text-xs text-secondary pb-3"><%= t(".example") %></p>
+  <% end %>
 </div>

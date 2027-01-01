@@ -78,11 +78,14 @@ export default class extends Controller {
     if (this.show && !this.element.contains(event.target)) this.close();
   };
 
+  // One Escape closes one thing: an open panel keeps it from the dialog around it.
   handleKeydown = (event) => {
-    if (event.key === "Escape") {
-      this.close();
-      this.buttonTarget.focus();
-    }
+    if (event.key !== "Escape" || !this.show) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    this.close();
+    this.buttonTarget.focus();
   };
 
   toggle = () => {

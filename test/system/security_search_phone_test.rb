@@ -13,11 +13,9 @@ class SecuritySearchPhoneTest < ApplicationSystemTestCase
     Security.stubs(:search_provider).returns(options.map { |option| stub(to_combobox_option: option) })
   end
 
-  teardown { page.current_window.resize_to(1400, 1400) }
-
   test "each result shows its whole name, exchange and currency on a phone" do
     [ 390, 360 ].each do |width|
-      page.current_window.resize_to(width, 844)
+      resize_to_phone(width, 844)
       visit new_trade_path(account_id: accounts(:investment).id)
       find(".hw-combobox__input").click
       dialog = find("dialog.hw-combobox__dialog[open]")
@@ -32,7 +30,7 @@ class SecuritySearchPhoneTest < ApplicationSystemTestCase
   end
 
   test "the chosen security shows its exchange before its name" do
-    page.current_window.resize_to(360, 844)
+    resize_to_phone(360, 844)
     visit new_trade_path(account_id: accounts(:investment).id)
     find(".hw-combobox__input").click
     dialog = find("dialog.hw-combobox__dialog[open]")

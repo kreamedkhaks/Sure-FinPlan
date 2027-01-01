@@ -8,7 +8,7 @@
 class RetirementPlan::MonteCarloCache
   # Part of the key: raise it when the result's shape or the engine changes,
   # so a result cached by older code is not read back.
-  VERSION = 19
+  VERSION = 25
   EXPIRES_IN = 1.day
 
   class << self
@@ -63,7 +63,7 @@ class RetirementPlan::MonteCarloCache
     def key(plan, as_of:)
       projection = plan.projection(as_of: as_of)
       fingerprint = {
-        paths: RetirementPlan::MONTE_CARLO_PATHS, seed: plan.monte_carlo_seed, as_of: as_of.iso8601,
+        withdrawal_cut: plan.withdrawal_cut, paths: RetirementPlan::MONTE_CARLO_PATHS, seed: plan.monte_carlo_seed, as_of: as_of.iso8601,
         settings: plan.attributes.slice(*%w[mode retirement_date birth_year end_age expected_annual_return inflation_rate
                                             savings_rate safe_withdrawal_rate return_volatility success_target
                                             pay_growth_rate part_time_share part_time_from part_time_to own_income
@@ -77,6 +77,7 @@ class RetirementPlan::MonteCarloCache
         funding: projection.current_assets,
         limits: plan.contribution_limits.to_h,
         accounts: accounts_read(plan.simulated_accounts(as_of: as_of)),
+        purchases: plan.purchase_schedules.map(&:to_h).sort_by(&:to_json),
         streams: plan.converted_streams(as_of: as_of).map { |line| line.to_h.except(:id).merge(contributions: line.contributions.map(&:to_h)) }.sort_by(&:to_json)
       }
       "retirement_plan/monte_carlo/v#{VERSION}/#{Digest::SHA256.hexdigest(fingerprint.to_json)}"
@@ -92,7 +93,7 @@ class RetirementPlan::MonteCarloCache
       end
 
       def accounts_read(accounts)
-        [ accounts.pool.pots.map(&:to_h), accounts.balances, accounts.paid_in, accounts.pool.savings_to, accounts.pool.retirement_savings_to, accounts.pool.reinvested_to, accounts.pool.sources, accounts.strategy.to_h ] if accounts
+        [ accounts.pool.pots.map(&:to_h), accounts.balances, accounts.paid_in, accounts.pool.targets, accounts.pool.savings_to, accounts.pool.retirement_savings_to, accounts.pool.reinvested_to, accounts.pool.sources, accounts.strategy.to_h ] if accounts
       end
   end
 end

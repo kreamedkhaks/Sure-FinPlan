@@ -12,6 +12,25 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     ensure_tailwind_build
   end
 
+  test "regular expenses default to essential and save a validated flexible share" do
+    plan = RetirementPlan.create!(**PLANNED, user: @user)
+    stream = plan.streams.create!(name: "Groceries", kind: "expense", annual_amount: 6_000)
+    assert_equal 0, stream.reload.flexible_percent
+    get edit_retirement_plan_stream_url(stream, plan_id: plan.id)
+    assert_select "select[name='retirement_plan_stream[flexibility]'] option[selected][value=essential]"
+    url = retirement_plan_stream_url(stream, plan_id: plan.id)
+    patch url, params: { retirement_plan_stream: { flexibility: "partial", flexible_percent: "25" } }
+    assert_response :redirect
+    assert_equal 25, stream.reload.to_simulation_stream(currency: stream.currency, date: Date.current).flexible_percent
+    patch url, params: { retirement_plan_stream: { flexibility: "partial", flexible_percent: "101" } }
+    assert_response :unprocessable_entity
+    assert_equal 25, stream.reload.flexible_percent
+    patch url, params: { retirement_plan_stream: { flexibility: "discretionary" } }
+    assert_equal 100, stream.reload.flexible_percent
+    patch url, params: { retirement_plan_stream: { frequency: "once", start_year: Date.current.year } }
+    assert_nil stream.reload.flexible_percent
+  end
+
   test "a user without preview access is turned away from the streams" do
     @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
 
@@ -220,6 +239,32 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='retirement_plan_stream[every_years]'][value='8']"
   end
 
+  test "a line added from a dialog stays in it until it is saved" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985)
+    dialog = { "Turbo-Frame" => "modal" }
+    get choose_retirement_plan_streams_url(side: "spending"), headers: dialog
+    assert_select "a[data-preset=travel][data-turbo-frame=modal]"
+
+    get new_retirement_plan_stream_url(preset: "travel"), headers: dialog
+    assert_select "turbo-frame#modal dialog #plan-line-form[data-turbo-frame=modal]" do
+      assert_select "input[name='retirement_plan_stream[name]'][value=Travel]"
+      assert_select "turbo-frame#plan-dialog-outlook"
+    end
+    assert_select "[data-section-outlook]", count: 0
+
+    entered = { kind: "expense", preset: "travel", frequency: "year", name: "Trips", amount: "4000" }
+    post preview_retirement_plan_streams_url, params: { retirement_plan_stream: entered }, headers: dialog
+    assert_select "turbo-frame#plan-dialog-outlook template[data-step=time]"
+
+    post retirement_plan_streams_url, params: { retirement_plan_stream: entered.merge(amount: "") }, headers: dialog
+    assert_response :unprocessable_entity
+    assert_select "turbo-frame#modal dialog #plan-line-form input[value=Trips]"
+
+    post retirement_plan_streams_url, params: { retirement_plan_stream: entered }, headers: dialog
+    assert_select "turbo-frame#modal turbo-stream[action=redirect][target='#{planning_expenses_path}']"
+    assert_equal "Trips", plan.streams.sole.name
+  end
+
   test "what can be added is offered by group, each filled in with what it usually is" do
     plan = RetirementPlan.create!(user: @user, birth_year: 1985, birth_month: 4)
     get choose_retirement_plan_streams_url(side: "spending")
@@ -229,7 +274,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     get new_retirement_plan_stream_url(preset: "medicare")
     assert_select "input[name='retirement_plan_stream[name]'][value=Medicare]"
     assert_select "input[name='retirement_plan_stream[start_year]'][value='2050']"
-    assert_select "select[name='retirement_plan_stream[start_month]'] option[selected][value='4']"
+    assert_select "input[name='retirement_plan_stream[start_month]'][value='4']"
 
     # Retires once Medicare has started, so the dates would run backwards.
     plan.update!(retirement_date: Date.new(2050, 4, 1), streams_seeded_on: Date.current)
@@ -237,7 +282,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     get new_retirement_plan_stream_url(preset: "marketplace")
     assert_response :success
     assert_select "input[name='retirement_plan_stream[end_year]'][value='2050']"
-    assert_select "select[name='retirement_plan_stream[end_month]'] option[selected][value='3']"
+    assert_select "input[name='retirement_plan_stream[end_month]'][value='3']"
     assert_select "input[name='retirement_plan_stream[start_anchor]'][value='retirement']", count: 0
     assert_select "[data-preset=marketplace]", text: /#{I18n.t("retirement_plans.streams.form.insurance.from_now")}/
 
@@ -456,7 +501,8 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
 
     get edit_retirement_plan_stream_url(pay)
     assert_select "[data-step-text=part_time]", text: "60% pay Baby to #{Date.current.year + 9}"
-    assert_select "select[name='retirement_plan_stream[part_time_from_anchor]'] option[selected]", text: "Baby"
+    assert_select "input[name='retirement_plan_stream[part_time_from_anchor]'][value='#{milestone.id}']"
+    assert_select "#retirement_plan_stream_part_time_from_chosen", text: "Baby"
   end
 
   private

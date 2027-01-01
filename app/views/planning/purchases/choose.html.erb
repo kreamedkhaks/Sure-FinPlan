@@ -1,0 +1,9 @@
+<%# What to buy, or what is owned already. Each choice opens in the same dialog. %>
+<%= render DS::Dialog.new(width: "lg") do |dialog| %>
+  <% dialog.with_header(title: t(@owned ? "planning.real_assets.owned" : "planning.real_assets.future")) %>
+  <% dialog.with_body do %>
+    <%= render RetirementPlans::ChooserComponent.new(groups: RetirementPlan::AssetPreset.all.group_by(&:group).map { |group, presets|
+          RetirementPlans::ChooserComponent::Group.new(name: t(".#{group}"), color: presets.first.color, choices: presets)
+        }, address: ->(preset) { asset_preset_path(preset, @retirement_plan, @owned) }, frame: :modal, search_text: t(".search"), empty_text: t(".empty")) %>
+  <% end %>
+<% end %>

@@ -18,6 +18,17 @@ class RetirementPlan::AccountGrowthTest < ActiveSupport::TestCase
     hold({ @cash => 20_000, @invested => 100_000 })
   end
 
+  test "a glide path follows investments but leaves bank accounts and custom growth alone" do
+    @plan.update!(allocation: { enabled: "1", start_stocks: "75" })
+    pots = reloaded.simulated_accounts(as_of: AS_OF).pool.pots.index_by(&:id)
+    assert_nil pots.fetch(@cash.id).glide_path
+    assert_equal "75", pots.fetch(@invested.id).glide_path.settings["start_stocks"]
+    set @invested, growth_rate: "0.045"
+    overridden = reloaded.account_pool(as_of: AS_OF).pool.pots.find { |pot| pot.id == @invested.id }
+    assert_nil overridden.glide_path
+    assert_equal 0.045.to_d, overridden.growth_in(2055)
+  end
+
   test "a plan without settings for its accounts is worked out as one pot" do
     assert_nil @plan.simulated_accounts(as_of: AS_OF)
     assert_equal 120_000, @plan.account_pool(as_of: AS_OF).balances.values.sum

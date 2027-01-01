@@ -1,9 +1,26 @@
 <%# locals: (plan:, accounts:) %>
-<%= styled_form_with url: planning_savings_account_path(plan_id: plan.id), method: :patch, class: "grow", data: { controller: "auto-submit-form" } do |f| %>
+<% priorities = RetirementPlan::SavingsPriorities.new(plan)
+   choices = priorities.choices_for(accounts)
+   targets = priorities.visible_targets(choices) %>
+<%= styled_form_with url: planning_savings_account_path(plan_id: plan.id), method: :patch, class: "grow space-y-3" do |f| %>
+  <% if choices.any? && accounts.size > 1 %>
+    <%= render DS::Disclosure.new(title: t(".priorities"), open: targets.any?, body_class: "mt-2 space-y-3") do %>
+      <p class="text-xs text-secondary"><%= t(".hint", currency: Current.family.currency) %></p>
+      <% [ choices.size, accounts.size - 1 ].min.times do |index| %>
+        <% id, amount = targets[index] %>
+        <%= fields_for "targets[#{index}]", nil, builder: StyledFormBuilder do |row| %>
+          <div class="grid gap-2 sm:grid-cols-2">
+            <%= row.select :account_id, choices, label: t(".priority", number: index + 1), include_blank: t(".skip"), selected: id %>
+            <%= row.number_field :amount, label: t(".target"), min: 0.01, step: 0.01, value: amount %>
+          </div>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
   <%= f.select :savings_account_id, accounts.map { |account| [ account.name, account.id ] },
-               { label: t(".savings_account"), include_blank: t(".first_cash_account"), selected: plan.savings_account_id },
-               { data: { auto_submit_form_target: "auto" } } %>
+               label: t(".savings_account"), include_blank: t(".first_cash_account"), selected: plan.savings_account_id %>
   <% if (account = plan.unspent_withdrawals_account(as_of: Date.current)) %>
     <p class="mt-1 text-xs text-secondary" data-unspent-withdrawals><%= t(".unspent_withdrawals", account: account.name) %></p>
   <% end %>
+  <%= f.submit t(".save") %>
 <% end %>

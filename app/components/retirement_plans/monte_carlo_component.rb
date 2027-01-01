@@ -30,7 +30,20 @@ class RetirementPlans::MonteCarloComponent < ViewComponent::Base
     result[:heatmap].first.each_index.uniq { |i| savings_rate_for(result[:heatmap].first[i][:savings_step]) }
   end
 
+  def gliding?
+    plan.allocation.enabled?
+  end
+
+  def heatmap_title
+    t(gliding? ? "retirement_plans.monte_carlo.mix_heatmap" : "retirement_plans.monte_carlo.heatmap")
+  end
+
   def return_label(row)
+    if gliding?
+      points = (row.first[:return_step] * 100).round
+      return points.zero? ? t("retirement_plans.monte_carlo.mix_base") : format("%+d", points)
+    end
+
     helpers.number_to_percentage((result[:expected_annual_return].to_f + row.first[:return_step]) * 100, precision: 0)
   end
 
