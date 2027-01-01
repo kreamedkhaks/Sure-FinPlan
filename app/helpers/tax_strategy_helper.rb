@@ -27,18 +27,34 @@ module TaxStrategyHelper
   # limits, its ages, its caps, and its withdrawal order where that isn't
   # `usual_order`.
   def strategy_chips(settings, plan:, usual_order: nil)
-    [ *strategy_limits(settings), *strategy_ages(settings), *(withdrawal_order_text(settings["withdrawal_order"], plan) if usual_order && settings["withdrawal_order"] != usual_order) ]
+    [ *strategy_limits(settings), *strategy_ages(settings, plan: plan), *(withdrawal_order_text(settings["withdrawal_order"], plan) if usual_order && settings["withdrawal_order"] != usual_order) ]
   end
 
   # What one of its modules goes by: its target and limits, then the module's own
   # settings.
-  def strategy_module_chips(settings, one)
-    [ strategy_target_text(settings).upcase_first, *strategy_limits(settings), *strategy_ages(settings, keys: [ "strategy", one ]) ]
+  def strategy_module_chips(settings, one, plan:)
+    [ strategy_target_text(settings).upcase_first, *strategy_limits(settings), *strategy_ages(settings, plan: plan, keys: [ "strategy", one ]) ]
   end
 
   # Its #strategy_chips on one line; nil without any.
   def tax_strategy_details(settings, plan:, usual_order:)
     strategy_chips(settings, plan: plan, usual_order: usual_order).join(". ").presence
+  end
+
+  # The milestones its windows can follow.
+  def strategy_marks(plan)
+    @strategy_marks ||= marks_to_follow(plan, followed: plan.strategy_anchors.values)
+  end
+
+  # What the menu of one end of a window goes by: the years of the plan, and the
+  # owner's age in them.
+  def strategy_years(plan)
+    return {} unless plan.birth_year
+
+    # An age that has passed stays what it is.
+    first = [ Date.current.year, *RetirementPlan::StrategyWindows::ENDS.values.flatten.filter_map { |name| plan.public_send(:"#{name}_year") } ].min
+    last = [ first, plan.birth_year + RetirementPlan::TaxStrategies::OLDEST ].max
+    { birth: [ plan.birth_year, nil ], from: Date.new(first, 1, 1), to: Date.new(last, 12, 1), slider: first..[ plan.birth_year + plan.end_age, first ].max }
   end
 
   def strategy_bracket_options(plan)
@@ -90,16 +106,31 @@ module TaxStrategyHelper
       ].compact
     end
 
-    def strategy_ages(settings, keys: [ "strategy", *RetirementPlan::TaxStrategies::MODULES ])
+    def strategy_ages(settings, plan:, keys: [ "strategy", *RetirementPlan::TaxStrategies::MODULES ])
       { "strategy" => "strategy", **RetirementPlan::TaxStrategies::MODULE_PREFIXES }.slice(*keys).flat_map do |key, prefix|
         next [] unless key == "strategy" || settings["strategy_#{key}"]
 
-        from, to, cap, accounts, gains = settings.values_at("#{prefix}_from_age", "#{prefix}_until_age", "#{prefix}_yearly_cap", "#{prefix}_account_ids", "#{prefix}_gains_limit")
-        range = { [ true, true ] => "between", [ true, false ] => "from", [ false, true ] => "until" }[[ from.present?, to.present? ]]
-        [ (t("tax_strategies.chips.#{key}.#{range}", from: from, to: to) if range), (t("tax_strategies.chips.#{key}.cap", amount: planning_money(cap)) if cap),
+        cap, accounts, gains = settings.values_at("#{prefix}_yearly_cap", "#{prefix}_account_ids", "#{prefix}_gains_limit")
+        [ strategy_window(settings, key, prefix, plan), (t("tax_strategies.chips.#{key}.cap", amount: planning_money(cap)) if cap),
           (t("tax_strategies.chips.#{key}.accounts", count: accounts.size) if accounts.present?),
           (t("tax_strategies.chips.harvests.gains", rate: gains) if gains && key == "harvests") ].compact
       end
+    end
+
+    # "Converts from 60 to 70", or from and to what it follows.
+    def strategy_window(settings, key, prefix, plan)
+      ends = RetirementPlan::StrategyWindows::ENDS.fetch(prefix)
+      followed = (settings["strategy_anchors"] || {}).slice(*ends).transform_values { |anchor| strategy_anchor_name(anchor, plan) }
+      from, to = ends.map { |name| followed[name] || settings["#{name}_age"]&.then { |age| followed.any? ? t("tax_strategies.chips.age", age: age) : age } }
+      range = { [ true, true ] => "between", [ true, false ] => "from", [ false, true ] => "until" }[[ from.present?, to.present? ]] or return
+      range = "between_named" if range == "between" && key == "strategy" && followed.any?
+      t("tax_strategies.chips.#{key}.#{range}", from: from, to: to)
+    end
+
+    def strategy_anchor_name(anchor, plan)
+      return t("tax_strategies.chips.retirement") if anchor == RetirementPlan::Timeline::RETIREMENT
+
+      plan.custom_milestones.find { |milestone| milestone.id == anchor }&.name
     end
 
     def strategy_filing(plan)

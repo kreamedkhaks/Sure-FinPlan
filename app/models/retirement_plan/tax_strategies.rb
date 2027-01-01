@@ -3,6 +3,8 @@
 module RetirementPlan::TaxStrategies
   extend ActiveSupport::Concern
 
+  include RetirementPlan::StrategyWindows
+
   # What the income a strategy fills up to goes by, and the attribute that says
   # how high it is. The others of these attributes are further limits.
   TARGETS = { "bracket" => "strategy_bracket", "surcharge" => "strategy_surcharge_tier", "subsidy" => "strategy_subsidy_limit", "income" => "strategy_income_target" }.freeze
@@ -20,11 +22,16 @@ module RetirementPlan::TaxStrategies
     "shields_from_age" => nil, "shields_until_age" => nil,
     "harvests_from_age" => nil, "harvests_until_age" => nil, "harvests_yearly_cap" => nil, "harvests_gains_limit" => nil,
     # Which accounts these two draw on, by id; none for all of them.
-    "conversions_account_ids" => [].freeze, "harvests_account_ids" => [].freeze
+    "conversions_account_ids" => [].freeze, "harvests_account_ids" => [].freeze,
+    # What its ends follow in place of an age: see RetirementPlan::StrategyWindows.
+    "strategy_anchors" => {}.freeze
   }.freeze
   STRATEGY_ATTRIBUTES = BLANK.keys.freeze
   ACCOUNT_LISTS = %w[conversions_account_ids harvests_account_ids].freeze
-  AGE_RANGES = %w[strategy conversions shields harvests].map { |prefix| %W[#{prefix}_from_age #{prefix}_until_age] }.freeze
+  # What a form sends, its lists aside.
+  FORM_FIELDS = (STRATEGY_ATTRIBUTES - ACCOUNT_LISTS - %w[strategy_anchors] + RetirementPlan::StrategyWindows::FIELDS).freeze
+  AGE_RANGES = RetirementPlan::StrategyWindows::PREFIXES.map { |prefix| %W[#{prefix}_from_age #{prefix}_until_age] }.freeze
+  OLDEST = 120
   # Those with a top to stay under.
   STRATEGY_BRACKETS = RetirementPlan::Taxes::Tables::FEDERAL[:single][:brackets].map(&:first)[..-2].freeze
   GAINS_BRACKETS = RetirementPlan::Taxes::Tables::FEDERAL[:single][:gains].map(&:first)[..-2].freeze
@@ -40,7 +47,7 @@ module RetirementPlan::TaxStrategies
     validates :strategy_subsidy_limit, inclusion: { in: RetirementPlan::HealthCosts::SUBSIDY_LIMITS }, allow_nil: true
     validates :strategy_surcharge_tier, inclusion: { in: RetirementPlan::HealthCosts::SURCHARGE_TIERS }, allow_nil: true
     validates :strategy_income_target, :conversions_yearly_cap, :harvests_yearly_cap, numericality: { greater_than: 0 }, allow_nil: true
-    validates(*AGE_RANGES.flatten, numericality: { only_integer: true, in: 0..120 }, allow_nil: true)
+    validates(*AGE_RANGES.flatten, numericality: { only_integer: true, in: 0..OLDEST }, allow_nil: true)
     AGE_RANGES.each do |from, to|
       validates to, comparison: { greater_than_or_equal_to: from.to_sym }, if: -> { self[from] && self[to] }
     end
@@ -96,10 +103,10 @@ module RetirementPlan::TaxStrategies
   # What a strategy is compared with. For a What If that is the draft, any other
   # change to it included, with the strategy of the plan it is of: a copy, not
   # to be saved. Otherwise the plan as it is.
-  def with_saved_strategy
+  def with_saved_strategy(as_of:)
     return self unless what_if?
 
-    self.class.find(id).tap { |draft| draft.assign_attributes(baseline.strategy_settings) }
+    self.class.find(id).tap { |draft| draft.assign_attributes(saved_strategy_settings(as_of: as_of)) }
   end
 
   # The plan's simulation with other STRATEGY_ATTRIBUTES and withdrawal order,
@@ -132,7 +139,7 @@ module RetirementPlan::TaxStrategies
         harvesting: years_between(settings, "harvests"), conversion_cap: settings["conversions_yearly_cap"], harvest_cap: settings["harvests_yearly_cap"],
         harvest_gains_bracket: settings["harvests_gains_limit"],
         converting_from: settings["conversions_account_ids"], harvesting_from: settings["harvests_account_ids"],
-        base_year: as_of.year, inflation_rate: inflation_rate
+        base_year: as_of.year, inflation_rate: inflation_rate, links: strategy_links(settings)
       )
     end
 

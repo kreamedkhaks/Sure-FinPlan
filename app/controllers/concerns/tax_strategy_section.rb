@@ -33,7 +33,7 @@ module TaxStrategySection
     def open_draft(attributes)
       plan = @retirement_plan.reload
       draft = plan.what_if? ? plan : plan.start_what_if!
-      draft.update!(attributes)
+      draft.update!(plan.what_if? ? attributes : draft.strategy_from_baseline(attributes))
       Current.user.select_retirement_plan(draft)
     end
 end

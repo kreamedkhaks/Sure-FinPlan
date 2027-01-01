@@ -12,7 +12,7 @@
       <section class="space-y-2">
         <h3 class="text-sm font-semibold text-primary"><%= t(".shared") %></h3>
         <div class="flex flex-wrap gap-1.5">
-          <% strategy_module_chips(@retirement_plan.strategy_settings, nil).each do |chip| %>
+          <% strategy_module_chips(@retirement_plan.strategy_settings, nil, plan: @retirement_plan).each do |chip| %>
             <%= render DS::Pill.new(label: chip, tone: :info, marker: false, wrap: true) %>
           <% end %>
         </div>
@@ -50,7 +50,7 @@
       <section class="space-y-3">
         <h3 class="text-sm font-semibold text-primary"><%= t("planning.tax_strategies.edit.time_range") %></h3>
         <p class="text-sm text-secondary"><%= t(".time_range_hint") %></p>
-        <div class="grid grid-cols-2 gap-3"><%= render "planning/tax_strategies/ages", f: f, prefix: prefix %></div>
+        <%= render "planning/tax_strategies/window", f: f, plan: @retirement_plan, prefix: prefix %>
       </section>
 
       <% if @retirement_plan.has_attribute?("#{prefix}_yearly_cap") %>

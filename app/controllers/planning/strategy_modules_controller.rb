@@ -84,8 +84,9 @@ class Planning::StrategyModulesController < ApplicationController
     end
 
     def module_params
-      sent = params.require(:retirement_plan).permit("strategy_#{@module}", "#{prefix}_from_age", "#{prefix}_until_age", "#{prefix}_yearly_cap", "#{prefix}_gains_limit")
-      sent = sent.slice(*RetirementPlan::TaxStrategies::STRATEGY_ATTRIBUTES)
+      sent = params.require(:retirement_plan).permit("strategy_#{@module}", "#{prefix}_from_age", "#{prefix}_until_age", "#{prefix}_yearly_cap", "#{prefix}_gains_limit",
+                                                       *RetirementPlan::StrategyWindows::ENDS.fetch(prefix).flat_map { |name| [ "#{name}_anchor", "#{name}_year" ] })
+      sent = sent.slice(*RetirementPlan::TaxStrategies::FORM_FIELDS)
       return sent unless account_list && params[:sources]
 
       chosen = @choosing ? @source_accounts.map(&:id) & Array(params.dig(:retirement_plan, account_list)) : []

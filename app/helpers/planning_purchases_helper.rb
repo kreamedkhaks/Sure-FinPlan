@@ -15,13 +15,7 @@ module PlanningPurchasesHelper
   # The milestones a purchase can follow: those not behind yet, and those it
   # follows already.
   def purchase_marks(plan, purchase)
-    # Resolve dates on the saved plan, excluding the unfinished purchase.
-    plan = Current.user.retirement_plans.find(plan.id)
-    moments = plan.milestone_moments(as_of: Date.current)
-    marks = [ RetirementPlans::TimelineComponent::Mark.of(RetirementPlan::Timeline::RETIREMENT, moments[RetirementPlan::Timeline::RETIREMENT], name: t("planning.milestones.retirement"), icon: "tree-palm") ]
-    marks += plan.custom_milestones.map { |milestone| RetirementPlans::TimelineComponent::Mark.of(milestone.id, moments[milestone.id], name: milestone.name, icon: milestone.icon) }
-    followed = [ purchase.buy_anchor, purchase.sell_anchor, purchase.repeat_until_anchor ]
-    marks.select { |mark| mark.year.nil? || Date.new(mark.year, mark.month || 1, 1) > Date.current || mark.id.in?(followed) }
+    marks_to_follow(plan, followed: [ purchase.buy_anchor, purchase.sell_anchor, purchase.repeat_until_anchor ])
   end
 
   # One setting on a line of its own, as everywhere else in the plan.

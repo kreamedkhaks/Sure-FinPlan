@@ -4,7 +4,7 @@
 class RetirementPlans::TryStrategyComponent < ViewComponent::Base
   attr_reader :plan, :settings, :name, :variant, :size
 
-  # @param settings [Hash] as in RetirementPlan::Optimizer::Try
+  # @param settings [Hash] as in RetirementPlan::Optimizer::Try, which follows no milestones
   # @param name [String] the strategy's, for assistive tech
   def initialize(plan:, settings:, name:, variant: "secondary", size: "md")
     @plan = plan

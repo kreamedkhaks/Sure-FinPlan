@@ -27,13 +27,31 @@
 # range open at an end has nil there. Caps are a year's, in the money of
 # `base_year`, nil for none. `converting_from` and `harvesting_from` are the ids
 # of the only accounts those draw on, none for all of them.
+#
+# `links` has, for a range that follows milestones, the ids its start and its end
+# do, nil for an end that doesn't. #with_moments gives those ranges their years.
 RetirementPlan::TaxStrategy = Data.define(:target, :bracket, :surcharge_tier, :subsidy_limit, :income_target, :gains_bracket, :avoid_investment_tax,
                                           :convert, :shield, :harvest, :years, :converting, :shielding, :harvesting, :conversion_cap, :harvest_cap, :harvest_gains_bracket, :converting_from, :harvesting_from,
-                                          :base_year, :inflation_rate) do
+                                          :base_year, :inflation_rate, :links) do
   def initialize(target: :bracket, bracket: nil, surcharge_tier: nil, subsidy_limit: nil, income_target: nil, gains_bracket: nil, avoid_investment_tax: false,
                  convert: false, shield: false, harvest: false, years: (nil..), converting: (nil..), shielding: (nil..), harvesting: (nil..),
-                 conversion_cap: nil, harvest_cap: nil, harvest_gains_bracket: nil, converting_from: [], harvesting_from: [], base_year: nil, inflation_rate: 0)
+                 conversion_cap: nil, harvest_cap: nil, harvest_gains_bracket: nil, converting_from: [], harvesting_from: [], base_year: nil, inflation_rate: 0, links: {})
     super
+  end
+
+  # Whether any of its years wait for a milestone to say when.
+  def linked?
+    links.any?
+  end
+
+  # With the years its milestones give it: see RetirementPlan::StrategyWindows.
+  # What starts with one that is never reached never runs, and what stops with it
+  # runs on.
+  # @param moments [Hash] a RetirementPlan::Simulation's
+  def with_moments(moments)
+    return self unless linked?
+
+    with(**links.to_h { |range, (from, to)| [ range, first_year(from, moments, public_send(range).begin)..last_year(to, moments, public_send(range).end) ] })
   end
 
   # Whether a year's income matters to the target. Filling up to a surcharge
@@ -91,6 +109,18 @@ RetirementPlan::TaxStrategy = Data.define(:target, :bracket, :surcharge_tier, :s
   end
 
   private
+    def first_year(id, moments, otherwise)
+      return otherwise if id.nil?
+
+      moments[id] ? RetirementPlan::StrategyWindows.first_year(moments[id]) : Float::INFINITY
+    end
+
+    def last_year(id, moments, otherwise)
+      return otherwise if id.nil?
+
+      moments[id] && RetirementPlan::StrategyWindows.first_year(moments[id]) - 1
+    end
+
     # A choice of accounts that no longer fund the plan is as good as none.
     def chosen(pots, ids)
       pots.select { |pot| ids.include?(pot.id) }.presence || pots

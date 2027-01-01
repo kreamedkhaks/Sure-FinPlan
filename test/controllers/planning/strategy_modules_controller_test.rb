@@ -152,6 +152,15 @@ class Planning::StrategyModulesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
+  test "a module's own window follows a milestone" do
+    follow_strategy
+    move = @plan.custom_milestones.create!(name: "Move", criteria_attributes: [ { subject: "year", operator: "in", year: Date.current.year + 4 } ])
+    patch planning_roth_conversions_path(plan_id: @plan.id), params: { retirement_plan: { conversions_from_anchor: move.id, strategy_from_anchor: "retirement" } }
+
+    draft = @plan.reload.what_if
+    assert_equal({ "conversions_from" => draft.custom_milestones.sole.id }, draft.strategy_anchors)
+  end
+
   private
     def path_to(page)
       polymorphic_path([ :planning, page.to_sym ])

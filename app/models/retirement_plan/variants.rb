@@ -48,12 +48,9 @@ module RetirementPlan::Variants
   def copy!(**attributes)
     transaction do
       lock!
-      copy = self.class.create!(self.attributes.except(*OWN_ATTRIBUTES).merge(main: false, **attributes))
-      ids = custom_milestones.reload.ids.index_with { SecureRandom.uuid }
-      copy_rows(custom_milestones.reorder(nil)) { |row| { "id" => ids.fetch(row["id"]), "retirement_plan_id" => copy.id } }
-      copy_rows(RetirementPlan::MilestoneCriterion.where(milestone_id: ids.keys)) do |row|
-        { "milestone_id" => ids.fetch(row["milestone_id"]), "other_milestone_id" => ids[row["other_milestone_id"]] }
-      end
+      copy = self.class.create!(self.attributes.except(*OWN_ATTRIBUTES).merge("main" => false, "strategy_anchors" => {}, **attributes.stringify_keys))
+      ids = copy_milestones(custom_milestones.reload.ids, to: copy)
+      copy.update!(strategy_anchors: strategy_anchors.transform_values { |anchor| ids.fetch(anchor, anchor) }) if strategy_anchors.any?
       lines = streams.reload.ids.index_with { SecureRandom.uuid }
       copy_rows(streams) do |row|
         { "id" => lines.fetch(row["id"]), "retirement_plan_id" => copy.id, "start_milestone_id" => ids[row["start_milestone_id"]], "end_milestone_id" => ids[row["end_milestone_id"]],
@@ -67,6 +64,18 @@ module RetirementPlan::Variants
       copy_rows(account_settings) { { "retirement_plan_id" => copy.id } }
       copy
     end
+  end
+
+  # Those of these milestones, and of the ones they wait for in turn, that a copy
+  # of this plan has no copy of.
+  def copy_missing_milestones(milestone_ids, to:)
+    known = to.copies_of_milestones
+    missing, asked = [], milestone_ids
+    while (asked = custom_milestones.reorder(nil).where(id: asked).ids - known.keys - missing).any?
+      missing += asked
+      asked = RetirementPlan::MilestoneCriterion.where(milestone_id: asked).where.not(other_milestone_id: nil).pluck(:other_milestone_id)
+    end
+    copy_milestones(missing, to: to, known: known)
   end
 
   # The draft of this plan, started as a copy of it. An open draft is
@@ -86,7 +95,6 @@ module RetirementPlan::Variants
     transaction do
       plan = self.class.lock.find(what_if_of_id)
       lock!
-      plan.update!(attributes.except(*OWN_ATTRIBUTES))
       plan.purchases.destroy_all
       plan.streams.destroy_all
       plan.funding_links.destroy_all
@@ -94,6 +102,8 @@ module RetirementPlan::Variants
       plan.send(:clear_milestone_criteria)
       plan.custom_milestones.destroy_all
       [ streams, purchases, funding_links, account_settings, custom_milestones.reorder(nil) ].each { |rows| rows.update_all(retirement_plan_id: plan.id) }
+      # Its strategy can follow those milestones, so they are its own by now.
+      plan.reload.update!(attributes.except(*OWN_ATTRIBUTES))
       self.class.find(id).destroy!
       plan
     end
@@ -105,6 +115,16 @@ module RetirementPlan::Variants
   end
 
   private
+    # Their copies' ids by their own.
+    def copy_milestones(milestone_ids, to:, known: {})
+      ids = milestone_ids.index_with { SecureRandom.uuid }
+      copy_rows(custom_milestones.reorder(nil).where(id: milestone_ids)) { |row| { "id" => ids.fetch(row["id"]), "retirement_plan_id" => to.id, "copied_from_id" => row["id"] } }
+      copy_rows(RetirementPlan::MilestoneCriterion.where(milestone_id: milestone_ids)) do |row|
+        { "milestone_id" => ids.fetch(row["milestone_id"]), "other_milestone_id" => known.merge(ids)[row["other_milestone_id"]] }
+      end
+      ids
+    end
+
     # Rows as stored, with what the block says of each in place of its own.
     def copy_rows(rows)
       copied = rows.reload.map { |row| row.attributes.except("id", "created_at", "updated_at").merge(yield(row.attributes)) }

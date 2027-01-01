@@ -34,7 +34,7 @@ class RetirementPlan::Comparison
   # Whether the second plan is a What If of the first that tries another tax
   # strategy.
   def trial?
-    second.plan.what_if_of_id == first.plan.id && second.plan.strategy_settings != first.plan.strategy_settings
+    second.plan.what_if_of_id == first.plan.id && second.plan.strategy_settings != second.plan.saved_strategy_settings(as_of: as_of)
   end
 
   def difference(figure)

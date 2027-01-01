@@ -5,6 +5,17 @@ module Planning::MilestonesHelper
       plan.custom_milestones.reject { |milestone| milestone == except || milestone.new_record? }.map { |milestone| [ milestone.name, milestone.id ] }
   end
 
+  # Retirement and the milestones a menu of moments offers: those not behind yet,
+  # and those already `followed`, by id. Their dates are the saved plan's, without
+  # what a form has changed.
+  def marks_to_follow(plan, followed: [])
+    plan = Current.user.retirement_plans.find(plan.id)
+    moments = plan.milestone_moments(as_of: Date.current)
+    marks = [ RetirementPlans::TimelineComponent::Mark.of(RetirementPlan::Timeline::RETIREMENT, moments[RetirementPlan::Timeline::RETIREMENT], name: t("planning.milestones.retirement"), icon: "tree-palm") ]
+    marks += plan.custom_milestones.map { |milestone| RetirementPlans::TimelineComponent::Mark.of(milestone.id, moments[milestone.id], name: milestone.name, icon: milestone.icon) }
+    marks.select { |mark| mark.year.nil? || Date.new(mark.year, mark.month || 1, 1) > Date.current || mark.id.in?(followed) }
+  end
+
   # What an amount can be compared with, for a select: the plan's figures, and
   # each account that funds it, with the one already chosen.
   def milestone_measure_options(plan, criterion)
