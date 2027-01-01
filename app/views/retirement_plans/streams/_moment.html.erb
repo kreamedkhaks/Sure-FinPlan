@@ -1,0 +1,17 @@
+<%# locals: (f:, side:, marks:, plan:, years:, milestones_url: nil) %>
+<%# When a line starts or ends: now or the end of the plan, a milestone and years from it, or a month. %>
+<% scope = "retirement_plans.streams.form"
+   stream = f.object
+   starts = side == :start
+   anchored = stream.public_send(:"#{side}_anchor").present?
+   unset = RetirementPlans::MomentMenuComponent::Unset.new(text: t("#{scope}.#{side}_year_placeholder"), icon: starts ? "play" : "flag", detail: starts ? stream_month(Date.current.year, Date.current.month) : stream_month(years.last, 12)) %>
+<%= render RetirementPlans::MomentMenuComponent.new(form: f, id: f.field_id(:"#{side}_chosen"), fields: { anchor: :"#{side}_anchor", year: :"#{side}_year", month: :"#{side}_month" }, unset: unset, marks: marks,
+                                                    slider: years, blank_month: starts ? 1 : 12, birth: [ plan.birth_year, plan.birth_month ], text: (retirement_stream_moment(stream, side) if anchored), milestones_url: milestones_url,
+                                                    anchor_data: { retirement_stream_form_target: "#{side}Anchor", action: "change->retirement-stream-form#update" }) do |menu| %>
+  <% menu.with_link do %>
+    <%= tag.div hidden: !anchored, class: "flex gap-2 p-2", data: { retirement_stream_form_target: "#{side}Link" } do %>
+      <div class="grow"><%= f.select :"#{side}_edge", RetirementPlan::Stream.const_get("#{side.upcase}_EDGES").map { |edge| [ t("#{scope}.edges.#{edge}"), edge ] }, { label: t("#{scope}.#{side}_edge") }, { data: { moment_menu_target: "edge", action: "change->moment-menu#show" } } %></div>
+      <div class="w-28"><%= f.number_field :"#{side}_offset_years", label: t("#{scope}.offset"), title: t("planning.panel.offset_hint"), step: "1", min: -RetirementPlan::Stream::OFFSET_LIMIT, max: RetirementPlan::Stream::OFFSET_LIMIT, data: { moment_menu_target: "offset", action: "input->moment-menu#show change->moment-menu#show" } %></div>
+    <% end %>
+  <% end %>
+<% end %>

@@ -58,6 +58,12 @@ class RetirementPlans::AssetsSectionComponent < ViewComponent::Base
     RetirementPlans::SectionComponent::Link.new(text: t("planning.sections.assets.add"), href: helpers.choose_planning_belongings_path(plan_id: plan.id))
   end
 
+  # The two ways to add something real, over the list.
+  def chooser
+    RetirementPlans::ChooserComponent.new(groups: [ RetirementPlans::ChooserComponent::Group.new(name: nil, color: "var(--color-planning)", choices: helpers.real_asset_choices) ],
+                                          address: ->(choice) { helpers.new_planning_purchase_path(plan_id: plan.id, mode: choice.key) }, frame: :modal, columns: 1)
+  end
+
   def outlook_options
     { figures: figures, chart_title: t("planning.sections.assets.chart"), chart_hint: t("planning.sections.chart_hint"), errors: @errors, texts: @texts }
   end

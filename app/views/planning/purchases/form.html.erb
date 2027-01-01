@@ -4,11 +4,11 @@
    params_of_plan = { plan_id: @retirement_plan.id }
    added = purchase.new_record?
    steps = purchase_steps(purchase)
-   dates = purchase_dates(@retirement_plan) %>
+   marks = purchase_marks(@retirement_plan) %>
 <%= render DS::Dialog.new(**RetirementPlans::DialogPanelComponent::DIALOG) do |dialog| %>
   <%= styled_form_with model: purchase, scope: :purchase, url: added ? planning_purchases_path(params_of_plan) : planning_purchase_path(purchase, params_of_plan),
                        class: RetirementPlans::DialogPanelComponent::FORM_CLASS, html: { novalidate: true },
-                       data: { controller: "purchase", action: "input->purchase#update change->purchase#update submit->purchase#check",
+                       data: { controller: "purchase", action: "input->purchase#update change->purchase#update moment-menu:changed->purchase#update submit->purchase#check",
                                purchase_currency_value: Current.family.currency, purchase_birth_value: @retirement_plan.birth_year, purchase_words_value: t(".words").to_json } do |f| %>
     <%= f.hidden_field :kind %>
     <%= f.hidden_field :preset %>
@@ -49,7 +49,7 @@
 
       <% steps.each_key do |key| %>
         <section hidden data-purchase-target="step" data-key="<%= key %>" data-label="<%= t(".steps.#{key}") %>" class="bg-container shadow-border-xs rounded-xl px-4 divide-y divide-subdued">
-          <%= render "planning/purchases/fields", key: key, f: f, purchase: purchase, dates: dates %>
+          <%= render "planning/purchases/fields", key: key, f: f, purchase: purchase, marks: marks %>
         </section>
       <% end %>
     <% end %>

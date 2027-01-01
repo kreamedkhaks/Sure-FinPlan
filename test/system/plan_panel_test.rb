@@ -1,8 +1,11 @@
 require "application_system_test_case"
+require "support/planning_moments_helper"
 
 # An item of the plan opened beside its chart: changed, drawn again, undone and
 # kept.
 class PlanPanelTest < ApplicationSystemTestCase
+  include PlanningMomentsHelper
+
   setup do
     @user = users(:family_admin)
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true), show_ai_sidebar: false)
@@ -77,7 +80,7 @@ class PlanPanelTest < ApplicationSystemTestCase
     drag handle(:start), to: @year + 19
     assert_chosen :start, I18n.t("planning.milestones.retirement")
     drag handle(:end), to: @year + 34
-    assert_chosen :end, (@year + 33).to_s
+    assert_chosen :end, "Dec #{@year + 33}"
     assert_selector "[data-chart-compared]", visible: :all
 
     find(handle(:start)).send_keys(:arrow_right, :arrow_right)
@@ -92,14 +95,9 @@ class PlanPanelTest < ApplicationSystemTestCase
   test "a line starts and ends in a month, which the timeline follows" do
     open_travel
     open_menu :start
-    assert_no_field "retirement_plan_stream[start_month]"
-    fill_in "retirement_plan_stream[start_year]", with: @year + 2
-    select "September", from: "retirement_plan_stream[start_month]"
-    close_menu :start
+    pick_month year: @year + 2, month: "September"
     open_menu :end
-    fill_in "retirement_plan_stream[end_year]", with: @year + 2
-    select "November", from: "retirement_plan_stream[end_month]"
-    close_menu :end
+    pick_month year: @year + 2, month: "November"
     assert_chosen :start, "Sep #{@year + 2}"
     assert_chosen :end, "Nov #{@year + 2}"
 
@@ -109,13 +107,11 @@ class PlanPanelTest < ApplicationSystemTestCase
     find(handle(:end)).send_keys(:arrow_right)
     assert_chosen :end, "Nov #{@year + 3}"
 
-    # A drag goes by whole years, and a year taken away takes its month along.
+    # A drag goes by whole years, and going back to the end takes the date away.
     drag handle(:end), to: @year + 10
-    assert_chosen :end, (@year + 9).to_s
+    assert_chosen :end, "Dec #{@year + 9}"
     open_menu :end
-    fill_in "retirement_plan_stream[end_year]", with: ""
-    assert_no_field "retirement_plan_stream[end_month]"
-    close_menu :end
+    choose_moment I18n.t("retirement_plans.streams.form.end_year_placeholder")
     click_button I18n.t("retirement_plans.inputs.keep")
 
     assert_current_path planning_expenses_path
@@ -129,16 +125,14 @@ class PlanPanelTest < ApplicationSystemTestCase
     open_travel
 
     open_menu :start
-    find("[data-plan-timeline-target=option][data-side=start]", text: "College").click
-    assert_no_field "retirement_plan_stream[start_year]"
+    choose_moment "College"
     assert_chosen :start, "College"
     assert_selector "[data-plan-timeline-target=when][data-side=start]", text: "Sep #{@year + 9}"
 
     open_menu :end
-    find("[data-new-milestone=end] summary").click
-    find("[data-new-milestone=end] [data-new=name]").set("Move abroad")
-    find("[data-new-milestone=end] [data-new=year]").set(@year + 25)
-    find("[data-new-milestone=end] button").click
+    click_button I18n.t("planning.panel.new_milestone")
+    find("[data-moment-menu-target=name]").set("Move abroad")
+    pick_month year: @year + 25, month: "January"
     assert_chosen :end, "Move abroad"
     assert_selector "[data-plan-timeline-target=line] [title='Move abroad, #{@year + 25}']"
 
@@ -146,9 +140,12 @@ class PlanPanelTest < ApplicationSystemTestCase
     click_button I18n.t("retirement_plans.inputs.undo"), exact: true
     assert_chosen :end, I18n.t("retirement_plans.streams.form.end_year_placeholder")
     open_menu :end
-    fill_in I18n.t("planning.panel.age"), with: "80\t"
-    assert_chosen :end, (@year - 41 + 80).to_s
-    close_menu :end
+    click_button I18n.t("planning.moment.age")
+    find("[data-moment-menu-target=ageInput]").set("79")
+    find("[data-moment-menu-target=ageSlider]").send_keys(:arrow_right)
+    assert_equal "80", find("[data-moment-menu-target=ageInput]").value
+    click_button I18n.t("planning.moment.done")
+    assert_chosen :end, "Dec #{@year - 41 + 80}"
     click_button I18n.t("retirement_plans.inputs.keep")
 
     assert_current_path planning_expenses_path
@@ -165,10 +162,10 @@ class PlanPanelTest < ApplicationSystemTestCase
     visit edit_retirement_plan_stream_path(pay)
     find("[data-step=part_time] summary").click
     fill_in "retirement_plan_stream[part_time_share_percent]", with: "50"
-    assert_field "retirement_plan_stream[part_time_from]"
-    select "Baby", from: "retirement_plan_stream[part_time_from_anchor]"
-    assert_no_field "retirement_plan_stream[part_time_from]"
-    select I18n.t("planning.milestones.retirement"), from: "retirement_plan_stream[part_time_to_anchor]"
+    open_menu :part_time_from
+    choose_moment "Baby"
+    open_menu :part_time_to
+    choose_moment I18n.t("planning.milestones.retirement")
     assert_selector "[data-step-text=part_time]", text: "50% pay Baby to Retirement"
     assert_selector "[data-chart-compared]", visible: :all
     click_button I18n.t("retirement_plans.inputs.keep")
@@ -306,12 +303,8 @@ class PlanPanelTest < ApplicationSystemTestCase
       find("#retirement_plan_stream_#{side}_chosen").click
     end
 
-    def close_menu(side)
-      find("#retirement_plan_stream_#{side}_chosen").send_keys(:escape)
-    end
-
     def assert_chosen(side, text)
-      assert_selector "[data-plan-timeline-target=chosen][data-side=#{side}]", exact_text: text
+      assert_selector "#retirement_plan_stream_#{side}_chosen [data-moment-menu-target=chosen]", exact_text: text
     end
 
     def handle(side)

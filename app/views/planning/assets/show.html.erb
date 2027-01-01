@@ -1,6 +1,4 @@
 <%= render layout: "planning/sections/page", locals: { section: :assets, plan: @retirement_plan, outlook: @outlook } do %>
-  <%= render RetirementPlans::ChooserComponent.new(groups: [ RetirementPlans::ChooserComponent::Group.new(name: nil, color: "var(--color-planning)", choices: real_asset_choices) ],
-                                                   address: ->(choice) { new_planning_purchase_path(plan_id: @retirement_plan.id, mode: choice.key) }, frame: :modal, columns: 2) %>
   <%= render "planning/purchases/due", plan: @retirement_plan %>
   <%= render RetirementPlans::AssetsSectionComponent.new(plan: @retirement_plan, account_roles: @account_roles, net_worth: @net_worth, outlook: @outlook, currency: Current.family.currency, estate: @estate) %>
 <% end %>

@@ -1,38 +1,23 @@
-<%# locals: (f:, key:, dates:, purchase:) %>
-<%# A month, set by its year, by an age, by dragging or from a milestone. %>
+<%# locals: (f:, key:, marks:, purchase:, label: key, unset: nil) %>
+<%# A month, chosen from the menu or by dragging its year. A milestone's month is copied. %>
 <% saved = purchase.public_send(key)
+   stored = purchase.public_send(:"#{key}_in_database")
+   from = [ Date.current.next_month.beginning_of_month, stored ].compact.min
    start = Date.current.year
    finish = [ start + 50, saved&.year.to_i, @retirement_plan.end_age.to_i + @retirement_plan.birth_year.to_i ].max %>
-<div class="py-3 space-y-3" data-date="<%= key %>" data-saved="<%= purchase.public_send(:"#{key}_in_database")&.strftime("%Y-%m") %>">
+<div class="py-3 space-y-3" data-date="<%= key %>" data-saved="<%= stored&.strftime("%Y-%m") %>" data-from="<%= from.strftime("%Y-%m") %>">
   <div>
-    <p class="text-sm font-medium text-primary"><%= t("planning.purchases.form.#{key}") %></p>
-    <p class="text-xs text-secondary"><%= t("planning.purchases.form.help.#{key}") %></p>
+    <label class="block text-sm font-medium text-primary" for="<%= key %>_chosen"><%= t("planning.purchases.form.#{label}") %></label>
+    <p class="text-xs text-secondary"><%= t("planning.purchases.form.help.#{label}") %></p>
   </div>
-  <%= f.hidden_field key, value: saved&.strftime("%Y-%m") %>
-  <div class="grid grid-cols-4 gap-2">
-    <div class="form-field col-span-2">
-      <%= label_tag "#{key}_month", t(".month"), class: "form-field__label" %>
-      <%= select_tag "#{key}_month", options_for_select(retirement_stream_months, saved&.month), name: nil, class: "form-field__input", data: { unit: "month" } %>
-    </div>
-    <% %w[year age].each do |unit| %>
-      <div class="form-field">
-        <%= label_tag "#{key}_#{unit}", t(".#{unit}"), class: "form-field__label" %>
-        <%= number_field_tag "#{key}_#{unit}", nil, name: nil, autocomplete: "off", class: "form-field__input", data: { unit: unit } %>
-      </div>
-    <% end %>
-  </div>
-  <div>
-    <%= tag.input type: "range", min: start, max: finish, step: 1, class: "slider focus-ring", "aria-label": t(".year"), data: { year: key } %>
+  <%= render RetirementPlans::MomentMenuComponent.new(form: f, id: "#{key}_chosen", fields: { date: key }, unset: unset, marks: marks, from: from, slider: start..finish, wide: true,
+                                                      birth: [ @retirement_plan.birth_year, @retirement_plan.birth_month ], milestones_url: planning_milestones_path(plan_id: @retirement_plan.id)) %>
+  <p class="text-xs text-destructive" role="alert" data-refused="<%= key %>"></p>
+  <div data-dragged>
+    <%= tag.input type: "range", min: start, max: finish, step: 1, class: "slider focus-ring", "aria-label": t(".year") %>
     <div class="flex justify-between px-1 text-xs text-subdued tabular-nums" aria-hidden="true">
       <% 6.times do |i| %><span><%= start + ((finish - start) * i / 5.0).round %></span><% end %>
     </div>
   </div>
-  <% if dates.any? %>
-    <div class="flex gap-2 flex-wrap">
-      <% dates.each do |name, month| %>
-        <%= render DS::Button.new(text: name, variant: "outline", size: "sm", data: { action: "purchase#date", month: month }) %>
-      <% end %>
-    </div>
-    <p class="text-xs text-secondary"><%= t(".dates") %></p>
-  <% end %>
+  <% if marks.any? %><p class="text-xs text-secondary"><%= t(".dates") %></p><% end %>
 </div>

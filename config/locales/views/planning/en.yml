@@ -30,6 +30,17 @@ en:
         save: Save savings priorities
         first_cash_account: Your first cash account
         unspent_withdrawals: "Required withdrawals you don't spend go to %{account}."
+    moment:
+      choose: Choose a date
+      search: Search, or type an age or a date
+      search_dates: Search, or type a date
+      empty: Nothing matches. Try a year, such as 2040.
+      month: A specific month
+      year: A specific year
+      age: Your age
+      at_age: "Age %{age}"
+      back: Back
+      done: Done
     panel:
       add: Add to plan
       cancel: Cancel
@@ -45,12 +56,8 @@ en:
       offset_hint: A negative number is years before.
       not_a_number: Enter a number in range
       not_reached: Not reached
-      at_a_milestone: At a milestone
       new_milestone: New milestone
       new_milestone_name: Name
-      add_milestone: Add
-      on_a_date: On a date
-      age: At age
       growth_rate: On top of inflation
       tax_rate: Estimated tax
       part_time_share: Part-time pay

@@ -1,7 +1,7 @@
-<%# locals: (key:, f:, purchase:, dates:) %>
+<%# locals: (key:, f:, purchase:, marks:) %>
 <% label = ->(field) { t("planning.purchases.form.#{field}") } %>
 <% if key == :purchase %>
-  <%= render "planning/purchases/date", f: f, key: :buy_on, dates: dates, purchase: purchase %>
+  <%= render "planning/purchases/date", f: f, key: :buy_on, marks: marks, purchase: purchase %>
   <%= purchase_number(f, :price, unit: :money, placeholder: "0") %>
   <%= purchase_number(f, :market_value, unit: :money) %>
   <%= purchase_row(:financed, field: "payment_method", width: :wide) do %>
@@ -42,12 +42,8 @@
   <%= purchase_number(f, :monthly_dues, unit: :money, placeholder: "0") %>
   <p class="text-sm text-secondary py-3 privacy-sensitive" data-figure="costs"></p>
 <% elsif key == :sale %>
-  <%= purchase_row(:selling, field: "sale_timing", width: :wide) do %>
-    <%= select_tag :sale_timing, options_for_select([ [ label.call(:never), "never" ], [ label.call(:schedule), "date" ] ], purchase.sell_on ? "date" : "never"),
-          class: "form-field__input", data: { switch: "selling" } %>
-  <% end %>
+  <%= render "planning/purchases/date", f: f, key: :sell_on, label: :selling, marks: marks, purchase: purchase, unset: RetirementPlans::MomentMenuComponent::Unset.new(text: label.call(:never), icon: "infinity") %>
   <div data-visible="selling" class="divide-y divide-subdued">
-    <%= render "planning/purchases/date", f: f, key: :sell_on, dates: dates, purchase: purchase %>
     <%= purchase_number(f, :broker_fee, unit: :percent, step: 0.5, max: 100, placeholder: "0") %>
     <%= purchase_number(f, :selling_cost, unit: :money, data: { blank: 0 }) %>
     <div class="py-3">
@@ -60,7 +56,10 @@
   <div data-visible="repeat" class="divide-y divide-subdued">
     <%= purchase_number(f, :repeat_gap, step: 1, max: 100) %>
     <%= purchase_number(f, :repeat_scale, unit: :percent, step: 1, min: -99, max: 100, placeholder: "0") %>
-    <%= purchase_number(f, :repeat_until, step: 1, min: Date.current.year, max: 9999, placeholder: label.call(:end_plan)) %>
+    <%= purchase_row(:repeat_until, field: "repeat_until_chosen", width: :none) do %>
+      <%= render RetirementPlans::MomentMenuComponent.new(form: f, id: "repeat_until_chosen", fields: { year: :repeat_until }, unset: RetirementPlans::MomentMenuComponent::Unset.new(text: label.call(:end_plan), icon: "flag"), marks: marks,
+                                                          from: Date.current.beginning_of_year, blank_month: 12, birth: [ @retirement_plan.birth_year, @retirement_plan.birth_month ]) %>
+    <% end %>
     <p class="text-xs text-secondary py-3"><%= label.call(:repeat_hint) %></p>
   </div>
 <% else %>

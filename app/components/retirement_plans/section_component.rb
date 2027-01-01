@@ -23,6 +23,8 @@ class RetirementPlans::SectionComponent < ViewComponent::Base
   renders_one :outlook, RetirementPlans::SectionOutlookComponent
   # The item being added or changed, in place of the list.
   renders_one :panel
+  # Over the groups, in line with them.
+  renders_one :lead
   # Under the groups, for a setting or a note.
   renders_one :footer
 

@@ -12,19 +12,14 @@ module PlanningPurchasesHelper
     purchase.asset_kind == "home" ? PURCHASE_STEPS : PURCHASE_STEPS.except(:usage)
   end
 
-  def purchase_dates(plan)
+  # The milestones still to come, whose months a purchase can copy.
+  def purchase_marks(plan)
     # Resolve dates on the saved plan, excluding the unfinished purchase.
     plan = Current.user.retirement_plans.find(plan.id)
     moments = plan.milestone_moments(as_of: Date.current)
-    names = plan.custom_milestones.to_h { |mark| [ mark.id, mark.name ] }
-    names[RetirementPlan::Timeline::RETIREMENT] = t("planning.milestones.retirement")
-    names.filter_map do |key, name|
-      moment = moments[key]
-      next unless moment
-
-      date = Date.new(moment.year, moment.month || 1, 1)
-      [ name, date.strftime("%Y-%m") ] if date > Date.current
-    end
+    marks = [ RetirementPlans::TimelineComponent::Mark.of(RetirementPlan::Timeline::RETIREMENT, moments[RetirementPlan::Timeline::RETIREMENT], name: t("planning.milestones.retirement"), icon: "tree-palm") ]
+    marks += plan.custom_milestones.map { |milestone| RetirementPlans::TimelineComponent::Mark.of(milestone.id, moments[milestone.id], name: milestone.name, icon: milestone.icon) }
+    marks.select { |mark| mark.year && Date.new(mark.year, mark.month || 1, 1) > Date.current }
   end
 
   # One setting on a line of its own, as everywhere else in the plan.

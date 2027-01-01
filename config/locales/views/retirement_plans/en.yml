@@ -846,7 +846,6 @@ en:
         part_time_share_hint: 50 for half pay. Any spending your pay no longer covers comes out of your savings.
         part_time_from: Part-time from
         part_time_to: Until
-        in_a_year: In a year
         starts: Starts
         ends: Ends
         happens: Happens
@@ -862,8 +861,6 @@ en:
         start_year_placeholder: Now
         end_year_placeholder: End of plan
         month: Month
-        start_of_year: Start of the year
-        end_of_year: End of the year
         every_years: Years between
         indexed: Rises with inflation
         indexed_hint: Turn off for fixed amounts, such as a loan repayment.

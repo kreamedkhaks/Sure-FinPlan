@@ -1,8 +1,11 @@
 require "application_system_test_case"
+require "support/planning_moments_helper"
 
 # The planner's critical paths in a browser: the panel of inputs, a stream added
 # beside its chart, and setting up a new plan.
 class RetirementPlansTest < ApplicationSystemTestCase
+  include PlanningMomentsHelper
+
   setup do
     @user = users(:family_admin)
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true), show_ai_sidebar: false)
@@ -199,8 +202,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
       # A pension usually starts at retirement, so that is what it offers.
       assert_selector "#retirement_plan_stream_start_chosen", text: I18n.t("planning.milestones.retirement")
       find("#retirement_plan_stream_start_chosen").click
-      fill_in "retirement_plan_stream[start_year]", with: "2052"
-      find("#retirement_plan_stream_start_chosen").send_keys(:escape)
+      pick_month year: 2052, month: "January"
       click_button I18n.t("planning.panel.add")
     end
 

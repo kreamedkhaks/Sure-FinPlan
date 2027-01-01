@@ -39,8 +39,6 @@ en:
         empty: No matching assets. Try another search.
       date:
         year: Year
-        age: Age
-        month: Month
         dates: Choose a milestone to copy its current date. Later milestone changes won’t move this date.
       create:
         success: "%{name} added to your plan"
@@ -67,7 +65,6 @@ en:
         credit: Financed
         none: None
         never: Never
-        schedule: Choose a date
         help:
           buy_on: Next month or later
           price: The amount you’ll pay for the asset
@@ -92,8 +89,7 @@ en:
           improvement: Annual spending as a percentage of value. Include any added value in the growth rate.
           insurance: Annual premiums as a percentage of value
           monthly_dues: Monthly homeowners association dues
-          selling: When you plan to sell this asset
-          sell_on: Choose a month after purchase
+          selling: When you plan to sell this asset. Any month after the purchase.
           broker_fee: Percentage of the sale price paid in fees
           selling_cost: Additional fixed costs deducted from the sale
           repeat: Replace this asset after selling it
@@ -178,7 +174,6 @@ en:
         monthly_payment: Monthly payment
         annual_cost: Fixed annual ownership costs
         sale_hint: The proceeds go into the plan’s cash flow. Taxes on gains are excluded.
-        sell_on: Sale month
         selling_cost: Selling costs
         save: Save purchase
         delete: Remove purchase

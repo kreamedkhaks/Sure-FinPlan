@@ -13,7 +13,7 @@ class RetirementPlans::ChooserComponent < ViewComponent::Base
   # @param frame [Symbol] the Turbo frame it opens in
   # @param search_text [String, nil] the search field's label, for a long list
   # @param empty_text [String, nil] said when a search finds nothing
-  # @param columns [Integer] the most choices side by side, 2 or 3
+  # @param columns [Integer] the most choices side by side, 1 to 3
   def initialize(groups:, address:, frame: :_top, search_text: nil, empty_text: nil, columns: 3)
     @groups = groups
     @address = address
@@ -28,6 +28,6 @@ class RetirementPlans::ChooserComponent < ViewComponent::Base
   end
 
   def list_classes
-    class_names("grid grid-cols-1 @sm:grid-cols-2 gap-2", "@xl:grid-cols-3" => @columns == 3)
+    class_names("grid grid-cols-1 gap-2", "@sm:grid-cols-2" => @columns > 1, "@xl:grid-cols-3" => @columns == 3)
   end
 end

@@ -92,11 +92,6 @@ export default class extends Controller {
     }
     this.element.parentElement.scrollTop = 0;
   }
-  date(event) {
-    const key = event.currentTarget.closest("[data-date]").dataset.date;
-    this.set(key, event.currentTarget.dataset.month);
-    this.update();
-  }
   update(event) {
     const source = event?.target;
     const mode = source?.dataset.switch;
@@ -128,87 +123,65 @@ export default class extends Controller {
     }
     const loan = financed.value === "credit" ? this.number("loan") : 0;
     if (source !== down) this.put(down, Number((price - loan).toFixed(2)));
-    const selling = this.toggle("selling");
+    // Something is bought again once it is sold, so that needs a sale.
     const repeat = this.toggle("repeat");
-    if (mode === "selling" && selling.value === "never") repeat.checked = false;
-    if (repeat.checked) selling.value = "date";
+    const buy = this.value("buy_on");
+    if (!this.value("sell_on")) {
+      if (mode === "repeat" && repeat.checked && buy) {
+        const year = Number(buy.slice(0, 4)) + this.number("term");
+        this.set("sell_on", `${year}${buy.slice(4)}`);
+      } else {
+        repeat.checked = false;
+      }
+    }
     if (repeat.checked && !this.value("repeat_gap")) this.set("repeat_gap", 0);
     const flags = {
       financed: financed.value === "credit",
-      selling: selling.value === "date",
+      selling: this.value("sell_on") !== "",
       repeat: repeat.checked,
       rental: this.toggle("rent")?.checked,
     };
     for (const block of this.element.querySelectorAll("[data-visible]")) {
       block.hidden = !flags[block.dataset.visible];
     }
-    const buy = this.value("buy_on");
-    if (
-      selling.value === "date" &&
-      !this.value("sell_on") &&
-      buy &&
-      source !== this.field("sell_on")
-    ) {
-      this.set(
-        "sell_on",
-        `${Number(buy.slice(0, 4)) + this.number("term")}${buy.slice(4)}`,
-      );
-    }
     for (const block of this.element.querySelectorAll("[data-date]")) {
-      this.updateDate(block, event);
+      this.updateDate(block, source);
     }
-    this.checkDates(flags.selling);
+    this.checkDates();
     this.field("market_value").placeholder = this.plain.format(price);
     this.field("assessed_value").placeholder = this.plain.format(
       this.number("market_value") || price,
     );
     this.preview(price, loan, flags);
   }
-  // A month's fields, its slider and its age say the same, whichever is used.
-  updateDate(block, event) {
+  // A month's slider is its year, and the month stays.
+  updateDate(block, source) {
     const key = block.dataset.date;
-    const source = event?.target;
-    const slider = block.querySelector("[data-year]");
-    const unit = block.contains(source) && source.dataset.unit;
-    let [year, month] = this.value(key).split("-");
-    if (source === slider) year = slider.value;
-    if (unit === "month") month = source.value.padStart(2, "0");
-    if (["year", "age"].includes(unit) && source.value) {
-      const entered =
-        Number(source.value) + (unit === "age" ? this.birthValue : 0);
-      if (entered >= Number(slider.min) && entered <= 9999) year = entered;
+    const slider = block.querySelector("[data-dragged] input");
+    if (source === slider) {
+      const date = `${slider.value}${this.value(key).slice(4)}`;
+      this.set(key, date < block.dataset.from ? block.dataset.from : date);
     }
-    if (year) this.set(key, `${year}-${month || "01"}`);
-
-    const shown = {
-      month: Number(month) || 1,
-      year: year || "",
-      age: year && this.birthValue ? year - this.birthValue : "",
-    };
-    for (const input of block.querySelectorAll("[data-unit]")) {
-      if (input.dataset.unit === "age") input.disabled = !this.birthValue;
-      // A year being typed is left alone until it is done.
-      if (source !== input || event.type === "change")
-        input.value = shown[input.dataset.unit];
-    }
-    slider.value = year || slider.min;
+    block.querySelector("[data-dragged]").hidden = !this.value(key);
+    slider.value = this.value(key).slice(0, 4) || slider.min;
     slider.style.setProperty(
       "--slider-fill",
       `${(100 * (slider.value - slider.min)) / (slider.max - slider.min)}%`,
     );
   }
-  checkDates(selling) {
+  checkDates() {
     const now = new Date();
     const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     const buy = this.value("buy_on");
-    const saved = this.field("buy_on").closest("[data-date]").dataset.saved;
+    const sell = this.value("sell_on");
+    const { saved } = this.element.querySelector("[data-date=buy_on]").dataset;
     this.refuse("buy_on", buy <= thisMonth && buy !== saved, "future");
-    this.refuse("sell_on", selling && this.value("sell_on") <= buy, "after");
+    this.refuse("sell_on", sell && sell <= buy, "after");
   }
   refuse(key, refused, word) {
-    this.element
-      .querySelector(`#${key}_month`)
-      .setCustomValidity(refused ? this.wordsValue[word] : "");
+    this.element.querySelector(`[data-refused=${key}]`).textContent = refused
+      ? this.wordsValue[word]
+      : "";
   }
   preview(price, loan, flags) {
     const money = (amount) => this.format.format(amount);
@@ -355,8 +328,7 @@ export default class extends Controller {
       this.set("loan", 0);
       this.set("monthly_payment", "");
     }
-    if (this.toggle("selling").value === "never") {
-      this.set("sell_on", "");
+    if (!this.value("sell_on")) {
       this.set("selling_cost", 0);
       this.set("broker_fee", 0);
     }
@@ -365,12 +337,16 @@ export default class extends Controller {
       this.set("repeat_until", "");
       this.set("repeat_scale", 0);
     }
-    const invalid = this.element.querySelector("input:invalid, select:invalid");
+    const refused = this.element.querySelector("[data-refused]:not(:empty)");
+    const invalid =
+      this.element.querySelector("input:invalid, select:invalid") ??
+      refused?.closest("[data-date]").querySelector("button");
     if (!invalid) return;
 
     event.preventDefault();
     const step = this.stepTargets.findIndex((one) => one.contains(invalid));
     if (step >= 0) this.show(step);
+    invalid.focus();
     invalid.reportValidity();
   }
 }

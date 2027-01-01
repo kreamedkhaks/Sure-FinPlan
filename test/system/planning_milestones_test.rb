@@ -1,7 +1,10 @@
 require "application_system_test_case"
+require "support/planning_moments_helper"
 
 # A milestone from its form to a line of spending that starts with it.
 class PlanningMilestonesTest < ApplicationSystemTestCase
+  include PlanningMomentsHelper
+
   setup do
     @user = users(:family_admin)
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true), show_ai_sidebar: false)
@@ -19,7 +22,8 @@ class PlanningMilestonesTest < ApplicationSystemTestCase
     click_on I18n.t("retirement_plans.milestones.presets.home")
 
     within("#plan-milestone-form") do
-      fill_in "milestone[criteria_attributes][0][year]", with: @year + 10
+      find("#milestone_criteria_attributes_0_year_chosen").click
+      pick_month year: @year + 10, month: "January"
       assert_no_button I18n.t("planning.milestones.form.remove_condition")
       click_button I18n.t("planning.milestones.form.add_condition")
       within(all("[data-milestone-form-target='criterion']", count: 2).last) do
@@ -40,7 +44,7 @@ class PlanningMilestonesTest < ApplicationSystemTestCase
     within("#plan-line-form") do
       fill_in "retirement_plan_stream[amount]", with: "5000"
       find("#retirement_plan_stream_start_chosen").click
-      find("[data-plan-timeline-target=option][data-side=start]", text: house.name).click
+      choose_moment house.name
       click_button I18n.t("planning.panel.add")
     end
 
@@ -56,7 +60,8 @@ class PlanningMilestonesTest < ApplicationSystemTestCase
     visit planning_milestones_path
     click_link "House"
 
-    fill_in "milestone[criteria_attributes][0][year]", with: @year + 5
+    find("#milestone_criteria_attributes_0_year_chosen").click
+    pick_month year: @year + 5, month: "January"
     assert_selector "#plan-section-outlook", text: "Was January #{@year + 10}, at 50"
     assert_selector "#plan-section-outlook", text: "#{@year + 5}, at 45"
 
@@ -64,12 +69,13 @@ class PlanningMilestonesTest < ApplicationSystemTestCase
     assert_selector "[data-milestone-form-target='criterion']", count: 2
     click_button I18n.t("retirement_plans.inputs.undo"), exact: true
     assert_selector "[data-milestone-form-target='criterion']", count: 1
-    assert_field "milestone[criteria_attributes][0][year]", with: (@year + 5).to_s
+    assert_selector "#milestone_criteria_attributes_0_year_chosen", text: "Jan #{@year + 5}"
     click_button I18n.t("retirement_plans.inputs.undo"), exact: true
-    assert_field "milestone[criteria_attributes][0][year]", with: (@year + 10).to_s
+    assert_selector "#milestone_criteria_attributes_0_year_chosen", text: "Jan #{@year + 10}"
     assert_no_button I18n.t("retirement_plans.inputs.keep")
 
-    fill_in "milestone[criteria_attributes][0][year]", with: @year + 7
+    find("#milestone_criteria_attributes_0_year_chosen").click
+    pick_month year: @year + 7, month: "January"
     click_button I18n.t("retirement_plans.inputs.keep")
     assert_selector "[data-milestone-row='#{house.id}']", text: "#{@year + 7}, at 47"
     assert_equal @year + 7, house.criteria.reload.sole.year

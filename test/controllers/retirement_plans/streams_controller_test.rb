@@ -274,7 +274,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     get new_retirement_plan_stream_url(preset: "medicare")
     assert_select "input[name='retirement_plan_stream[name]'][value=Medicare]"
     assert_select "input[name='retirement_plan_stream[start_year]'][value='2050']"
-    assert_select "select[name='retirement_plan_stream[start_month]'] option[selected][value='4']"
+    assert_select "input[name='retirement_plan_stream[start_month]'][value='4']"
 
     # Retires once Medicare has started, so the dates would run backwards.
     plan.update!(retirement_date: Date.new(2050, 4, 1), streams_seeded_on: Date.current)
@@ -282,7 +282,7 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     get new_retirement_plan_stream_url(preset: "marketplace")
     assert_response :success
     assert_select "input[name='retirement_plan_stream[end_year]'][value='2050']"
-    assert_select "select[name='retirement_plan_stream[end_month]'] option[selected][value='3']"
+    assert_select "input[name='retirement_plan_stream[end_month]'][value='3']"
     assert_select "input[name='retirement_plan_stream[start_anchor]'][value='retirement']", count: 0
     assert_select "[data-preset=marketplace]", text: /#{I18n.t("retirement_plans.streams.form.insurance.from_now")}/
 
@@ -501,7 +501,8 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
 
     get edit_retirement_plan_stream_url(pay)
     assert_select "[data-step-text=part_time]", text: "60% pay Baby to #{Date.current.year + 9}"
-    assert_select "select[name='retirement_plan_stream[part_time_from_anchor]'] option[selected]", text: "Baby"
+    assert_select "input[name='retirement_plan_stream[part_time_from_anchor]'][value='#{milestone.id}']"
+    assert_select "#retirement_plan_stream_part_time_from_chosen", text: "Baby"
   end
 
   private

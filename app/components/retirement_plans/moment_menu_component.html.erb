@@ -1,0 +1,89 @@
+<%= tag.div class: ("w-full" if wide?),
+            data: { controller: "moment-menu", moment_menu_from_value: from.strftime("%Y-%m"), moment_menu_to_value: to.strftime("%Y-%m"), moment_menu_blank_month_value: blank_month,
+                    moment_menu_birth_year_value: birth_year, moment_menu_birth_month_value: birth_month, moment_menu_months_value: month_texts.to_json,
+                    moment_menu_names_value: helpers.retirement_stream_months.map(&:first).to_json, moment_menu_years_only_value: !months?,
+                    moment_menu_words_value: { age: t("planning.moment.at_age", age: "AGE"), choose: t("planning.moment.choose"), **helpers.plan_timeline_words.slice(:after, :before, :through, :never) }.to_json,
+                    moment_menu_url_value: milestones_url, action: "moment-menu:added@window->moment-menu#include" } do %>
+  <% fields.each_key do |name| %><%= field_tag(name, **(name == :anchor ? anchor_data : {})) %><% end %>
+
+  <%= render DS::Popover.new(variant: :button, placement: "bottom-end", offset: 6, max_width: "22rem", mobile_fullwidth: false, no_padding: true) do |popover| %>
+    <% popover.with_button(id: id, data: { action: "moment-menu#reset", moment_menu_target: "button" },
+                           class: class_names("flex items-center gap-2 min-h-10 px-3 py-1.5 rounded-md border border-secondary bg-container shadow-xs text-sm text-primary text-left hover:bg-container-inset-hover focus-ring", wide? ? "w-full" : "max-w-52")) do %>
+      <span class="text-secondary shrink-0" data-moment-menu-target="chosenIcon"><%= helpers.icon(button_icon, size: "xs", color: "current") %></span>
+      <span class="<%= class_names("min-w-0", "grow" => wide?) %>" data-moment-menu-target="chosen"><%= button_text %></span>
+      <% if wide? %><span class="text-xs text-secondary tabular-nums whitespace-nowrap" data-moment-menu-target="aside"></span><% end %>
+      <%= helpers.icon("chevron-down", size: "xs") %>
+    <% end %>
+    <% popover.with_custom_content do %>
+      <div class="w-80 max-w-full max-h-96 overflow-y-auto" data-moment-menu-target="menu">
+        <% if list? %>
+          <div data-moment-menu-target="panel" data-panel="list">
+            <div class="sticky top-0 z-10 p-2 bg-container rounded-t-lg border-b border-subdued">
+              <%= render DS::SearchInput.new(placeholder: t(ages? ? "planning.moment.search" : "planning.moment.search_dates"), variant: :embedded, autocomplete: "off",
+                                             data: { moment_menu_target: "search", action: "input->moment-menu#filter keydown.enter->moment-menu#first:prevent" }) %>
+            </div>
+            <div class="p-2">
+              <%= option_tag(hidden: true, moment_menu_target: "typed") { option_content(icon: "calendar", name: nil) } %>
+              <p class="px-2 py-3 text-sm text-secondary" role="status" hidden data-moment-menu-target="empty"><%= t("planning.moment.empty") %></p>
+              <% if unset && blank_month == 1 %><%= option_tag { option_content(icon: unset.icon, name: unset.text, detail: unset.detail) } %><% end %>
+              <div data-moment-menu-target="options">
+                <% sorted_marks.each do |mark| %>
+                  <%= option_tag(anchor: mark.id, year: mark.year, month: mark.month || 1) { option_content(icon: mark.icon, name: mark.name, detail: mark_detail(mark), badge: RetirementPlans::TimelineComponent.color_of(mark)) } %>
+                <% end %>
+              </div>
+              <% if unset && blank_month != 1 %><%= option_tag { option_content(icon: unset.icon, name: unset.text, detail: unset.detail) } %><% end %>
+              <div data-moment-menu-target="rest"><%= link %></div>
+              <%= panel_tag(:month, icon: "calendar-1", name: t(months? ? "planning.moment.month" : "planning.moment.year")) %>
+              <% if ages? %><%= panel_tag(:age, icon: "user-round", name: t("planning.moment.age")) %><% end %>
+              <% if milestones_url %><%= panel_tag(:milestone, icon: "plus", name: t("planning.panel.new_milestone")) %><% end %>
+            </div>
+            <template data-moment-menu-target="blank"><%= option_tag { option_content(icon: nil, name: nil, badge: "bg-planning") } %></template>
+            <template data-moment-menu-target="calendar"><%= helpers.icon("calendar", size: "xs", color: "current") %></template>
+          </div>
+        <% end %>
+
+        <%= tag.div hidden: list?, class: "p-4 space-y-4", data: { moment_menu_target: "panel", panel: "month" } do %>
+          <div class="flex items-center gap-2">
+            <% if list? %><%= render DS::Button.new(variant: "icon", size: "sm", icon: "arrow-left", type: "button", "aria-label": t("planning.moment.back"), data: { action: "moment-menu#back" }) %><% end %>
+            <h3 class="text-sm font-medium text-primary" data-moment-menu-target="heading" data-month="<%= t(months? ? "planning.moment.month" : "planning.moment.year") %>" data-milestone="<%= t("planning.panel.new_milestone") %>"><%= t(months? ? "planning.moment.month" : "planning.moment.year") %></h3>
+          </div>
+          <% if milestones_url %>
+            <div class="form-field" hidden data-moment-menu-target="naming">
+              <input type="text" autocomplete="off" class="form-field__input" maxlength="<%= RetirementPlan::Milestone::NAME_LIMIT %>" aria-label="<%= t("planning.milestones.form.name") %>" placeholder="<%= t("planning.panel.new_milestone_name") %>" data-moment-menu-target="name" data-action="keydown.enter->moment-menu#done:prevent">
+            </div>
+          <% end %>
+          <div class="form-field w-32 mx-auto">
+            <%= big_number(min: from.year, max: to.year, "aria-label": t("planning.milestones.form.year"), data: { moment_menu_target: "yearInput", action: "input->moment-menu#typeYear change->moment-menu#commit keydown.enter->moment-menu#done:prevent" }) %>
+          </div>
+          <%= tag.input type: "range", min: [ slider.min, from.year ].max, max: [ slider.max, to.year ].min, step: 1, class: "slider focus-ring", "aria-label": t("planning.milestones.form.year"), data: { moment_menu_target: "yearSlider", action: "input->moment-menu#slideYear change->moment-menu#settle" } %>
+          <% if months? %>
+            <div class="grid grid-cols-6 gap-1" role="group" aria-label="<%= t("retirement_plans.streams.form.month") %>">
+              <% helpers.retirement_stream_months.each do |name, number| %>
+                <%= tag.button t("date.abbr_month_names")[number], type: "button", "aria-label": name, "aria-pressed": false, data: { moment_menu_target: "monthButton", month: number, action: "moment-menu#pickMonth" },
+                               class: "min-h-10 rounded-md text-sm text-secondary hover:bg-container-inset-hover disabled:opacity-50 aria-pressed:bg-container-inset aria-pressed:text-primary aria-pressed:font-semibold focus-ring" %>
+              <% end %>
+            </div>
+          <% end %>
+          <% if ages? %><p class="text-center text-sm text-secondary tabular-nums" data-moment-menu-target="ageText"></p><% end %>
+          <p class="text-xs text-destructive" role="alert" data-moment-menu-target="error"></p>
+          <%= render DS::Button.new(text: t("planning.moment.done"), type: "button", full_width: true, data: { action: "moment-menu#done" }) %>
+        <% end %>
+
+        <% if list? && ages? %>
+          <div class="p-4 space-y-4" hidden data-moment-menu-target="panel" data-panel="age">
+            <div class="flex items-center gap-2">
+              <%= render DS::Button.new(variant: "icon", size: "sm", icon: "arrow-left", type: "button", "aria-label": t("planning.moment.back"), data: { action: "moment-menu#back" }) %>
+              <h3 class="text-sm font-medium text-primary"><%= t("planning.moment.age") %></h3>
+            </div>
+            <div class="form-field w-32 mx-auto">
+              <%= big_number(min: 0, max: 120, "aria-label": t("planning.moment.age"), data: { moment_menu_target: "ageInput", action: "input->moment-menu#typeAge change->moment-menu#commit keydown.enter->moment-menu#done:prevent" }) %>
+            </div>
+            <%= tag.input type: "range", min: [ slider.min - birth_year, from.year - birth_year, 0 ].max, max: [ slider.max - birth_year, 120 ].min, step: 1, class: "slider focus-ring", "aria-label": t("planning.moment.age"), data: { moment_menu_target: "ageSlider", action: "input->moment-menu#slideAge change->moment-menu#settle" } %>
+            <p class="text-center text-xs text-secondary tabular-nums" data-moment-menu-target="dateText"></p>
+            <%= render DS::Button.new(text: t("planning.moment.done"), type: "button", full_width: true, data: { action: "moment-menu#done" }) %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

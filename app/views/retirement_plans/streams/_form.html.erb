@@ -15,13 +15,9 @@
    row = ->(field, form, **options, &block) { render(RetirementPlans::PanelRowComponent.new(field: form.field_id(field), **options), &block) }
    number = ->(form, field, **options) { form.number_field(field, label: false, class: "form-field__input text-right", value: plan_number(stream.public_send(field)), **options) }
    percent = ->(form, field, step: 1, **options) { render(RetirementPlans::NumberFieldComponent.new(form: form, field: field, value: stream.public_send(field), step: step, **options)) }
-   follows = { action: "input->retirement-stream-form#update change->retirement-stream-form#update" }
-   month = ->(form, field, year, blank) do
-     tag.div(hidden: stream.public_send(year).blank?, data: { retirement_stream_form_target: "month", year: form.field_id(year) }) do
-       row.(field, form, label: t("#{scope}.month"), width: :wide) { form.select(field, retirement_stream_months, label: false, include_blank: blank) }
-     end
-   end
-   moment = ->(form, end_of_it) { render(RetirementPlans::MomentFieldComponent.new(form: form, side: end_of_it, marks: marks, text: retirement_stream_moment(stream, end_of_it), new_milestones: stream.retirement_plan.persisted?)) } %>
+   years = simulation ? simulation.first_year..simulation.last_year : Date.current.year..Date.current.year + RetirementPlans::MomentMenuComponent::YEARS_AHEAD
+   milestones_url = (planning_milestones_path(params_of_plan) if stream.retirement_plan.persisted?)
+   moment = ->(form, end_of_it) { render("retirement_plans/streams/moment", f: form, side: end_of_it, marks: marks, plan: plan, years: years, milestones_url: milestones_url) } %>
 <%= styled_form_with model: stream, scope: :retirement_plan_stream,
                      url: added ? retirement_plan_streams_path(params_of_plan) : retirement_plan_stream_path(stream, params_of_plan),
                      method: added ? :post : :patch, html: { novalidate: true, id: "plan-line-form" }, class: (RetirementPlans::DialogPanelComponent::FORM_CLASS if dialog),
@@ -29,13 +25,12 @@
                                                 retirement_stream_form_usual_value: (retirement_stream_presets(side, outlook: outlook).to_json if added),
                                                 retirement_stream_form_work_value: RetirementPlan::Preset.work_keys.to_json,
                                                 plan_timeline_first_value: simulation&.first_year || Date.current.year, plan_timeline_last_value: simulation&.last_year || Date.current.year,
-                                                plan_timeline_birth_year_value: plan.birth_year, plan_timeline_birth_month_value: plan.birth_month || 1, plan_timeline_marks_value: marks.map(&:to_h).to_json,
+                                                plan_timeline_birth_year_value: plan.birth_year, plan_timeline_marks_value: marks.map(&:to_h).to_json,
                                                 plan_timeline_text_value: plan.birth_year ? t("retirement_plans.planner.milestones.in_year", year: "YEAR", age: "AGE") : "YEAR",
                                                 plan_timeline_months_value: (1..12).map { |number| stream_month(2000, number).sub("2000", "YEAR") }.to_json,
-                                                plan_timeline_never_value: t("retirement_plans.show.never_starts"), plan_timeline_words_value: plan_timeline_words.to_json,
-                                                plan_timeline_milestones_url_value: planning_milestones_path(params_of_plan),
+                                                plan_timeline_never_value: t("retirement_plans.show.never_starts"),
                                                 action: "plan-timeline:changed->plan-panel#changed plan-timeline:settled->plan-panel#settled " \
-                                                        "input->plan-timeline#show change->plan-timeline#show pointermove@window->plan-timeline#drag pointerup@window->plan-timeline#drop pointercancel@window->plan-timeline#drop") do |f| %>
+                                                        "moment-menu:changed->plan-timeline#show moment-menu:added@window->plan-timeline#include input->plan-timeline#show change->plan-timeline#show pointermove@window->plan-timeline#drag pointerup@window->plan-timeline#drop pointercancel@window->plan-timeline#drop") do |f| %>
   <%# Which side of the plan it is on. How often it is paid decides the rest. %>
   <%= f.hidden_field :kind, value: side == :income ? "income" : "expense", id: nil %>
   <%= render RetirementPlans::PanelComponent.new(icon: preset.icon, color: RetirementPlans::LinesSectionComponent.color_of(stream), added: added, errors: stream.errors.full_messages,
@@ -138,14 +133,11 @@
 
       <% panel.with_step(key: "part_time", icon: "clock", label: t("#{scope}.part_time"), summary: texts["part_time"], hidden: !regular, data: { retirement_stream_form_target: "regular" }) do %>
         <%= row.(:part_time_share_percent, f, label: t("planning.panel.part_time_share"), hint: t("#{scope}.part_time_share_hint"), unit: "%") { percent.(f, :part_time_share_percent, min: 0, max: 99.99) } %>
-        <% { from: "start_of_year", to: "end_of_year" }.each do |side, blank| %>
-          <% field = :"part_time_#{side}" %>
-          <%= row.(:"#{field}_anchor", f, label: t("#{scope}.#{field}"), width: :wide) do %>
-            <%= f.select :"#{field}_anchor", marks.map { |mark| [ mark.name, mark.id ] }, { label: false, include_blank: t("#{scope}.in_a_year") }, { data: { action: "retirement-stream-form#update" } } %>
-          <% end %>
-          <%= tag.div hidden: stream.public_send(:"#{field}_anchor").present?, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "dated", anchor: f.field_id(:"#{field}_anchor") } do %>
-            <%= row.(field, f, label: t("#{scope}.year")) { number.(f, field, step: "1", data: follows) } %>
-            <%= month.(f, :"#{field}_month", field, t("#{scope}.#{blank}")) %>
+        <% { from: 1, to: 12 }.each do |end_of_it, blank_month| %>
+          <% field = :"part_time_#{end_of_it}" %>
+          <%= row.(:"#{field}_chosen", f, label: t("#{scope}.#{field}"), width: :none) do %>
+            <%= render RetirementPlans::MomentMenuComponent.new(form: f, id: f.field_id(:"#{field}_chosen"), fields: { anchor: :"#{field}_anchor", year: field, month: :"#{field}_month" }, marks: marks,
+                                                                slider: years, blank_month: blank_month, birth: [ plan.birth_year, plan.birth_month ], milestones_url: milestones_url) %>
           <% end %>
         <% end %>
       <% end %>

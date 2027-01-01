@@ -116,7 +116,7 @@ module RetirementPlansHelper
   # the controller that draws the chart again. `action` is what else follows one.
   # In a dialog the form stays in its frame, so a mistake is shown over the page.
   def plan_panel_form_data(action: nil, dialog: nil, **data)
-    panel = "input->plan-panel#changed change->plan-panel#changed submit->plan-panel#wait turbo:submit-start->plan-panel#submitting turbo:submit-end->plan-panel#submitted"
+    panel = "input->plan-panel#changed change->plan-panel#changed moment-menu:changed->plan-panel#changed moment-menu:settled->plan-panel#settled submit->plan-panel#wait turbo:submit-start->plan-panel#submitting turbo:submit-end->plan-panel#submitted"
     { turbo_frame: dialog ? "modal" : "_top", plan_panel_target: "form", action: [ panel, action ].compact.join(" "), **data }
   end
 

@@ -1,6 +1,9 @@
 require "application_system_test_case"
+require "support/planning_moments_helper"
 
 class PlanningBelongingsTest < ApplicationSystemTestCase
+  include PlanningMomentsHelper
+
   setup do
     @user = users(:family_admin)
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true), show_ai_sidebar: false)
@@ -38,7 +41,8 @@ class PlanningBelongingsTest < ApplicationSystemTestCase
     click_on I18n.t("planning.purchases.form.add")
     assert_selector "h3", text: I18n.t("planning.purchases.form.steps.purchase")
     find("#purchase_price").set("40000")
-    find("#buy_on_year").set(Date.current.year + 3)
+    find("#buy_on_chosen").click
+    pick_month year: Date.current.year + 3, month: "January"
     find("[data-action='purchase#menu']").click
     find("[data-section=change]").click
     find("#purchase_minimum").set("90000")
@@ -51,6 +55,40 @@ class PlanningBelongingsTest < ApplicationSystemTestCase
     click_on I18n.t("planning.purchases.form.add")
     assert_selector "[data-section-group=planned]", text: "$40,000"
     assert_equal Date.current.year + 3, @plan.purchases.reload.sole.buy_on.year
+  end
+
+  test "a sale is dated by typing it, by its slider or from a milestone, and comes after the purchase" do
+    year = Date.current.year
+    house = @plan.custom_milestones.new(name: "New house")
+    house.criteria.build(subject: "year", operator: "in", year: year + 9, month: 5)
+    house.save!
+    visit planning_assets_path
+    click_on I18n.t("planning.real_assets.future")
+    find("dialog [data-preset=car]").click
+    find("[data-section=sale]").click
+    assert_selector "#sell_on_chosen", text: I18n.t("planning.purchases.form.never")
+    assert_no_selector "[data-date=sell_on] [data-dragged]"
+
+    find("#sell_on_chosen").click
+    find("[data-date=sell_on] [data-moment-menu-target=search]").set("mar #{year + 7}").send_keys(:enter)
+    assert_selector "#sell_on_chosen", text: "Mar #{year + 7}"
+    slider = find("[data-date=sell_on] [data-dragged] input")
+    assert_equal (year + 7).to_s, slider.value
+    slider.send_keys(:arrow_right)
+    assert_selector "#sell_on_chosen", text: "Mar #{year + 8}"
+
+    find("#sell_on_chosen").click
+    pick_month year: year + 1, month: "January"
+    assert_selector "[data-refused=sell_on]", text: I18n.t("planning.purchases.form.words.after")
+    find("#sell_on_chosen").click
+    choose_moment "New house"
+    assert_no_selector "[data-refused=sell_on]", text: I18n.t("planning.purchases.form.words.after")
+    find("[data-action='purchase#menu']").click
+    find("[data-section=purchase]").click
+    find("#purchase_price").set("40000")
+    click_on I18n.t("planning.purchases.form.add")
+    assert_selector "[data-section-group=planned]", text: "$40,000"
+    assert_equal Date.new(year + 9, 5, 1), @plan.purchases.reload.sole.sell_on
   end
 
   test "something already owned is added in the dialog with its original price" do
