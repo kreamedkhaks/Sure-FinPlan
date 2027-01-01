@@ -239,6 +239,32 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='retirement_plan_stream[every_years]'][value='8']"
   end
 
+  test "a line added from a dialog stays in it until it is saved" do
+    plan = RetirementPlan.create!(user: @user, birth_year: 1985)
+    dialog = { "Turbo-Frame" => "modal" }
+    get choose_retirement_plan_streams_url(side: "spending"), headers: dialog
+    assert_select "a[data-preset=travel][data-turbo-frame=modal]"
+
+    get new_retirement_plan_stream_url(preset: "travel"), headers: dialog
+    assert_select "turbo-frame#modal dialog #plan-line-form[data-turbo-frame=modal]" do
+      assert_select "input[name='retirement_plan_stream[name]'][value=Travel]"
+      assert_select "turbo-frame#plan-dialog-outlook"
+    end
+    assert_select "[data-section-outlook]", count: 0
+
+    entered = { kind: "expense", preset: "travel", frequency: "year", name: "Trips", amount: "4000" }
+    post preview_retirement_plan_streams_url, params: { retirement_plan_stream: entered }, headers: dialog
+    assert_select "turbo-frame#plan-dialog-outlook template[data-step=time]"
+
+    post retirement_plan_streams_url, params: { retirement_plan_stream: entered.merge(amount: "") }, headers: dialog
+    assert_response :unprocessable_entity
+    assert_select "turbo-frame#modal dialog #plan-line-form input[value=Trips]"
+
+    post retirement_plan_streams_url, params: { retirement_plan_stream: entered }, headers: dialog
+    assert_select "turbo-frame#modal turbo-stream[action=redirect][target='#{planning_expenses_path}']"
+    assert_equal "Trips", plan.streams.sole.name
+  end
+
   test "what can be added is offered by group, each filled in with what it usually is" do
     plan = RetirementPlan.create!(user: @user, birth_year: 1985, birth_month: 4)
     get choose_retirement_plan_streams_url(side: "spending")

@@ -2,7 +2,7 @@
 # the signed-in user's own plan: a stream id from anyone else's plan is not
 # found.
 class RetirementPlans::StreamsController < ApplicationController
-  include RetirementPlanScoped
+  include RetirementPlanScoped, StreamExtensions
 
   before_action :require_preview_features!
   before_action :set_retirement_plan
@@ -24,7 +24,7 @@ class RetirementPlans::StreamsController < ApplicationController
 
   def create
     if save_new_stream
-      saved
+      turbo_frame_request? ? frame_redirect_to(step_path, notice: t(".success")) : saved
     else
       set_page
       render :new, status: :unprocessable_entity

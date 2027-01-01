@@ -67,16 +67,17 @@ class PlanningBelongingsTest < ApplicationSystemTestCase
     assert_selector "[data-section-group=vehicles]", text: "Boat"
   end
 
-  test "a mortgage is added beside the chart, with its repayments" do
+  test "a mortgage is added in the dialog, with its repayments" do
     visit planning_assets_path
     click_on I18n.t("planning.sections.assets.add")
     find("[data-preset=mortgage]").click
-
+    # Typed any sooner, the dialog takes the focus away half way.
+    assert_selector "dialog h2:focus", visible: :all
     fill_in "retirement_plan_belonging[name]", with: "Our mortgage"
     fill_in "retirement_plan_belonging[value]", with: "200000"
     fill_in "retirement_plan_belonging[interest_rate]", with: "6"
     fill_in "retirement_plan_belonging[years_left]", with: "20"
-    assert_selector "[data-step-text=repayments]", text: "$1,433 a month"
+    assert_selector "dialog [data-step-text=repayments]", text: "$1,433 a month"
     click_on I18n.t("planning.panel.add")
 
     assert_selector "[data-section-group=debts]", text: "Our mortgage"

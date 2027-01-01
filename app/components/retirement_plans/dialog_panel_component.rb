@@ -14,14 +14,15 @@ class RetirementPlans::DialogPanelComponent < ViewComponent::Base
   # Beside the name, such as a way to delete the item.
   renders_one :actions
 
-  attr_reader :dialog, :icon, :color, :heading, :save_text, :back_text, :back_href, :errors
+  attr_reader :dialog, :icon, :color, :heading, :save_text, :back_text, :back_href, :errors, :footer_data
 
   # @param dialog [DS::Dialog] the one it is in
   # @param color [String] a CSS color
   # @param heading [String] what the dialog is called by assistive tech
   # @param back_href [String, nil] where the item was chosen, in the same dialog
   # @param errors [Array<String>] why it was not saved
-  def initialize(dialog:, icon:, color:, heading:, save_text:, back_text: nil, back_href: nil, errors: [])
+  # @param footer_data [Hash] data attributes for the row that saves it
+  def initialize(dialog:, icon:, color:, heading:, save_text:, back_text: nil, back_href: nil, errors: [], footer_data: {})
     @dialog = dialog
     @icon = icon
     @color = color
@@ -30,5 +31,6 @@ class RetirementPlans::DialogPanelComponent < ViewComponent::Base
     @back_text = back_text
     @back_href = back_href
     @errors = errors
+    @footer_data = footer_data
   end
 end

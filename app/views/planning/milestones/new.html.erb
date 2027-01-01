@@ -1,1 +1,7 @@
-<%= render "page", milestone: @milestone, outlook: @outlook %>
+<% if plan_dialog? %>
+  <%= render DS::Dialog.new(**RetirementPlans::PanelComponent::DIALOG) do |dialog| %>
+    <%= render "form", milestone: @milestone, dialog: dialog %>
+  <% end %>
+<% else %>
+  <%= render "page", milestone: @milestone, outlook: @outlook %>
+<% end %>

@@ -181,7 +181,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_nil plan.reload.part_time_share
   end
 
-  test "a user adds a pension beside its chart" do
+  test "a user adds a pension in a dialog, where Escape closes only its menu" do
     plan = RetirementPlan.create!(user: @user, birth_year: 1985, retirement_date: Date.new(2045, 1, 1), streams_seeded_on: Date.current)
     # Spending to fund, without which the plan has no Monte Carlo run.
     plan.streams.create!(kind: "expense", name: "Living costs", annual_amount: 30_000)

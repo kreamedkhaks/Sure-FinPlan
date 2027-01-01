@@ -1,1 +1,7 @@
-<%= render "planning/belongings/page", belonging: @belonging, outlook: @outlook, account_roles: @account_roles, plan: @retirement_plan %>
+<% if plan_dialog? %>
+  <%= render DS::Dialog.new(**RetirementPlans::PanelComponent::DIALOG) do |dialog| %>
+    <%= render "planning/belongings/form", belonging: @belonging, plan: @retirement_plan, dialog: dialog %>
+  <% end %>
+<% else %>
+  <%= render "planning/belongings/page", belonging: @belonging, outlook: @outlook, account_roles: @account_roles, plan: @retirement_plan %>
+<% end %>

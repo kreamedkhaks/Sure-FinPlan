@@ -33,6 +33,7 @@ en:
     panel:
       add: Add to plan
       cancel: Cancel
+      all_types: All types
       unnamed: New line
       not_saved: Not saved yet. The dashes on the chart are your saved plan.
       not_added: Not in your plan yet. The dashes on the chart are your plan without it.

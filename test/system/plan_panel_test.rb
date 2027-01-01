@@ -216,7 +216,7 @@ class PlanPanelTest < ApplicationSystemTestCase
     assert_no_selector "[data-plan-panel-target=step][data-step=contributions]"
     assert_field "retirement_plan_stream[name]", with: "Pension"
     fill_in "retirement_plan_stream[amount]", with: "12000"
-    assert_selector "#plan-section-outlook [data-chart-legend]", text: "Pension"
+    assert_selector "#plan-dialog-outlook", text: I18n.t("planning.sections.income.whole_plan")
     click_button I18n.t("planning.panel.add")
 
     assert_selector "#plan-income [data-section-item]", text: "Pension"
@@ -236,6 +236,9 @@ class PlanPanelTest < ApplicationSystemTestCase
   end
 
   test "an account's growth and access are drawn beside it, undone and kept" do
+    # Little enough spent for savings to last past the first year end, whatever day it is today.
+    @travel.destroy!
+    @living.update!(amount: "10")
     account = accounts(:depository)
     visit planning_accounts_path
     find("[data-planning-account='#{account.id}'] a[href*='account_settings']").click

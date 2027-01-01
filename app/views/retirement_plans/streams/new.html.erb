@@ -1,1 +1,7 @@
-<%= render "retirement_plans/streams/page", stream: @stream, outlook: @outlook %>
+<% if plan_dialog? %>
+  <%= render DS::Dialog.new(**RetirementPlans::PanelComponent::DIALOG) do |dialog| %>
+    <%= render "retirement_plans/streams/form", stream: @stream, outlook: @outlook, dialog: dialog %>
+  <% end %>
+<% else %>
+  <%= render "retirement_plans/streams/page", stream: @stream, outlook: @outlook %>
+<% end %>

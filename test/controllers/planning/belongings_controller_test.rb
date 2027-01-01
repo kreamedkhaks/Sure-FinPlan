@@ -26,6 +26,24 @@ class Planning::BelongingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#plan-belonging-form label", text: "Owed today"
   end
 
+  test "a debt is added in a dialog over the page" do
+    dialog = { "Turbo-Frame" => "modal" }
+    get choose_planning_belongings_url, headers: dialog
+    assert_select "a[data-preset=mortgage][data-turbo-frame=modal]"
+
+    get new_planning_belonging_url(kind: "mortgage"), headers: dialog
+    assert_select "turbo-frame#modal dialog #plan-belonging-form[data-turbo-frame=modal]"
+
+    entered = { kind: "mortgage", name: "Our mortgage", value: "200000", interest_rate: "6", years_left: "20" }
+    post planning_belongings_url, params: { retirement_plan_belonging: entered.merge(value: "") }, headers: dialog
+    assert_response :unprocessable_entity
+    assert_select "turbo-frame#modal dialog #plan-belonging-form input[value='Our mortgage']"
+
+    post planning_belongings_url, params: { retirement_plan_belonging: entered }, headers: dialog
+    assert_select "turbo-frame#modal turbo-stream[action=redirect]"
+    assert @user.family.accounts.exists?(name: "Our mortgage")
+  end
+
   test "a vehicle is added as an account of the user's" do
     assert_difference -> { @user.family.accounts.where(accountable_type: "Vehicle").count } do
       post planning_belongings_url, params: { retirement_plan_belonging: { kind: "vehicle", name: "Truck", value: "24,500" } }

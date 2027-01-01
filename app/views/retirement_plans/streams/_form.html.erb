@@ -1,5 +1,5 @@
-<%# locals: (stream:, outlook:) %>
-<%# A line of the plan, as the panel beside its step's chart. Everything the form
+<%# locals: (stream:, outlook:, dialog: nil) %>
+<%# A line of the plan, as the panel beside its step's chart or in a dialog. Everything the form
     could ask is in it; the retirement-stream-form controller shows what this
     line uses. %>
 <% added = stream.new_record?
@@ -24,8 +24,8 @@
    moment = ->(form, end_of_it) { render(RetirementPlans::MomentFieldComponent.new(form: form, side: end_of_it, marks: marks, text: retirement_stream_moment(stream, end_of_it), new_milestones: stream.retirement_plan.persisted?)) } %>
 <%= styled_form_with model: stream, scope: :retirement_plan_stream,
                      url: added ? retirement_plan_streams_path(params_of_plan) : retirement_plan_stream_path(stream, params_of_plan),
-                     method: added ? :post : :patch, html: { novalidate: true, id: "plan-line-form" },
-                     data: plan_panel_form_data(controller: "retirement-stream-form plan-timeline",
+                     method: added ? :post : :patch, html: { novalidate: true, id: "plan-line-form" }, class: (RetirementPlans::DialogPanelComponent::FORM_CLASS if dialog),
+                     data: plan_panel_form_data(dialog: dialog, controller: "retirement-stream-form plan-timeline",
                                                 retirement_stream_form_usual_value: (retirement_stream_presets(side, outlook: outlook).to_json if added),
                                                 retirement_stream_form_work_value: RetirementPlan::Preset.work_keys.to_json,
                                                 plan_timeline_first_value: simulation&.first_year || Date.current.year, plan_timeline_last_value: simulation&.last_year || Date.current.year,
@@ -39,7 +39,9 @@
   <%# Which side of the plan it is on. How often it is paid decides the rest. %>
   <%= f.hidden_field :kind, value: side == :income ? "income" : "expense", id: nil %>
   <%= render RetirementPlans::PanelComponent.new(icon: preset.icon, color: RetirementPlans::LinesSectionComponent.color_of(stream), added: added, errors: stream.errors.full_messages,
-                                                 back_text: t("planning.sections.#{side}.title"), back_href: side == :income ? planning_income_path : planning_expenses_path,
+                                                 back_text: dialog ? t("planning.panel.all_types") : t("planning.sections.#{side}.title"),
+                                                 back_href: dialog ? choose_retirement_plan_streams_path(side: side, **params_of_plan) : (side == :income ? planning_income_path : planning_expenses_path),
+                                                 dialog: dialog, heading: t("retirement_plans.streams.choose.#{side}"),
                                                  save_text: t("planning.panel.add")) do |panel| %>
     <% panel.with_title do %>
       <%= f.text_field :name, label: false, required: true, "aria-label": t("#{scope}.name"), placeholder: t("#{scope}.name"), data: { retirement_stream_form_target: "name" },
@@ -52,19 +54,21 @@
       <% end %>
     <% end %>
 
-    <div class="grid grid-cols-1 @xs:grid-cols-2 gap-3 py-4">
-      <div class="form-field">
-        <%= f.label :amount, t("#{scope}.amount"), class: "form-field__label" %>
-        <%= render RetirementPlans::NumberFieldComponent.new(form: f, field: :amount, value: stream.amount, symbol: Money::Currency.new(stream.currency || Current.family.currency).symbol, min: 0, align: :left, required: true, placeholder: "0") %>
-      </div>
-      <%= f.select :frequency, RetirementPlan::Stream::FREQUENCIES.map { |frequency| [ t("#{scope}.frequencies.#{frequency}"), frequency ] }, { label: t("#{scope}.frequency") },
-                   { data: { retirement_stream_form_target: "frequency", plan_timeline_target: "frequency", action: "retirement-stream-form#update" } } %>
-      <p class="@xs:col-span-2 text-xs text-secondary"><%= t("planning.panel.amount_hint.#{side}") %></p>
-      <% if side == :spending %>
-        <% insurance_price_hints(outlook).each do |kind, hint| %>
-          <%= tag.p hint, class: "@xs:col-span-2 text-xs text-secondary", hidden: preset.key != kind, data: { retirement_stream_form_target: "about", preset: kind } %>
+    <div class="@container">
+      <div class="grid grid-cols-1 @xs:grid-cols-2 gap-3 py-4">
+        <div class="form-field">
+          <%= f.label :amount, t("#{scope}.amount"), class: "form-field__label" %>
+          <%= render RetirementPlans::NumberFieldComponent.new(form: f, field: :amount, value: stream.amount, symbol: Money::Currency.new(stream.currency || Current.family.currency).symbol, min: 0, align: :left, required: true, placeholder: "0") %>
+        </div>
+        <%= f.select :frequency, RetirementPlan::Stream::FREQUENCIES.map { |frequency| [ t("#{scope}.frequencies.#{frequency}"), frequency ] }, { label: t("#{scope}.frequency") },
+                     { data: { retirement_stream_form_target: "frequency", plan_timeline_target: "frequency", action: "retirement-stream-form#update" } } %>
+        <p class="@xs:col-span-2 text-xs text-secondary"><%= t("planning.panel.amount_hint.#{side}") %></p>
+        <% if side == :spending %>
+          <% insurance_price_hints(outlook).each do |kind, hint| %>
+            <%= tag.p hint, class: "@xs:col-span-2 text-xs text-secondary", hidden: preset.key != kind, data: { retirement_stream_form_target: "about", preset: kind } %>
+          <% end %>
         <% end %>
-      <% end %>
+      </div>
     </div>
     <%= tag.div hidden: stream.frequency != "repeats", data: { retirement_stream_form_target: "every" } do %>
       <%= row.(:every_years, f, label: t("#{scope}.every_years")) do %>
@@ -147,5 +151,5 @@
       <% end %>
     <% end %>
   <% end %>
-  <%= plan_panel_preview_button(added ? preview_retirement_plan_streams_path(params_of_plan) : preview_retirement_plan_stream_path(stream, params_of_plan)) %>
+  <%= plan_panel_preview_button(added ? preview_retirement_plan_streams_path(params_of_plan) : preview_retirement_plan_stream_path(stream, params_of_plan), dialog: dialog) %>
 <% end %>
