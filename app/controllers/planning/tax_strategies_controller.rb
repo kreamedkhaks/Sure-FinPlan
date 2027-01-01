@@ -10,6 +10,7 @@ class Planning::TaxStrategiesController < ApplicationController
 
   before_action :require_plan, except: %i[show setup]
   before_action :set_search, only: %i[search results]
+  before_action :leave_session_alone, only: %i[impact chance results]
 
   def show
     set_paths(@retirement_plan.without_strategy) if shown_strategy?

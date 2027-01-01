@@ -9,6 +9,7 @@ class RetirementPlansController < ApplicationController
   before_action :enter_planning_mode, only: :show
   before_action :set_retirement_plan
   before_action :set_topic, only: %i[show preview update]
+  before_action :leave_session_alone, only: %i[monte_carlo chart]
 
   # One reference date for every figure on the page.
   def show
