@@ -208,7 +208,7 @@ class SettingsTest < ApplicationSystemTestCase
   test "pending invitation rows fit a phone" do
     with_self_hosting do
       invitations = pending_invitations_with_a_long_email
-      page.current_window.resize_to(390, 844)
+      resize_to_phone(390, 844)
       visit settings_profile_path
 
       invitations.each { |invitation| assert_invitation_row_fits(invitation, 390) }
@@ -233,7 +233,7 @@ class SettingsTest < ApplicationSystemTestCase
   # row's only control and a long email alone must not push it off.
   test "pending invitation rows fit a phone without the invitation link" do
     invitations = pending_invitations_with_a_long_email
-    page.current_window.resize_to(390, 844)
+    resize_to_phone(390, 844)
     visit settings_profile_path
 
     invitations.each do |invitation|
@@ -255,7 +255,7 @@ class SettingsTest < ApplicationSystemTestCase
     invitations = pending_invitations_with_a_long_email
     Capybara.reset_sessions!
     sign_in users(:family_member)
-    page.current_window.resize_to(390, 844)
+    resize_to_phone(390, 844)
 
     # Managed first: with_self_hosting's stub lasts to the end of the test.
     assert_member_sees_no_invitation_controls(invitations, hosted: false)
