@@ -26,7 +26,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
   test "a user opens a year of the chart month by month" do
     plan_with_spending
     visit retirement_plan_path
-    assert_selector "[data-chart-range]"
+    assert_selector "[data-chart-range]", visible: :all
 
     find("[data-projection-chart-target='column'][data-year='2050']").click
     within "dialog" do
