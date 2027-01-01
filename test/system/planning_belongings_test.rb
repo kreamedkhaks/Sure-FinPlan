@@ -100,7 +100,8 @@ class PlanningBelongingsTest < ApplicationSystemTestCase
     click_on I18n.t("planning.purchases.form.add")
     assert_selector "dialog", text: "Purchase date must be a day before today"
     assert_selector "h1", text: I18n.t("planning.sections.assets.title")
-    fill_in "retirement_plan_belonging[purchased_on]", with: Date.current.last_year
+    find("#retirement_plan_belonging_purchased_on_chosen").click
+    pick_month year: Date.current.year - 2, month: "May"
     click_on I18n.t("planning.purchases.form.add")
     assert_selector "[data-section-group=vehicles]", text: "Boat"
   end

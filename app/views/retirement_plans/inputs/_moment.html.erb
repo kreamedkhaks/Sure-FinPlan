@@ -1,0 +1,17 @@
+<%# locals: (stream:, side:, plan:, marks:, years:, saved:) %>
+<%# When a line starts or ends: the menu, and its year to drag while it has one. %>
+<% prefix = "streams[#{stream.id}]"
+   names = %w[anchor edge offset_years year month].map { |field| "#{prefix}[#{side}_#{field}]" }
+   label = t("retirement_plans.inputs.fields.stream.#{side}") %>
+<%= plan_input(names: names, label: label, saved: saved) do %>
+  <%= fields_for prefix, stream, builder: StyledFormBuilder do |f| %>
+    <div class="flex items-center justify-between gap-3">
+      <label class="text-sm font-medium text-primary" for="<%= f.field_id(:"#{side}_chosen") %>"><%= label %></label>
+      <%= render "retirement_plans/streams/moment", f: f, side: side, marks: marks, plan: plan, years: years, milestones_url: planning_milestones_path(plan_id: plan.id),
+                                                    link_data: { plan_inputs_target: "filled", name: "#{prefix}[#{side}_anchor]" } %>
+    </div>
+  <% end %>
+  <%= tag.div hidden: stream.public_send(:"#{side}_year").nil?, data: { plan_inputs_target: "filled", name: "#{prefix}[#{side}_year]" } do %>
+    <%= plan_stream_year_slider(stream, :"#{side}_year", years: years) %>
+  <% end %>
+<% end %>

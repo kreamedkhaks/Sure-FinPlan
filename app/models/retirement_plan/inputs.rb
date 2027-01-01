@@ -1,5 +1,5 @@
 # The changes made in the panel beside a plan's chart: to the plan's own
-# settings, and to the amounts, rates and years of its lines. They can be
+# settings, and to the amounts, rates and dates of its lines. They can be
 # applied to draw the plan with them, or saved together.
 #
 # The panel asks for ages where the plan keeps dates, so a retirement age moves
@@ -13,7 +13,8 @@ class RetirementPlan::Inputs
   ].concat(RetirementPlan::TypeGrowth::STORED.map { |type| :"#{type}_growth_rate_percent" }).freeze
   ALLOCATION = { allocation: RetirementPlan::GlidePath::FIELDS }.freeze
   RETIREMENT = %i[retirement_age retirement_month].freeze
-  STREAM = %i[amount growth_rate_percent tax_rate_percent contribution_rate_percent employer_rate_percent start_year end_year start_month end_month].freeze
+  STREAM = %i[amount growth_rate_percent tax_rate_percent contribution_rate_percent employer_rate_percent
+              start_anchor start_edge start_offset_years start_year start_month end_anchor end_edge end_offset_years end_year end_month].freeze
 
   attr_reader :plan
 

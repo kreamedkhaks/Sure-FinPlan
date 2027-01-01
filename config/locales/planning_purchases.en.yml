@@ -27,6 +27,7 @@ en:
         history_hint: Enter both fields to record an opening value before today. Leave both blank to start today.
         original_price: Original price
         purchased_on: Purchase date
+        starts_today: Starts today
         hint: This creates an Everyday account shared across your plans. Enter its current value.
     purchases:
       choose:

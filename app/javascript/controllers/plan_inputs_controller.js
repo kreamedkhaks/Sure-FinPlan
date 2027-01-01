@@ -15,6 +15,7 @@ export default class extends Controller {
     "unsaved",
     "changes",
     "chosenAge",
+    "filled",
     "handle",
     "text",
     "estimates",
@@ -73,6 +74,19 @@ export default class extends Controller {
 
     this.#write(target.name, this.#valueOf(target), target);
     this.#record(target.name);
+  }
+
+  // A date from its menu, which holds it in several fields.
+  chosen({ target }) {
+    const fields = this.#fields().filter((field) => target.contains(field));
+    for (const field of fields) {
+      this.#write(field.name, this.#valueOf(field), field);
+    }
+    this.#record(fields[0].name);
+  }
+
+  released() {
+    this.moving = null;
   }
 
   // Some ways of choosing from a list say only that it changed.
@@ -279,6 +293,10 @@ export default class extends Controller {
     }
     for (const element of this.unsavedTargets) {
       element.hidden = changed.size === 0;
+    }
+    // What goes with a field that is filled in.
+    for (const element of this.filledTargets) {
+      element.hidden = !this.values.get(element.dataset.name);
     }
     this.changesTarget.textContent = [...labels.values()].join(", ");
     if (this.hasChosenAgeTarget) {

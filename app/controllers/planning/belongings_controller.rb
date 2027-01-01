@@ -105,6 +105,9 @@ class Planning::BelongingsController < ApplicationController
     end
 
     def entered
-      params.require(:retirement_plan_belonging).permit(:name, :value, :original_price, :purchased_on, :subtype, :interest_rate, :years_left, :repayments).to_h.symbolize_keys
+      params.require(:retirement_plan_belonging).permit(:name, :value, :original_price, :purchased_on, :subtype, :interest_rate, :years_left, :repayments).to_h.symbolize_keys.tap do |fields|
+        # A month is chosen, and the account's history starts on its first day.
+        fields[:purchased_on] += "-01" if fields[:purchased_on].to_s.match?(/\A\d{4}-\d{2}\z/)
+      end
     end
 end

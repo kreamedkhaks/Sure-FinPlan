@@ -29,8 +29,10 @@
         <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:original_price), label: t(".original_price"), width: :wide) do %>
           <%= render RetirementPlans::NumberFieldComponent.new(form: f, field: :original_price, value: @belonging.original_price, symbol: Money::Currency.new(@belonging.account.currency).symbol, min: 0) %>
         <% end %>
-        <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:purchased_on), label: t(".purchased_on"), width: :wide) do %>
-          <%= f.date_field :purchased_on, label: false, min: Entry.min_supported_date.next_day, max: Date.yesterday %>
+        <%= render RetirementPlans::PanelRowComponent.new(field: f.field_id(:purchased_on_chosen), label: t(".purchased_on"), width: :none) do %>
+          <% first, last = Entry.min_supported_date.next_month.beginning_of_month, Date.yesterday.beginning_of_month %>
+          <%= render RetirementPlans::MomentMenuComponent.new(form: f, id: f.field_id(:purchased_on_chosen), fields: { date: :purchased_on }, from: first, to: last, slider: first.year..last.year,
+                                                              unset: RetirementPlans::MomentMenuComponent::Unset.new(text: t(".starts_today"), icon: "play"), birth: [ @retirement_plan.birth_year, @retirement_plan.birth_month ]) %>
         <% end %>
       </section>
     <% end %>

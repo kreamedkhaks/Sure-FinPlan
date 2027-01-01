@@ -76,6 +76,8 @@ en:
           tax_rate_percent: Estimated tax
           contribution_rate_percent: You put in retirement accounts
           employer_rate_percent: Employer adds
+          start: Starts
+          end: Ends
           start_year: Starts in
           end_year: Ends in
       hints:

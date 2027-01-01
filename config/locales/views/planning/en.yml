@@ -34,7 +34,7 @@ en:
       choose: Choose a date
       search: Search, or type an age or a date
       search_dates: Search, or type a date
-      empty: Nothing matches. Try a year, such as 2040.
+      empty: Nothing matches. Try a date, such as Mar 2040.
       month: A specific month
       year: A specific year
       age: Your age

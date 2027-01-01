@@ -168,6 +168,33 @@ class RetirementPlansTest < ApplicationSystemTestCase
     assert_equal [ 36_000, BigDecimal("-0.01") ], line.reload.values_at(:annual_amount, :growth_rate)
   end
 
+  test "a line's dates are chosen where it is listed, and its years dragged" do
+    plan = plan_with_spending
+    line = plan.streams.sole
+    year = Date.current.year
+    visit retirement_plan_path(tab: "spending")
+    find("[data-stream-id] summary").click
+    assert_no_selector "#stream_#{line.id}_start_year"
+
+    find("#streams_#{line.id}_start_chosen").click
+    pick_month year: year + 3, month: "May"
+    assert_selector "#streams_#{line.id}_start_chosen", text: "May #{year + 3}"
+    fill_in_number "stream_#{line.id}_start_year", (year + 4).to_s
+    assert_selector "#streams_#{line.id}_start_chosen", text: "May #{year + 4}"
+    find("#streams_#{line.id}_end_chosen").click
+    choose_moment I18n.t("planning.milestones.retirement")
+    assert_selector "#streams_#{line.id}_end_chosen", text: I18n.t("planning.milestones.retirement")
+
+    click_button I18n.t("retirement_plans.inputs.undo"), exact: true
+    assert_selector "#streams_#{line.id}_end_chosen", text: I18n.t("retirement_plans.streams.form.end_year_placeholder")
+    find("#streams_#{line.id}_end_chosen").click
+    choose_moment I18n.t("planning.milestones.retirement")
+    click_button keep
+
+    assert_text I18n.t("retirement_plans.update.success")
+    assert_equal [ year + 4, 5, [ "retirement", "until", 0 ] ], [ *line.reload.values_at(:start_year, :start_month), line.end_link ]
+  end
+
   test "a refused change is still in the panel, with what is wrong" do
     plan = plan_with_spending
     visit retirement_plan_path(tab: "income")
