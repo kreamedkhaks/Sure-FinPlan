@@ -492,8 +492,11 @@ class RetirementPlan < ApplicationRecord
     RetirementPlan::ContributionLimits.new(birth_years: [ birth_year, partner_birth_year || birth_year ], inflation_rate: inflation_rate, family: partner? || children.present?)
   end
 
-  def purchase_schedules
-    purchases.flat_map { |purchase| purchase.schedules(birth_year && end_age ? birth_year + end_age : Date.current.year) }
+  # What the plan buys, replacements too, with the dates `moments` gives those
+  # that follow a milestone. One whose milestone isn't among them is left out.
+  def purchase_schedules(as_of:, moments: {})
+    earliest = RetirementPlan::PurchaseSchedule.earliest(as_of)
+    purchases.filter_map { |purchase| purchase.schedule.settle(moments, earliest: earliest) }.flat_map { |schedule| schedule.instances(purchases_until) }
   end
 
   # The streams the simulation reads: each converted into the family's
@@ -590,21 +593,46 @@ class RetirementPlan < ApplicationRecord
 
     # Everything beside the savings, from a simulation of the bare balances:
     # none of it depends on what the plan saves or spends.
-    def wealth_as_of(as_of)
+    # What waits for a milestone is in it once `moments` has that.
+    def wealth_as_of(as_of, moments = {})
+      links = purchases.flat_map { |purchase| purchase.schedule.links }
       @wealth_as_of ||= {}
-      @wealth_as_of[as_of] ||= begin
-        balances = RetirementPlan::Simulation.new(
-          as_of: as_of, current_assets: 0, annual_contribution: 0, expected_annual_return: 0, inflation_rate: inflation_rate,
-          streams: [], retirement_year: as_of.year, birth_year: birth_year, end_age: end_age
-        )
-        groups = RetirementPlan::AccountRoles.new(self, balance_sheet: user.family.balance_sheet(user: user), as_of: as_of).groups
-        net_worth = RetirementPlan::NetWorth.new(simulation: balances, groups: groups, property_rate: property_growth_rate, own_rates: home_growth_rates, purchases: purchase_schedules)
+      @wealth_as_of[[ as_of, moments.slice(*links) ]] ||= begin
+        balances, groups = balances_as_of(as_of)
+        net_worth = RetirementPlan::NetWorth.new(simulation: balances, groups: groups, property_rate: property_growth_rate, own_rates: home_growth_rates,
+                                                 purchases: purchase_schedules(as_of: as_of, moments: moments))
         now = net_worth.today
         # Worked out as they are asked for: a plan has hundreds of months.
         months = Hash.new { |known, at| known[at] = net_worth.beside_savings_in(*RetirementPlan::Timeline.date_of(at).values) }
         months[:today] = [ now.total - now.savings, now.debts ]
-        RetirementPlan::Timeline::Wealth.new(other: ->(at) { months[at].first }, debts: ->(at) { months[at].last })
+        RetirementPlan::Timeline::Wealth.new(other: ->(at) { months[at].first }, debts: ->(at) { months[at].last },
+                                              settling: (->(found) { wealth_as_of(as_of, found) } if links.any?))
       end
+    end
+
+    def balances_as_of(as_of)
+      @balances_as_of ||= {}
+      @balances_as_of[as_of] ||= [
+        RetirementPlan::Simulation.new(
+          as_of: as_of, current_assets: 0, annual_contribution: 0, expected_annual_return: 0, inflation_rate: inflation_rate,
+          streams: [], retirement_year: as_of.year, birth_year: birth_year, end_age: end_age
+        ),
+        RetirementPlan::AccountRoles.new(self, balance_sheet: user.family.balance_sheet(user: user), as_of: as_of).groups
+      ]
+    end
+
+    # The last year something is bought again in.
+    def purchases_until
+      birth_year && end_age ? birth_year + end_age : Date.current.year
+    end
+
+    # One that follows a milestone is a single line until the timeline settles it.
+    def purchase_streams(as_of)
+      waiting, dated = purchases.map(&:schedule).partition(&:linked?)
+      pending = waiting.map { |schedule| RetirementPlan::PurchaseSchedule::Pending.new(schedule: schedule, earliest: RetirementPlan::PurchaseSchedule.earliest(as_of), last_year: purchases_until) }
+
+      dated.flat_map { |schedule| schedule.instances(purchases_until) }.flat_map { |schedule| schedule.streams(last_year: birth_year && end_age && birth_year + end_age) } +
+        pending.map { |purchase| RetirementPlan::Simulation::Stream.new(kind: :one_off, annual_amount: 0, indexed: false, purchase: purchase) }
     end
 
     def clear_milestone_criteria
@@ -647,7 +675,7 @@ class RetirementPlan < ApplicationRecord
                                                              every_years: stream.every_years, start_link: stream.start_link, end_link: stream.end_link)
           nil
         end
-        converted.concat(purchase_schedules.flat_map { |schedule| schedule.streams(last_year: birth_year && end_age && birth_year + end_age) })
+        converted.concat(purchase_streams(as_of))
         SimulationStreams.new(streams: converted, left_out: left_out, repayments: repayments)
       end
     end

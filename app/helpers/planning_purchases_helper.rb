@@ -12,14 +12,16 @@ module PlanningPurchasesHelper
     purchase.asset_kind == "home" ? PURCHASE_STEPS : PURCHASE_STEPS.except(:usage)
   end
 
-  # The milestones still to come, whose months a purchase can copy.
-  def purchase_marks(plan)
+  # The milestones a purchase can follow: those not behind yet, and those it
+  # follows already.
+  def purchase_marks(plan, purchase)
     # Resolve dates on the saved plan, excluding the unfinished purchase.
     plan = Current.user.retirement_plans.find(plan.id)
     moments = plan.milestone_moments(as_of: Date.current)
     marks = [ RetirementPlans::TimelineComponent::Mark.of(RetirementPlan::Timeline::RETIREMENT, moments[RetirementPlan::Timeline::RETIREMENT], name: t("planning.milestones.retirement"), icon: "tree-palm") ]
     marks += plan.custom_milestones.map { |milestone| RetirementPlans::TimelineComponent::Mark.of(milestone.id, moments[milestone.id], name: milestone.name, icon: milestone.icon) }
-    marks.select { |mark| mark.year && Date.new(mark.year, mark.month || 1, 1) > Date.current }
+    followed = [ purchase.buy_anchor, purchase.sell_anchor, purchase.repeat_until_anchor ]
+    marks.select { |mark| mark.year.nil? || Date.new(mark.year, mark.month || 1, 1) > Date.current || mark.id.in?(followed) }
   end
 
   # One setting on a line of its own, as everywhere else in the plan.
@@ -51,14 +53,46 @@ module PlanningPurchasesHelper
     choices.map { |key, icon| RealAssetChoice.new(key: key, icon: icon, name: t("planning.real_assets.#{key}"), hint: t("planning.real_assets.#{key}_hint")) }
   end
 
-  def planned_purchase_summary(purchase)
-    schedule = purchase.schedule
+  # `moments` is when the plan's milestones happen.
+  def planned_purchase_summary(purchase, moments, as_of:)
+    schedule = purchase.schedule.settle(moments, earliest: RetirementPlan::PurchaseSchedule.earliest(as_of))
+    return t("planning.purchases.list.waits", milestone: purchase_milestone(purchase, :buy)) if schedule.nil?
+
     money = ->(amount) { Money.new(amount, Current.family.currency).format(precision: 0) }
-    parts = [ t("planning.purchases.list.summary", date: stream_month(purchase.buy_on.year, purchase.buy_on.month), upfront: money.call(schedule.upfront)) ]
+    parts = [ t("planning.purchases.list.summary", date: purchase_date(purchase, :buy, schedule.buy_on), upfront: money.call(schedule.upfront)) ]
     parts << t("planning.purchases.list.payment", amount: money.call(schedule.payment)) if purchase.loan.positive?
-    if purchase.sell_on
-      parts << t("planning.purchases.list.sale", date: stream_month(purchase.sell_on.year, purchase.sell_on.month), amount: money.call(schedule.proceeds))
+    if schedule.sell_on
+      parts << t("planning.purchases.list.sale", date: purchase_date(purchase, :sell, schedule.sell_on), amount: money.call(schedule.proceeds))
     end
     parts.join(" · ")
   end
+
+  # What a page warns of: a purchase whose time has come, which is counted twice
+  # once it is in Everyday too, and a sale that comes too early to happen.
+  def purchase_warnings(purchase, moments, as_of:)
+    earliest = RetirementPlan::PurchaseSchedule.earliest(as_of)
+    bought, sold = purchase.schedule.dates(moments, earliest: earliest)
+    arrived = moments[purchase.buy_anchor]&.then { |moment| moment.from < RetirementPlan::Timeline.month_at(earliest.year, earliest.month) }
+
+    warnings = []
+    if arrived
+      warnings << t("planning.purchases.due.arrived", name: purchase.name, milestone: purchase_milestone(purchase, :buy), date: stream_month(bought.year, bought.month))
+    elsif purchase.buy_on && purchase.buy_on <= as_of
+      warnings << t("planning.purchases.due.review", name: purchase.name)
+    end
+    warnings << t("planning.purchases.due.unsold", name: purchase.name) if purchase.schedule.linked? && bought && sold && sold <= bought
+    warnings
+  end
+
+  private
+    # The milestone one side of a purchase follows, by name.
+    def purchase_milestone(purchase, side)
+      purchase.public_send(:"#{side}_at_retirement") ? t("planning.milestones.retirement") : purchase.public_send(:"#{side}_milestone")&.name
+    end
+
+    def purchase_date(purchase, side, date)
+      month = stream_month(date.year, date.month)
+      milestone = purchase_milestone(purchase, side)
+      milestone ? t("planning.purchases.list.with", date: month, milestone: milestone) : month
+    end
 end

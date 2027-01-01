@@ -1,6 +1,7 @@
 # A moment in a plan its user names, such as buying a home or reaching an
 # amount. RetirementPlan::Timeline works out when its criteria are met; the
-# plan's streams can start or end with it.
+# plan's streams can start or end with it, and its purchases and sales
+# happen with it.
 class RetirementPlan::Milestone < ApplicationRecord
   include RetirementPlan::TaxHome
 
@@ -85,6 +86,19 @@ class RetirementPlan::Milestone < ApplicationRecord
     retirement_plan.streams.where(part_time_to_milestone_id: id)
   end
 
+  def buying_purchases
+    retirement_plan.purchases.where(buy_milestone_id: id)
+  end
+
+  def selling_purchases
+    retirement_plan.purchases.where(sell_milestone_id: id)
+  end
+
+  # Those bought again until it.
+  def replacing_purchases
+    retirement_plan.purchases.where(repeat_until_milestone_id: id)
+  end
+
   # Criteria of the plan's other milestones that follow this one.
   def followers
     RetirementPlan::MilestoneCriterion.where(other_milestone_id: id)
@@ -105,7 +119,7 @@ class RetirementPlan::Milestone < ApplicationRecord
   # without the link it would start now.
   def remove(moments)
     moment = moments[id]
-    waiting = moment ? [] : (starting_streams.pluck(:name) + slowing_streams.pluck(:name) + followers.includes(:milestone).map { |criterion| criterion.milestone.name }).uniq
+    waiting = moment ? [] : (starting_streams.pluck(:name) + slowing_streams.pluck(:name) + buying_purchases.pluck(:name) + followers.includes(:milestone).map { |criterion| criterion.milestone.name }).uniq
     if waiting.any?
       errors.add(:base, :waited_for, names: waiting.to_sentence)
       return false
@@ -116,6 +130,7 @@ class RetirementPlan::Milestone < ApplicationRecord
       ending_streams.each { |stream| stream.update!(end_anchor: nil, **RetirementPlan::Timeline.edge_of(:end, RetirementPlan::Timeline.end_of(stream.end_link, moments))) }
       slowing_streams.each { |stream| stream.update!(part_time_from_anchor: nil, **first_part_time_month(moment)) }
       resuming_streams.each { |stream| stream.update!(part_time_to_anchor: nil, **last_part_time_month(moment)) }
+      (buying_purchases + selling_purchases + replacing_purchases).uniq.each { |purchase| purchase.let_go!(id, moments) }
       followers.each { |criterion| criterion.settle!(moment) }
       reload.destroy!
     end
@@ -128,7 +143,8 @@ class RetirementPlan::Milestone < ApplicationRecord
 
   # What starts, ends or follows with it, by name.
   def tied_names
-    { starting: (starting_streams.pluck(:name) + slowing_streams.pluck(:name)).uniq, ending: (ending_streams.pluck(:name) + resuming_streams.pluck(:name)).uniq, following: followers.includes(:milestone).map { |criterion| criterion.milestone.name }.uniq }
+    { starting: (starting_streams.pluck(:name) + slowing_streams.pluck(:name)).uniq, ending: (ending_streams.pluck(:name) + resuming_streams.pluck(:name)).uniq,
+      buying: buying_purchases.pluck(:name), selling: selling_purchases.pluck(:name), replacing: replacing_purchases.pluck(:name), following: followers.includes(:milestone).map { |criterion| criterion.milestone.name }.uniq }
   end
 
   private

@@ -1,7 +1,7 @@
-<%# locals: (plan:) %>
-<%# A purchase whose month has come is counted twice once it is in Everyday. %>
-<% plan.purchases.sort_by(&:buy_on).each do |purchase| %>
-  <% if purchase.buy_on <= Date.current %>
-    <%= render DS::Alert.new(variant: :warning, message: t(".review", name: purchase.name)) %>
-  <% end %>
+<%# locals: (plan:, outlook:) %>
+<% purchases = plan.purchases.reject(&:new_record?).sort_by(&:created_at)
+   as_of = outlook&.as_of || Date.current
+   moments = purchases.any? ? outlook&.simulation&.moments || plan.milestone_moments(as_of: as_of) : {} %>
+<% purchases.flat_map { |purchase| purchase_warnings(purchase, moments, as_of: as_of) }.each do |message| %>
+  <%= render DS::Alert.new(variant: :warning, message: message) %>
 <% end %>

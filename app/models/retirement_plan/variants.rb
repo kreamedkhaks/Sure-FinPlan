@@ -42,7 +42,7 @@ module RetirementPlan::Variants
   end
 
   # A new plan with this one's settings, milestones, streams and funding
-  # accounts, its streams and milestones tied to its own copies.
+  # accounts, its streams, purchases and milestones tied to its own copies.
   # Streams keep the date their amounts are valued on, and links to accounts
   # that cannot fund a plan right now come too, so rows are copied as stored.
   def copy!(**attributes)
@@ -60,7 +60,9 @@ module RetirementPlan::Variants
           "part_time_from_milestone_id" => ids[row["part_time_from_milestone_id"]], "part_time_to_milestone_id" => ids[row["part_time_to_milestone_id"]] }
       end
       copy_rows(RetirementPlan::Contribution.where(stream_id: lines.keys)) { |row| { "stream_id" => lines.fetch(row["stream_id"]) } }
-      copy_rows(purchases) { { "retirement_plan_id" => copy.id } }
+      copy_rows(purchases) do |row|
+        { "retirement_plan_id" => copy.id, **%w[buy_milestone_id sell_milestone_id repeat_until_milestone_id].index_with { |link| ids[row[link]] } }
+      end
       copy_rows(funding_links) { { "retirement_plan_id" => copy.id } }
       copy_rows(account_settings) { { "retirement_plan_id" => copy.id } }
       copy

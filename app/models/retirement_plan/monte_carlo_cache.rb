@@ -77,8 +77,8 @@ class RetirementPlan::MonteCarloCache
         funding: projection.current_assets,
         limits: plan.contribution_limits.to_h,
         accounts: accounts_read(plan.simulated_accounts(as_of: as_of)),
-        purchases: plan.purchase_schedules.map(&:to_h).sort_by(&:to_json),
-        streams: plan.converted_streams(as_of: as_of).map { |line| line.to_h.except(:id).merge(contributions: line.contributions.map(&:to_h)) }.sort_by(&:to_json)
+        purchases: plan.purchases.map { |purchase| purchase.schedule.to_h }.sort_by(&:to_json),
+        streams: plan.converted_streams(as_of: as_of).map { |line| line.to_h.except(:id, :purchase).merge(contributions: line.contributions.map(&:to_h)) }.sort_by(&:to_json)
       }
       "retirement_plan/monte_carlo/v#{VERSION}/#{Digest::SHA256.hexdigest(fingerprint.to_json)}"
     end

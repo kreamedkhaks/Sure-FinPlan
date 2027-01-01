@@ -51,6 +51,23 @@ export default class extends Controller {
   set(key, value) {
     this.put(this.field(key), value);
   }
+  // When it is bought or sold, as the field would have it: a milestone's own
+  // month where it follows one, and nothing where the plan never reaches that.
+  date(key) {
+    const { year, month } = this.followed(key)?.dataset ?? {};
+    if (year) return `${year}-${month.padStart(2, "0")}`;
+
+    return this.value(key);
+  }
+  // The milestone it follows, as its choice in the menu.
+  followed(key) {
+    const block = this.element.querySelector(`[data-date=${key}]`);
+    const anchor = this.value(block.dataset.anchorField);
+    return anchor ? block.querySelector(`[data-anchor="${anchor}"]`) : null;
+  }
+  get sold() {
+    return !!(this.value("sell_on") || this.value("sell_anchor"));
+  }
   toggle(key) {
     return this.element.querySelector(`[data-switch="${key}"]`);
   }
@@ -125,8 +142,8 @@ export default class extends Controller {
     if (source !== down) this.put(down, Number((price - loan).toFixed(2)));
     // Something is bought again once it is sold, so that needs a sale.
     const repeat = this.toggle("repeat");
-    const buy = this.value("buy_on");
-    if (!this.value("sell_on")) {
+    const buy = this.date("buy_on");
+    if (!this.sold) {
       if (mode === "repeat" && repeat.checked && buy) {
         const year = Number(buy.slice(0, 4)) + this.number("term");
         this.set("sell_on", `${year}${buy.slice(4)}`);
@@ -137,7 +154,7 @@ export default class extends Controller {
     if (repeat.checked && !this.value("repeat_gap")) this.set("repeat_gap", 0);
     const flags = {
       financed: financed.value === "credit",
-      selling: this.value("sell_on") !== "",
+      selling: this.sold,
       repeat: repeat.checked,
       rental: this.toggle("rent")?.checked,
     };
@@ -173,10 +190,10 @@ export default class extends Controller {
     const now = new Date();
     const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     const buy = this.value("buy_on");
-    const sell = this.value("sell_on");
+    const sell = this.date("sell_on");
     const { saved } = this.element.querySelector("[data-date=buy_on]").dataset;
-    this.refuse("buy_on", buy <= thisMonth && buy !== saved, "future");
-    this.refuse("sell_on", sell && sell <= buy, "after");
+    this.refuse("buy_on", buy && buy <= thisMonth && buy !== saved, "future");
+    this.refuse("sell_on", sell && sell <= this.date("buy_on"), "after");
   }
   refuse(key, refused, word) {
     this.element.querySelector(`[data-refused=${key}]`).textContent = refused
@@ -227,7 +244,7 @@ export default class extends Controller {
         ),
       );
     const month = (key) => {
-      const [y, m] = this.value(key).split("-").map(Number);
+      const [y, m] = this.date(key).split("-").map(Number);
       return y * 12 + m;
     };
     const elapsed = Math.max(0, month("sell_on") - month("buy_on")) || 0;
@@ -313,8 +330,14 @@ export default class extends Controller {
       el.textContent = figures[el.dataset.figure];
   }
   monthName(key) {
-    const [year, month] = this.value(key).split("-").map(Number);
-    return year ? this.monthFormat.format(new Date(year, month - 1)) : "";
+    const [year, month] = this.date(key).split("-").map(Number);
+    const milestone = this.followed(key)?.querySelector("[data-slot=name]");
+    return [
+      milestone?.textContent,
+      year && this.monthFormat.format(new Date(year, month - 1)),
+    ]
+      .filter(Boolean)
+      .join(" \u00b7 ");
   }
   check(event) {
     // Typing in the field again takes this back.
@@ -328,13 +351,14 @@ export default class extends Controller {
       this.set("loan", 0);
       this.set("monthly_payment", "");
     }
-    if (!this.value("sell_on")) {
+    if (!this.sold) {
       this.set("selling_cost", 0);
       this.set("broker_fee", 0);
     }
     if (!this.toggle("repeat").checked) {
       this.set("repeat_gap", "");
       this.set("repeat_until", "");
+      this.set("repeat_until_anchor", "");
       this.set("repeat_scale", 0);
     }
     const refused = this.element.querySelector("[data-refused]:not(:empty)");

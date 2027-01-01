@@ -57,7 +57,17 @@ class RetirementPlan::Timeline
 
   # What the user holds outside the plan's savings, and owes, in today's money:
   # each by month, as it ends, with today's under :today.
-  Wealth = Data.define(:other, :debts)
+  # `settling` gives the same with what the plan buys at the moments it is
+  # handed; nil where that waits for no milestone.
+  Wealth = Data.define(:other, :debts, :settling) do
+    def initialize(other:, debts:, settling: nil)
+      super
+    end
+
+    def settle(moments)
+      settling ? settling.call(moments) : self
+    end
+  end
 
   # The milestones dates alone decide, whatever the money does.
   class Calendar
@@ -146,14 +156,17 @@ class RetirementPlan::Timeline
     # Income until retirement is paid up to the day itself when the plan
     # retires partway through a year (`splits_retirement`).
     def settle(streams, moments, splits_retirement: false)
-      streams.filter_map do |stream|
+      streams.flat_map do |stream|
         next stream unless stream.linked?
+        next stream.purchase.streams(moments) if stream.purchase
 
-        starts = stream.start_link ? start_of(stream.start_link, moments) || next : stream.start_year && month_at(stream.start_year, stream.start_month || 1)
+        next [] if stream.start_link && start_of(stream.start_link, moments).nil?
+
+        starts = stream.start_link ? start_of(stream.start_link, moments) : stream.start_year && month_at(stream.start_year, stream.start_month || 1)
         ends = stream.end_link ? end_of(stream.end_link, moments) : stream.end_year && month_at(stream.end_year, stream.end_month || 12)
         working = splits_retirement && stream.kind == "income" && stream.end_link == [ RETIREMENT, "until", 0 ] && moments.key?(RETIREMENT)
         ends = month_at(moments[RETIREMENT].year, 12) if working
-        next if starts && ends && ends < starts
+        next [] if starts && ends && ends < starts
 
         stream.with(**edge_of(:start, starts), **edge_of(:end, ends), start_link: nil, end_link: nil, part_time: stream.part_time&.settle(moments), working:)
       end
@@ -225,6 +238,7 @@ class RetirementPlan::Timeline
 
     loop do
       simulation = RetirementPlan::Simulation.new(**@inputs, streams: self.class.settle(@inputs.fetch(:streams), moments, splits_retirement: @inputs[:retirement_on].present?), moments: moments)
+      @held = @wealth&.settle(moments)
       reached = next_reached(waiting, simulation, moments, since)
       return simulation if reached.empty?
 
@@ -289,8 +303,8 @@ class RetirementPlan::Timeline
 
       case metric
       when "savings" then savings_at(ended, simulation)
-      when "net_worth" then savings_at(ended, simulation) + (@wealth ? @wealth.other[ended] : 0)
-      when "debt" then @wealth ? @wealth.debts[ended] : 0
+      when "net_worth" then savings_at(ended, simulation) + (@held ? @held.other[ended] : 0)
+      when "debt" then @held ? @held.debts[ended] : 0
       when "spending" then living_costs(simulation, year_before(from), 1)
       end
     end

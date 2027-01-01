@@ -40,7 +40,7 @@ en:
         empty: No matching assets. Try another search.
       date:
         year: Year
-        dates: Choose a milestone to copy its current date. Later milestone changes won’t move this date.
+        dates: Choose a milestone to follow it. When it moves, this date moves too.
       create:
         success: "%{name} added to your plan"
       update:
@@ -49,8 +49,12 @@ en:
         success: "%{name} removed from your plan"
       due:
         review: "The purchase month for %{name} has arrived. If you added it to Everyday, remove this planned purchase to avoid counting it twice."
+        arrived: "%{milestone} is already here, so your plan buys %{name} in %{date}. If you added it to Everyday, remove this planned purchase to avoid counting it twice."
+        unsold: "The sale of %{name} no longer comes after its purchase, so your plan keeps it. Choose another sale date."
       list:
         title: Planned purchases
+        with: "%{date} with %{milestone}"
+        waits: "Waits for %{milestone}, which your plan never reaches"
         summary: "%{date} · %{upfront} upfront"
         payment: "Loan payment %{amount}/mo"
         sale: "Sale in %{date} nets %{amount}"
@@ -67,7 +71,7 @@ en:
         none: None
         never: Never
         help:
-          buy_on: Next month or later
+          buy_on: Next month or later, or with a milestone
           price: The amount you’ll pay for the asset
           market_value: What it will be worth when you buy it. Leave blank for the same as the price.
           financed: How you’ll pay for the purchase
@@ -186,6 +190,10 @@ en:
           attributes:
             buy_on:
               invalid: must be next month or later
+              not_in_plan: must follow a milestone of this plan
+            sell_on:
+              not_after: must come after the purchase
+              not_in_plan: must follow a milestone of this plan
             minimum:
               invalid: can’t be more than what it is worth when you buy it
             maximum:
@@ -194,6 +202,7 @@ en:
               invalid: must pay off the loan within 50 years
             repeat_until:
               invalid: can’t be before the sale
+              not_in_plan: must follow a milestone of this plan
   activemodel:
     attributes:
       retirement_plan/belonging:

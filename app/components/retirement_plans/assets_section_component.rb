@@ -91,17 +91,25 @@ class RetirementPlans::AssetsSectionComponent < ViewComponent::Base
   private
     # What the plan buys later, which is nobody's account yet.
     def planned_group
-      purchases = plan.purchases.reject(&:new_record?).sort_by(&:buy_on)
+      purchases = plan.purchases.reject(&:new_record?)
       return if purchases.empty?
+
+      # Those that wait for what the plan never reaches come last.
+      earliest = RetirementPlan::PurchaseSchedule.earliest(outlook.as_of)
+      purchases = purchases.sort_by { |purchase| [ purchase.schedule.dates(moments, earliest: earliest).first&.jd || Float::INFINITY, purchase.created_at ] }
 
       RetirementPlans::SectionComponent::Group.new(
         key: :planned, name: t("planning.purchases.list.title"), color: "var(--color-planning)", items: purchases.map { |purchase|
           RetirementPlans::SectionComponent::Item.new(
-            id: purchase.id, name: purchase.name, icon: purchase.icon, summary: helpers.planned_purchase_summary(purchase), amount: Money.new(purchase.price, currency).format(precision: 0),
+            id: purchase.id, name: purchase.name, icon: purchase.icon, summary: helpers.planned_purchase_summary(purchase, moments, as_of: outlook.as_of), amount: Money.new(purchase.price, currency).format(precision: 0),
             href: helpers.edit_planning_purchase_path(purchase, plan_id: plan.id), frame: :modal
           )
         }
       )
+    end
+
+    def moments
+      @moments ||= outlook.simulation&.moments || plan.milestone_moments(as_of: outlook.as_of)
     end
 
     def rows_by_group
