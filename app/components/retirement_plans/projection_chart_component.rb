@@ -34,7 +34,11 @@ class RetirementPlans::ProjectionChartComponent < ViewComponent::Base
 
   # A part of every column: `color` is a CSS color, and `amounts` its amount in
   # today's money by year.
-  Part = Data.define(:name, :color, :opacity, :amounts)
+  Part = Data.define(:name, :color, :opacity, :amounts, :id) do
+    def initialize(name:, color:, opacity:, amounts:, id: nil)
+      super
+    end
+  end
 
   # The opacity of the nth part of one color, from 0.
   def self.fade(index)

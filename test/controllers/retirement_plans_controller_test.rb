@@ -145,6 +145,8 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
 
     patch preview_retirement_plan_url(plan_id: plan.id, topic: "growth"), params: { retirement_plan: { inflation_rate_percent: "4" } }
     assert_select "[data-chart-compared]"
+    assert_select "template[data-plan-inputs-target=text]", count: 0
+    assert_select "[data-plan-inputs-target=estimates]"
     assert_select "#retirement-planner-table", count: 0
 
     patch retirement_plan_url(plan_id: plan.id, topic: "growth"), params: { retirement_plan: { inflation_rate_percent: "4" } }

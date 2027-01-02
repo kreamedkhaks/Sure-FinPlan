@@ -1,0 +1,6 @@
+<%# locals: (f:, currency:) %>
+<div class="grid grid-cols-2 gap-3">
+  <%= f.number_field :bonus, label: t("planning.bonus.label"), min: 0, step: 0.01, placeholder: "0" %>
+  <%= f.select :bonus_kind, [ [ t("planning.bonus.percent"), "percent" ], [ t("planning.bonus.amount", symbol: Money::Currency.new(currency).symbol), "amount" ] ], label: t("planning.bonus.unit") %>
+  <p class="col-span-2 text-xs text-secondary"><%= t("planning.bonus.hint") %></p>
+</div>

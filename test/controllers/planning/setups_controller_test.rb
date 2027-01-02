@@ -23,13 +23,13 @@ class Planning::SetupsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "section[data-step]", 8
     assert_select "form[data-plan-setup-filled-in-value=false]"
-    assert_select "select[name='setup[you][birth_year]'][required]:not([disabled])"
+    assert_select "input[name='setup[you][birth_year]'][required]:not([disabled])"
     assert_select "input[type=checkbox][name='setup[accounts][#{accounts(:depository).id}]'][checked]"
 
     post planning_setup_url, params: { setup: fields }
     get planning_setup_url
     assert_select "form[data-plan-setup-filled-in-value=true]"
-    assert_select "select[name='setup[you][birth_year]'] option[selected]", text: "1986"
+    assert_select "input[name='setup[you][birth_year]'][value='1986']"
     assert_select "input[type=hidden][name='setup[you][salary]'][value='80000']"
   end
 
@@ -148,10 +148,19 @@ class Planning::SetupsControllerTest < ActionDispatch::IntegrationTest
     assert_match "Salary (Sam)", response.body
   end
 
+  test "bonuses default to percentages and count toward contributions for either earner" do
+    get planning_setup_url
+    %w[you partner].each do |person|
+      assert_select "select[name='setup[#{person}][bonus_kind]'] option[selected][value=percent]"
+      assert_select "input[name='setup[#{person}][include_bonus]'][checked]"
+    end
+  end
+
   test "asks for everyone's month of birth, which can be left blank" do
     get planning_setup_url
-    %w[you partner].each { |person| assert_select "select[name='setup[#{person}][birth_month]']:not([required]) option", 13 }
-    assert_select "select[name='setup[children][0][birth_month]']:not([required]) option", 13
+    assert_select "#setup_you_birth_chosen[data-moment-menu-target=button]"
+    %w[you partner].each { |person| assert_select "input[name='setup[#{person}][birth_month]']:not([required])" }
+    assert_select "input[name='setup[children][0][birth_month]']:not([required])"
 
     post planning_setup_url, params: { setup: { **fields(birth_month: "9"), with_partner: "1", partner: { birth_year: 1990, birth_month: "" }, children: { "0" => { birth_year: 2020, birth_month: "11" } } } }
     plan = @user.retirement_plans.sole

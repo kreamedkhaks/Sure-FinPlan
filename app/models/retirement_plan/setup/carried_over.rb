@@ -45,10 +45,20 @@ class RetirementPlan::Setup::CarriedOver
       {
         birth_year: born, birth_month: birth_month, work_status: work_status(pay, away), back_to_work_age: (pay.start_year - born if away),
         salary: pay&.annual_amount, contribution_percent: pay&.contribution_rate_percent, match_percent: pay && pay.employer_rate * 100,
-        bonus: bonus&.annual_amount, pension: monthly(pension), social_security: (monthly(benefit) if pay.nil?),
+        **bonus_answers(pay, bonus), pension: monthly(pension), social_security: (monthly(benefit) if pay.nil?),
         retirement_age: stop_year(pay)&.-(born), end_age: (benefit&.end_year || @plan.birth_year + @plan.end_age) - born,
         social_security_age: benefit&.start_year&.-(born)
       }.compact
+    end
+
+    def bonus_answers(pay, standalone)
+      if standalone
+        { bonus: standalone.annual_amount + (pay&.annual_bonus || 0), bonus_kind: "amount", include_bonus: false }
+      elsif pay
+        { bonus: pay.bonus, bonus_kind: pay.bonus_kind, include_bonus: pay.include_bonus }
+      else
+        {}
+      end
     end
 
     def work_status(pay, away)

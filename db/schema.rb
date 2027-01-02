@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_210000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_02_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2584,6 +2584,9 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_210000) do
     t.uuid "part_time_to_milestone_id"
     t.boolean "part_time_to_at_retirement", default: false, null: false
     t.integer "flexible_percent"
+    t.decimal "bonus", precision: 14, scale: 2, default: "0.0", null: false
+    t.string "bonus_kind", default: "percent", null: false
+    t.boolean "include_bonus", default: true, null: false
     t.index ["account_id"], name: "index_retirement_plan_streams_on_account_id"
     t.index ["end_milestone_id"], name: "index_retirement_plan_streams_on_end_milestone_id"
     t.index ["part_time_from_milestone_id"], name: "index_retirement_plan_streams_on_part_time_from_milestone_id"
@@ -2593,6 +2596,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_210000) do
     t.index ["start_milestone_id"], name: "index_retirement_plan_streams_on_start_milestone_id"
     t.check_constraint "amount_period::text = ANY (ARRAY['year'::character varying, 'quarter'::character varying, 'month'::character varying, 'twice_month'::character varying, 'two_weeks'::character varying, 'week'::character varying]::text[])", name: "chk_retirement_plan_streams_amount_period"
     t.check_constraint "annual_amount > 0::numeric", name: "chk_retirement_plan_streams_amount"
+    t.check_constraint "bonus >= 0::numeric AND (bonus_kind::text = 'percent'::text AND bonus <= 1000::numeric OR bonus_kind::text = 'amount'::text AND bonus <= 100000000::numeric)", name: "chk_retirement_plan_streams_bonus"
     t.check_constraint "end_month IS NULL OR end_month >= 1 AND end_month <= 12", name: "chk_retirement_plan_streams_end_month"
     t.check_constraint "end_year IS NULL OR start_year IS NULL OR end_year >= start_year", name: "chk_retirement_plan_streams_years"
     t.check_constraint "every_years IS NULL OR every_years > 0", name: "chk_retirement_plan_streams_every_years"

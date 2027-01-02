@@ -50,7 +50,17 @@ module RetirementPlansHelper
   def retirement_stream_contributions(stream, own: stream.contribution_rate, employer: stream.employer_rate)
     percent = ->(rate) { number_to_percentage(rate * 100, precision: 2, strip_insignificant_zeros: true) }
     key = employer.positive? ? "contributes_matched" : "contributes"
-    t("retirement_plans.show.#{key}", rate: percent.(own), match: percent.(employer))
+    rates = t("retirement_plans.show.#{key}", rate: percent.(own), match: percent.(employer))
+    stream.annual_bonus.positive? && !stream.include_bonus? ? t("planning.bonus.salary_only", rates:) : rates
+  end
+
+  def retirement_stream_bonus(stream)
+    return unless stream.annual_bonus.positive?
+
+    amount = Money.new(stream.annual_bonus, stream.currency).format
+    return amount if stream.bonus_kind == "amount"
+
+    t("planning.bonus.share", rate: number_to_percentage(stream.bonus, precision: 2, strip_insignificant_zeros: true), amount:)
   end
 
   # What the yearly limit of a kind of account comes to, in words.
@@ -141,6 +151,9 @@ module RetirementPlansHelper
   def retirement_stream_step_texts(stream)
     percent = ->(rate) { number_to_percentage(rate, precision: 2, strip_insignificant_zeros: true) }
     texts = {
+      "bonus" => retirement_stream_bonus(stream),
+      "details" => [ RetirementPlan::Preset.for(stream).name, (t("retirement_plans.streams.form.earners.#{stream.earner || "you"}") if stream.income?) ].compact.join(" · "),
+      "flexibility" => (t("retirement_plans.streams.form.summary.#{stream.flexibility}", share: stream.flexible_percent) if stream.classifiable?),
       "time" => retirement_stream_timing(stream),
       "change" => retirement_stream_change(stream),
       "tax" => stream.taxed_by_bracket? ? t("planning.panel.by_bracket") : (percent.(stream.tax_rate_percent) if stream.tax_rate&.positive?),

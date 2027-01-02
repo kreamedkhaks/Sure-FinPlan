@@ -128,6 +128,7 @@ class PlanningBelongingsTest < ApplicationSystemTestCase
     assert_selector "dialog h2:focus", visible: :all
     fill_in "retirement_plan_belonging[name]", with: "Our mortgage"
     fill_in "retirement_plan_belonging[value]", with: "200000"
+    find("[data-step=repayments] > summary").click
     fill_in "retirement_plan_belonging[interest_rate]", with: "6"
     fill_in "retirement_plan_belonging[years_left]", with: "20"
     assert_selector "dialog [data-step-text=repayments]", text: "$1,433 a month"

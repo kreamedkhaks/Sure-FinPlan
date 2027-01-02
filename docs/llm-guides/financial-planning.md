@@ -13,12 +13,12 @@ As of January 1, 2027, the planner includes a searchable real asset picker, plan
 
 | Area | Built | Not built |
 | --- | --- | --- |
-| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading, pages for Chance of success, Taxes, and Growth and inflation beside them, an Optimize group with Tax strategy, Roth conversions, Drawdown and Gain harvesting in it, and the plans at the bottom; an expense, income, account, property or milestone opens beside its chart in a shared panel | |
+| Planning mode | Everyday/Planning switch, and a menu with the plan's steps (Overview, Milestones, Income, Expenses, Assets, Flows, Compare) under one heading, pages for Chance of success, Taxes, and Growth and inflation beside them, an Optimize group with Tax strategy, Roth conversions, Drawdown and Gain harvesting in it, and the plans at the bottom; an expense, income, account, property or milestone opens beside its chart in a shared panel with collapsed settings and summaries | |
 | Net worth | Savings, property, vehicles and debts projected together, including future property, vehicle and other purchases, rental income, value limits, loans, ownership costs, sales and replacements | Selling an existing Everyday asset |
 | Plans | Several named plans, copies, a What If draft, two plans compared | |
-| Setup | People, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
-| Changing a plan | A panel beside the chart with a live preview, the saved plan dashed behind, undo and keep, and a retirement marker to drag | |
-| Income and spending | Presets in groups, raises, part-time years that can start and end with a milestone, repeating and one-time amounts, essential, partially flexible and discretionary recurring expenses, contributions from pay to several accounts with the employer's part, yearly U.S. or own limits and Roth choices, a Social Security estimate, an estimated price for marketplace insurance and Medicare | Spousal and survivor benefits; contributions with dates of their own |
+| Setup | People with month and year of birth from the planning date menu, work, taxes, accounts, growth, income, spending and retirement, one screen each | |
+| Changing a plan | Live previews with the saved plan dashed behind, undo and keep, and a draggable retirement marker. Stream menus share a local date picker template. Topic pages skip unused stream summaries. | |
+| Income and spending | Collapsed settings with summaries, salary bonuses in money or percent, raises, part-time years that can start and end with a milestone, repeating and one-time amounts, essential, partially flexible and discretionary recurring expenses, contributions from pay to several accounts with the employer's part, yearly U.S. or own limits and Roth choices, a Social Security estimate, an estimated price for marketplace insurance and Medicare | Spousal and survivor benefits; contributions with dates of their own |
 | Milestones | Income, spending, planned purchases and the years of a tax strategy that move with them. By date, age, another milestone, or an amount, including one account's balance; a move can change the state and city that tax the plan | |
 | Accounts | Growth rates by account type, then growth, fee, access rules, owner, cost basis and dividends for each account, and its balance over time. Optional stock, bond and cash glide path | Independent bond market shocks |
 | Withdrawals | Configurable withdrawal order, ordered cash and taxable account balance targets, a destination for remaining savings and a yearly savings and withdrawals chart | |
@@ -42,6 +42,7 @@ Run `bin/rails db:migrate:status` in the intended environment and apply outstand
 | 20270101160000 | Purchase assumptions | Search for a rental, change financing, select a sale and repeat it. Check that a copy has independent settings. |
 | 20270101200000 | Purchases that follow milestones | Buy something with a milestone, move the milestone and verify that the purchase moves in Assets. |
 | 20270101210000 | Tax strategies that follow milestones | Start conversions with a milestone, move the milestone and verify that the years of conversions move. Do the same in a What If, then keep it. |
+| 20270102120000 | Salary bonuses | Set a percentage bonus, change base pay and check the projected income. Exclude bonuses under Contributions and check that gross pay stays the same. |
 
 Advanced allocation and the plan-wide withdrawal cut reuse existing settings. Verify that switching off advanced allocation restores simple rates and that a zero withdrawal cut leaves simulated withdrawals unchanged. Compare the base projection before and after classifying an expense. Only the simulated outcomes should change.
 
@@ -197,6 +198,9 @@ shared by all their plans.
 - **Opening a page writes no plan.** `RetirementPlan.for` returns an unsaved one.
 - **A preview writes nothing.** The panel sends only the fields that changed to
   `retirement_plan/preview`, and keeps them in the browser until they are saved.
+  Only the full planner needs the stream summary templates. Growth, Taxes and
+  Chance still receive estimates. While dragging, the panel updates the list
+  of changes only when a field joins or leaves that list.
   Each stream keeps its submitted fields and milestone choices in the form.
   Opening a date menu copies the unnamed month and age controls from the
   planner's template without a request.
@@ -221,6 +225,11 @@ shared by all their plans.
 - **Three places move money by the month.** `Stretch#through`, `AccountPool::Walk`
   and the Float replays (`MonteCarlo#replay`, `AccountReplay`) follow the same
   order within a month. Change them together: with no volatility they must agree.
+- **Salary is base pay.** A salary's bonus is a percentage of annualized base pay
+  or an annual amount in the same currency. Both follow the salary's dates,
+  growth and part-time share. Employee and employer rates apply to both by
+  default. Turning that off scales both rates to the base-pay share before
+  limits and taxes. Existing standalone bonuses remain independent.
 - **A contribution says how it is funded.** `always` is taken off what the year
   has left before anything else, so a year that falls short draws on the other
   accounts for it. `income` puts in no more than the year saves. The employer's
@@ -545,7 +554,9 @@ group also needs a name in `planning.sections.groups` and a color in
    `RetirementPlans::SectionComponent` inside `planning/sections/_page`.
    An item that can be changed opens on a page of its own that renders the same
    section with a `RetirementPlans::PanelComponent` in it, and a `preview` action
-   that draws only its outlook. See `RetirementPlans::StreamsController` and
+   that draws only its outlook. Income and expense links target the nested
+   `plan-section-item` frame so opening a line reuses the chart. The first edit
+   previews the chart as usual. See `RetirementPlans::StreamsController` and
    `Planning::AccountSettingsController`.
 
 ### Changing the simulated markets

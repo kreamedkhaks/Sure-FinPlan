@@ -1,1 +1,7 @@
-<%= render "retirement_plans/streams/page", stream: @stream, outlook: @outlook %>
+<% if turbo_frame_request_id == RetirementPlans::SectionComponent::ITEM_FRAME %>
+  <%= turbo_frame_tag RetirementPlans::SectionComponent::ITEM_FRAME do %>
+    <%= render "retirement_plans/streams/form", stream: @stream, outlook: @outlook %>
+  <% end %>
+<% else %>
+  <%= render "retirement_plans/streams/page", stream: @stream, outlook: @outlook %>
+<% end %>

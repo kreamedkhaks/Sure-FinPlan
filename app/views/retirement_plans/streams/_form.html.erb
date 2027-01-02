@@ -22,6 +22,8 @@
                      url: added ? retirement_plan_streams_path(params_of_plan) : retirement_plan_stream_path(stream, params_of_plan),
                      method: added ? :post : :patch, html: { novalidate: true, id: "plan-line-form" }, class: (RetirementPlans::DialogPanelComponent::FORM_CLASS if dialog),
                      data: plan_panel_form_data(dialog: dialog, controller: "retirement-stream-form plan-timeline",
+                                                plan_panel_selection: (stream.id if turbo_frame_request_id == RetirementPlans::SectionComponent::ITEM_FRAME),
+                                                plan_panel_fade: RetirementPlans::SectionComponent::BEHIND,
                                                 retirement_stream_form_usual_value: (retirement_stream_presets(side, outlook: outlook).to_json if added),
                                                 retirement_stream_form_work_value: RetirementPlan::Preset.work_keys.to_json,
                                                 plan_timeline_first_value: simulation&.first_year || Date.current.year, plan_timeline_last_value: simulation&.last_year || Date.current.year,
@@ -70,33 +72,16 @@
         <%= number.(f, :every_years, step: "1", min: "1", max: "100", data: { retirement_stream_form_target: "everyYears" }) %>
       <% end %>
     <% end %>
-    <%= row.(:preset, f, label: t("#{scope}.kind"), width: :wide) do %>
-      <%= f.select :preset, grouped_options_for_select(retirement_stream_preset_options(side), preset.key), { label: false },
-                   { data: { retirement_stream_form_target: "preset", action: "retirement-stream-form#place" } } %>
-    <% end %>
-    <% if side == :spending && !stream.repayment? %>
-      <%= tag.div hidden: !regular, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "regular" } do %>
-        <%= row.(:flexibility, f, label: t("#{scope}.flexibility"), hint: t("#{scope}.flexibility_hint"), width: :wide) do %>
-          <%= f.select :flexibility, stream.flexibility_options.map { |key| [ t("#{scope}.choices.#{key}"), key ] },
-                { label: false },
-                { data: { retirement_stream_form_target: "flexibility", action: "retirement-stream-form#update" } } %>
-        <% end %>
-        <%= tag.div hidden: stream.flexibility != "partial", data: { retirement_stream_form_target: "partial" } do %>
-          <%= row.(:flexible_percent, f, label: t("#{scope}.share"), hint: t("#{scope}.share_hint"), unit: "%") do %>
-            <%= f.number_field :flexible_percent, label: false, min: 1, max: 99, step: 1, class: "form-field__input text-right",
-                  value: stream.flexibility == "partial" ? stream.flexible_percent_before_type_cast : 50 %>
-          <% end %>
+    <% if side == :income %>
+      <% unless stream.retirement_plan.own_income? %>
+        <%= tag.div class: "py-3", hidden: !regular, data: { retirement_stream_form_target: "regular" } do %>
+          <%= render DS::Alert.new(message: t("#{scope}.salary_switches_plan")) %>
         <% end %>
       <% end %>
-    <% end %>
-    <% if side == :income %>
-      <%= tag.div hidden: !regular, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "regular" } do %>
-        <%= row.(:earner, f, label: t("#{scope}.earner"), width: :wide) do %>
-          <%= f.select :earner, RetirementPlan::Stream::EARNERS.map { |earner| [ t("#{scope}.earners.#{earner}"), earner ] }, label: false %>
-        <% end %>
-        <% unless stream.retirement_plan.own_income? %>
-          <div class="py-3"><%= render DS::Alert.new(message: t("#{scope}.salary_switches_plan")) %></div>
-        <% end %>
+      <% panel.with_step(key: "bonus", icon: "trophy", label: t("planning.bonus.label"), summary: texts["bonus"], hidden: !stream.salary?, data: { retirement_stream_form_target: "salary" }) do %>
+        <div class="py-3">
+          <%= render "retirement_plans/streams/bonus", f: f, currency: stream.currency || Current.family.currency %>
+        </div>
       <% end %>
     <% end %>
 
@@ -128,6 +113,9 @@
       <% end %>
 
       <% panel.with_step(key: "contributions", icon: "piggy-bank", label: t("#{scope}.contributions"), summary: texts["contributions"], hidden: !stream.work?, data: { retirement_stream_form_target: "work" }) do %>
+        <%= tag.div class: "py-3", hidden: !stream.salary?, data: { retirement_stream_form_target: "salary" } do %>
+          <%= render "retirement_plans/streams/bonus_contributions", f: f %>
+        <% end %>
         <%= render "retirement_plans/streams/contributions", f: f %>
       <% end %>
 
@@ -138,6 +126,34 @@
           <%= row.(:"#{field}_chosen", f, label: t("#{scope}.#{field}"), width: :none) do %>
             <%= render RetirementPlans::MomentMenuComponent.new(form: f, id: f.field_id(:"#{field}_chosen"), fields: { anchor: :"#{field}_anchor", year: field, month: :"#{field}_month" }, marks: marks,
                                                                 slider: years, blank_month: blank_month, birth: [ plan.birth_year, plan.birth_month ], milestones_url: milestones_url) %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+    <% if side == :spending && !stream.repayment? %>
+      <% panel.with_step(key: "flexibility", icon: "shield-check", label: t("#{scope}.flexibility"), summary: texts["flexibility"], hidden: !regular, data: { retirement_stream_form_target: "regular" }) do %>
+        <%= row.(:flexibility, f, label: t("#{scope}.flexibility"), hint: t("#{scope}.flexibility_hint"), width: :wide) do %>
+          <%= f.select :flexibility, stream.flexibility_options.map { |key| [ t("#{scope}.choices.#{key}"), key ] },
+                { label: false },
+                { data: { retirement_stream_form_target: "flexibility", action: "retirement-stream-form#update" } } %>
+        <% end %>
+        <%= tag.div hidden: stream.flexibility != "partial", data: { retirement_stream_form_target: "partial" } do %>
+          <%= row.(:flexible_percent, f, label: t("#{scope}.share"), hint: t("#{scope}.share_hint"), unit: "%") do %>
+            <%= f.number_field :flexible_percent, label: false, min: 1, max: 99, step: 1, class: "form-field__input text-right",
+                  value: stream.flexibility == "partial" ? stream.flexible_percent_before_type_cast : 50 %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+    <% panel.with_step(key: "details", icon: "sliders-horizontal", label: t("planning.panel.details"), summary: texts["details"]) do %>
+      <%= row.(:preset, f, label: t("#{scope}.kind"), width: :wide) do %>
+        <%= f.select :preset, grouped_options_for_select(retirement_stream_preset_options(side), preset.key), { label: false },
+                     { data: { retirement_stream_form_target: "preset", action: "retirement-stream-form#place" } } %>
+      <% end %>
+      <% if side == :income %>
+        <%= tag.div hidden: !regular, class: "divide-y divide-subdued", data: { retirement_stream_form_target: "regular" } do %>
+          <%= row.(:earner, f, label: t("#{scope}.earner"), width: :wide) do %>
+            <%= f.select :earner, RetirementPlan::Stream::EARNERS.map { |earner| [ t("#{scope}.earners.#{earner}"), earner ] }, label: false %>
           <% end %>
         <% end %>
       <% end %>

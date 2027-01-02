@@ -171,14 +171,14 @@ class RetirementPlans::LinesSectionComponent < ViewComponent::Base
 
     # A line opens in place of the list, or on its step's page from another.
     def frame
-      cards? ? :_top : RetirementPlans::SectionComponent::FRAME
+      cards? ? :_top : RetirementPlans::SectionComponent::ITEM_FRAME
     end
 
     def parts
       grouped.flat_map do |group, lines|
         lines.each_with_index.map do |stream, index|
           RetirementPlans::ProjectionChartComponent::Part.new(
-            name: stream.name, color: COLORS.fetch(group), amounts: years.amounts_of(stream),
+            id: stream.id, name: stream.name, color: COLORS.fetch(group), amounts: years.amounts_of(stream),
             opacity: @editing ? RetirementPlans::SectionComponent.opacity_beside(index, selected: stream == @editing) : RetirementPlans::ProjectionChartComponent.fade(index)
           )
         end

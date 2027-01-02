@@ -15,7 +15,7 @@
     open: true,
     summary_class: "list-none flex items-center gap-2 bg-surface pr-4 cursor-pointer focus-ring",
     body_class: nil,
-    data: { rules_filter_target: "disclosure", action: "toggle->rules-filter#groupToggled" }
+    data: { rules_filter_target: "disclosure" }
   ) do |disclosure| %>
     <% disclosure.with_summary_content do %>
       <%= render "rules/drag_handle", label: t("rules.index.reorder_group", name: group.name) %>

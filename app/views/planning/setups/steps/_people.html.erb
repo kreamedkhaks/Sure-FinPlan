@@ -1,20 +1,18 @@
 <%# locals: (f:, setup:) %>
-<% years = (setup.as_of.year - 100..setup.as_of.year - 14).to_a.reverse %>
-<% child_years = (setup.as_of.year - 30..setup.as_of.year + 1).to_a.reverse %>
+<% years = (setup.as_of.year - 100..setup.as_of.year - 14) %>
+<% child_years = (setup.as_of.year - 30..setup.as_of.year + 1) %>
 <%= render "planning/setups/heading", title: t("planning.setups.steps.people.title"), body: t("planning.setups.steps.people.body"), centered: true %>
 <div data-controller="plan-setup-life" data-plan-setup-life-this-year-value="<%= setup.as_of.year %>" data-plan-setup-life-end-age-value="<%= setup.base.end_age %>"
      data-plan-setup-life-age-text-value="<%= t("planning.setups.steps.people.age", age: "AGE") %>"
      data-plan-setup-life-grown-text-value="<%= t("planning.setups.moments.grown", name: "NAME", age: RetirementPlan::Setup::GROWN_AGE) %>"
      data-plan-setup-life-grown-age-value="<%= RetirementPlan::Setup::GROWN_AGE %>"
-     data-action="plan-setup:people@window->plan-setup-life#draw">
+     data-action="moment-menu:changed->plan-setup-life#draw moment-menu:changed->plan-setup#changed plan-setup:people@window->plan-setup-life#draw">
   <%= f.hidden_field :with_partner, value: ("1" if setup.with_partner), data: { plan_setup_target: "withPartner" } %>
   <div class="flex flex-wrap justify-center gap-3.5 mt-9">
     <%= render layout: "planning/setups/person_card", locals: { letter: Current.user.initial } do %>
       <p class="font-medium text-primary text-center"><%= setup.you.name.presence || t("planning.setups.you") %></p>
       <%= f.fields_for :you, setup.you do |person| %>
-        <%= person.select :birth_year, years, { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
-                          { required: true, data: { plan_setup_target: "birthYear", person: "you", plan_setup_life_target: "birthYear", action: "change->plan-setup-life#draw" } } %>
-        <%= render "planning/setups/birth_month", person: person %>
+        <%= render "planning/setups/birth_date", person: person, years: years, who: "you" %>
         <% unless setup.first_plan? %><p class="text-xs text-secondary"><%= t("planning.setups.steps.people.birth_year_everywhere") %></p><% end %>
       <% end %>
     <% end %>
@@ -22,9 +20,7 @@
     <%= render layout: "planning/setups/person_card", locals: { letter: t("planning.setups.partner").first, data: { plan_setup_target: "partnerCard" }, remove: "plan-setup#removePartner", remove_label: t("planning.setups.steps.people.remove_partner") } do %>
       <%= f.fields_for :partner, setup.partner do |person| %>
         <%= person.text_field :name, label: t("planning.setups.steps.people.name"), placeholder: t("planning.setups.partner"), maxlength: RetirementPlan::PERSON_NAME_LIMIT, autocomplete: "off", data: { plan_setup_target: "partnerName", action: "plan-setup-life#draw" } %>
-        <%= person.select :birth_year, years, { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
-                          { required: true, data: { plan_setup_target: "birthYear", person: "partner", plan_setup_life_target: "birthYear", action: "change->plan-setup-life#draw" } } %>
-        <%= render "planning/setups/birth_month", person: person %>
+        <%= render "planning/setups/birth_date", person: person, years: years, who: "partner" %>
       <% end %>
     <% end %>
 
@@ -33,9 +29,7 @@
       <%= render layout: "planning/setups/person_card", locals: { letter: t("planning.setups.child").first, data: { plan_setup_target: "childCard", plan_setup_life_target: "child" }, remove: "plan-setup#removeChild", remove_label: t("planning.setups.steps.people.remove_child") } do %>
         <%= fields_for "setup[children][#{index}]", child, builder: StyledFormBuilder do |person| %>
           <%= person.text_field :name, label: t("planning.setups.steps.people.name"), placeholder: t("planning.setups.child"), maxlength: RetirementPlan::PERSON_NAME_LIMIT, autocomplete: "off", data: { action: "plan-setup-life#draw" } %>
-          <%= person.select :birth_year, child_years, { label: t("planning.setups.steps.people.birth_year"), include_blank: t("planning.setups.steps.people.choose_year") },
-                            { required: true, data: { action: "change->plan-setup-life#draw" } } %>
-          <%= render "planning/setups/birth_month", person: person %>
+          <%= render "planning/setups/birth_date", person: person, years: child_years, who: "child" %>
         <% end %>
       <% end %>
     <% end %>

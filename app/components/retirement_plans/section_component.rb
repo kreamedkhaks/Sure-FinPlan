@@ -5,6 +5,7 @@
 # and work alike. As `cards`, only the items, for a page that shows several steps
 # at once. Formatting only: the figures come in as text.
 class RetirementPlans::SectionComponent < ViewComponent::Base
+  ITEM_FRAME = "plan-section-item"
   FRAME = "plan-section"
   # How far the other items step back on the chart while one is being changed.
   BEHIND = 0.4
@@ -59,17 +60,26 @@ class RetirementPlans::SectionComponent < ViewComponent::Base
 
   attr_reader :id, :groups, :add, :empty_text, :href
 
+  # @param item_frame [Boolean] open an item in place of the list and reuse the chart
   # @param cards [Boolean] the items side by side as cards, without the figures
   # @param href [String, nil] the step's own page, which cards link to
   # @param add [Link, nil] the way to add an item, under all of the groups
   # @param empty_text [String, nil] said in place of the groups when there are none
-  def initialize(id:, groups:, add: nil, empty_text: nil, cards: false, href: nil)
+  def initialize(id:, groups:, add: nil, empty_text: nil, cards: false, href: nil, item_frame: false)
     @id = id
     @groups = groups
     @add = add
     @empty_text = empty_text
     @cards = cards
     @href = href
+    @item_frame = item_frame
+  end
+
+  def item_list(&block)
+    classes = "min-w-0 space-y-8"
+    return tag.div(class: classes, &block) unless @item_frame
+
+    helpers.turbo_frame_tag(ITEM_FRAME, class: "block #{classes}", target: "_top", data: { turbo_action: "advance" }, &block)
   end
 
   def cards?

@@ -7,8 +7,22 @@ const TYPING_PAUSE = 300;
 export default class extends Controller {
   static targets = ["form", "previewButton", "unsaved", "undo", "text"];
 
-  connect() {
-    if (!this.hasFormTarget) return;
+  // The list can be replaced independently of the chart. Highlight the
+  // selected line in the existing bars until the first preview replaces them.
+  formTargetConnected(form) {
+    const { planPanelSelection, planPanelFade } = form.dataset;
+    if (planPanelSelection) {
+      for (const part of this.element.querySelectorAll("[data-chart-part]")) {
+        // Turbo can reconnect this same chart from a history snapshot.
+        part.dataset.originalOpacity ??= part.style.opacity;
+        part.style.opacity =
+          part.dataset.chartPart === planPanelSelection
+            ? "1"
+            : String(
+                Number(part.dataset.originalOpacity) * Number(planPanelFade),
+              );
+      }
+    }
 
     this.saved = this.#read();
     this.values = this.saved;
@@ -36,12 +50,14 @@ export default class extends Controller {
 
   // Typing in one field, or dragging one handle, is one step to undo.
   changed({ type, target }) {
-    if (this.restoring || this.#same(this.values, this.#read())) return;
+    if (this.restoring) return;
+    const values = this.#read();
+    if (this.#same(this.values, values)) return;
 
     const from = target.name || type;
     if (this.moving !== from) this.history.push(this.values);
     this.moving = from;
-    this.#update(type === "input" ? TYPING_PAUSE : 0);
+    this.#update(values, type === "input" ? TYPING_PAUSE : 0);
   }
 
   settled() {
@@ -96,16 +112,17 @@ export default class extends Controller {
     return this.values !== this.saved && !this.#same(this.values, this.saved);
   }
 
-  #update(wait = 0) {
-    this.values = this.#read();
+  #update(values, wait = 0) {
+    this.values = values;
     this.#show();
     clearTimeout(this.pause);
     this.pause = setTimeout(() => this.#preview(), wait);
   }
 
   #show() {
-    this.unsavedTarget.hidden = !this.#dirty && !this.unsaved;
-    for (const button of this.undoTargets) button.hidden = !this.#dirty;
+    const dirty = this.#dirty;
+    this.unsavedTarget.hidden = !dirty && !this.unsaved;
+    for (const button of this.undoTargets) button.hidden = !dirty;
   }
 
   // One at a time, the next as soon as it is back: dragging changes faster than
@@ -150,7 +167,7 @@ export default class extends Controller {
     }
     this.restoring = false;
     this.moving = null;
-    this.#update();
+    this.#update(this.#read());
   }
 
   #read() {

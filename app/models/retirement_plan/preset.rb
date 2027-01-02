@@ -82,9 +82,9 @@ RetirementPlan::Preset = Data.define(:key, :side, :group, :icon, :income_type, :
 end
 
 class RetirementPlan::Preset
-  # Costs of a home, which are added with it, and a name of one's own in each
-  # group.
-  HIDDEN = %w[property_tax home_insurance association other_home other_family other_health other_lifestyle].freeze
+  # New bonuses belong to salary and home costs to the home. Existing
+  # independent lines and custom categories remain available in the editor.
+  HIDDEN = %w[bonus property_tax home_insurance association other_home other_family other_health other_lifestyle].freeze
 
   # In the order they are offered, by group.
   ALL = [

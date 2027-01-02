@@ -142,9 +142,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
       browser.add_cookie(name: "session_token", value: CGI.escape(jar[:session_token]), http_only: true)
     end
 
-    # A new browser has no JavaScript cached, so its first page shows up before
-    # the Stimulus controllers load, and a click on it does nothing. Load them
-    # once per browser, on the sign-in page.
+    # Warm shared controls once. Feature controllers first load on their own pages.
     def warm_up_browser
       return if @@warm_browser.equal?(page.driver.browser)
 
@@ -152,9 +150,12 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
       page.document.synchronize(30) do
         loaded = page.evaluate_script(<<~JS)
           (() => {
-            const { imports } = JSON.parse(document.querySelector("script[type='importmap']").textContent);
-            const controllers = Object.keys(imports).filter((name) => name.startsWith("controllers/") && name.endsWith("_controller"));
-            return window.Stimulus?.router.modulesByIdentifier.size >= controllers.length;
+            const elements = [...document.querySelectorAll("[data-controller]")];
+            return window.Stimulus && elements.length > 0 && elements.every(element =>
+              element.dataset.controller.split(/\\s+/).filter(Boolean).every(name =>
+                window.Stimulus.getControllerForElementAndIdentifier(element, name)
+              )
+            );
           })()
         JS
         raise Capybara::ExpectationNotMet, "the Stimulus controllers did not load within 30 seconds" unless loaded

@@ -2,7 +2,7 @@ module PlanSetupHelper
   # How far each slider reaches; a larger number can still be typed.
   SCALES = {
     tax_rate_percent: { max: 50, step: 0.5 }, salary: { max: 250_000, step: 1_000 }, contribution_percent: { max: 25, step: 1 },
-    match_percent: { max: 25, step: 0.5 }, bonus: { max: 50_000, step: 500 }, pension: { max: 5_000, step: 50 },
+    match_percent: { max: 25, step: 0.5 }, pension: { max: 5_000, step: 50 },
     other_income: { max: 5_000, step: 50 }, social_security: { max: 5_000, step: 50 },
     inflation_percent: { max: 10, step: 0.1 }, brokerage_growth_percent: { max: 15, step: 0.1 }, retirement_growth_percent: { max: 15, step: 0.1 },
     savings_growth_percent: { max: 10, step: 0.1 }, cash_growth_percent: { max: 5, step: 0.05 }, crypto_growth_percent: { max: 25, step: 0.5 },

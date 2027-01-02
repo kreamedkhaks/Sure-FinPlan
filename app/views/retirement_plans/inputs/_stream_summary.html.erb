@@ -2,6 +2,7 @@
 <%# What a line is, when it is paid and what is done with it. %>
 <% percent = ->(rate) { number_to_percentage(rate, precision: 2, strip_insignificant_zeros: true) } %>
 <% extras = [
+     (t("planning.bonus.summary", bonus: retirement_stream_bonus(stream)) if stream.annual_bonus.positive?),
      (t("retirement_plans.show.taxed", rate: percent.(stream.tax_rate_percent)) if stream.tax_rate.positive? && !stream.taxed_by_bracket?),
      (retirement_stream_contributions(stream) if (stream.contribution_rate + stream.employer_rate).positive?),
      (retirement_stream_part_time(stream) if stream.part_time?),

@@ -5,7 +5,7 @@ const LABEL_WIDTH = 110;
 // How old everyone is, and the line from today to the end of the plan, placed
 // by the user's year of birth.
 export default class extends Controller {
-  static targets = ["birthYear", "age", "initial", "child", "line", "point"];
+  static targets = ["birthDate", "age", "initial", "child", "line", "point"];
   static values = {
     thisYear: Number,
     endAge: Number,
@@ -20,7 +20,10 @@ export default class extends Controller {
 
   draw() {
     for (const text of this.ageTargets) {
-      const born = Number(text.parentElement.querySelector("select").value);
+      const born = Number(
+        text.parentElement.querySelector('[data-moment-menu-target="year"]')
+          .value,
+      );
       const age = Math.max(this.thisYearValue - born, 0);
       text.textContent = born ? this.ageTextValue.replace("AGE", age) : "";
     }
@@ -33,7 +36,10 @@ export default class extends Controller {
       initial.querySelector("span").textContent = first.toUpperCase();
     }
 
-    const born = Number(this.birthYearTarget.value);
+    const born = Number(
+      this.birthDateTarget.querySelector('[data-moment-menu-target="year"]')
+        .value,
+    );
     const age = this.thisYearValue - born;
     this.lineTarget.hidden = !born || age >= this.endAgeValue;
     if (this.lineTarget.hidden) return;
@@ -72,7 +78,7 @@ export default class extends Controller {
     if (point.dataset.at !== "grown") return Number(point.dataset.at);
 
     const child = this.childTargets.find(
-      (card) => card.querySelector("select").value,
+      (card) => card.querySelector('[data-moment-menu-target="year"]').value,
     );
     if (!child) return Number.NaN;
 
@@ -80,7 +86,9 @@ export default class extends Controller {
     point.querySelector("[data-what]").textContent =
       this.grownTextValue.replace("NAME", name.value || name.placeholder);
     return (
-      Number(child.querySelector("select").value) + this.grownAgeValue - born
+      Number(child.querySelector('[data-moment-menu-target="year"]').value) +
+      this.grownAgeValue -
+      born
     );
   }
 }
