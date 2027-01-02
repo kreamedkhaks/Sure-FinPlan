@@ -5,7 +5,7 @@ class Planning::AssetsController < ApplicationController
   def show
     return if @outlook.nil?
 
-    @account_roles = RetirementPlan::AccountRoles.new(@retirement_plan, balance_sheet: balance_sheet, as_of: @as_of)
+    @account_roles = @outlook.account_roles(balance_sheet: balance_sheet)
     @net_worth = @outlook.net_worth(balance_sheet: balance_sheet)
     @estate = @outlook.estate(balance_sheet: balance_sheet)
   end

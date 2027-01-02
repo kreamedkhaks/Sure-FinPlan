@@ -204,12 +204,12 @@ class RetirementPlan < ApplicationRecord
   # Coast FI needs the plan's saved retirement date. A FIRE plan that leaves
   # the date blank and relies on the solver gets the four FI milestones and
   # no Coast FI; the page should say why rather than show nothing.
-  def milestones(as_of:, simulation: self.simulation(as_of: as_of))
+  def milestones(as_of:, simulation: self.simulation(as_of: as_of), projection: nil)
     return [] if simulation.nil? || !plannable?(as_of)
 
     RetirementPlan::Milestones.new(
       values: simulation.real_values, as_of: as_of, current_assets: simulation.current_assets,
-      fi_number: projection(as_of: as_of).fi_number,
+      fi_number: (projection || self.projection(as_of: as_of)).fi_number,
       expected_annual_return: expected_annual_return, inflation_rate: inflation_rate,
       retirement_on: mode == "fire" ? retirement_date&.beginning_of_year : retirement_date,
       path_retirement_on: simulation.retirement_on || Date.new(simulation.retirement_year, 1, 1), birth_year: birth_year,
@@ -558,12 +558,13 @@ class RetirementPlan < ApplicationRecord
     # A plan with its own income has one spending figure, the streams', before
     # retirement and after it, and no contribution beside them.
     def simulation_inputs(as_of:)
+      tracked = savings_projection(as_of: as_of) unless own_income?
       {
         as_of: as_of,
         current_assets: funding_total(as_of),
         accounts: simulated_accounts(as_of: as_of),
-        annual_contribution: own_income? ? 0 : projection(as_of: as_of).annual_contribution,
-        savings: changing_savings(as_of),
+        annual_contribution: tracked ? tracked.annual_contribution : 0,
+        savings: changing_savings(as_of, tracked),
         expected_annual_return: expected_annual_return,
         inflation_rate: inflation_rate,
         streams: RetirementPlan::Simulation.value_streams_on(streams_as_of(as_of).streams, as_of: as_of, inflation_rate: inflation_rate),
@@ -641,13 +642,13 @@ class RetirementPlan < ApplicationRecord
 
     # Nil for a plan that saves the same every year, inflation aside, which
     # `annual_contribution` says on its own.
-    def changing_savings(as_of)
-      return if own_income?
+    def changing_savings(as_of, tracked)
+      return unless tracked
       return if pay_growth_rate.zero? && !part_time? && loan_repayments(as_of: as_of).empty?
 
-      expenses = annual_expenses(as_of)
+      expenses = tracked.annual_expenses
       RetirementPlan::Savings.new(
-        annual_income: annual_income(as_of), annual_expenses: expenses, savings_rate: savings_rate, pay_growth_rate: pay_growth_rate,
+        annual_income: tracked.annual_income, annual_expenses: expenses, savings_rate: savings_rate, pay_growth_rate: pay_growth_rate,
         part_time: (RetirementPlan::Savings::PartTime.new(share: part_time_share, from: part_time_from, to: part_time_to) if part_time?),
         repayments: loan_repayments(as_of: as_of), loan_payments: [ expenses - annual_living_costs(as_of), 0 ].max
       ).then { |savings| savings if savings.changes? }

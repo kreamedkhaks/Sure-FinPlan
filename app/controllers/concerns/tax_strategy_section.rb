@@ -19,10 +19,12 @@ module TaxStrategySection
 
     # The plan's years, and what it is compared with.
     def set_paths(other)
-      @with, @without = [ @retirement_plan, other ].map do |plan|
-        outlook = RetirementPlan::Outlook.new(plan, as_of: @as_of)
-        RetirementPlan::StrategyPath.of(simulation: outlook.simulation, net_worth: outlook.net_worth(balance_sheet: balance_sheet), terms: plan.estate_terms)
-      end
+      @with = strategy_path_for(@outlook)
+      @without = strategy_path_for(RetirementPlan::Outlook.new(other, as_of: @as_of))
+    end
+
+    def strategy_path_for(outlook)
+      RetirementPlan::StrategyPath.of(simulation: outlook.simulation, net_worth: outlook.net_worth(balance_sheet: balance_sheet), terms: outlook.plan.estate_terms)
     end
 
     def set_impact

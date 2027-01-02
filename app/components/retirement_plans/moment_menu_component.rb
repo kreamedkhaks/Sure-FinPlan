@@ -37,7 +37,8 @@ class RetirementPlans::MomentMenuComponent < ViewComponent::Base
   # @param required [Boolean] nothing is worked out until one is chosen
   # @param wide [Boolean] the full width, with the age or the date beside it
   # @param milestones_url [String, nil] where a new milestone is saved
-  def initialize(form:, id:, fields:, unset: nil, marks: [], from: Date.new(1900, 1, 1), to: Date.new(2200, 12, 1), slider: nil,
+  # @param shared_picker [Boolean] the planner's stream menus have identical date and age controls
+  def initialize(form:, id:, fields:, unset: nil, marks: [], from: Date.new(1900, 1, 1), to: Date.new(2200, 12, 1), slider: nil, shared_picker: false,
                  blank_month: nil, birth: nil, text: nil, month_only: false, required: false, wide: false, milestones_url: nil, anchor_data: {})
     @form = form
     @id = id
@@ -55,6 +56,18 @@ class RetirementPlans::MomentMenuComponent < ViewComponent::Base
     @wide = wide
     @milestones_url = milestones_url
     @anchor_data = anchor_data
+    @shared_picker = shared_picker
+  end
+
+  # Submitted fields and milestone choices remain available for undo even
+  # before a menu is opened. Only the unnamed picker controls are shared.
+  def picker_panels(&block)
+    return capture(&block) unless @shared_picker
+
+    unless helpers.content_for?(:plan_stream_picker)
+      helpers.content_for(:plan_stream_picker, capture(&block))
+    end
+    tag.template(data: { moment_menu_target: "picker" })
   end
 
   def wide?

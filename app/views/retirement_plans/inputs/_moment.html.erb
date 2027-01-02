@@ -7,7 +7,7 @@
   <%= fields_for prefix, stream, builder: StyledFormBuilder do |f| %>
     <div class="flex items-center justify-between gap-3">
       <label class="text-sm font-medium text-primary" for="<%= f.field_id(:"#{side}_chosen") %>"><%= label %></label>
-      <%= render "retirement_plans/streams/moment", f: f, side: side, marks: marks, plan: plan, years: years, milestones_url: planning_milestones_path(plan_id: plan.id),
+      <%= render "retirement_plans/streams/moment", f: f, side: side, marks: marks, plan: plan, years: years, shared_picker: true, milestones_url: planning_milestones_path(plan_id: plan.id),
                                                     link_data: { plan_inputs_target: "filled", name: "#{prefix}[#{side}_anchor]" } %>
     </div>
   <% end %>

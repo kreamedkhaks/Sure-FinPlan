@@ -191,10 +191,15 @@ shared by all their plans.
   and the classes around them are handed every input, the reference date among
   them. Only `RetirementPlan` and its concerns read the database.
 - **One reference date a page.** Take `Date.current` once in the controller and
-  pass it as `as_of`.
+  pass it as `as_of`. Reuse the same outlook for the same plan and date. It
+  shares account roles and net worth within a balance sheet. A preview with a
+  changed account builds its own path.
 - **Opening a page writes no plan.** `RetirementPlan.for` returns an unsaved one.
 - **A preview writes nothing.** The panel sends only the fields that changed to
   `retirement_plan/preview`, and keeps them in the browser until they are saved.
+  Each stream keeps its submitted fields and milestone choices in the form.
+  Opening a date menu copies the unnamed month and age controls from the
+  planner's template without a request.
 - **Amounts carry a date.** A stream's amount is in the money of its
   `valued_on`. Rows are in the money of their year; `end_value_real` is in
   today's.

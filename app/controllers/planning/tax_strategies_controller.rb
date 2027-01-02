@@ -62,7 +62,7 @@ class Planning::TaxStrategiesController < ApplicationController
   def compare
     return if @outlook.simulation.nil?
 
-    optimizer = RetirementPlan::Optimizer.new(@retirement_plan, balance_sheet: balance_sheet, as_of: @as_of)
+    optimizer = RetirementPlan::Optimizer.new(@retirement_plan, balance_sheet: balance_sheet, as_of: @as_of, outlook: @outlook)
     return unless optimizer.possible?
 
     @without, @current = optimizer.without_strategy, (optimizer.current if @retirement_plan.tax_strategy?)

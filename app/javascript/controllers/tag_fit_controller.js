@@ -1,5 +1,27 @@
 import { Controller } from "@hotwired/stimulus";
 
+// ResizeObserver supplies the content width, excluding padding. Reveal the
+// pills together so measuring one row never invalidates another row's layout.
+// `scrollWidth` is a whole number, so the width is rounded the same way: pills
+// that fit exactly stay full.
+const rows = new WeakMap();
+const observer = new ResizeObserver((entries) => {
+  const visible = [];
+  for (const { target, contentRect } of entries) {
+    if (!contentRect.width) continue;
+    const share = Number.parseFloat(target.dataset.tagFitBounds) || 1;
+    for (const row of rows.get(target) ?? []) {
+      row.showFull(true);
+      visible.push({ row, width: Math.round(contentRect.width) * share });
+    }
+  }
+
+  const overflow = visible.filter(
+    ({ row, width }) => row.fullTarget.firstElementChild.scrollWidth > width,
+  );
+  for (const { row } of overflow) row.showFull(false);
+});
+
 // Shows a transaction's tags as full pills when they all fit on one line,
 // otherwise the compact letter-badge pill. The available width comes from the
 // closest `[data-tag-fit-bounds]` ancestor (its value is the share of that
@@ -12,31 +34,18 @@ export default class extends Controller {
     this.bounds =
       this.element.closest("[data-tag-fit-bounds]") ||
       this.element.parentElement;
-    this.resizeObserver = new ResizeObserver(() => this.fit());
-    this.resizeObserver.observe(this.bounds);
-    this.fit();
+    if (!rows.has(this.bounds)) rows.set(this.bounds, new Set());
+    rows.get(this.bounds).add(this);
+    observer.observe(this.bounds);
   }
 
   disconnect() {
-    this.resizeObserver?.disconnect();
-  }
-
-  fit() {
-    // Hidden bounds (e.g. the mobile line on desktop) have no width to fit.
-    if (this.bounds.clientWidth === 0) return;
-
-    this.showFull(true);
-    const pills = this.fullTarget.firstElementChild;
-    this.showFull(pills.scrollWidth <= this.availableWidth());
-  }
-
-  availableWidth() {
-    const style = getComputedStyle(this.bounds);
-    const padding =
-      Number.parseFloat(style.paddingLeft) +
-      Number.parseFloat(style.paddingRight);
-    const share = Number.parseFloat(this.bounds.dataset.tagFitBounds) || 1;
-    return (this.bounds.clientWidth - padding) * share;
+    const group = rows.get(this.bounds);
+    group.delete(this);
+    if (group.size === 0) {
+      observer.unobserve(this.bounds);
+      rows.delete(this.bounds);
+    }
   }
 
   showFull(full) {

@@ -16,6 +16,7 @@ export default class extends Controller {
     "chosenIcon",
     "aside",
     "menu",
+    "picker",
     "panel",
     "search",
     "typed",
@@ -98,6 +99,10 @@ export default class extends Controller {
 
   // Opened afresh each time.
   reset() {
+    if (this.hasPickerTarget) {
+      const template = document.getElementById("plan-stream-picker");
+      this.pickerTarget.replaceWith(template.content.cloneNode(true));
+    }
     this.naming = false;
     if (this.hasSearchTarget) {
       this.searchTarget.value = "";
@@ -314,7 +319,7 @@ export default class extends Controller {
 
   // A number being typed is left alone until it is done.
   #showDraft() {
-    if (!this.draft) return;
+    if (!this.draft || this.hasPickerTarget) return;
 
     const { year, month } = this.draft;
     const put = (input, value) => {

@@ -182,6 +182,14 @@ class RetirementPlansTest < ApplicationSystemTestCase
     fill_in_number "stream_#{line.id}_start_year", (year + 4).to_s
     assert_selector "#streams_#{line.id}_start_chosen", text: "May #{year + 4}"
     find("#streams_#{line.id}_end_chosen").click
+    pick_month year: year + 8, month: "June"
+    assert_selector "#streams_#{line.id}_end_chosen", text: "Jun #{year + 8}"
+    assert_selector "#streams_#{line.id}_start_chosen", text: "May #{year + 4}"
+    click_button I18n.t("retirement_plans.inputs.undo"), exact: true
+    assert_selector "#streams_#{line.id}_end_chosen", text: "Dec #{year + 8}"
+    click_button I18n.t("retirement_plans.inputs.undo"), exact: true
+    assert_selector "#streams_#{line.id}_end_chosen", text: I18n.t("retirement_plans.streams.form.end_year_placeholder")
+    find("#streams_#{line.id}_end_chosen").click
     choose_moment I18n.t("planning.milestones.retirement")
     assert_selector "#streams_#{line.id}_end_chosen", text: I18n.t("planning.milestones.retirement")
 

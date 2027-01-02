@@ -35,7 +35,7 @@ class RetirementPlan::Outlook
   end
 
   def milestones
-    @milestones ||= simulation ? plan.milestones(as_of: as_of, simulation: simulation) : []
+    @milestones ||= simulation ? plan.milestones(as_of: as_of, simulation: simulation, projection: projection) : []
   end
 
   # What the milestones are measured against; nil without spending to base it on.
@@ -48,16 +48,22 @@ class RetirementPlan::Outlook
     projection.progress
   end
 
-  # The whole net worth along the simulation's path; nil without one. `changed`
-  # is as in RetirementPlan::AccountRoles.
+  def account_roles(balance_sheet:)
+    @roles ||= {}.compare_by_identity
+    @roles[balance_sheet] ||= RetirementPlan::AccountRoles.new(plan, balance_sheet: balance_sheet, as_of: as_of)
+  end
+
+  # The list, chart and estate share one path per balance sheet. A preview
+  # with an unsaved account always builds its own path.
   def net_worth(balance_sheet:, changed: nil)
     return if simulation.blank?
 
-    RetirementPlan::NetWorth.new(
-      simulation: simulation,
-      groups: RetirementPlan::AccountRoles.new(plan, balance_sheet: balance_sheet, as_of: as_of, changed: changed).groups,
-      property_rate: plan.property_growth_rate, own_rates: plan.home_growth_rates, purchases: plan.purchase_schedules(as_of: as_of, moments: simulation.moments)
-    )
+    if changed
+      return build_net_worth(RetirementPlan::AccountRoles.new(plan, balance_sheet: balance_sheet, as_of: as_of, changed: changed))
+    end
+
+    @net_worths ||= {}.compare_by_identity
+    @net_worths[balance_sheet] ||= build_net_worth(account_roles(balance_sheet: balance_sheet))
   end
 
   # The same path account by account; nil without one, or without accounts.
@@ -118,6 +124,13 @@ class RetirementPlan::Outlook
   end
 
   private
+    def build_net_worth(roles)
+      RetirementPlan::NetWorth.new(
+        simulation: simulation, groups: roles.groups,
+        property_rate: plan.property_growth_rate, own_rates: plan.home_growth_rates, purchases: plan.purchase_schedules(as_of: as_of, moments: simulation.moments)
+      )
+    end
+
     # Without tax by the brackets the gain isn't known, and what is untaxed goes
     # by the type of each account.
     def untaxed_at_end

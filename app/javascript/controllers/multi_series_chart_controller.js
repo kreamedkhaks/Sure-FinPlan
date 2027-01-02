@@ -7,9 +7,8 @@ import {
 } from "utils/chart_tooltip";
 
 // One line per selected category for the Reports activity breakdown. The
-// dashboard charts are single-series or fixed two-series, so this controller
-// keeps the same lifecycle (ResizeObserver, turbo:load reinstall, page-relative
-// tooltip) but takes an arbitrary number of category series.
+// dashboard charts are single-series or fixed two-series, while this chart
+// takes an arbitrary number of category series.
 export default class extends Controller {
   static values = {
     data: Object,
@@ -19,9 +18,9 @@ export default class extends Controller {
   _resizeObserver = null;
 
   connect() {
-    this._install();
+    this._reinstall();
     document.addEventListener("turbo:load", this._reinstall);
-    this._resizeObserver = new ResizeObserver(() => this._reinstall());
+    this._resizeObserver = new ResizeObserver(this._reinstall);
     this._resizeObserver.observe(this.element);
   }
 
@@ -32,20 +31,34 @@ export default class extends Controller {
   }
 
   _reinstall = () => {
+    const width = this.element.clientWidth;
+    const height = this.element.clientHeight;
+    const data = this.element.dataset.multiSeriesChartDataValue;
+    // ResizeObserver fires once on attachment, and Turbo can report the
+    // same visit after connect. A morph can also remove just the SVG.
+    if (
+      this._svg?.parentNode === this.element &&
+      this._svg.width.baseVal.value === width &&
+      this._svg.height.baseVal.value === height &&
+      this._data === data
+    )
+      return;
+
     this._teardown();
-    this._install();
+    this._data = data;
+    this._install(width, height);
   };
 
   _teardown() {
+    this._svg = null;
     d3.select(this.element).selectAll("*").remove();
   }
 
-  _install() {
-    const width = this.element.clientWidth;
-    const height = this.element.clientHeight;
-    const series = this.dataValue?.series || [];
+  _install(width, height) {
+    const data = this.dataValue;
+    const series = data?.series || [];
     const points = series[0]?.values?.length || 0;
-    const granularity = this.dataValue?.granularity || "month";
+    const granularity = data?.granularity || "month";
 
     if (width < 50 || height < 50 || series.length === 0 || points < 1) return;
 
@@ -71,6 +84,7 @@ export default class extends Controller {
       .attr("width", width)
       .attr("height", height)
       .attr("viewBox", [0, 0, width, height]);
+    this._svg = svg.node();
 
     const group = svg
       .append("g")
@@ -181,7 +195,9 @@ export default class extends Controller {
       .append("div")
       .attr("class", `${CHART_TOOLTIP_CLASSES} opacity-0 top-0`);
 
+    let activeIndex;
     const hide = () => {
+      activeIndex = undefined;
       tooltip.style("opacity", 0);
       guideline.style("display", "none");
       focus.style("display", "none");
@@ -198,25 +214,29 @@ export default class extends Controller {
       .on("mousemove", (event) => {
         const [pointerX] = d3.pointer(event);
         const index = this._nearestIndex(xAt, pointerX, points);
-        const datum = series[0].values[index];
+        if (index !== activeIndex) {
+          activeIndex = index;
+          const datum = series[0].values[index];
 
-        guideline
-          .attr("x1", xAt(index))
-          .attr("x2", xAt(index))
-          .style("display", null);
-        focus.style("display", null);
-        focusDots.forEach((dot, seriesIndex) => {
-          dot
-            .attr("cx", xAt(index))
-            .attr(
-              "cy",
-              y(Number(series[seriesIndex].values[index]?.value) || 0),
-            );
-        });
+          guideline
+            .attr("x1", xAt(index))
+            .attr("x2", xAt(index))
+            .style("display", null);
+          focus.style("display", null);
+          focusDots.forEach((dot, seriesIndex) => {
+            dot
+              .attr("cx", xAt(index))
+              .attr(
+                "cy",
+                y(Number(series[seriesIndex].values[index]?.value) || 0),
+              );
+          });
 
+          tooltip
+            .html(this._tooltipTemplate(index, series, datum))
+            .style("opacity", 1);
+        }
         tooltip
-          .html(this._tooltipTemplate(index, series, datum))
-          .style("opacity", 1)
           .style("left", `${this._tooltipX(event.pageX)}px`)
           .style("top", `${event.pageY - 10}px`);
       })
@@ -372,11 +392,16 @@ export default class extends Controller {
 
   _formatCurrency(value) {
     try {
-      return new Intl.NumberFormat(undefined, {
-        style: "currency",
-        currency: this.currencyValue,
-        maximumFractionDigits: 2,
-      }).format(value);
+      const currency = this.currencyValue;
+      if (this._currency !== currency) {
+        this._formatter = new Intl.NumberFormat(undefined, {
+          style: "currency",
+          currency,
+          maximumFractionDigits: 2,
+        });
+        this._currency = currency;
+      }
+      return this._formatter.format(value);
     } catch {
       return value;
     }
