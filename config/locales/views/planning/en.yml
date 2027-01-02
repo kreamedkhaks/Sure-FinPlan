@@ -41,7 +41,19 @@ en:
       at_age: "Age %{age}"
       back: Back
       done: Done
+    bonus:
+      label: Annual bonus
+      hint: Added to base salary. The bonus follows this salary’s dates, raises and part-time schedule.
+      unit: Bonus type
+      percent: "% of salary"
+      amount: "%{symbol} per year"
+      include: Include bonus in contributions
+      include_hint: Apply your contribution and employer match rates to salary plus bonus. Turn off to use salary alone.
+      summary: "%{bonus} annual bonus"
+      share: "%{rate} of salary (%{amount})"
+      salary_only: "%{rates} on base salary only"
     panel:
+      details: More options
       add: Add to plan
       cancel: Cancel
       all_types: All types
@@ -549,6 +561,7 @@ en:
           remove_partner: Remove your partner
           add_child: Add a child
           remove_child: Remove this child
+          birth_date: Date of birth
           birth_year: Year of birth
           choose_year: Choose a year
           birth_month: Month of birth
@@ -652,13 +665,10 @@ en:
           hint: Pay or business profit a year, before tax
         contribution_percent:
           label: Your 401(k)
-          hint: Share of salary you put in
+          hint: Share of eligible pay you put in
         match_percent:
           label: Employer match
-          hint: What your employer adds when you contribute, as a share of salary
-        bonus:
-          label: Bonus
-          hint: A year, before tax
+          hint: What your employer adds when you contribute, as a share of eligible pay
         pension:
           label: Pension
           hint: A month, before tax. From 65 if you still work.

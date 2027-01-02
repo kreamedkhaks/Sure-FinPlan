@@ -1,0 +1,6 @@
+<%# locals: (person:, years:, who:) %>
+<div data-plan-setup-target="birthDate" data-person="<%= who %>" data-plan-setup-life-target="birthDate">
+  <%= person.label :birth_chosen, t("planning.setups.steps.people.birth_date"), class: "block text-sm text-secondary mb-1" %>
+  <%= render RetirementPlans::MomentMenuComponent.new(form: person, id: person.field_id(:birth_chosen), fields: { year: :birth_year, month: :birth_month },
+        from: Date.new(years.min), to: Date.new(years.max, 12), slider: years, required: true, wide: true) %>
+</div>

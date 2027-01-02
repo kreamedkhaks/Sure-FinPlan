@@ -94,7 +94,7 @@ class RetirementPlan::Taxes
   # plan before tax. The employer's part is neither.
   Treatment = Data.define(:kind, :earner, :counted_share, :untaxed_share) do
     def self.for(stream)
-      whole = 1 + stream.employer_rate
+      whole = 1 + stream.simulated_employer_rate
       new(kind: KINDS.fetch(stream.income_type), earner: RetirementPlan::Stream::EARNERS.index(stream.earner),
           counted_share: 1 / whole, untaxed_share: stream.pretax_rate / whole)
     end

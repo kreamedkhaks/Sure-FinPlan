@@ -16,6 +16,10 @@ class RetirementPlans::StreamsControllerTest < ActionDispatch::IntegrationTest
     plan = RetirementPlan.create!(**PLANNED, user: @user)
     stream = plan.streams.create!(name: "Groceries", kind: "expense", annual_amount: 6_000)
     assert_equal 0, stream.reload.flexible_percent
+    get edit_retirement_plan_stream_url(stream, plan_id: plan.id), headers: { "Turbo-Frame" => "plan-section-item" }
+    assert_select "turbo-frame#plan-section-item form#plan-line-form"
+    assert_select "[data-step=flexibility]:not([open])"
+    assert_select "details[open], [data-planner-chart]", 0
     get edit_retirement_plan_stream_url(stream, plan_id: plan.id)
     assert_select "select[name='retirement_plan_stream[flexibility]'] option[selected][value=essential]"
     url = retirement_plan_stream_url(stream, plan_id: plan.id)

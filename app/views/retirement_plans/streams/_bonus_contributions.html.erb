@@ -1,0 +1,4 @@
+<%# locals: (f:) %>
+<%= render DS::SettingRow.new(label: t("planning.bonus.include"), hint: t("planning.bonus.include_hint")) do |row| %>
+  <%= f.toggle :include_bonus, { "aria-labelledby": row.label_id, "aria-describedby": row.hint_id } %>
+<% end %>

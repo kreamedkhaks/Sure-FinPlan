@@ -73,6 +73,8 @@ class RetirementPlan::Stream < ApplicationRecord
   validates :every_years, presence: true, if: -> { @frequency == "repeats" }
   validates :home_cost, inclusion: { in: RetirementPlan::HomeCosts::KINDS }, allow_nil: true
   validates :home_rate, numericality: { greater_than: 0, less_than_or_equal_to: 1 }, allow_nil: true
+  validates :bonus_kind, inclusion: { in: %w[percent amount] }
+  validates :bonus, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: ->(line) { line.bonus_kind == "percent" ? 1000 : 100_000_000 } }
   validates :annual_amount, numericality: { greater_than: 0 }
   validates :start_year, :end_year, numericality: { only_integer: true }, allow_nil: true
   validates :start_month, :end_month, :part_time_from_month, :part_time_to_month, numericality: { only_integer: true, in: 1..12 }, allow_nil: true
@@ -152,22 +154,40 @@ class RetirementPlan::Stream < ApplicationRecord
     end
   end
 
+  def annual_bonus
+    return 0 unless salary? && bonus.to_d.positive?
+
+    bonus_kind == "percent" ? annual_amount.to_d * bonus / 100 : bonus
+  end
+
+  # Contributions are expressed as shares of the simulated income, including
+  # any bonus even when the workplace plan only covers base salary.
+  def eligible_share
+    return 1 if include_bonus? || annual_bonus.zero?
+
+    annual_amount / (annual_amount + annual_bonus)
+  end
+
+  def simulated_employer_rate
+    employer_rate * eligible_share
+  end
+
   # The part of it that goes in before tax.
   def pretax_rate
-    kept_contributions.select(&:pretax?).sum(BigDecimal("0"), &:own_rate)
+    kept_contributions.select(&:pretax?).sum(BigDecimal("0"), &:own_rate) * eligible_share
   end
 
   # What each unit of the amount comes to in a year: what is left of it after
   # tax, what was put into a workplace plan before tax, and the employer's
   # part, which comes on top.
   def kept_share
-    (1 - pretax_rate) * (1 - tax_rate) + pretax_rate + employer_rate
+    (1 - pretax_rate) * (1 - tax_rate) + pretax_rate + simulated_employer_rate
   end
 
   # What the simulation counts of each unit of the amount: with brackets, all of
   # it and the employer's part, as they take the tax out.
   def simulated_share
-    taxed_by_bracket? ? 1 + employer_rate : kept_share
+    taxed_by_bracket? ? 1 + simulated_employer_rate : kept_share
   end
 
   # Whether its tax comes from the plan's brackets rather than a rate of its own.
@@ -309,7 +329,7 @@ class RetirementPlan::Stream < ApplicationRecord
   # user has given another type counts as their own line until it is an
   # expense again.
   def to_simulation_stream(currency:, date:)
-    amount = Money.new(current_annual_amount, self.currency).exchange_to(currency, date: date).amount
+    amount = Money.new(current_annual_amount + annual_bonus, self.currency).exchange_to(currency, date: date).amount
     kept = simulated_share
     treatment = RetirementPlan::Taxes::Treatment.for(self) if taxed_by_bracket?
     RetirementPlan::Simulation::Stream.new(id:, kind:, annual_amount: amount * kept, flexible_percent:, treatment:, start_year:, end_year:, start_month:, end_month:, indexed:, coverage:,
@@ -322,7 +342,7 @@ class RetirementPlan::Stream < ApplicationRecord
     def simulated_contributions(whole, currency:, date:)
       kept_contributions.map do |contribution|
         limit = Money.new(contribution.yearly_limit, self.currency).exchange_to(currency, date: date).amount if contribution.limit_kind == "custom" && contribution.yearly_limit
-        contribution.to_simulation(whole: whole, relief_rate: taxed_by_bracket? ? 0 : tax_rate, limit: limit)
+        contribution.to_simulation(whole: whole / eligible_share, relief_rate: taxed_by_bracket? ? 0 : tax_rate, limit: limit)
       end
     end
 
@@ -417,6 +437,12 @@ class RetirementPlan::Stream < ApplicationRecord
         percent_inputs.delete(:tax_rate)
       end
       self.tax_rate ||= 0
+      self.bonus = 0 if bonus_before_type_cast.blank?
+      unless salary?
+        self.bonus = 0
+        self.bonus_kind = "percent"
+        self.include_bonus = true
+      end
       contributions.each(&:mark_for_destruction) unless work?
       kept_contributions.each_with_index { |contribution, index| contribution.position = index }
 

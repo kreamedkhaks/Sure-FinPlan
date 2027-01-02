@@ -26,9 +26,24 @@ export default class extends Controller {
   // The server renders the fields from the URL, so a reload keeps them.
   connect() {
     this.filter();
+    // A reload can happen before the browser delivers a native toggle event.
+    this.foldObserver = new MutationObserver((records) => {
+      if (this.filtering) return;
+      for (const { target } of records) {
+        if (!target.matches("[data-rules-filter-target~='disclosure']"))
+          continue;
+        const group = target.closest("[data-group-id]");
+        if (group) this.#storeCollapsed(group, !target.open);
+      }
+    });
+    this.foldObserver.observe(this.element, {
+      subtree: true,
+      attributeFilter: ["open"],
+    });
   }
 
   disconnect() {
+    this.foldObserver.disconnect();
     clearTimeout(this.urlSyncTimer);
   }
 
@@ -66,18 +81,6 @@ export default class extends Controller {
     this.#updateBadges();
     this.#setDraggable(!filtering);
     this.#scheduleUrlSync();
-  }
-
-  // Folding is remembered per device. While filtering, groups are shown open
-  // for their matches, so a toggle then only changes the view. Opening a
-  // group from this script fires the event too; outside a filter it then
-  // stores the state it was set from.
-  groupToggled(event) {
-    if (this.filtering) return;
-
-    const details = event.currentTarget;
-    const group = this.groupTargets.find((target) => target.contains(details));
-    if (group) this.#storeCollapsed(group, !details.open);
   }
 
   #matches(rule, rawQuery, query, filters) {

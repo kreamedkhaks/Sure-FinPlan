@@ -145,6 +145,8 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
 
     patch preview_retirement_plan_url(plan_id: plan.id, topic: "growth"), params: { retirement_plan: { inflation_rate_percent: "4" } }
     assert_select "[data-chart-compared]"
+    assert_select "template[data-plan-inputs-target=text]", count: 0
+    assert_select "[data-plan-inputs-target=estimates]"
     assert_select "#retirement-planner-table", count: 0
 
     patch retirement_plan_url(plan_id: plan.id, topic: "growth"), params: { retirement_plan: { inflation_rate_percent: "4" } }
@@ -394,6 +396,9 @@ class RetirementPlansControllerTest < ActionDispatch::IntegrationTest
     get retirement_plan_url(plan_id: plan.id, tab: "income")
 
     assert_select "[role=tab][aria-selected=true]", text: I18n.t("retirement_plans.inputs.tabs.income")
+    assert_select "template#plan-stream-picker", count: 1
+    assert_select "[data-moment-menu-target=yearSlider]", count: 1
+    assert_select "[data-stream-id] [data-moment-menu-target=picker]", count: 4
     # The salary is on the first tab too.
     assert_select "input[type=hidden][name='streams[#{salary.id}][amount]'][value='120000']", count: 2
     assert_select "input[type=hidden][name='streams[#{salary.id}][tax_rate_percent]'][value='25']", count: 1

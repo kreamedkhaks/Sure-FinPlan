@@ -81,9 +81,11 @@ export default class extends Controller {
     const gap = Number.parseFloat(styles.columnGap) || 0;
     const gapTracks = Math.round(gap / rowUnit);
 
-    this._cards().forEach((card) => {
-      const height = card.getBoundingClientRect().height;
-      const span = Math.max(1, Math.ceil(height / rowUnit) + gapTracks);
+    // Changing a span invalidates the grid layout for every following card.
+    const cards = this._cards();
+    const heights = cards.map((card) => card.getBoundingClientRect().height);
+    cards.forEach((card, index) => {
+      const span = Math.max(1, Math.ceil(heights[index] / rowUnit) + gapTracks);
       if (card.dataset.masonrySpan !== String(span)) {
         card.style.gridRowEnd = `span ${span}`;
         card.dataset.masonrySpan = String(span);

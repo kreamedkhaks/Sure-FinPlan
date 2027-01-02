@@ -731,7 +731,7 @@ en:
         hint: A car or student loan
       salary:
         name: Salary
-        hint: Until you retire
+        hint: Base pay and optional annual bonus
       bonus:
         name: Bonus
         hint: Until you retire

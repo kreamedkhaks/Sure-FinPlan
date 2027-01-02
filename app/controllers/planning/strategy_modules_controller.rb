@@ -40,8 +40,7 @@ class Planning::StrategyModulesController < ApplicationController
     if @module == "shields"
       @projection = @outlook.account_projection
     else
-      set_paths(@retirement_plan)
-      @path = @with
+      @path = strategy_path_for(@outlook)
     end
     @view = RetirementPlans::StrategyYearsComponent::VIEWS.fetch(@module).find { |view| view == params[:view] }
   end

@@ -1,6 +1,17 @@
 require "test_helper"
 
 class ImportmapTest < ActiveSupport::TestCase
+  test "feature controllers and their chart dependencies stay out of global preloads" do
+    map = Rails.application.importmap
+    resolver = ActionController::Base.helpers
+    imports = JSON.parse(map.to_json(resolver: resolver)).fetch("imports")
+    preloads = map.preloaded_module_paths(resolver: resolver)
+
+    %w[controllers/plan_inputs_controller controllers/multi_series_chart_controller d3 d3-scale].each do |name|
+      refute_includes preloads, imports.fetch(name)
+    end
+  end
+
   # `pin_all_from` only picks up .js files, so every .mjs helper needs its own
   # pin. One left out fails silently: the browser cannot resolve the bare
   # specifier and every controller importing it stops loading.

@@ -43,8 +43,8 @@ export default class extends Controller {
     this.history = [];
     this.#restoreDraft();
     this.values = this.#read();
-    this.#show();
-    if (this.#changed.length > 0) this.#preview();
+    this.#show(this.#changed);
+    if (this.changedNames.size > 0) this.#preview();
   }
 
   // A plan drawn again brings the wording that goes with it, and what the
@@ -200,9 +200,9 @@ export default class extends Controller {
 
   // Only what was changed, once for a field that is on two tabs.
   sendChanges({ formData }) {
-    const changed = new Set(this.#changed);
     for (const name of this.saved.keys()) {
-      if (changed.has(name)) formData.set(name, this.values.get(name));
+      if (this.changedNames.has(name))
+        formData.set(name, this.values.get(name));
       else formData.delete(name);
     }
 
@@ -278,13 +278,30 @@ export default class extends Controller {
 
   #update() {
     this.values = this.#read();
-    this.#show();
+    this.#show(this.#changed, this.changedNames);
     this.#saveDraft();
     this.#preview();
   }
 
-  #show() {
-    const changed = new Set(this.#changed);
+  #show(names, previous) {
+    this.changedNames = new Set(names);
+    // A slider can move many times without changing which fields need undo.
+    if (
+      previous?.size !== names.length ||
+      names.some((n) => !previous.has(n))
+    ) {
+      this.#showChanges();
+    }
+    for (const element of this.filledTargets) {
+      element.hidden = !this.values.get(element.dataset.name);
+    }
+    if (this.hasChosenAgeTarget) {
+      this.chosenAgeTarget.hidden = this.values.get(MODE) === "fire";
+    }
+  }
+
+  #showChanges() {
+    const changed = this.changedNames;
     const labels = new Map();
     for (const button of this.putBackTargets) {
       const names = this.#namesOf(button);
@@ -294,14 +311,7 @@ export default class extends Controller {
     for (const element of this.unsavedTargets) {
       element.hidden = changed.size === 0;
     }
-    // What goes with a field that is filled in.
-    for (const element of this.filledTargets) {
-      element.hidden = !this.values.get(element.dataset.name);
-    }
     this.changesTarget.textContent = [...labels.values()].join(", ");
-    if (this.hasChosenAgeTarget) {
-      this.chosenAgeTarget.hidden = this.values.get(MODE) === "fire";
-    }
   }
 
   get #changed() {
@@ -384,7 +394,10 @@ export default class extends Controller {
   }
 
   #saveDraft() {
-    const changes = this.#changed.map((name) => [name, this.values.get(name)]);
+    const changes = Array.from(this.changedNames, (name) => [
+      name,
+      this.values.get(name),
+    ]);
     this.#store((storage) => {
       if (changes.length === 0) storage.removeItem(this.draftValue);
       else storage.setItem(this.draftValue, JSON.stringify(changes));

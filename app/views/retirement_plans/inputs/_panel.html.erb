@@ -24,6 +24,9 @@
     <% end %>
   </div>
 
+  <% if content_for?(:plan_stream_picker) %>
+    <template id="plan-stream-picker"><%= content_for(:plan_stream_picker) %></template>
+  <% end %>
   <%= tag.div class: "sticky -bottom-4 lg:bottom-0 shrink-0 bg-container-inset border-t border-secondary rounded-b-xl px-4 py-3 lg:py-4 space-y-3", hidden: true, data: { plan_inputs_target: "unsaved" } do %>
     <p class="max-lg:hidden text-sm text-secondary line-clamp-2" role="status">
       <%= t("retirement_plans.inputs.not_saved") %> <span class="font-medium text-primary" data-plan-inputs-target="changes"></span>

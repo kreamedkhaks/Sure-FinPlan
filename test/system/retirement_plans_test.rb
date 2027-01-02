@@ -92,6 +92,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     click_link I18n.t("retirement_plans.show.add_home_costs")
     within("#plan-home-form") do
       fill_in "retirement_plan_home[growth_rate_percent]", with: "4"
+      find("[data-step=costs] > summary").click
       within("[data-home-cost='property_tax']") do
         fill_in "retirement_plan_home[property_tax]", with: "1.2"
         assert_text "$550 a month"
@@ -182,6 +183,14 @@ class RetirementPlansTest < ApplicationSystemTestCase
     fill_in_number "stream_#{line.id}_start_year", (year + 4).to_s
     assert_selector "#streams_#{line.id}_start_chosen", text: "May #{year + 4}"
     find("#streams_#{line.id}_end_chosen").click
+    pick_month year: year + 8, month: "June"
+    assert_selector "#streams_#{line.id}_end_chosen", text: "Jun #{year + 8}"
+    assert_selector "#streams_#{line.id}_start_chosen", text: "May #{year + 4}"
+    click_button I18n.t("retirement_plans.inputs.undo"), exact: true
+    assert_selector "#streams_#{line.id}_end_chosen", text: "Dec #{year + 8}"
+    click_button I18n.t("retirement_plans.inputs.undo"), exact: true
+    assert_selector "#streams_#{line.id}_end_chosen", text: I18n.t("retirement_plans.streams.form.end_year_placeholder")
+    find("#streams_#{line.id}_end_chosen").click
     choose_moment I18n.t("planning.milestones.retirement")
     assert_selector "#streams_#{line.id}_end_chosen", text: I18n.t("planning.milestones.retirement")
 
@@ -226,6 +235,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     find("[data-preset=pension]").click
     within("#plan-line-form") do
       fill_in "retirement_plan_stream[amount]", with: "12000"
+      find("[data-step=time] > summary").click
       # A pension usually starts at retirement, so that is what it offers.
       assert_selector "#retirement_plan_stream_start_chosen", text: I18n.t("planning.milestones.retirement")
       find("#retirement_plan_stream_start_chosen").click
@@ -283,7 +293,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     Budget.destroy_all
     accounts(:property).update!(subtype: "investment_property")
     visit planning_setup_path
-    select "1985", from: "setup[you][birth_year]"
+    choose_birth "you", 1985
     click_button I18n.t("planning.setups.show.continue")
     click_button I18n.t("planning.setups.steps.work.working_html")
     2.times { click_button I18n.t("planning.setups.show.continue") }
@@ -326,7 +336,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
   test "no work card is chosen until one is, and the choice is kept" do
     chosen = "[data-plan-setup-target='workChoice'][aria-pressed='true']"
     visit planning_setup_path
-    select "1985", from: "setup[you][birth_year]"
+    choose_birth "you", 1985
     click_button I18n.t("planning.setups.show.continue")
     assert_text I18n.t("planning.setups.steps.work.title.one")
     assert_no_selector chosen
@@ -342,7 +352,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     # A partner added later has not been asked yet.
     2.times { click_button I18n.t("planning.setups.show.back") }
     click_button I18n.t("planning.setups.steps.people.add_partner")
-    select "1988", from: "setup[partner][birth_year]"
+    choose_birth "partner", 1988
     click_button I18n.t("planning.setups.show.continue")
     assert_text I18n.t("planning.setups.steps.work.title.two")
     assert_no_selector chosen
@@ -356,7 +366,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
     # The year of birth is the one thing with no estimate.
     click_button I18n.t("planning.setups.show.continue")
     assert_text I18n.t("planning.setups.steps.people.title")
-    select "1985", from: "setup[you][birth_year]"
+    choose_birth "you", 1985
     click_button I18n.t("planning.setups.show.continue")
 
     # Choosing how they work is the answer, and moves on.
@@ -374,8 +384,8 @@ class RetirementPlansTest < ApplicationSystemTestCase
     click_button I18n.t("planning.setups.show.continue")
 
     fill_in_slider :you_salary, "80,000"
-    click_button I18n.t("planning.setups.fields.bonus.label")
-    fill_in_slider :you_bonus, "5000"
+    assert_select "setup[you][bonus_kind]", selected: I18n.t("planning.bonus.percent")
+    fill_in "setup[you][bonus]", with: "6.25"
     assert_selector "[data-estimate-of='you_social_security']", text: "$2,911/mo"
     click_button I18n.t("planning.setups.show.continue")
 
@@ -400,7 +410,8 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
     plan = @user.retirement_plans.reload.sole
     assert_equal [ "Ours", 1985, Date.new(2045, 1, 1) ], [ plan.name, plan.birth_year, plan.retirement_date ]
-    assert_equal [ 80_000, 5_000, 36_000 ], [ *%w[salary bonus].map { |type| plan.streams.find_by!(income_type: type).annual_amount }, plan.streams.find_by!(source: "manual", kind: "expense").annual_amount ]
+    pay = plan.streams.find_by!(income_type: "salary")
+    assert_equal [ 80_000, 5_000, 36_000 ], [ pay.annual_amount, pay.annual_bonus, plan.streams.find_by!(source: "manual", kind: "expense").annual_amount ]
 
     # What was typed for this plan is gone with it, and the next one starts
     # from what was saved.
@@ -413,7 +424,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
   test "a home in a state whose cities tax pay asks for the city" do
     visit planning_setup_path
-    select "1985", from: "setup[you][birth_year]"
+    choose_birth "you", 1985
     click_button I18n.t("planning.setups.show.continue")
     click_button I18n.t("planning.setups.steps.work.working_html")
     assert_no_field "setup[place]"
@@ -482,15 +493,15 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
   test "a plan is set up for a couple with a child" do
     visit planning_setup_path
-    select "1985", from: "setup[you][birth_year]"
+    choose_birth "you", 1985
     click_button I18n.t("planning.setups.steps.people.add_partner")
     click_button I18n.t("planning.setups.show.continue")
     assert_text I18n.t("planning.setups.steps.people.title")
     fill_in "setup[partner][name]", with: "Sam"
-    select "1990", from: "setup[partner][birth_year]"
+    choose_birth "partner", 1990
     2.times { click_button I18n.t("planning.setups.steps.people.add_child") }
     fill_in "setup[children][0][name]", with: "Robin"
-    select "2018", from: "setup[children][0][birth_year]"
+    choose_birth "children_0", 2018
     assert_text "Robin turns 22"
     all("button[title='#{I18n.t("planning.setups.steps.people.remove_child")}']").last.click
     click_button I18n.t("planning.setups.show.continue")
@@ -518,7 +529,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
   test "the rest of a setup can be skipped" do
     visit planning_setup_path
-    select "1960", from: "setup[you][birth_year]"
+    choose_birth "you", 1960
     click_button I18n.t("planning.setups.show.continue")
     click_button I18n.t("planning.setups.steps.work.retired_html")
     click_button I18n.t("planning.setups.show.skip")
@@ -535,7 +546,7 @@ class RetirementPlansTest < ApplicationSystemTestCase
 
   test "a slider moves with its number, and an emptied one goes back to its estimate" do
     visit planning_setup_path
-    select "1985", from: "setup[you][birth_year]"
+    choose_birth "you", 1985
     click_button I18n.t("planning.setups.show.continue")
     click_button I18n.t("planning.setups.steps.work.working_html")
 
@@ -583,6 +594,11 @@ class RetirementPlansTest < ApplicationSystemTestCase
   end
 
   private
+    def choose_birth(person, year)
+      find("#setup_#{person}_birth_chosen").click unless has_selector?("[data-moment-menu-target=yearInput]", wait: 0)
+      pick_month year: year, month: "January"
+    end
+
     def keep
       I18n.t("retirement_plans.inputs.keep")
     end

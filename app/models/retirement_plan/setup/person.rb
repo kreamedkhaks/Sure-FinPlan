@@ -27,6 +27,8 @@ class RetirementPlan::Setup::Person
   # "you" or "partner", as RetirementPlan::Stream::EARNERS has them.
   attr_reader :earner, :setup
 
+  attribute :bonus_kind, :string, default: "percent"
+  attribute :include_bonus, :boolean, default: true
   attribute :name, :string
   attribute :birth_year, :integer
   attribute :birth_month, :integer
@@ -39,6 +41,8 @@ class RetirementPlan::Setup::Person
 
   validates :birth_year, numericality: { only_integer: true, greater_than_or_equal_to: 1900, less_than_or_equal_to: ->(person) { person.as_of.year } }
   validates :birth_month, numericality: { only_integer: true, in: 1..12 }, allow_nil: true
+  validates :bonus_kind, inclusion: { in: %w[percent amount] }
+  validates :bonus, numericality: { in: 0..1000 }, if: -> { works? && bonus_kind == "percent" }, allow_nil: true
   validates :work_status, inclusion: { in: WORK_STATUSES }, allow_blank: true
 
   def initialize(earner, setup:, **attributes)
@@ -119,12 +123,17 @@ class RetirementPlan::Setup::Person
   end
 
   def pay
-    works? ? figure(:salary) + figure(:bonus) : 0
+    return 0 unless works?
+
+    salary = figure(:salary)
+    salary + (bonus_kind == "percent" ? salary * figure(:bonus) / 100 : figure(:bonus))
   end
 
   # The part of it that goes into a workplace plan before tax.
   def untaxed_pay
-    works? ? figure(:salary) * figure(:contribution_percent) / 100 : 0
+    return 0 unless works? && figure(:salary).positive?
+
+    (include_bonus ? pay : figure(:salary)) * figure(:contribution_percent) / 100
   end
 
   # What the tax estimate is on: pay, or a retired household's other income.
@@ -158,7 +167,9 @@ class RetirementPlan::Setup::Person
       end
       tax = setup.figure(:tax_rate_percent)
 
-      [ line("salary", figure(:salary), tax: tax, **span, **workplace_plan), line("bonus", figure(:bonus), tax: tax, **span) ]
+      return [ line("bonus", pay, tax: tax, **span) ] if figure(:salary).zero?
+
+      [ line("salary", figure(:salary), bonus: figure(:bonus), bonus_kind:, include_bonus:, tax: tax, **span, **workplace_plan) ]
     end
 
     # An employer that matches adds nothing for someone who puts in nothing.

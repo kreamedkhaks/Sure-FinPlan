@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # One item of the plan opened for changes, in place of its step's list: the rows
-# asked for most, then a section for each further step, the first of them open.
+# asked for most, then a section for each further step, collapsed until opened.
 # Given a dialog, one still to be added fills that instead, over whatever page it
 # is added from.
 # Goes inside a form, with the `plan-panel` controller around both it and the

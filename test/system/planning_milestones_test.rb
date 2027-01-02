@@ -43,6 +43,7 @@ class PlanningMilestonesTest < ApplicationSystemTestCase
     find("[data-preset=upkeep]").click
     within("#plan-line-form") do
       fill_in "retirement_plan_stream[amount]", with: "5000"
+      find("[data-step=time] > summary").click
       find("#retirement_plan_stream_start_chosen").click
       choose_moment house.name
       click_button I18n.t("planning.panel.add")

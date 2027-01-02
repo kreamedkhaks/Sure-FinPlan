@@ -77,8 +77,9 @@ class RetirementPlan::Optimizer
 
   # @param balance_sheet [BalanceSheet] what the rest of the net worth is
   # @param tried [Hash] an earlier search's #tried, of the same plan and day
-  def initialize(plan, balance_sheet:, as_of:, goal: DEFAULT_GOAL, depth: DEFAULT_DEPTH, tried: {})
+  def initialize(plan, balance_sheet:, as_of:, goal: DEFAULT_GOAL, depth: DEFAULT_DEPTH, tried: {}, outlook: nil)
     @plan = plan
+    @outlook = outlook
     @balance_sheet = balance_sheet
     @as_of = as_of
     @goal = goal

@@ -47,6 +47,25 @@ class ReportsCategoryTrendTest < ApplicationSystemTestCase
     assert_selector "section[data-section-key='trends_insights'] [data-controller='multi-series-chart'] svg"
   end
 
+  test "an unchanged Turbo load keeps the chart and a resize updates its width" do
+    within "section[data-section-key='trends_insights']" do
+      apply_category_trend_filter(categories(:food_and_drink))
+    end
+    chart = find("[data-controller='multi-series-chart']")
+    svg = chart.find("svg")
+    width = svg["width"]
+
+    page.execute_script(<<~JS)
+      document.dispatchEvent(new CustomEvent("turbo:load", { detail: { url: location.href } }));
+    JS
+    assert_equal svg.native, chart.find("svg").native
+
+    chart.execute_script("this.style.width = '75%'")
+    assert_selector "[data-controller='multi-series-chart'] svg" do |node|
+      node["width"] != width && node.evaluate_script("this.width.baseVal.value === this.parentElement.clientWidth")
+    end
+  end
+
   test "a keyboard user can tab to the trend data table and scroll it" do
     # Enough wide column headers that the table overflows a phone screen.
     names = 4.times.map { |i| "Scrollable trend category #{i + 1}" }

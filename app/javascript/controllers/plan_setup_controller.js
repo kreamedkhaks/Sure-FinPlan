@@ -27,7 +27,7 @@ export default class extends Controller {
     "addPartner",
     "childCard",
     "addChild",
-    "birthYear",
+    "birthDate",
     "workStatus",
     "workChoice",
     "question",
@@ -136,7 +136,8 @@ export default class extends Controller {
 
   // Enter moves on a screen rather than making a plan half filled in.
   enter(event) {
-    if (event.target.matches("button, a, summary")) return;
+    if (event.defaultPrevented || event.target.matches("button, a, summary"))
+      return;
 
     event.preventDefault();
     if (!this.skipping) this.next();
@@ -161,8 +162,9 @@ export default class extends Controller {
   removeChild(event) {
     const card = event.currentTarget.closest("[data-plan-setup-target]");
     delete card.dataset.added;
-    for (const field of card.querySelectorAll("input, select")) {
+    for (const field of card.querySelectorAll("input[name]")) {
       field.value = "";
+      field.dispatchEvent(new Event("change"));
     }
     this.#peopleChanged();
   }
@@ -305,7 +307,8 @@ export default class extends Controller {
     this.addPartnerTarget.hidden = two;
     for (const card of this.childCardTargets) {
       card.hidden =
-        card.dataset.added !== "true" && !card.querySelector("select").value;
+        card.dataset.added !== "true" &&
+        !card.querySelector('[data-moment-menu-target="year"]').value;
     }
     this.addChildTarget.hidden = !this.childCardTargets.some(
       (card) => card.hidden,
@@ -384,7 +387,9 @@ export default class extends Controller {
   }
 
   #birthYearOf(person) {
-    return this.birthYearTargets.find((one) => one.dataset.person === person);
+    return this.birthDateTargets
+      .find((one) => one.dataset.person === person)
+      .querySelector('[data-moment-menu-target="year"]');
   }
 
   // One at a time, the next as soon as it is back: a slider sends changes
@@ -408,9 +413,15 @@ export default class extends Controller {
   #complete() {
     if (this.step !== "people") return true;
 
-    return [...this.element.querySelectorAll("select[required]")]
-      .filter((year) => year.offsetParent)
-      .every((year) => year.reportValidity());
+    const missing = this.birthDateTargets.find(
+      (card) =>
+        card.offsetParent &&
+        !card.querySelector('[data-moment-menu-target="year"]').value,
+    );
+    if (!missing) return true;
+
+    missing.querySelector('[data-moment-menu-target="button"]').click();
+    return false;
   }
 
   // Without the off value beside each switch, which shares its name, and what
@@ -445,6 +456,15 @@ export default class extends Controller {
     if (!draft) return;
 
     const answers = new Map(draft.answers);
+    for (const person of ["you", "partner"]) {
+      const prefix = `setup[${person}]`;
+      if (
+        answers.get(`${prefix}[bonus]`) &&
+        !answers.has(`${prefix}[bonus_kind]`)
+      ) {
+        answers.set(`${prefix}[bonus_kind]`, "amount");
+      }
+    }
     for (const field of this.#answers) {
       if (!answers.has(field.name)) continue;
 

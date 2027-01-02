@@ -97,6 +97,9 @@ export default class extends Controller {
     this._d3SvgMemo = null;
     this._d3GroupMemo = null;
     this._d3Tooltip = null;
+    this._hoveredDatum = null;
+    this._guideline = null;
+    this._circles = null;
     this._normalDataPoints = [];
     this._comparisonPoints = [];
     this._comparisonByTime = new Map();
@@ -111,14 +114,15 @@ export default class extends Controller {
   }
 
   _install() {
-    this._normalizeDataPoints();
+    const data = this.dataValue;
+    this._normalizeDataPoints(data);
     this._rememberInitialContainerSize();
-    this._draw();
+    this._draw(data);
     this._settledResize?.drew();
     this.element.dispatchEvent(new CustomEvent("time-series-chart:drawn", { bubbles: true }));
   }
 
-  _normalizeDataPoints() {
+  _normalizeDataPoints(data = this.dataValue) {
     this._seriesLines = this.seriesValue.map((line) => ({
       color: line.color,
       points: line.values.map((d) => ({
@@ -138,7 +142,8 @@ export default class extends Controller {
       return;
     }
 
-    this._normalDataPoints = (this.dataValue.values || []).map((d) => ({
+    this._comparison = this.comparisonValue;
+    this._normalDataPoints = (data.values || []).map((d) => ({
       date: parseLocalDate(d.date),
       date_formatted: d.date_formatted,
       value: d.value,
@@ -146,7 +151,7 @@ export default class extends Controller {
     }));
 
     this._comparisonPoints = this.hasComparisonValue
-      ? (this.comparisonValue.values || []).map((d) => ({
+      ? (this._comparison.values || []).map((d) => ({
           date: parseLocalDate(d.date),
           value: d.value,
           difference: d.difference,
@@ -169,7 +174,10 @@ export default class extends Controller {
     this._d3InitialContainerHeight = this._d3Container.node().clientHeight;
   }
 
-  _draw() {
+  _draw(data = this.dataValue) {
+    this._hoveredDatum = null;
+    this._trendColor = data.trend?.color;
+    this._referenceLine = data.reference_line || null;
     this._d3XScaleMemo = null;
     this._d3YScaleMemo = null;
 
@@ -296,10 +304,6 @@ export default class extends Controller {
   // A fixed level drawn across the chart, such as a card's credit limit. The
   // band between its threshold and the line is tinted only when the payload
   // says the balance has reached the threshold.
-  get _referenceLine() {
-    return this.dataValue.reference_line || null;
-  }
-
   _drawReferenceLine() {
     const ref = this._referenceLine;
     const y = this._d3YScale(ref.value);
@@ -369,14 +373,14 @@ export default class extends Controller {
       .append("stop")
       .attr("class", "start-color")
       .attr("offset", "0%")
-      .attr("stop-color", this.dataValue.trend.color);
+      .attr("stop-color", this._trendColor);
 
     // Second stop - trend color right before split
     gradient
       .append("stop")
       .attr("class", "split-before")
       .attr("offset", "100%")
-      .attr("stop-color", this.dataValue.trend.color);
+      .attr("stop-color", this._trendColor);
 
     // Third stop - gray color right after split
     gradient
@@ -936,61 +940,49 @@ export default class extends Controller {
     const overflowX = tooltipX + estimatedTooltipWidth - pageWidth;
     const adjustedX = overflowX > 0 ? pageX - overflowX - 20 : tooltipX;
 
-    const xPercent = this._d3XScale(datum.date) / this._d3ContainerWidth;
+    if (this._hoveredDatum !== datum) {
+      this._hoveredDatum = datum;
+      this._highlightPoint(datum);
+      this._d3Tooltip
+        ?.html(this._tooltipTemplate(datum))
+        .style("opacity", 1)
+        .style("z-index", 999);
+      this._appendComparisonTooltip(datum);
+    }
+    this._d3Tooltip
+      ?.style("left", `${adjustedX}px`)
+      .style("top", `${pageY - 10}px`);
+    if (touch) this._placeTooltipAboveFinger(pageX, pageY);
+  }
 
-    this._setTrendlineSplitAt(xPercent);
+  _highlightPoint(datum) {
+    const x = this._d3XScale(datum.date);
+    const y = this._d3YScale(this._getDatumValue(datum));
+    this._setTrendlineSplitAt(x / this._d3ContainerWidth);
 
-    // Reset
-    this._d3Group.selectAll(".data-point-circle").remove();
-    this._d3Group.selectAll(".guideline").remove();
-
-    // Guideline
-    this._d3Group
+    // The brush can show markers even on a chart without a tooltip.
+    this._guideline ??= this._d3Group
       .append("line")
       .attr("class", "guideline text-subdued")
-      .attr("x1", this._d3XScale(datum.date))
       .attr("y1", 0)
-      .attr("x2", this._d3XScale(datum.date))
       .attr("y2", this._d3ContainerHeight)
       .attr("stroke", "currentColor")
       .attr("stroke-dasharray", "4, 4")
       // A touch on the line (the tooltip stays after a tap) must reach the
       // overlay underneath, as with the point circles.
       .attr("pointer-events", "none");
-
-    // Big circle
-    this._d3Group
-      .append("circle")
+    this._circles ??= this._d3Group
+      .selectAll(".data-point-circle")
+      .data([10, 5])
+      .join("circle")
       .attr("class", "data-point-circle")
-      .attr("cx", this._d3XScale(datum.date))
-      .attr("cy", this._d3YScale(this._getDatumValue(datum)))
-      .attr("r", 10)
+      .attr("r", (radius) => radius)
       .attr("fill", this._trendColor)
-      .attr("fill-opacity", "0.1")
+      .attr("fill-opacity", (radius) => (radius === 10 ? 0.1 : 1))
       .attr("pointer-events", "none");
 
-    // Small circle
-    this._d3Group
-      .append("circle")
-      .attr("class", "data-point-circle")
-      .attr("cx", this._d3XScale(datum.date))
-      .attr("cy", this._d3YScale(this._getDatumValue(datum)))
-      .attr("r", 5)
-      .attr("fill", this._trendColor)
-      .attr("pointer-events", "none");
-
-    // Render tooltip. Optional, to match _hideTooltip: the brush drives this
-    // method unconditionally, so a selectable chart with use_tooltip=false has
-    // no tooltip node — but it still gets the guideline and circles above.
-    this._d3Tooltip
-      ?.html(this._tooltipTemplate(datum))
-      .style("opacity", 1)
-      .style("z-index", 999)
-      .style("left", `${adjustedX}px`)
-      .style("top", `${pageY - 10}px`);
-
-    this._appendComparisonTooltip(datum);
-    if (touch) this._placeTooltipAboveFinger(pageX, pageY);
+    this._guideline.attr("x1", x).attr("x2", x);
+    this._circles.attr("cx", x).attr("cy", y);
   }
 
   // Beside the pointer, a finger would cover the tooltip: above it instead,
@@ -1021,8 +1013,11 @@ export default class extends Controller {
 
   _hideTooltip() {
     this._touchTooltipShown = false;
-    this._d3Group.selectAll(".guideline").remove();
-    this._d3Group.selectAll(".data-point-circle").remove();
+    this._hoveredDatum = null;
+    this._guideline?.remove();
+    this._circles?.remove();
+    this._guideline = null;
+    this._circles = null;
     this._d3Tooltip?.style("opacity", 0);
     this._setTrendlineSplitAt(1);
   }
@@ -1087,7 +1082,7 @@ export default class extends Controller {
     contributionsRow
       .append("span")
       .attr("class", "text-secondary")
-      .text(this.comparisonValue.label);
+      .text(this._comparison.label);
     contributionsRow
       .append("span")
       .attr("class", "text-primary tabular-nums")
@@ -1099,7 +1094,7 @@ export default class extends Controller {
     differenceRow
       .append("span")
       .attr("class", "text-secondary")
-      .text(this.comparisonValue.difference_label);
+      .text(this._comparison.difference_label);
     differenceRow
       .append("span")
       .attr("class", "tabular-nums")
@@ -1198,10 +1193,6 @@ export default class extends Controller {
 
   get _d3Container() {
     return d3.select(this.element);
-  }
-
-  get _trendColor() {
-    return this.dataValue.trend.color;
   }
 
   get _d3Line() {

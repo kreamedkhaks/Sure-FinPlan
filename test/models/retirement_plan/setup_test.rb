@@ -252,13 +252,57 @@ class RetirementPlan::SetupTest < ActiveSupport::TestCase
     assert_equal [ 4_800, nil ], [ pension.annual_amount, pension.start_year ]
   end
 
+  test "a salary bonus follows changes in base pay and funds both sides of a contribution" do
+    setup = build(salary: "100000", bonus: "10", bonus_kind: "percent", contribution_percent: "10", match_percent: "4", tax_rate_percent: "20")
+    assert_equal 110_000, setup.you.pay
+    assert_equal 11_000, setup.you.untaxed_pay
+    assert setup.save, setup.errors.full_messages.to_sentence
+    pay = setup.plan.streams.find_by!(income_type: "salary")
+    assert_equal 10_000, pay.annual_bonus
+    assert_not setup.plan.streams.exists?(income_type: "bonus")
+    line = pay.to_simulation_stream(currency: "USD", date: @as_of)
+    assert_in_delta 94_600, line.annual_amount
+    assert_in_delta 11_000, line.annual_amount * line.contributions.sole.own
+    assert_in_delta 4_400, line.annual_amount * line.contributions.sole.employer
+
+    pay.update!(annual_amount: 120_000, include_bonus: false)
+    assert_equal 12_000, pay.annual_bonus
+    line = pay.to_simulation_stream(currency: "USD", date: @as_of)
+    assert_in_delta 112_800, line.annual_amount
+    assert_in_delta 12_000, line.annual_amount * line.contributions.sole.own
+    assert_in_delta 4_800, line.annual_amount * line.contributions.sole.employer
+    carried = RetirementPlan::Setup.start(user: @user, as_of: @as_of).you
+    assert_equal [ "percent", 10, false ], [ carried.bonus_kind, carried.bonus, carried.include_bonus ]
+  end
+
+  test "excluding a bonus from contributions still counts it as wages under bracket taxes" do
+    setup = build(salary: "100000", bonus: "20", include_bonus: false, contribution_percent: "10", match_percent: "5")
+    assert_equal 10_000, setup.you.untaxed_pay
+    line = salary_of(setup).to_simulation_stream(currency: "USD", date: @as_of)
+    assert_in_delta 125_000, line.annual_amount
+    assert_in_delta 120_000, line.annual_amount * line.treatment.counted_share
+    assert_in_delta 10_000, line.annual_amount * line.treatment.untaxed_share
+  end
+
+  test "a fixed bonus is annual even on monthly pay and clears on a pension" do
+    pay = salary_of(build(salary: "90000", bonus: "5000", bonus_kind: "amount"))
+    pay.assign_attributes(amount: "8000", frequency: "month")
+    assert pay.valid?
+    assert_equal 96_000, pay.annual_amount
+    assert_equal 5_000, pay.annual_bonus
+    pay.preset = "pension"
+    assert pay.valid?
+    assert_equal 0, pay.bonus
+  end
+
   test "someone on a break is paid from when they go back until they retire" do
-    setup = build(work_status: "break", back_to_work_age: 43, bonus: "2000")
+    setup = build(work_status: "break", back_to_work_age: 43, bonus: "2000", bonus_kind: "amount")
     pay = salary_of(setup)
 
     assert_equal 1986 + 43, pay.start_year
     assert pay.end_at_retirement?
-    assert_equal 2, setup.plan.streams.count { |line| line.start_year == 1986 + 43 }
+    assert_equal 2_000, pay.annual_bonus
+    assert_equal 1, setup.plan.streams.count { |line| line.start_year == 1986 + 43 }
 
     assert_nil salary_of(build(work_status: "break", back_to_work_age: 60))
   end

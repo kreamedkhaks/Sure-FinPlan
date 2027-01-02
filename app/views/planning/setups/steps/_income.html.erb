@@ -1,5 +1,5 @@
 <%# locals: (f:, setup:) %>
-<% extras = { bonus: "working break", pension: "working break retired", other_income: "working break retired" } %>
+<% extras = { pension: "working break retired", other_income: "working break retired" } %>
 <% month = t("planning.setups.month_suffix") %>
 <%= render "planning/setups/heading", title: t("planning.setups.steps.income.title"), body: t("planning.setups.steps.income.body") %>
 <div class="mt-5 space-y-6">
@@ -9,13 +9,20 @@
       <%= render "planning/setups/whose", person: person %>
       <%= render layout: "planning/setups/box" do %>
         <div data-plan-setup-target="question" data-person="<%= earner %>" data-work="break"><%= setup_age_slider(person, :back_to_work_age) %></div>
-        <% %i[salary contribution_percent match_percent].each do |name| %>
+        <div data-plan-setup-target="question" data-person="<%= earner %>" data-work="working break" class="space-y-4">
+          <%= setup_slider(person, :salary) %>
+          <%= f.fields_for earner, person do |pay| %>
+            <%= render "retirement_plans/streams/bonus", f: pay, currency: Current.family.currency %>
+            <%= render "retirement_plans/streams/bonus_contributions", f: pay %>
+          <% end %>
+        </div>
+        <% %i[contribution_percent match_percent].each do |name| %>
           <div data-plan-setup-target="question" data-person="<%= earner %>" data-work="working break"><%= setup_slider(person, name) %></div>
         <% end %>
         <div data-plan-setup-target="question" data-person="<%= earner %>" data-work="retired"><%= setup_slider(person, :social_security, suffix: month) %></div>
         <% extras.each do |name, work| %>
           <%= tag.div data: { plan_setup_target: "extra", extra: "#{earner}_#{name}", person: earner, work: work }, hidden: true do %>
-            <%= setup_slider(person, name, suffix: (month unless name == :bonus)) %>
+            <%= setup_slider(person, name, suffix: month) %>
           <% end %>
         <% end %>
         <div class="flex items-center justify-between gap-3" data-plan-setup-target="question" data-person="<%= earner %>" data-work="working break">

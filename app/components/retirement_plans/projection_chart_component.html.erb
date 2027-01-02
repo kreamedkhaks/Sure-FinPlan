@@ -19,7 +19,7 @@
               <% if parts.any? %>
                 <div class="w-full flex flex-col-reverse rounded-t-xs overflow-hidden" style="height: <%= height(row) %>px">
                   <% parts_in(row).each do |part| %>
-                    <span class="basis-0 min-h-0" data-chart-part style="flex-grow: <%= part.amounts.fetch(row.year).to_f.round(2) %>; background-color: <%= part.color %>; opacity: <%= part.opacity %>"></span>
+                    <span class="basis-0 min-h-0" data-chart-part="<%= part.id %>" style="flex-grow: <%= part.amounts.fetch(row.year).to_f.round(2) %>; background-color: <%= part.color %>; opacity: <%= part.opacity %>"></span>
                   <% end %>
                 </div>
               <% else %>

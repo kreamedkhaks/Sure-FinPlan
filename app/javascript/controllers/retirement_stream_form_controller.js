@@ -12,6 +12,7 @@ export default class extends Controller {
     "flexibility",
     "partial",
     "work",
+    "salary",
     "every",
     "everyYears",
     "ends",
@@ -79,6 +80,9 @@ export default class extends Controller {
     }
     for (const section of this.workTargets) {
       this.#show(section, regular && work);
+    }
+    for (const section of this.salaryTargets) {
+      this.#show(section, regular && this.presetTarget.value === "salary");
     }
     this.#show(this.everyTarget, frequency === "repeats");
     if (frequency === "repeats") this.everyYearsTarget.value ||= "5";

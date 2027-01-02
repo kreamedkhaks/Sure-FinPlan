@@ -16,6 +16,7 @@ require Rails.root.join("db/migrate/20261230220000_add_part_time_milestones_to_r
 require Rails.root.join("db/migrate/20261231210000_add_flexible_percent_to_retirement_plan_streams")
 require Rails.root.join("db/migrate/20270101200000_add_milestones_to_retirement_plan_purchases")
 require Rails.root.join("db/migrate/20270101210000_add_milestones_to_tax_strategies")
+require Rails.root.join("db/migrate/20270102120000_add_salary_bonus_to_retirement_plan_streams")
 
 # The migration owns five columns and four check constraints on
 # retirement_plans, and the retirement_plan_streams and retirement_plan_accounts
@@ -36,7 +37,7 @@ class AddPlannerToRetirementPlansMigrationTest < ActiveSupport::TestCase
   # what those create, so they come off first, as in a rollback.
   setup do
     ActiveRecord::Migration.suppress_messages do
-      [ AddMilestonesToTaxStrategies, AddMilestonesToRetirementPlanPurchases, AddFlexiblePercentToRetirementPlanStreams, CreateRetirementPlanContributions, AddPartTimeMilestonesToRetirementPlanStreams, AddPresetToRetirementPlanStreams, AddMonthsToRetirementPlanStreams, AddHomeRateToRetirementPlanStreams, AddHomeCostsToRetirementPlanStreams, AddBracketTaxesToRetirementPlans, AddWorkplaceContributionsToRetirementPlanStreams, AddIncomeToRetirementPlans, CreateRetirementPlanMilestones, AddAmountOptionsToRetirementPlanStreams ].each { |migration| migration.new.migrate(:down) }
+      [ AddSalaryBonusToRetirementPlanStreams, AddMilestonesToTaxStrategies, AddMilestonesToRetirementPlanPurchases, AddFlexiblePercentToRetirementPlanStreams, CreateRetirementPlanContributions, AddPartTimeMilestonesToRetirementPlanStreams, AddPresetToRetirementPlanStreams, AddMonthsToRetirementPlanStreams, AddHomeRateToRetirementPlanStreams, AddHomeCostsToRetirementPlanStreams, AddBracketTaxesToRetirementPlans, AddWorkplaceContributionsToRetirementPlanStreams, AddIncomeToRetirementPlans, CreateRetirementPlanMilestones, AddAmountOptionsToRetirementPlanStreams ].each { |migration| migration.new.migrate(:down) }
     end
   end
 

@@ -75,6 +75,7 @@ class PlanPanelTest < ApplicationSystemTestCase
 
   test "the timeline ties an end to retirement, and its arrows move it by years" do
     open_travel
+    open_step "time"
     assert_selector handle(:start) + "[aria-valuenow='#{@year}']"
 
     drag handle(:start), to: @year + 19
@@ -177,6 +178,7 @@ class PlanPanelTest < ApplicationSystemTestCase
   test "a yearly expense becomes one paid once, or every few years" do
     open_travel
     select I18n.t("retirement_plans.streams.form.frequencies.once"), from: "retirement_plan_stream[frequency]"
+    open_step "time"
     assert_text I18n.t("retirement_plans.streams.form.happens")
     assert_no_text I18n.t("retirement_plans.streams.form.ends"), exact: true
     assert_no_selector handle(:end)
@@ -200,15 +202,33 @@ class PlanPanelTest < ApplicationSystemTestCase
     assert_equal 5_000, @travel.reload.annual_amount
   end
 
+  test "a salary keeps its annual bonus when contributions switch to base pay" do
+    pay = @plan.streams.create!(kind: "income", preset: "salary", name: "Salary", annual_amount: 80_000, contribution_rate_percent: 8)
+    visit planning_income_path
+    click_link "Salary"
+    assert_no_selector "#plan-line-form details[open]"
+    open_step "bonus"
+    select I18n.t("planning.bonus.amount", symbol: "$"), from: "retirement_plan_stream[bonus_kind]"
+    fill_in "retirement_plan_stream[bonus]", with: "5000"
+    open_step "contributions"
+    find("label[for=retirement_plan_stream_include_bonus]").click
+    assert_selector "[data-step-text=contributions]", text: "on base salary only"
+    click_button I18n.t("retirement_plans.inputs.keep")
+    assert_selector "[data-section-item='#{pay.id}']", text: /5,000.*annual bonus/
+    assert_equal [ 5_000, false ], [ pay.reload.annual_bonus, pay.include_bonus ]
+  end
+
   test "work income asks for its contributions, and a pension does not" do
     visit planning_income_path
     find("[data-section-add]").click
     find("[data-preset=salary]").click
     assert_field "retirement_plan_stream[name]", with: "Salary"
+    open_step "time"
     assert_chosen :end, I18n.t("planning.milestones.retirement")
     assert_selector "[data-plan-panel-target=step][data-step=contributions]"
 
     # Another type brings its own name and dates with it.
+    open_step "details"
     select "Pension", from: "retirement_plan_stream[preset]"
     assert_no_selector "[data-plan-panel-target=step][data-step=contributions]"
     assert_field "retirement_plan_stream[name]", with: "Pension"
@@ -281,6 +301,7 @@ class PlanPanelTest < ApplicationSystemTestCase
 
   private
     def choose_preset(key)
+      open_step "details"
       select I18n.t("retirement_plans.presets.#{key}.name"), from: "retirement_plan_stream[preset]"
     end
 
@@ -300,6 +321,7 @@ class PlanPanelTest < ApplicationSystemTestCase
     end
 
     def open_menu(side)
+      open_step "time" if side.in?(%i[start end])
       find("#retirement_plan_stream_#{side}_chosen").click
     end
 

@@ -21,15 +21,15 @@
     </div>
   <% end %>
 <% else %>
-<%# One frame, so an item opens in place of the list with the chart beside it. %>
+<%# A section can replace just its item list when the chart stays the same. %>
 <%= helpers.turbo_frame_tag FRAME, class: "block", target: "_top", data: { turbo_action: "advance" } do %>
-<%= tag.div id: id, class: "grid grid-cols-1 @4xl:grid-cols-[24rem_minmax(0,1fr)] gap-x-10 gap-y-8 items-start", data: ({ controller: "plan-panel" } if panel?) do %>
+<%= tag.div id: id, class: "grid grid-cols-1 @4xl:grid-cols-[24rem_minmax(0,1fr)] gap-x-10 gap-y-8 items-start", data: ({ controller: "plan-panel" } if panel? || @item_frame) do %>
   <%= outlook %>
 
   <% if panel? %>
     <div class="min-w-0"><%= panel %></div>
   <% else %>
-  <div class="min-w-0 space-y-8">
+  <%= item_list do %>
     <%= lead %>
     <% if groups.empty? && empty_text %>
       <p class="text-sm text-secondary"><%= empty_text %></p>
@@ -60,7 +60,7 @@
     <% end %>
 
     <%= footer %>
-  </div>
+  <% end %>
   <% end %>
 <% end %>
 <% end %>

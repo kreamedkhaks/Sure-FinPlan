@@ -1,5 +1,5 @@
 <% plan = @retirement_plan %>
-<% texts = plan_input_texts(plan, @outlook) %>
+<% texts = @topic ? {} : plan_input_texts(plan, @outlook) %>
 <%= tag.div class: "@container relative space-y-8 pb-6 lg:pb-12",
             data: { controller: "plan-inputs", plan_inputs_draft_value: [ "plan-inputs", Current.user.id, plan.id || "new", @topic ].compact.join(":"),
                     action: "turbo:before-cache@document->plan-inputs#reset turbo:morph@document->plan-inputs#refreshed turbo:before-frame-render->plan-inputs#rememberFocus pointermove@window->plan-inputs#drag pointerup@window->plan-inputs#drop pointercancel@window->plan-inputs#drop" } do %>
